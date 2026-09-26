@@ -6,14 +6,15 @@ import {
   NoteTag,
   Panel,
   PyramidBar,
-  Stat,
   StatusTag,
   TableWrap,
   Td,
   Th,
   Tr,
 } from "@/components/ui";
-import { DashboardSearch } from "@/components/DashboardSearch";
+import { CompositionsPanel, MaterialsPanel } from "@/components/DashboardSearch";
+import { Donut } from "@/components/Donut";
+import { RecentlyAdded } from "@/components/RecentlyAdded";
 import { analyseFormula } from "@/lib/calc";
 import { getBenchData, listBatches, listEvaluations } from "@/db/queries";
 import { grams, labelize, money, n1 } from "@/lib/format";
@@ -42,8 +43,6 @@ export default async function Dashboard() {
     (s, i) => s + (i.stockG * i.pricePerKg) / 1000,
     0,
   );
-
-  const breaching = analysed.filter((a) => a.analysis.ifra.some((f) => f.ratio > 1));
 
   // Palette coverage: which note positions and families the library can reach.
   const familyCount = new Map<string, number>();
@@ -90,44 +89,52 @@ export default async function Dashboard() {
 
   return (
     <div className="space-y-3">
-      <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-6">
-        <Stat label="Materials" value={ingredients.length} sub={`${accords.length} accords`} />
-        <Stat
+      {/* One recessive strip: the bench should lead with work, not with tiles. */}
+      <div className="flex flex-wrap items-center gap-x-6 gap-y-2 rounded-md border border-ink-800 bg-ink-900/60 px-3 py-2">
+        <StripStat label="Materials" value={ingredients.length} note={`${accords.length} accords`} />
+        <StripStat
           label="Formulas"
           value={formulas.length}
-          sub={`${formulas.filter((f) => f.status === "approved").length} approved`}
+          note={`${formulas.filter((f) => f.status === "approved").length} approved`}
         />
-        <Stat label="Inventory value" value={money(inventoryValue, currency)} sub="at cost" />
-        <Stat
+        <StripStat label="Inventory" value={money(inventoryValue, currency)} note="at cost" />
+        <StripStat
           label="Low stock"
           value={lowStock.length}
+          note="at or below reorder"
           tone={lowStock.length > 0 ? "warn" : "ok"}
-          sub="at or below reorder"
         />
-        <Stat
-          label="IFRA breaches"
-          value={breaching.length}
-          tone={breaching.length > 0 ? "danger" : "ok"}
-          sub="formulas over limit"
-        />
-        <Stat
+        <StripStat
           label="Open actions"
           value={openActions.length}
+          note="from evaluations"
           tone={openActions.length > 0 ? "warn" : "ok"}
-          sub="from evaluations"
         />
+        <Link
+          href="/shopping"
+          className="ml-auto text-[11px] text-gold hover:underline"
+        >
+          Plan an order →
+        </Link>
       </div>
-
-      <DashboardSearch
-        formulas={formulas}
-        accords={accords}
-        ingredients={ingredients}
-        currency={currency}
-        alcoholPricePerKg={settings.alcoholPricePerKg}
-      />
 
       <div className="grid gap-3 xl:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
         <div className="min-w-0 space-y-3">
+          <CompositionsPanel
+            formulas={formulas}
+            accords={accords}
+            ingredients={ingredients}
+            currency={currency}
+            alcoholPricePerKg={settings.alcoholPricePerKg}
+          />
+
+          <MaterialsPanel
+            formulas={formulas}
+            accords={accords}
+            ingredients={ingredients}
+            currency={currency}
+          />
+
           <Panel
             title="Formulas in progress"
             right={<LinkButton href="/formulas">All formulas</LinkButton>}
@@ -143,12 +150,10 @@ export default async function Dashboard() {
                     <Th align="right">Lines</Th>
                     <Th>Structure</Th>
                     <Th align="right">{currency}/kg</Th>
-                    <Th align="right">IFRA</Th>
                   </tr>
                 </thead>
                 <tbody>
                   {analysed.slice(0, 10).map(({ formula: f, analysis: a }) => {
-                    const over = a.ifra.filter((x) => x.ratio > 1).length;
                     return (
                       <Tr key={f.id}>
                         <Td>
@@ -168,9 +173,6 @@ export default async function Dashboard() {
                           <PyramidBar pyramid={a.pyramid} height={6} />
                         </Td>
                         <Td align="right" mono>{money(a.costPerKgCompound, currency)}</Td>
-                        <Td align="right" mono className={over ? "text-danger" : "text-ok"}>
-                          {over ? `${over} over` : "clear"}
-                        </Td>
                       </Tr>
                     );
                   })}
@@ -275,15 +277,17 @@ export default async function Dashboard() {
         <div className="min-w-0 space-y-3">
           <Panel title="Palette coverage">
             <div className="space-y-3 p-3">
-              <div className="grid grid-cols-3 gap-2">
-                {positions.map((p) => (
-                  <div key={p.position} className="rounded border border-ink-700 bg-ink-850 p-2">
-                    <NoteTag note={p.position} />
-                    <div className="num mt-1 text-lg leading-none">{p.count}</div>
-                    <div className="text-[10px] text-mute">materials</div>
-                  </div>
-                ))}
-              </div>
+              <Donut
+                slices={[
+                  { key: "top", label: "Top", value: positions[0].count, color: "var(--color-mark-top)" },
+                  { key: "heart", label: "Heart", value: positions[1].count, color: "var(--color-mark-heart)" },
+                  { key: "base", label: "Base", value: positions[2].count, color: "var(--color-mark-base)" },
+                ]}
+                centreLabel="materials"
+                centreValue={String(ingredients.length)}
+              />
+              {/* Families stay as bars: a dozen categories with a sub-1% tail
+                  are unreadable as arcs. */}
               <div className="space-y-1.5 border-t border-ink-700 pt-2">
                 {families.map(([f, count]) => (
                   <div key={f}>
@@ -297,6 +301,12 @@ export default async function Dashboard() {
               </div>
             </div>
           </Panel>
+
+          <RecentlyAdded
+            ingredients={ingredients}
+            accords={accords}
+            formulas={formulas}
+          />
 
           <Panel title="Most expensive materials">
             {costliest.length === 0 ? (
@@ -355,6 +365,28 @@ export default async function Dashboard() {
           </Panel>
         </div>
       </div>
+    </div>
+  );
+}
+
+/** Compact figure for the status strip — recessive by design. */
+function StripStat({
+  label,
+  value,
+  note,
+  tone = "default",
+}: {
+  label: string;
+  value: React.ReactNode;
+  note?: string;
+  tone?: "default" | "warn" | "ok";
+}) {
+  const cls = { default: "text-bright", warn: "text-warn", ok: "text-ok" }[tone];
+  return (
+    <div className="flex items-baseline gap-2">
+      <span className="text-[10px] uppercase tracking-[0.1em] text-mute">{label}</span>
+      <span className={`num text-sm ${cls}`}>{value}</span>
+      {note && <span className="hidden text-[10px] text-mute sm:inline">{note}</span>}
     </div>
   );
 }
