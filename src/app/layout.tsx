@@ -1,5 +1,6 @@
 import type { Metadata, Viewport } from "next";
 import { Nav } from "@/components/Nav";
+import { PaletteProvider } from "@/components/PaletteProvider";
 import { PWARegister } from "@/components/PWARegister";
 import "./globals.css";
 
@@ -25,6 +26,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
       <body className="min-h-dvh">
         <Nav />
         <main className="mx-auto max-w-[1600px] px-3 py-3">{children}</main>
+        <PaletteProvider />
         <PWARegister />
       </body>
     </html>

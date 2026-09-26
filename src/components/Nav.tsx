@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { useSyncExternalStore } from "react";
 
 const LINKS = [
   { href: "/", label: "Bench", key: "bench" },
@@ -16,6 +17,13 @@ const LINKS = [
 
 export function Nav() {
   const pathname = usePathname();
+  // The server cannot know the platform, so it renders "Ctrl" and the client
+  // corrects it on hydration without a cascading render.
+  const mac = useSyncExternalStore(
+    () => () => {},
+    () => /Mac|iPhone|iPad/.test(navigator.platform),
+    () => false,
+  );
   return (
     <header
       className="sticky z-30 border-b border-ink-700 bg-ink-900/95 backdrop-blur"
@@ -49,6 +57,20 @@ export function Nav() {
             );
           })}
         </nav>
+        <button
+          onClick={() =>
+            window.dispatchEvent(
+              new KeyboardEvent("keydown", { key: "k", metaKey: true, bubbles: true }),
+            )
+          }
+          className="hidden shrink-0 items-center gap-1.5 rounded border border-ink-600 bg-ink-800 px-2 py-1 text-[10px] text-mute transition-colors hover:border-ink-500 hover:text-dim sm:flex"
+          aria-label="Open search"
+        >
+          Search
+          <kbd className="num rounded border border-ink-600 px-1 text-[9px]">
+            {mac ? "\u2318" : "Ctrl"}K
+          </kbd>
+        </button>
       </div>
     </header>
   );

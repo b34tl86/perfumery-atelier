@@ -8,6 +8,7 @@ import { FormulaVisuals } from "./FormulaVisuals";
 import {
   Button,
   Empty,
+  LinkButton,
   Meter,
   NoteTag,
   Panel,
@@ -120,6 +121,7 @@ export function FormulaBench({
             <input type="hidden" name="id" value={formula.id} />
             <Button type="submit">Branch v{formula.version + 1}</Button>
           </form>
+          <LinkButton href={`/production?formula=${formula.id}`}>Record batch</LinkButton>
           <Button variant="primary" disabled={!dirty || saving} onClick={() => persist()}>
             {saving ? "Saving…" : dirty ? "Save formula" : "Saved"}
           </Button>

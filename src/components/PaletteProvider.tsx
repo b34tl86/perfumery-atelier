@@ -1,0 +1,57 @@
+import { CommandPalette, type PaletteItem } from "./CommandPalette";
+import { getBenchData } from "@/db/queries";
+import { labelize } from "@/lib/format";
+
+const PAGES: PaletteItem[] = [
+  { id: "p-bench", label: "Bench", group: "Pages", href: "/", keywords: "dashboard home overview" },
+  { id: "p-mat", label: "Materials", group: "Pages", href: "/ingredients", keywords: "ingredients inventory stock" },
+  { id: "p-acc", label: "Accords", group: "Pages", href: "/accords", keywords: "blends bases" },
+  { id: "p-for", label: "Formulas", group: "Pages", href: "/formulas", keywords: "compositions" },
+  { id: "p-eva", label: "Evaluations", group: "Pages", href: "/evaluations", keywords: "assessments blotter testing" },
+  { id: "p-pro", label: "Production", group: "Pages", href: "/production", keywords: "batches bottling costing" },
+  { id: "p-sho", label: "Shopping", group: "Pages", href: "/shopping", keywords: "order reorder suppliers buy" },
+  { id: "p-set", label: "Settings", group: "Pages", href: "/settings", keywords: "currency alcohol maceration" },
+];
+
+/**
+ * Builds the palette index on the server. A database that is briefly
+ * unreachable must not take the whole shell down, so it degrades to pages.
+ */
+export async function PaletteProvider() {
+  let items = PAGES;
+  try {
+    const { ingredients, accords, formulas } = await getBenchData();
+    items = [
+      ...formulas.map((f) => ({
+        id: `f-${f.id}`,
+        label: f.name,
+        hint: `v${f.version}`,
+        group: "Formulas",
+        href: `/formulas/${f.id}`,
+        keywords: `${f.code ?? ""} ${f.status} ${f.brief ?? ""}`,
+      })),
+      ...accords.map((a) => ({
+        id: `a-${a.id}`,
+        label: a.name,
+        hint: labelize(a.family),
+        group: "Accords",
+        href: `/accords?open=${a.id}`,
+        keywords: a.family,
+      })),
+      ...ingredients.map((i) => ({
+        id: `i-${i.id}`,
+        label: i.name,
+        hint: i.stockG <= 0 ? "out" : i.stockG <= i.reorderG ? "low" : undefined,
+        group: "Materials",
+        href: `/ingredients?open=${i.id}`,
+        keywords: `${i.synonym ?? ""} ${i.cas ?? ""} ${i.family} ${i.note} ${
+          i.supplier ?? ""
+        } ${i.descriptors.join(" ")}`,
+      })),
+      ...PAGES,
+    ];
+  } catch {
+    // Leave `items` as the static page list.
+  }
+  return <CommandPalette items={items} />;
+}
