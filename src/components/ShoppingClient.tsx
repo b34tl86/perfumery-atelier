@@ -53,9 +53,15 @@ export function ShoppingClient({
       }
     }
 
-    // Anything already at or below its reorder threshold.
+    // Anything at or below its reorder threshold, plus anything on the
+    // wishlist, which by definition has never been bought.
     if (includeLow) {
       for (const i of ingredients) {
+        if (!i.owned) {
+          const n = touch(i);
+          if (!n.reasons.includes("wishlist")) n.reasons.push("wishlist");
+          continue;
+        }
         if (i.stockG > i.reorderG) continue;
         const n = touch(i);
         if (!n.reasons.includes("below reorder")) n.reasons.push("below reorder");
@@ -63,8 +69,13 @@ export function ShoppingClient({
     }
 
     for (const n of acc.values()) {
-      // Buying back up to the reorder level avoids ordering the same thing twice.
-      const target = Math.max(n.required, n.ingredient.reorderG);
+      // Buying back up to the reorder level avoids ordering the same thing
+      // twice. A wishlist material with no threshold still needs a first
+      // purchase, so fall back to its pack size or a nominal 10 g.
+      const floor = n.ingredient.owned
+        ? n.ingredient.reorderG
+        : Math.max(n.ingredient.reorderG, n.ingredient.suppliers[0]?.packSizeG ?? 10);
+      const target = Math.max(n.required, floor);
       n.shortfall = Math.max(0, target - n.ingredient.stockG);
     }
 
@@ -118,7 +129,9 @@ export function ShoppingClient({
               onChange={(e) => setIncludeLow(e.target.checked)}
               className="h-3.5 w-3.5"
             />
-            <span className="text-[11px] text-dim">Also restock anything below reorder</span>
+            <span className="text-[11px] text-dim">
+              Also restock anything below reorder, and everything on the wishlist
+            </span>
           </label>
         }
       >

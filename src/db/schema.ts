@@ -74,6 +74,12 @@ export const ingredients = pgTable(
     /** Reorder threshold, grams. */
     reorderG: doublePrecision("reorder_g").notNull().default(0),
     descriptors: jsonb("descriptors").$type<string[]>().notNull().default(sql`'[]'::jsonb`),
+    /**
+     * False for a material you want but have never bought. It stays in the
+     * library so formulas can reference it and it can be ordered, but it is
+     * not counted as part of the palette you actually own.
+     */
+    owned: boolean("owned").notNull().default(true),
     notes: text("notes"),
     archived: boolean("archived").notNull().default(false),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),

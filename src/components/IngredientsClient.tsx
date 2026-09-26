@@ -57,6 +57,7 @@ export function IngredientsClient({
   currency,
   openId,
   startNew = false,
+  startOwnership = "",
 }: {
   ingredients: Ingredient[];
   currency: string;
@@ -64,12 +65,15 @@ export function IngredientsClient({
   openId?: string;
   /** Deep link: ?new=1 opens a blank material form. */
   startNew?: boolean;
+  /** Deep link: ?own=owned|wishlist preselects the ownership filter. */
+  startOwnership?: string;
 }) {
   const [q, setQ] = useState("");
   const [family, setFamily] = useState("");
   const [note, setNote] = useState("");
   const [type, setType] = useState("");
   const [lowOnly, setLowOnly] = useState(false);
+  const [ownership, setOwnership] = useState(startOwnership);
   const [sort, setSort] = useState<SortKey>("name");
   const [desc, setDesc] = useState(false);
   const [editing, setEditing] = useState<Ingredient | null>(
@@ -84,6 +88,8 @@ export function IngredientsClient({
       if (note && i.note !== note) return false;
       if (type && i.type !== type) return false;
       if (lowOnly && i.stockG > i.reorderG) return false;
+      if (ownership === "owned" && !i.owned) return false;
+      if (ownership === "wishlist" && i.owned) return false;
       if (!needle) return true;
       return (
         i.name.toLowerCase().includes(needle) ||
@@ -103,7 +109,7 @@ export function IngredientsClient({
       return desc ? -cmp : cmp;
     });
     return out;
-  }, [ingredients, q, family, note, type, lowOnly, sort, desc]);
+  }, [ingredients, q, family, note, type, lowOnly, ownership, sort, desc]);
 
   const toggleSort = (k: SortKey) => {
     if (k === sort) setDesc((d) => !d);
@@ -162,6 +168,14 @@ export function IngredientsClient({
               ))}
             </select>
           </div>
+          <div className="w-32">
+            <label>Ownership</label>
+            <select value={ownership} onChange={(e) => setOwnership(e.target.value)}>
+              <option value="">All</option>
+              <option value="owned">Owned</option>
+              <option value="wishlist">Wishlist</option>
+            </select>
+          </div>
           <div className="w-36">
             <label>Type</label>
             <select value={type} onChange={(e) => setType(e.target.value)}>
@@ -213,7 +227,16 @@ export function IngredientsClient({
                 return (
                   <Tr key={i.id}>
                     <Td>
-                      <div className="font-medium text-bright">{i.name}</div>
+                      <div className="flex items-center gap-1.5">
+                        <span className={`font-medium ${i.owned ? "text-bright" : "text-mute"}`}>
+                          {i.name}
+                        </span>
+                        {!i.owned && (
+                          <span className="rounded border border-ink-600 bg-ink-800 px-1 text-[9px] uppercase tracking-wide text-mute">
+                            wishlist
+                          </span>
+                        )}
+                      </div>
                       {(i.synonym || i.cas) && (
                         <div className="text-[10px] text-mute">
                           {i.synonym}
@@ -402,6 +425,14 @@ function IngredientForm({
             defaultValue={i?.ifraLimit ?? ""}
             placeholder="blank = none"
           />
+        </div>
+        <div>
+          <label>Status</label>
+          <select name="owned" defaultValue={i ? (i.owned ? "1" : "0") : "1"}>
+            <option value="1">Owned</option>
+            <option value="0">Wishlist — not bought yet</option>
+          </select>
+          <p className="mt-0.5 text-[9px] text-mute">Wishlist clears stock to zero.</p>
         </div>
         <div>
           <label>Qty available (g)</label>

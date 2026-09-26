@@ -42,8 +42,9 @@ export default async function Dashboard() {
     }),
   }));
 
+  // Below threshold, or never bought at all: both are things to order.
   const lowStock = ingredients
-    .filter((i) => i.stockG <= i.reorderG)
+    .filter((i) => !i.owned || i.stockG <= i.reorderG)
     .sort((a, b) => a.stockG / Math.max(a.reorderG, 1) - b.stockG / Math.max(b.reorderG, 1));
 
   // Palette coverage: which note positions and families the library can reach.

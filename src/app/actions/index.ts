@@ -54,6 +54,10 @@ export async function saveIngredient(formData: FormData) {
   // plain price field so a material with no offers still costs correctly.
   const preferred = suppliers.find((o) => o.preferred) ?? suppliers[0];
 
+  // A material you have never bought cannot have stock; keeping a figure here
+  // would put it in the reorder maths and disagree with the wishlist count.
+  const owned = str(formData.get("owned")) !== "0";
+
   const row = {
     id,
     name: str(formData.get("name")),
@@ -70,9 +74,10 @@ export async function saveIngredient(formData: FormData) {
     supplier: preferred?.name ?? nullable(formData.get("supplier")),
     suppliers,
     pricePerKg: preferred ? preferred.pricePerKg : num(formData.get("pricePerKg")),
-    stockG: num(formData.get("stockG")),
+    stockG: owned ? num(formData.get("stockG")) : 0,
     reorderG: num(formData.get("reorderG")),
     descriptors,
+    owned,
     notes: nullable(formData.get("notes")),
     updatedAt: new Date(),
   };

@@ -27,24 +27,22 @@ export function BenchHero({
   formulas: Formula[];
   currency: string;
 }) {
+  // The palette is what you actually have; a wishlist material is not part of it.
+  const owned = ingredients.filter((i) => i.owned);
+  const wishlist = ingredients.filter((i) => !i.owned);
   const counts = POSITIONS.map((p) => ({
     position: p,
-    count: ingredients.filter((i) => i.note === p).length,
+    count: owned.filter((i) => i.note === p).length,
   }));
   const total = counts.reduce((s, c) => s + c.count, 0);
-  const lowStock = ingredients.filter((i) => i.stockG <= i.reorderG).length;
-  const value = ingredients.reduce((s, i) => s + (i.stockG * i.pricePerKg) / 1000, 0);
+  const lowStock = owned.filter((i) => i.stockG <= i.reorderG).length;
+  const value = owned.reduce((s, i) => s + (i.stockG * i.pricePerKg) / 1000, 0);
 
-  const tiles = [
-    { label: "Materials", value: ingredients.length, href: "/ingredients" },
-    { label: "Accords", value: accords.length, href: "/accords" },
-    { label: "Formulas", value: formulas.length, href: "/formulas" },
-    {
-      label: "Low stock",
-      value: lowStock,
-      href: "/shopping",
-      tone: lowStock > 0 ? "warn" : undefined,
-    },
+  const tiles: { label: string; value: number; href: string; tone?: "warn" }[] = [
+    { label: "Owned", value: owned.length, href: "/ingredients?own=owned" },
+    { label: "Wishlist", value: wishlist.length, href: "/ingredients?own=wishlist" },
+    { label: "Formula", value: formulas.length, href: "/formulas" },
+    { label: "Accord", value: accords.length, href: "/accords" },
   ];
 
   const actions = [
@@ -66,7 +64,7 @@ export function BenchHero({
           size={132}
           thickness={16}
           centreLabel="materials"
-          centreValue={String(ingredients.length)}
+          centreValue={String(owned.length)}
         />
 
         {/* The same split as a bar, which reads proportion better than arcs. */}
@@ -112,9 +110,16 @@ export function BenchHero({
           ))}
         </div>
 
-        <div className="flex items-center justify-between border-t border-ink-700 pt-2 text-[10px]">
+        <div className="flex items-center justify-between gap-2 border-t border-ink-700 pt-2 text-[10px]">
           <span className="uppercase tracking-[0.1em] text-mute">Inventory value</span>
-          <span className="num text-dim">{money(value, currency)}</span>
+          <span className="flex items-baseline gap-3">
+            {lowStock + wishlist.length > 0 && (
+              <Link href="/shopping" className="num text-warn hover:underline">
+                {lowStock + wishlist.length} to buy
+              </Link>
+            )}
+            <span className="num text-dim">{money(value, currency)}</span>
+          </span>
         </div>
 
         <div>

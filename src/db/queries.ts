@@ -167,15 +167,21 @@ export type FeedItemRow = Awaited<ReturnType<typeof listFeedItems>>[number];
 export async function getNavCounts() {
   const db = getDb();
   const [mats, accs, forms] = await Promise.all([
-    db.select({ stockG: ingredients.stockG, reorderG: ingredients.reorderG }).from(ingredients),
+    db
+      .select({
+        stockG: ingredients.stockG,
+        reorderG: ingredients.reorderG,
+        owned: ingredients.owned,
+      })
+      .from(ingredients),
     db.select({ id: accords.id }).from(accords),
     db.select({ id: formulas.id }).from(formulas),
   ]);
   return {
-    materials: mats.length,
+    materials: mats.filter((m) => m.owned).length,
     accords: accs.length,
     formulas: forms.length,
-    toBuy: mats.filter((m) => m.stockG <= m.reorderG).length,
+    toBuy: mats.filter((m) => !m.owned || m.stockG <= m.reorderG).length,
   };
 }
 

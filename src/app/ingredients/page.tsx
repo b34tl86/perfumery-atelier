@@ -7,9 +7,9 @@ export const metadata = { title: "Materials — Atelier" };
 export default async function IngredientsPage({
   searchParams,
 }: {
-  searchParams: Promise<{ open?: string; new?: string }>;
+  searchParams: Promise<{ open?: string; new?: string; own?: string }>;
 }) {
-  const [ingredients, settings, { open, new: isNew }] = await Promise.all([
+  const [ingredients, settings, { open, new: isNew, own }] = await Promise.all([
     listIngredients(),
     getSettings(),
     searchParams,
@@ -20,6 +20,7 @@ export default async function IngredientsPage({
       currency={settings.currency}
       openId={open}
       startNew={isNew === "1"}
+      startOwnership={own ?? ""}
     />
   );
 }
