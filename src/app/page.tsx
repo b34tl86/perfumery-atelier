@@ -13,6 +13,7 @@ import {
   Th,
   Tr,
 } from "@/components/ui";
+import { DashboardSearch } from "@/components/DashboardSearch";
 import { analyseFormula } from "@/lib/calc";
 import { getBenchData, listBatches, listEvaluations } from "@/db/queries";
 import { grams, labelize, money, n1 } from "@/lib/format";
@@ -116,6 +117,14 @@ export default async function Dashboard() {
           sub="from evaluations"
         />
       </div>
+
+      <DashboardSearch
+        formulas={formulas}
+        accords={accords}
+        ingredients={ingredients}
+        currency={currency}
+        alcoholPricePerKg={settings.alcoholPricePerKg}
+      />
 
       <div className="grid gap-3 xl:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
         <div className="space-y-3">

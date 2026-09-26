@@ -23,13 +23,18 @@ export function AccordsClient({
   ingredients,
   currency,
   alcoholPricePerKg,
+  openId,
 }: {
   accords: Accord[];
   ingredients: Ingredient[];
   currency: string;
   alcoholPricePerKg: number;
+  /** Deep link from the dashboard: open this accord's editor on arrival. */
+  openId?: string;
 }) {
-  const [editing, setEditing] = useState<Accord | null>(null);
+  const [editing, setEditing] = useState<Accord | null>(
+    () => accords.find((a) => a.id === openId) ?? null,
+  );
   const [creating, setCreating] = useState(false);
 
   return (
@@ -68,7 +73,7 @@ export function AccordsClient({
             </thead>
             <tbody>
               {accords.map((a) => {
-                const an = analyseFormula(a.components, ingredients, [], {
+                const an = analyseFormula(a.components, ingredients, accords, {
                   concentration: 100,
                   alcoholPricePerKg,
                 });
@@ -110,6 +115,7 @@ export function AccordsClient({
         <AccordEditor
           key={editing?.id ?? "new"}
           accord={editing}
+          accords={accords}
           ingredients={ingredients}
           currency={currency}
           alcoholPricePerKg={alcoholPricePerKg}
@@ -125,12 +131,14 @@ export function AccordsClient({
 
 function AccordEditor({
   accord,
+  accords,
   ingredients,
   currency,
   alcoholPricePerKg,
   onClose,
 }: {
   accord: Accord | null;
+  accords: Accord[];
   ingredients: Ingredient[];
   currency: string;
   alcoholPricePerKg: number;
@@ -139,7 +147,7 @@ function AccordEditor({
   const [components, setComponents] = useState<Component[]>(accord?.components ?? []);
   const [picker, setPicker] = useState("");
 
-  const analysis = analyseFormula(components, ingredients, [], {
+  const analysis = analyseFormula(components, ingredients, accords, {
     concentration: 100,
     alcoholPricePerKg,
   });

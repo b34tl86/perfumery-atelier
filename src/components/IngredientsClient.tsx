@@ -52,9 +52,12 @@ function SortTh({
 export function IngredientsClient({
   ingredients,
   currency,
+  openId,
 }: {
   ingredients: Ingredient[];
   currency: string;
+  /** Deep link from the dashboard: open this material's editor on arrival. */
+  openId?: string;
 }) {
   const [q, setQ] = useState("");
   const [family, setFamily] = useState("");
@@ -63,7 +66,9 @@ export function IngredientsClient({
   const [lowOnly, setLowOnly] = useState(false);
   const [sort, setSort] = useState<SortKey>("name");
   const [desc, setDesc] = useState(false);
-  const [editing, setEditing] = useState<Ingredient | null>(null);
+  const [editing, setEditing] = useState<Ingredient | null>(
+    () => ingredients.find((i) => i.id === openId) ?? null,
+  );
   const [creating, setCreating] = useState(false);
 
   const rows = useMemo(() => {
