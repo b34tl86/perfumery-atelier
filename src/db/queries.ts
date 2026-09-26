@@ -104,6 +104,22 @@ export async function whereUsed(ingredientId: string): Promise<WhereUsed> {
   };
 }
 
+/** Counts for the sidebar, kept to one cheap round trip per render. */
+export async function getNavCounts() {
+  const db = getDb();
+  const [mats, accs, forms] = await Promise.all([
+    db.select({ stockG: ingredients.stockG, reorderG: ingredients.reorderG }).from(ingredients),
+    db.select({ id: accords.id }).from(accords),
+    db.select({ id: formulas.id }).from(formulas),
+  ]);
+  return {
+    materials: mats.length,
+    accords: accs.length,
+    formulas: forms.length,
+    toBuy: mats.filter((m) => m.stockG <= m.reorderG).length,
+  };
+}
+
 /** Everything the dashboard and the formula bench need, in one round trip. */
 export async function getBenchData() {
   const [ing, acc, forms, settingsRow] = await Promise.all([

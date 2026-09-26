@@ -1,6 +1,8 @@
 import type { Metadata, Viewport } from "next";
-import { Nav } from "@/components/Nav";
+import { Sidebar, type NavCounts } from "@/components/Sidebar";
+import { getNavCounts } from "@/db/queries";
 import { PaletteProvider } from "@/components/PaletteProvider";
+import { Shell } from "@/components/Shell";
 import { PWARegister } from "@/components/PWARegister";
 import "./globals.css";
 
@@ -20,12 +22,22 @@ export const viewport: Viewport = {
   initialScale: 1,
 };
 
-export default function RootLayout({ children }: { children: React.ReactNode }) {
+const EMPTY_COUNTS: NavCounts = { materials: 0, accords: 0, formulas: 0, toBuy: 0 };
+
+export default async function RootLayout({ children }: { children: React.ReactNode }) {
+  // The shell must render even if the database is briefly unreachable.
+  let counts = EMPTY_COUNTS;
+  try {
+    counts = await getNavCounts();
+  } catch {
+    /* fall back to zeroes */
+  }
+
   return (
     <html lang="en">
       <body className="min-h-dvh">
-        <Nav />
-        <main className="mx-auto max-w-[1600px] px-3 py-3">{children}</main>
+        <Sidebar counts={counts} />
+        <Shell>{children}</Shell>
         <PaletteProvider />
         <PWARegister />
       </body>
