@@ -24,6 +24,7 @@ export function AccordsClient({
   currency,
   alcoholPricePerKg,
   openId,
+  startNew = false,
 }: {
   accords: Accord[];
   ingredients: Ingredient[];
@@ -31,11 +32,13 @@ export function AccordsClient({
   alcoholPricePerKg: number;
   /** Deep link from the dashboard: open this accord's editor on arrival. */
   openId?: string;
+  /** Deep link: ?new=1 opens a blank accord editor. */
+  startNew?: boolean;
 }) {
   const [editing, setEditing] = useState<Accord | null>(
     () => accords.find((a) => a.id === openId) ?? null,
   );
-  const [creating, setCreating] = useState(false);
+  const [creating, setCreating] = useState(startNew);
 
   return (
     <div className="space-y-3">

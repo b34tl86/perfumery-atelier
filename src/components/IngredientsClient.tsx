@@ -56,11 +56,14 @@ export function IngredientsClient({
   ingredients,
   currency,
   openId,
+  startNew = false,
 }: {
   ingredients: Ingredient[];
   currency: string;
   /** Deep link from the dashboard: open this material's editor on arrival. */
   openId?: string;
+  /** Deep link: ?new=1 opens a blank material form. */
+  startNew?: boolean;
 }) {
   const [q, setQ] = useState("");
   const [family, setFamily] = useState("");
@@ -72,7 +75,7 @@ export function IngredientsClient({
   const [editing, setEditing] = useState<Ingredient | null>(
     () => ingredients.find((i) => i.id === openId) ?? null,
   );
-  const [creating, setCreating] = useState(false);
+  const [creating, setCreating] = useState(startNew);
 
   const rows = useMemo(() => {
     const needle = q.toLowerCase();

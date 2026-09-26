@@ -13,17 +13,12 @@ import {
   Tr,
 } from "@/components/ui";
 import { CompositionsPanel, MaterialsPanel } from "@/components/DashboardSearch";
+import { BenchHero } from "@/components/BenchHero";
 import { FeedPanel } from "@/components/FeedPanel";
 import { RecentlyAdded } from "@/components/RecentlyAdded";
 import { analyseFormula } from "@/lib/calc";
 import { getBenchData, listBatches, listEvaluations, listFeedItems } from "@/db/queries";
-import { grams, labelize, money, n1 } from "@/lib/format";
-
-const NOTE_COLOUR: Record<string, string> = {
-  top: "var(--color-mark-top)",
-  heart: "var(--color-mark-heart)",
-  base: "var(--color-mark-base)",
-};
+import { grams, money, n1 } from "@/lib/format";
 
 export const dynamic = "force-dynamic";
 
@@ -51,26 +46,12 @@ export default async function Dashboard() {
     .filter((i) => i.stockG <= i.reorderG)
     .sort((a, b) => a.stockG / Math.max(a.reorderG, 1) - b.stockG / Math.max(b.reorderG, 1));
 
-  const inventoryValue = ingredients.reduce(
-    (s, i) => s + (i.stockG * i.pricePerKg) / 1000,
-    0,
-  );
-
   // Palette coverage: which note positions and families the library can reach.
   const familyCount = new Map<string, number>();
   for (const i of ingredients) {
     familyCount.set(i.family, (familyCount.get(i.family) ?? 0) + 1);
   }
-  const families = [...familyCount.entries()].sort((a, b) => b[1] - a[1]);
-
-  const positions = (["top", "heart", "base"] as const).map((p) => ({
-    position: p,
-    count: ingredients.filter((i) => i.note === p).length,
-  }));
-
   const recentEvals = evaluations.slice(0, 8);
-  const openActions = evaluations.filter((e) => e.action && e.action.trim() !== "");
-
   const empty =
     ingredients.length === 0 && formulas.length === 0 && accords.length === 0;
 
@@ -95,72 +76,23 @@ export default async function Dashboard() {
 
   return (
     <div className="space-y-3">
-      {/* One recessive strip: the bench should lead with work, not with tiles. */}
-      <div className="flex flex-wrap items-center gap-x-6 gap-y-2 rounded-md border border-ink-800 bg-ink-900/60 px-3 py-2">
-        <StripStat label="Materials" value={ingredients.length} note={`${accords.length} accords`} />
-        <StripStat
-          label="Formulas"
-          value={formulas.length}
-          note={`${formulas.filter((f) => f.status === "approved").length} approved`}
-        />
-        <StripStat label="Inventory" value={money(inventoryValue, currency)} note="at cost" />
-        <StripStat
-          label="Low stock"
-          value={lowStock.length}
-          note="at or below reorder"
-          tone={lowStock.length > 0 ? "warn" : "ok"}
-        />
-        <StripStat
-          label="Open actions"
-          value={openActions.length}
-          note="from evaluations"
-          tone={openActions.length > 0 ? "warn" : "ok"}
-        />
-        <Link
-          href="/shopping"
-          className="ml-auto text-[11px] text-gold hover:underline"
-        >
-          Plan an order →
-        </Link>
-      </div>
-
-      {/* Row 1 — reference and activity, all short panels. */}
+      {/* Row 1 — the lead card, then what is new. */}
       <div className="grid gap-3 lg:grid-cols-2 xl:grid-cols-3">
-        <Panel title="Palette coverage">
-          <div className="space-y-2.5 p-3">
-            <div className="grid grid-cols-3 gap-2">
-              {positions.map((p) => (
-                <div
-                  key={p.position}
-                  className="rounded border border-ink-700 bg-ink-850 px-2 py-1.5 text-center"
-                >
-                  <div className="num text-lg leading-none" style={{ color: NOTE_COLOUR[p.position] }}>
-                    {p.count}
-                  </div>
-                  <div className="mt-0.5 text-[9px] uppercase tracking-[0.1em] text-mute">
-                    {p.position}
-                  </div>
-                </div>
-              ))}
-            </div>
-            {/* Families as chips rather than a dozen bar rows: this panel
-                shares a row and must stay short. */}
-            <div className="flex flex-wrap gap-1 border-t border-ink-700 pt-2">
-              {families.map(([f, count]) => (
-                <span
-                  key={f}
-                  className="rounded border border-ink-700 bg-ink-850 px-1.5 py-px text-[10px] text-dim"
-                >
-                  {labelize(f)} <span className="num text-mute">{count}</span>
-                </span>
-              ))}
-            </div>
-          </div>
-        </Panel>
+        <BenchHero
+          ingredients={ingredients}
+          accords={accords}
+          formulas={formulas}
+          currency={currency}
+        />
 
         <FeedPanel items={feedItems} />
 
-        <RecentlyAdded ingredients={ingredients} accords={accords} formulas={formulas} />
+        <RecentlyAdded
+          ingredients={ingredients}
+          accords={accords}
+          formulas={formulas}
+          limit={8}
+        />
       </div>
 
       {/* Row 2 — the two libraries, side by side. */}
@@ -353,29 +285,6 @@ export default async function Dashboard() {
         </Panel>
         </div>
       </div>
-    </div>
-  );
-}
-
-
-/** Compact figure for the status strip — recessive by design. */
-function StripStat({
-  label,
-  value,
-  note,
-  tone = "default",
-}: {
-  label: string;
-  value: React.ReactNode;
-  note?: string;
-  tone?: "default" | "warn" | "ok";
-}) {
-  const cls = { default: "text-bright", warn: "text-warn", ok: "text-ok" }[tone];
-  return (
-    <div className="flex items-baseline gap-2">
-      <span className="text-[10px] uppercase tracking-[0.1em] text-mute">{label}</span>
-      <span className={`num text-sm ${cls}`}>{value}</span>
-      {note && <span className="hidden text-[10px] text-mute sm:inline">{note}</span>}
     </div>
   );
 }

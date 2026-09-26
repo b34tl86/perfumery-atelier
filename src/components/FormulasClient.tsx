@@ -24,14 +24,17 @@ export function FormulasClient({
   accords,
   currency,
   alcoholPricePerKg,
+  startNew = false,
 }: {
   formulas: Formula[];
   ingredients: Ingredient[];
   accords: Accord[];
   currency: string;
   alcoholPricePerKg: number;
+  /** Deep link: ?new=1 opens a blank formula form. */
+  startNew?: boolean;
 }) {
-  const [creating, setCreating] = useState(false);
+  const [creating, setCreating] = useState(startNew);
   const [status, setStatus] = useState("");
 
   const rows = formulas

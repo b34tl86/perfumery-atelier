@@ -7,15 +7,16 @@ export const metadata = { title: "Accords — Atelier" };
 export default async function AccordsPage({
   searchParams,
 }: {
-  searchParams: Promise<{ open?: string }>;
+  searchParams: Promise<{ open?: string; new?: string }>;
 }) {
-  const [{ accords, ingredients, settings }, { open }] = await Promise.all([
+  const [{ accords, ingredients, settings }, { open, new: isNew }] = await Promise.all([
     getBenchData(),
     searchParams,
   ]);
   return (
     <AccordsClient
       openId={open}
+      startNew={isNew === "1"}
       accords={accords}
       ingredients={ingredients}
       currency={settings.currency}
