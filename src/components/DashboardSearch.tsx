@@ -377,7 +377,6 @@ export function MaterialsPanel({
               <Th>Level</Th>
               <Th align="right">Used in</Th>
               <Th align="right">{currency}/kg</Th>
-              <Th>Availability</Th>
             </tr>
           </thead>
           <tbody>
@@ -419,13 +418,6 @@ export function MaterialsPanel({
                     {usageCount.get(i.id) ?? 0}
                   </Td>
                   <Td align="right" mono>{money(i.pricePerKg, currency)}</Td>
-                  <Td>
-                    <span
-                      className={`text-[11px] ${out ? "text-danger" : low ? "text-warn" : "text-ok"}`}
-                    >
-                      {out ? "out of stock" : low ? "low" : "in stock"}
-                    </span>
-                  </Td>
                 </ClickRow>
               );
             })}
