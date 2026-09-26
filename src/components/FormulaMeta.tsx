@@ -61,6 +61,12 @@ export function FormulaMeta({
               Branched from{" "}
               <Link href={`/formulas/${parent.id}`} className="text-gold hover:underline">
                 {parent.name} v{parent.version}
+              </Link>{" "}
+              <Link
+                href={`/formulas/compare?a=${parent.id}&b=${formula.id}`}
+                className="text-mute hover:text-gold"
+              >
+                (compare)
               </Link>
             </div>
           )}

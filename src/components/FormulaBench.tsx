@@ -123,6 +123,15 @@ export function FormulaBench({
             <Button type="submit">Branch v{formula.version + 1}</Button>
           </form>
           <LinkButton href={`/production?formula=${formula.id}`}>Record batch</LinkButton>
+          <LinkButton
+            href={
+              formula.parentId
+                ? `/formulas/compare?a=${formula.parentId}&b=${formula.id}`
+                : `/formulas/compare?b=${formula.id}`
+            }
+          >
+            Compare
+          </LinkButton>
           <Button variant="primary" disabled={!dirty || saving} onClick={() => persist()}>
             {saving ? "Saving…" : dirty ? "Save formula" : "Saved"}
           </Button>

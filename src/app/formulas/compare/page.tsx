@@ -1,0 +1,26 @@
+import { Suspense } from "react";
+import { CompareClient } from "@/components/CompareClient";
+import { getBenchData, listEvaluations } from "@/db/queries";
+
+export const dynamic = "force-dynamic";
+export const metadata = { title: "Compare — Atelier" };
+
+export default async function ComparePage() {
+  const [{ formulas, ingredients, accords, settings }, evaluations] = await Promise.all([
+    getBenchData(),
+    listEvaluations(),
+  ]);
+  return (
+    // useSearchParams needs a boundary even on a dynamic page.
+    <Suspense fallback={null}>
+      <CompareClient
+        formulas={formulas}
+        ingredients={ingredients}
+        accords={accords}
+        evaluations={evaluations}
+        currency={settings.currency}
+        alcoholPricePerKg={settings.alcoholPricePerKg}
+      />
+    </Suspense>
+  );
+}

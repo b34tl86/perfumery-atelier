@@ -461,3 +461,109 @@ export function findSubstitutes(
 }
 
 const labelFamily = (s: string) => s.replace(/-/g, " ");
+
+/* ---------------------------------------------------------------- comparing */
+
+export type DiffStatus = "added" | "removed" | "raised" | "lowered" | "shifted" | "same";
+
+export interface DiffRow {
+  ingredient: Ingredient;
+  /** Percent of compound, solution basis, in each side. */
+  a: number;
+  b: number;
+  delta: number;
+  /** Parts as dosed, before normalising. */
+  aParts: number;
+  bParts: number;
+  status: DiffStatus;
+}
+
+export interface FormulaDiff {
+  rows: DiffRow[];
+  changed: number;
+  /** Signed differences, b minus a. */
+  costPerKg: number;
+  pyramid: Pyramid;
+  /** Families whose share moved by more than a tenth of a percent. */
+  families: { family: string; a: number; b: number; delta: number }[];
+}
+
+/**
+ * Compares two formulas on what is actually in the bottle: accords are
+ * expanded and each material is totalled, so moving a material between an
+ * accord and the top level correctly reads as no change.
+ */
+export function diffFormulas(a: FormulaAnalysis, b: FormulaAnalysis): FormulaDiff {
+  const totals = (an: FormulaAnalysis) => {
+    const m = new Map<string, { ing: Ingredient; pct: number; parts: number }>();
+    for (const l of an.lines) {
+      const hit = m.get(l.ingredient.id);
+      if (hit) {
+        hit.pct += l.pct;
+        hit.parts += l.parts;
+      } else m.set(l.ingredient.id, { ing: l.ingredient, pct: l.pct, parts: l.parts });
+    }
+    return m;
+  };
+
+  const ma = totals(a);
+  const mb = totals(b);
+  const rows: DiffRow[] = [];
+
+  for (const id of new Set([...ma.keys(), ...mb.keys()])) {
+    const av = ma.get(id)?.pct ?? 0;
+    const bv = mb.get(id)?.pct ?? 0;
+    const aParts = ma.get(id)?.parts ?? 0;
+    const bParts = mb.get(id)?.parts ?? 0;
+    const ing = (ma.get(id) ?? mb.get(id))!.ing;
+    const delta = bv - av;
+
+    // A hundredth of a percent is below weighing resolution at bench scale.
+    // A material whose dose is untouched but whose share moved was not edited:
+    // the rest of the formula changed around it. Saying "raised" there would
+    // be wrong, so it reads as "shifted".
+    const doseChanged = Math.abs(bParts - aParts) > 0.001;
+    const status: DiffStatus =
+      av === 0
+        ? "added"
+        : bv === 0
+          ? "removed"
+          : Math.abs(delta) < 0.01
+            ? "same"
+            : !doseChanged
+              ? "shifted"
+              : delta > 0
+                ? "raised"
+                : "lowered";
+    rows.push({ ingredient: ing, a: av, b: bv, delta, aParts, bParts, status });
+  }
+
+  rows.sort(
+    (x, y) =>
+      Math.abs(y.delta) - Math.abs(x.delta) || x.ingredient.name.localeCompare(y.ingredient.name),
+  );
+
+  const famMap = new Map<string, { a: number; b: number }>();
+  for (const f of a.families)
+    famMap.set(f.family, { a: f.pct, b: famMap.get(f.family)?.b ?? 0 });
+  for (const f of b.families)
+    famMap.set(f.family, { a: famMap.get(f.family)?.a ?? 0, b: f.pct });
+
+  const families = [...famMap.entries()]
+    .map(([family, v]) => ({ family, ...v, delta: v.b - v.a }))
+    .filter((f) => Math.abs(f.delta) > 0.1)
+    .sort((x, y) => Math.abs(y.delta) - Math.abs(x.delta));
+
+  return {
+    rows,
+    // Only deliberate edits count as changes; a shifted share is a consequence.
+    changed: rows.filter((r) => !["same", "shifted"].includes(r.status)).length,
+    costPerKg: b.costPerKgCompound - a.costPerKgCompound,
+    pyramid: {
+      top: b.pyramid.top - a.pyramid.top,
+      heart: b.pyramid.heart - a.pyramid.heart,
+      base: b.pyramid.base - a.pyramid.base,
+    },
+    families,
+  };
+}
