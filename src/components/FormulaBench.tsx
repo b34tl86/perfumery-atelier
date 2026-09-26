@@ -5,6 +5,7 @@ import type { Accord, Component, Formula, Ingredient } from "@/db/schema";
 import { analyseFormula, scaleToMass } from "@/lib/calc";
 import { branchFormula, saveFormula } from "@/app/actions";
 import { FormulaVisuals } from "./FormulaVisuals";
+import { Substitutes } from "./Substitutes";
 import {
   Button,
   Empty,
@@ -441,6 +442,7 @@ export function FormulaBench({
                     <Th>Material</Th>
                     <Th align="right">Need</Th>
                     <Th align="right">Have</Th>
+                    <Th>Instead</Th>
                   </tr>
                 </thead>
                 <tbody>
@@ -450,6 +452,13 @@ export function FormulaBench({
                       <Td align="right" mono className="text-warn">{grams(s.needed)}</Td>
                       <Td align="right" mono className="text-mute">
                         {grams(s.line.ingredient.stockG)}
+                      </Td>
+                      <Td className="max-w-[260px] whitespace-normal align-top">
+                        <Substitutes
+                          target={s.line.ingredient}
+                          library={ingredients}
+                          neededG={s.needed}
+                        />
                       </Td>
                     </Tr>
                   ))}

@@ -5,6 +5,7 @@ import { useEffect, useMemo, useState } from "react";
 import type { Ingredient, SupplierOffer } from "@/db/schema";
 import { deleteIngredient, lookupWhereUsed, saveIngredient } from "@/app/actions";
 import type { WhereUsed } from "@/db/queries";
+import { Substitutes } from "./Substitutes";
 import {
   Button,
   Empty,
@@ -277,6 +278,7 @@ export function IngredientsClient({
         <IngredientForm
           key={editing?.id ?? "new"}
           ingredient={editing}
+          library={ingredients}
           onClose={() => {
             setEditing(null);
             setCreating(false);
@@ -289,9 +291,11 @@ export function IngredientsClient({
 
 function IngredientForm({
   ingredient,
+  library,
   onClose,
 }: {
   ingredient: Ingredient | null;
+  library: Ingredient[];
   onClose: () => void;
 }) {
   const i = ingredient;
@@ -551,6 +555,14 @@ function IngredientForm({
             </div>
           )}
         </div>
+
+        {/* ------------------------------------------------- alternatives */}
+        {i && (
+          <div className="col-span-2 sm:col-span-4 lg:col-span-6">
+            <label>Closest alternatives on the shelf</label>
+            <Substitutes target={i} library={library} />
+          </div>
+        )}
 
         {/* --------------------------------------------------- where used */}
         {i && used && (used.formulas.length > 0 || used.accords.length > 0) && (

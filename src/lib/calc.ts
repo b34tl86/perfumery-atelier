@@ -372,3 +372,92 @@ export function temporalArc(analysis: FormulaAnalysis, steps = 80): TemporalArc 
     handover: { topToHeart: crossing("top", "heart"), heartToBase: crossing("heart", "base") },
   };
 }
+
+/* ------------------------------------------------------------ substitutions */
+
+export interface Substitute {
+  ingredient: Ingredient;
+  /** 0-1, higher is closer. */
+  score: number;
+  /** Human-readable reasons the match was made. */
+  why: string[];
+  /** True when there is enough on the shelf to stand in. */
+  inStock: boolean;
+}
+
+/**
+ * Finds materials that could stand in for another. Odour is not actually
+ * reducible to these fields, so this narrows the shelf to sensible candidates
+ * to smell — it does not claim two materials are interchangeable.
+ */
+export function findSubstitutes(
+  target: Ingredient,
+  library: Ingredient[],
+  opts: { neededG?: number; limit?: number } = {},
+): Substitute[] {
+  const needed = opts.neededG ?? 0;
+
+  return library
+    .filter((c) => c.id !== target.id && c.type !== "solvent")
+    .map((c) => {
+      const why: string[] = [];
+      let score = 0;
+
+      // Note position is the structural constraint: a base cannot replace a top.
+      if (c.note === target.note) {
+        score += 0.3;
+        why.push(`same ${c.note} note`);
+      }
+      if (c.family === target.family) {
+        score += 0.3;
+        why.push(`${labelFamily(c.family)} family`);
+      }
+
+      const shared = c.descriptors.filter((d) =>
+        target.descriptors.some((t) => t.toLowerCase() === d.toLowerCase()),
+      );
+      if (shared.length > 0) {
+        score += Math.min(0.25, shared.length * 0.1);
+        why.push(shared.join(", "));
+      }
+
+      // Similar strength matters: swapping impact 10 for impact 3 rewrites the
+      // formula rather than substituting into it.
+      const impactGap = Math.abs(c.impact - target.impact);
+      if (impactGap <= 2) {
+        score += 0.1 * (1 - impactGap / 3);
+        if (impactGap <= 1) why.push("similar impact");
+      }
+
+      // Tenacity within roughly a factor of two keeps the arc intact.
+      const ratio =
+        target.tenacity > 0 && c.tenacity > 0
+          ? Math.max(c.tenacity, target.tenacity) / Math.min(c.tenacity, target.tenacity)
+          : Infinity;
+      if (ratio <= 2) {
+        score += 0.05;
+        why.push("similar tenacity");
+      }
+
+      return {
+        ingredient: c,
+        score,
+        why,
+        // A shared note position is structural, not olfactory. Without a family
+        // or descriptor in common there is no reason to smell it, so it is not
+        // a suggestion — it is just another material of the same weight.
+        odourLink: c.family === target.family || shared.length > 0,
+        inStock: c.stockG > 0 && (needed === 0 || c.stockG >= needed),
+      };
+    })
+    .filter((s) => s.odourLink && s.score >= 0.45)
+    .sort(
+      (a, b) =>
+        Number(b.inStock) - Number(a.inStock) ||
+        b.score - a.score ||
+        a.ingredient.name.localeCompare(b.ingredient.name),
+    )
+    .slice(0, opts.limit ?? 6);
+}
+
+const labelFamily = (s: string) => s.replace(/-/g, " ");
