@@ -1,0 +1,22 @@
+{
+  "name": "Atelier — Perfumery Bench",
+  "short_name": "Atelier",
+  "description": "Formulation, material inventory, accords, evaluation and production costing.",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#08090b",
+  "theme_color": "#08090b",
+  "categories": ["productivity", "utilities"],
+  "icons": [
+    { "src": "/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "/icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ],
+  "shortcuts": [
+    { "name": "Materials", "url": "/ingredients" },
+    { "name": "Formulas", "url": "/formulas" },
+    { "name": "Production", "url": "/production" }
+  ]
+}

@@ -1,0 +1,162 @@
+import {
+  boolean,
+  doublePrecision,
+  index,
+  integer,
+  jsonb,
+  pgTable,
+  text,
+  timestamp,
+} from "drizzle-orm/pg-core";
+import { sql } from "drizzle-orm";
+
+/**
+ * A component line inside an accord or a formula.
+ * Stored as jsonb: components are always read and written as a complete
+ * formula unit, so a child table would only add orphan-row sync risk.
+ * Reverse lookups ("where is this material used") run as a jsonb containment
+ * query — see `whereUsed` in src/db/queries.ts.
+ */
+export type Component = {
+  refId: string;
+  kind: "ingredient" | "accord";
+  /** Relative parts. Percentages are always derived, never stored. */
+  parts: number;
+  /** Dilution this line is dosed at, percent. Falls back to the material's. */
+  dilution?: number;
+  comment?: string;
+};
+
+export const ingredients = pgTable(
+  "ingredients",
+  {
+    id: text("id").primaryKey(),
+    name: text("name").notNull(),
+    synonym: text("synonym"),
+    cas: text("cas"),
+    /** essential-oil | absolute | aroma-chemical | resinoid | tincture | co2-extract | base | solvent */
+    type: text("type").notNull().default("aroma-chemical"),
+    family: text("family").notNull().default("woody"),
+    /** top | heart | base */
+    note: text("note").notNull().default("heart"),
+    /** Perceived odour strength 1-10; drives the impact-weighted pyramid. */
+    impact: integer("impact").notNull().default(5),
+    /** Substantivity on a blotter, hours. */
+    tenacity: doublePrecision("tenacity").notNull().default(24),
+    /** Standard working dilution, percent of neat material. */
+    dilution: doublePrecision("dilution").notNull().default(10),
+    solvent: text("solvent"),
+    /** IFRA cat.4 limit as percent of finished product. Null = unrestricted. */
+    ifraLimit: doublePrecision("ifra_limit"),
+    supplier: text("supplier"),
+    /** Price per kilogram of neat material, in the settings currency. */
+    pricePerKg: doublePrecision("price_per_kg").notNull().default(0),
+    /** Stock on hand of neat material, grams. */
+    stockG: doublePrecision("stock_g").notNull().default(0),
+    /** Reorder threshold, grams. */
+    reorderG: doublePrecision("reorder_g").notNull().default(0),
+    descriptors: jsonb("descriptors").$type<string[]>().notNull().default(sql`'[]'::jsonb`),
+    notes: text("notes"),
+    archived: boolean("archived").notNull().default(false),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    index("ingredients_name_idx").on(t.name),
+    index("ingredients_family_idx").on(t.family),
+    index("ingredients_note_idx").on(t.note),
+  ],
+);
+
+export const accords = pgTable("accords", {
+  id: text("id").primaryKey(),
+  name: text("name").notNull(),
+  family: text("family").notNull().default("woody"),
+  components: jsonb("components").$type<Component[]>().notNull().default(sql`'[]'::jsonb`),
+  notes: text("notes"),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+});
+
+export const formulas = pgTable(
+  "formulas",
+  {
+    id: text("id").primaryKey(),
+    name: text("name").notNull(),
+    code: text("code"),
+    version: integer("version").notNull().default(1),
+    /** Formula this was branched from, for version lineage. */
+    parentId: text("parent_id"),
+    /** concept | trial | refining | approved | archived */
+    status: text("status").notNull().default("concept"),
+    /** Target compound concentration in the finished product, percent. */
+    concentration: doublePrecision("concentration").notNull().default(20),
+    components: jsonb("components").$type<Component[]>().notNull().default(sql`'[]'::jsonb`),
+    brief: text("brief"),
+    notes: text("notes"),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [index("formulas_status_idx").on(t.status)],
+);
+
+export const evaluations = pgTable(
+  "evaluations",
+  {
+    id: text("id").primaryKey(),
+    formulaId: text("formula_id")
+      .notNull()
+      .references(() => formulas.id, { onDelete: "cascade" }),
+    date: text("date").notNull(),
+    /** Hours after application. */
+    timepoint: doublePrecision("timepoint").notNull().default(0),
+    /** blotter | skin | fabric */
+    substrate: text("substrate").notNull().default("blotter"),
+    rating: integer("rating").notNull().default(5),
+    impression: text("impression").notNull().default(""),
+    /** Corrective intent, e.g. "drop vetiver 2 parts". */
+    action: text("action"),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [index("evaluations_formula_idx").on(t.formulaId)],
+);
+
+export const batches = pgTable(
+  "batches",
+  {
+    id: text("id").primaryKey(),
+    formulaId: text("formula_id")
+      .notNull()
+      .references(() => formulas.id, { onDelete: "cascade" }),
+    code: text("code").notNull(),
+    date: text("date").notNull(),
+    /** Finished product volume per unit, millilitres. */
+    volumeMl: doublePrecision("volume_ml").notNull().default(50),
+    concentration: doublePrecision("concentration").notNull().default(20),
+    /** Finished product density, g/ml. Alcohol-based sits near 0.87. */
+    density: doublePrecision("density").notNull().default(0.87),
+    /** Bottle, cap, label and carton, per unit. */
+    packagingCost: doublePrecision("packaging_cost").notNull().default(0),
+    units: integer("units").notNull().default(1),
+    notes: text("notes"),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [index("batches_formula_idx").on(t.formulaId)],
+);
+
+export const settings = pgTable("settings", {
+  id: text("id").primaryKey().default("settings"),
+  currency: text("currency").notNull().default("£"),
+  /** Ethanol cost per kg, used in finished-product costing. */
+  alcoholPricePerKg: doublePrecision("alcohol_price_per_kg").notNull().default(12),
+  /** Default maceration time, days. */
+  macerationDays: integer("maceration_days").notNull().default(28),
+});
+
+export type Ingredient = typeof ingredients.$inferSelect;
+export type NewIngredient = typeof ingredients.$inferInsert;
+export type Accord = typeof accords.$inferSelect;
+export type Formula = typeof formulas.$inferSelect;
+export type Evaluation = typeof evaluations.$inferSelect;
+export type Batch = typeof batches.$inferSelect;
+export type Settings = typeof settings.$inferSelect;

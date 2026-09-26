@@ -1,0 +1,100 @@
+# Atelier — Perfumery Bench
+
+An installable, information-dense dashboard for personal perfumery: material
+inventory, accords, formula development, blotter evaluation and production
+costing. Replaces an Obsidian + DataviewJS setup with a real database and live
+calculation.
+
+## Stack
+
+| Layer | Choice |
+|---|---|
+| Framework | Next.js 16 (App Router, Server Components, Server Actions) |
+| Database | Neon Postgres, provisioned through the Vercel Marketplace |
+| ORM | Drizzle |
+| Styling | Tailwind CSS v4, dark-only token set |
+| Install | PWA — web manifest + offline-shell service worker |
+
+## What it does
+
+**Materials.** A sortable, filterable library: note position, odour family,
+impact, tenacity, working dilution, IFRA limit, price per kilogram, stock on
+hand and reorder threshold. Search spans name, synonym, CAS, supplier and
+descriptors.
+
+**Accords.** Reusable sub-blends. An accord drops into a formula as a single
+line and expands into its members for analysis, so the maths stays honest.
+
+**Formula bench.** Edit parts and per-line dilutions and every figure
+recalculates live:
+
+- percentage of compound, per line and expanded through accords
+- grams to weigh for any batch size
+- material cost, and cost per kilogram of compound
+- note pyramid by mass *and* weighted by odour impact
+- odour family breakdown
+- IFRA use level against the finished product at the formula's concentration
+- stock shortfall for the batch you are about to weigh
+
+Formulas branch into versions, keeping lineage.
+
+**Evaluations.** Timed blotter or skin assessments with a rating, impression
+and a corrective action.
+
+**Production.** Batch records costed end to end: compound + ethanol +
+packaging, per unit and per batch, with a maceration-ready date.
+
+## Setup
+
+```bash
+npm install
+
+# Provision the database (one-off, per Vercel account)
+vercel link
+vercel integration add neon
+vercel env pull .env.local
+
+npm run db:push    # create the tables
+npm run db:seed    # optional starter palette: 30 materials, 2 accords, 1 formula
+npm run dev
+```
+
+The seed refuses to run if the materials table is not empty, so it can never
+overwrite your library.
+
+## Scripts
+
+| Script | Purpose |
+|---|---|
+| `npm run dev` | Development server |
+| `npm run build` | Production build |
+| `npm run db:push` | Push the Drizzle schema to Neon |
+| `npm run db:generate` | Generate a SQL migration instead of pushing |
+| `npm run db:studio` | Drizzle Studio, a table browser |
+| `npm run db:seed` | Seed the starter palette |
+
+`db:*` scripts load `.env.local` through `dotenv-cli` — Next.js does that
+automatically, plain Node scripts do not.
+
+## Installing on Android
+
+Open the deployed URL in Chrome, then menu → **Add to Home screen**. It launches
+standalone. On iOS, Share → Add to Home Screen.
+
+The service worker caches the app shell only. Formula data is always fetched
+live: a stale formula is worse than no formula.
+
+## Notes on the model
+
+- **Parts are grams.** Only ratios matter, so a 100-part formula is simply a
+  100 g compound. Batch scaling multiplies through.
+- **Dilutions are explicit.** Each line carries the dilution it is dosed at,
+  defaulting to the material's standard working dilution. Cost accounts for the
+  carrier solvent the dilution brings in.
+- **IFRA limits are against the finished product,** so a material's share of
+  the compound is scaled by the formula's concentration before comparison.
+  The figures shipped in the seed are indicative — check current IFRA standards
+  for anything you intend to sell or put on skin.
+- **Components are stored as `jsonb`.** A formula is always read and written as
+  one unit; a child table would only add orphan-row sync risk. Reverse lookups
+  ("where is this material used") run as a jsonb containment query.

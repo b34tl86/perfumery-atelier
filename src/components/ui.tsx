@@ -1,0 +1,244 @@
+import Link from "next/link";
+import type { ReactNode } from "react";
+
+export function Panel({
+  title,
+  right,
+  children,
+  className = "",
+}: {
+  title?: string;
+  right?: ReactNode;
+  children: ReactNode;
+  className?: string;
+}) {
+  return (
+    <section
+      className={`rounded-md border border-ink-700 bg-ink-900 ${className}`}
+    >
+      {title && (
+        <header className="flex items-center justify-between gap-3 border-b border-ink-700 px-3 py-2">
+          <h2 className="text-[10px] font-semibold uppercase tracking-[0.12em] text-dim">
+            {title}
+          </h2>
+          {right}
+        </header>
+      )}
+      {children}
+    </section>
+  );
+}
+
+export function Stat({
+  label,
+  value,
+  sub,
+  tone = "default",
+}: {
+  label: string;
+  value: ReactNode;
+  sub?: ReactNode;
+  tone?: "default" | "warn" | "danger" | "ok";
+}) {
+  const toneClass = {
+    default: "text-bright",
+    warn: "text-warn",
+    danger: "text-danger",
+    ok: "text-ok",
+  }[tone];
+  return (
+    <div className="rounded-md border border-ink-700 bg-ink-900 px-3 py-2.5">
+      <div className="text-[10px] uppercase tracking-[0.1em] text-mute">{label}</div>
+      <div className={`num mt-1 text-xl leading-none ${toneClass}`}>{value}</div>
+      {sub && <div className="mt-1 text-[11px] text-mute">{sub}</div>}
+    </div>
+  );
+}
+
+const NOTE_CLASS: Record<string, string> = {
+  top: "bg-top/15 text-top border-top/30",
+  heart: "bg-heart/15 text-heart border-heart/30",
+  base: "bg-base/15 text-base border-base/30",
+};
+
+export function NoteTag({ note }: { note: string }) {
+  return (
+    <span
+      className={`inline-block rounded border px-1.5 py-px text-[10px] uppercase tracking-wide ${
+        NOTE_CLASS[note] ?? "border-ink-600 bg-ink-800 text-dim"
+      }`}
+    >
+      {note}
+    </span>
+  );
+}
+
+const STATUS_CLASS: Record<string, string> = {
+  concept: "border-ink-600 bg-ink-800 text-dim",
+  trial: "border-top/30 bg-top/10 text-top",
+  refining: "border-warn/30 bg-warn/10 text-warn",
+  approved: "border-ok/30 bg-ok/10 text-ok",
+  archived: "border-ink-600 bg-ink-850 text-mute",
+};
+
+export function StatusTag({ status }: { status: string }) {
+  return (
+    <span
+      className={`inline-block rounded border px-1.5 py-px text-[10px] uppercase tracking-wide ${
+        STATUS_CLASS[status] ?? STATUS_CLASS.concept
+      }`}
+    >
+      {status}
+    </span>
+  );
+}
+
+export function Tag({ children }: { children: ReactNode }) {
+  return (
+    <span className="inline-block rounded border border-ink-600 bg-ink-800 px-1.5 py-px text-[10px] text-dim">
+      {children}
+    </span>
+  );
+}
+
+/** A horizontal three-part bar for the note pyramid. */
+export function PyramidBar({
+  pyramid,
+  height = 8,
+}: {
+  pyramid: { top: number; heart: number; base: number };
+  height?: number;
+}) {
+  return (
+    <div
+      className="flex w-full overflow-hidden rounded-full bg-ink-800"
+      style={{ height }}
+      title={`top ${pyramid.top.toFixed(1)}% · heart ${pyramid.heart.toFixed(
+        1,
+      )}% · base ${pyramid.base.toFixed(1)}%`}
+    >
+      <div style={{ width: `${pyramid.top}%`, background: "var(--color-top)" }} />
+      <div style={{ width: `${pyramid.heart}%`, background: "var(--color-heart)" }} />
+      <div style={{ width: `${pyramid.base}%`, background: "var(--color-base)" }} />
+    </div>
+  );
+}
+
+/** A single-value meter, used for stock levels and IFRA headroom. */
+export function Meter({
+  value,
+  max,
+  tone = "gold",
+}: {
+  value: number;
+  max: number;
+  tone?: "gold" | "ok" | "warn" | "danger";
+}) {
+  const pct = max > 0 ? Math.min(100, (value / max) * 100) : 0;
+  const color = {
+    gold: "var(--color-gold)",
+    ok: "var(--color-ok)",
+    warn: "var(--color-warn)",
+    danger: "var(--color-danger)",
+  }[tone];
+  return (
+    <div className="h-1.5 w-full overflow-hidden rounded-full bg-ink-800">
+      <div style={{ width: `${pct}%`, background: color }} className="h-full" />
+    </div>
+  );
+}
+
+export function Button({
+  children,
+  variant = "default",
+  ...props
+}: React.ButtonHTMLAttributes<HTMLButtonElement> & {
+  variant?: "default" | "primary" | "danger";
+}) {
+  const v = {
+    default: "border-ink-600 bg-ink-800 text-dim hover:text-bright hover:border-ink-500",
+    primary: "border-gold-dim bg-gold/15 text-gold hover:bg-gold/25",
+    danger: "border-danger/30 bg-danger/10 text-danger hover:bg-danger/20",
+  }[variant];
+  return (
+    <button
+      {...props}
+      className={`rounded border px-2.5 py-1 text-[11px] font-medium transition-colors disabled:opacity-40 ${v} ${
+        props.className ?? ""
+      }`}
+    >
+      {children}
+    </button>
+  );
+}
+
+export function LinkButton({ href, children }: { href: string; children: ReactNode }) {
+  return (
+    <Link
+      href={href}
+      className="rounded border border-ink-600 bg-ink-800 px-2.5 py-1 text-[11px] font-medium text-dim transition-colors hover:border-ink-500 hover:text-bright"
+    >
+      {children}
+    </Link>
+  );
+}
+
+export function Empty({ children }: { children: ReactNode }) {
+  return <div className="px-3 py-8 text-center text-xs text-mute">{children}</div>;
+}
+
+/** Table primitives — dense rows, sticky header, horizontal scroll on phones. */
+export function TableWrap({ children }: { children: ReactNode }) {
+  return (
+    <div className="overflow-x-auto">
+      <table className="w-full min-w-max border-collapse text-xs">{children}</table>
+    </div>
+  );
+}
+
+// Tailwind cannot see classes built by interpolation, so alignment is mapped.
+const ALIGN = { left: "text-left", right: "text-right", center: "text-center" } as const;
+
+export function Th({
+  children,
+  align = "left",
+  className = "",
+}: {
+  children?: ReactNode;
+  align?: "left" | "right" | "center";
+  className?: string;
+}) {
+  return (
+    <th
+      className={`sticky top-0 z-10 whitespace-nowrap border-b border-ink-700 bg-ink-850 px-2.5 py-1.5 text-[10px] font-semibold uppercase tracking-[0.08em] text-mute ${ALIGN[align]} ${className}`}
+    >
+      {children}
+    </th>
+  );
+}
+
+export function Td({
+  children,
+  align = "left",
+  className = "",
+  mono = false,
+}: {
+  children?: ReactNode;
+  align?: "left" | "right" | "center";
+  className?: string;
+  mono?: boolean;
+}) {
+  return (
+    <td
+      className={`whitespace-nowrap border-b border-ink-800 px-2.5 py-1.5 ${ALIGN[align]} ${
+        mono ? "num" : ""
+      } ${className}`}
+    >
+      {children}
+    </td>
+  );
+}
+
+export function Tr({ children }: { children: ReactNode }) {
+  return <tr className="transition-colors hover:bg-ink-850">{children}</tr>;
+}

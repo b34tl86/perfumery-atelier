@@ -1,0 +1,172 @@
+"use client";
+
+import Link from "next/link";
+import { useState } from "react";
+import type { Accord, Formula, Ingredient } from "@/db/schema";
+import { analyseFormula } from "@/lib/calc";
+import { saveFormula } from "@/app/actions";
+import {
+  Button,
+  Empty,
+  Panel,
+  PyramidBar,
+  StatusTag,
+  TableWrap,
+  Td,
+  Th,
+  Tr,
+} from "./ui";
+import { STATUSES, labelize, money, n1 } from "@/lib/format";
+
+export function FormulasClient({
+  formulas,
+  ingredients,
+  accords,
+  currency,
+  alcoholPricePerKg,
+}: {
+  formulas: Formula[];
+  ingredients: Ingredient[];
+  accords: Accord[];
+  currency: string;
+  alcoholPricePerKg: number;
+}) {
+  const [creating, setCreating] = useState(false);
+  const [status, setStatus] = useState("");
+
+  const rows = formulas
+    .filter((f) => !status || f.status === status)
+    .map((f) => ({
+      formula: f,
+      analysis: analyseFormula(f.components, ingredients, accords, {
+        concentration: f.concentration,
+        alcoholPricePerKg,
+      }),
+    }));
+
+  return (
+    <div className="space-y-3">
+      <Panel
+        title={`Formulas — ${rows.length}`}
+        right={
+          <div className="flex items-center gap-2">
+            <select value={status} onChange={(e) => setStatus(e.target.value)} className="w-28">
+              <option value="">All statuses</option>
+              {STATUSES.map((s) => (
+                <option key={s} value={s}>
+                  {labelize(s)}
+                </option>
+              ))}
+            </select>
+            <Button variant="primary" onClick={() => setCreating((c) => !c)}>
+              {creating ? "Cancel" : "+ New formula"}
+            </Button>
+          </div>
+        }
+      >
+        {creating && (
+          <form action={saveFormula} className="grid grid-cols-2 gap-2.5 border-b border-ink-700 p-3 sm:grid-cols-5">
+            <input type="hidden" name="components" value="[]" />
+            <input type="hidden" name="version" value="1" />
+            <div className="col-span-2">
+              <label>Name</label>
+              <input name="name" required autoFocus placeholder="Fougère Study" />
+            </div>
+            <div>
+              <label>Code</label>
+              <input name="code" placeholder="FG-01" />
+            </div>
+            <div>
+              <label>Status</label>
+              <select name="status" defaultValue="concept">
+                {STATUSES.map((s) => (
+                  <option key={s} value={s}>
+                    {labelize(s)}
+                  </option>
+                ))}
+              </select>
+            </div>
+            <div>
+              <label>Concentration %</label>
+              <input type="number" step="0.5" name="concentration" defaultValue={20} />
+            </div>
+            <div className="col-span-2 sm:col-span-5">
+              <label>Brief</label>
+              <input name="brief" placeholder="What this is meant to be." />
+            </div>
+            <div className="col-span-2 sm:col-span-5">
+              <Button type="submit" variant="primary">
+                Create formula
+              </Button>
+            </div>
+          </form>
+        )}
+
+        {rows.length === 0 ? (
+          <Empty>No formulas yet. Create one to open the bench.</Empty>
+        ) : (
+          <TableWrap>
+            <thead>
+              <tr>
+                <Th>Formula</Th>
+                <Th>Status</Th>
+                <Th align="right">Ver</Th>
+                <Th align="right">Conc %</Th>
+                <Th align="right">Lines</Th>
+                <Th>Structure T / H / B</Th>
+                <Th align="right">{currency}/kg cpd</Th>
+                <Th align="right">IFRA</Th>
+                <Th>Updated</Th>
+              </tr>
+            </thead>
+            <tbody>
+              {rows.map(({ formula: f, analysis: a }) => {
+                const breaches = a.ifra.filter((x) => x.ratio > 1).length;
+                const near = a.ifra.filter((x) => x.ratio > 0.8 && x.ratio <= 1).length;
+                return (
+                  <Tr key={f.id}>
+                    <Td>
+                      <Link
+                        href={`/formulas/${f.id}`}
+                        className="font-medium text-bright hover:text-gold"
+                      >
+                        {f.name}
+                      </Link>
+                      {f.code && <span className="num ml-2 text-[10px] text-mute">{f.code}</span>}
+                      {f.brief && (
+                        <div className="max-w-[360px] truncate text-[10px] text-mute">{f.brief}</div>
+                      )}
+                    </Td>
+                    <Td>
+                      <StatusTag status={f.status} />
+                    </Td>
+                    <Td align="right" mono>{f.version}</Td>
+                    <Td align="right" mono>{n1(f.concentration)}</Td>
+                    <Td align="right" mono>{a.lines.length}</Td>
+                    <Td className="w-40">
+                      <PyramidBar pyramid={a.pyramid} height={6} />
+                      <div className="num mt-0.5 text-[10px] text-mute">
+                        {n1(a.pyramid.top)} / {n1(a.pyramid.heart)} / {n1(a.pyramid.base)}
+                      </div>
+                    </Td>
+                    <Td align="right" mono>{money(a.costPerKgCompound, currency)}</Td>
+                    <Td
+                      align="right"
+                      mono
+                      className={breaches ? "text-danger" : near ? "text-warn" : "text-ok"}
+                    >
+                      {breaches ? `${breaches} over` : near ? `${near} near` : "clear"}
+                    </Td>
+                    <Td mono className="text-mute">
+                      {new Date(f.updatedAt).toISOString().slice(0, 10)}
+                    </Td>
+                  </Tr>
+                );
+              })}
+            </tbody>
+          </TableWrap>
+        )}
+      </Panel>
+    </div>
+  );
+}
