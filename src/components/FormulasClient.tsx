@@ -16,20 +16,22 @@ import {
   Th,
   Tr,
 } from "./ui";
-import { STATUSES, labelize, money, n1 } from "@/lib/format";
+import { STATUSES, labelize, n1 } from "@/lib/format";
+import { ExportMenu } from "./ExportMenu";
+import { amount } from "@/lib/currency";
+import type { Column } from "@/lib/export";
+import { SYMBOL, money } from "@/lib/currency";
 
 export function FormulasClient({
   formulas,
   ingredients,
   accords,
-  currency,
   alcoholPricePerKg,
   startNew = false,
 }: {
   formulas: Formula[];
   ingredients: Ingredient[];
   accords: Accord[];
-  currency: string;
   alcoholPricePerKg: number;
   /** Deep link: ?new=1 opens a blank formula form. */
   startNew?: boolean;
@@ -47,12 +49,33 @@ export function FormulasClient({
       }),
     }));
 
+  const columns: Column<(typeof rows)[number]>[] = [
+    { key: "name", header: "Formula", value: (r) => r.formula.name },
+    { key: "code", header: "Code", value: (r) => r.formula.code ?? "" },
+    { key: "version", header: "Version", value: (r) => r.formula.version, align: "right" },
+    { key: "status", header: "Status", value: (r) => labelize(r.formula.status) },
+    { key: "conc", header: "Concentration %", value: (r) => n1(r.formula.concentration), align: "right" },
+    { key: "lines", header: "Materials", value: (r) => r.analysis.lines.length, align: "right" },
+    { key: "top", header: "Top %", value: (r) => n1(r.analysis.pyramid.top), align: "right" },
+    { key: "heart", header: "Heart %", value: (r) => n1(r.analysis.pyramid.heart), align: "right" },
+    { key: "base", header: "Base %", value: (r) => n1(r.analysis.pyramid.base), align: "right" },
+    { key: "cost", header: "AED/kg", value: (r) => amount(r.analysis.costPerKgCompound), align: "right" },
+    {
+      key: "ifra",
+      header: "IFRA over limit",
+      value: (r) => r.analysis.ifra.filter((x) => x.ratio > 1).length,
+      align: "right",
+    },
+    { key: "brief", header: "Brief", value: (r) => r.formula.brief ?? "" },
+  ];
+
   return (
     <div className="space-y-3">
       <Panel
         title={`Formulas — ${rows.length}`}
         right={
           <div className="flex items-center gap-2">
+            <ExportMenu rows={rows} columns={columns} title="Formulas" />
             <select value={status} onChange={(e) => setStatus(e.target.value)} className="w-28">
               <option value="">All statuses</option>
               {STATUSES.map((s) => (
@@ -117,7 +140,7 @@ export function FormulasClient({
                 <Th align="right">Conc %</Th>
                 <Th align="right">Lines</Th>
                 <Th>Structure T / H / B</Th>
-                <Th align="right">{currency}/kg cpd</Th>
+                <Th align="right">{SYMBOL}/kg cpd</Th>
                 <Th align="right">IFRA</Th>
                 <Th>Updated</Th>
               </tr>
@@ -152,7 +175,7 @@ export function FormulasClient({
                         {n1(a.pyramid.top)} / {n1(a.pyramid.heart)} / {n1(a.pyramid.base)}
                       </div>
                     </Td>
-                    <Td align="right" mono>{money(a.costPerKgCompound, currency)}</Td>
+                    <Td align="right" mono>{money(a.costPerKgCompound)}</Td>
                     <Td
                       align="right"
                       mono

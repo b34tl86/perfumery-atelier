@@ -15,7 +15,6 @@ import {
 
 export const DEFAULT_SETTINGS: Settings = {
   id: "settings",
-  currency: "£",
   alcoholPricePerKg: 12,
   macerationDays: 28,
 };
@@ -57,6 +56,10 @@ export async function listBatches() {
 export type WhereUsed = {
   accords: { id: string; name: string }[];
   formulas: { id: string; name: string; version: number; direct: boolean; via: string[] }[];
+  /** Production batches whose recorded draw included this material. */
+  batches: { id: string; code: string; date: string; grams: number }[];
+  /** Most recent batch date, or null if it has never been produced with. */
+  lastUsed: string | null;
 };
 
 /**
@@ -100,9 +103,26 @@ export async function whereUsed(ingredientId: string): Promise<WhereUsed> {
     }
   }
 
+  // Batches record exactly what they drew, so usage history is exact rather
+  // than inferred from the formula as it stands today.
+  const allBatches = await db
+    .select({ id: batches.id, code: batches.code, date: batches.date, deductions: batches.deductions })
+    .from(batches);
+  const used = allBatches
+    .map((b) => ({
+      id: b.id,
+      code: b.code,
+      date: b.date,
+      grams: b.deductions.find((d) => d.ingredientId === ingredientId)?.grams ?? 0,
+    }))
+    .filter((b) => b.grams > 0)
+    .sort((a, b) => b.date.localeCompare(a.date));
+
   return {
     accords: inAccords,
     formulas: [...merged.values()].sort((a, b) => a.name.localeCompare(b.name)),
+    batches: used,
+    lastUsed: used[0]?.date ?? null,
   };
 }
 

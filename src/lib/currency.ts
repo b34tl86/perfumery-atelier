@@ -1,0 +1,107 @@
+/**
+ * Every monetary figure in the application is stored and displayed in AED.
+ *
+ * Values may be *entered* in another currency; they are converted once, on
+ * save, and the original pair is kept alongside for audit. Nothing downstream
+ * — costing, shopping, production — ever has to know about conversion.
+ */
+
+export const BASE = "AED";
+export const SYMBOL = "AED";
+
+export const CURRENCIES = [
+  { code: "AED", label: "UAE dirham" },
+  { code: "GBP", label: "Pound sterling" },
+  { code: "EUR", label: "Euro" },
+  { code: "USD", label: "US dollar" },
+  { code: "CHF", label: "Swiss franc" },
+  { code: "INR", label: "Indian rupee" },
+  { code: "JPY", label: "Japanese yen" },
+  { code: "AUD", label: "Australian dollar" },
+  { code: "CAD", label: "Canadian dollar" },
+  { code: "SGD", label: "Singapore dollar" },
+] as const;
+
+export type CurrencyCode = (typeof CURRENCIES)[number]["code"];
+
+/** How many AED one unit of each currency buys. */
+export type RateTable = Record<string, number>;
+
+/**
+ * Last-resort rates, used only when no cached or manual rate exists and the
+ * network is unavailable. Deliberately rounded: they exist so a figure is
+ * never silently wrong by an order of magnitude, not to be accurate.
+ */
+export const FALLBACK_RATES: RateTable = {
+  AED: 1,
+  GBP: 4.86,
+  EUR: 4.12,
+  USD: 3.6725,
+  CHF: 4.4,
+  INR: 0.044,
+  JPY: 0.024,
+  AUD: 2.4,
+  CAD: 2.65,
+  SGD: 2.8,
+};
+
+export interface ConversionResult {
+  /** The value in AED. */
+  aed: number;
+  rate: number;
+  /** True when the rate came from FALLBACK_RATES rather than a real one. */
+  approximate: boolean;
+}
+
+export function convertToAed(
+  amount: number,
+  from: string | null | undefined,
+  rates: RateTable,
+): ConversionResult {
+  const code = (from ?? BASE).toUpperCase();
+  if (!Number.isFinite(amount)) return { aed: 0, rate: 1, approximate: false };
+  if (code === BASE) return { aed: amount, rate: 1, approximate: false };
+
+  const live = rates[code];
+  if (typeof live === "number" && live > 0) {
+    return { aed: amount * live, rate: live, approximate: false };
+  }
+  const fallback = FALLBACK_RATES[code];
+  if (typeof fallback === "number") {
+    return { aed: amount * fallback, rate: fallback, approximate: true };
+  }
+  // An unknown currency is left alone rather than guessed at.
+  return { aed: amount, rate: 1, approximate: true };
+}
+
+/** The canonical way to render money. Never hand-format a figure elsewhere. */
+export function money(value: number, opts: { decimals?: number; compact?: boolean } = {}) {
+  if (!Number.isFinite(value)) return `${SYMBOL} —`;
+  const decimals = opts.decimals ?? 2;
+  if (opts.compact && Math.abs(value) >= 1000) {
+    return `${SYMBOL} ${(value / 1000).toFixed(1)}k`;
+  }
+  return `${SYMBOL} ${value.toLocaleString("en-AE", {
+    minimumFractionDigits: decimals,
+    maximumFractionDigits: decimals,
+  })}`;
+}
+
+/** Used where space is tight and the unit is already implied by a header. */
+export function amount(value: number, decimals = 2) {
+  return Number.isFinite(value)
+    ? value.toLocaleString("en-AE", {
+        minimumFractionDigits: decimals,
+        maximumFractionDigits: decimals,
+      })
+    : "—";
+}
+
+/** A short note for the UI when a figure was entered in another currency. */
+export function auditNote(original?: number | null, currency?: string | null) {
+  if (original == null || !currency || currency.toUpperCase() === BASE) return null;
+  return `entered as ${currency.toUpperCase()} ${original.toLocaleString("en-AE", {
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 2,
+  })}`;
+}

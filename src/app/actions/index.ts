@@ -20,6 +20,8 @@ import {
   batchCompoundMass,
   computeBatchDraw,
 } from "@/lib/stock";
+import { convertToAed } from "@/lib/currency";
+import { clearManualRate, getRates, setManualRate } from "@/lib/fx";
 
 const num = (v: FormDataEntryValue | null, fallback = 0) => {
   const n = Number(v);
@@ -43,15 +45,27 @@ function revalidateAll() {
 
 export async function saveIngredient(formData: FormData) {
   const id = str(formData.get("id")) || uid();
-  const descriptors = str(formData.get("descriptors"))
-    .split(",")
-    .map((d) => d.trim())
-    .filter(Boolean);
+  const list = (k: string) =>
+    str(formData.get(k))
+      .split(",")
+      .map((d) => d.trim())
+      .filter(Boolean);
   const ifraRaw = str(formData.get("ifraLimit"));
 
-  const suppliers = JSON.parse(str(formData.get("suppliers")) || "[]") as SupplierOffer[];
-  // The preferred offer is the cost basis; fall back to the first, then to the
-  // plain price field so a material with no offers still costs correctly.
+  // Money is normalised once, here, so nothing downstream converts anything.
+  const rates = await getRates();
+  const priceCurrency = (str(formData.get("priceCurrency")) || "AED").toUpperCase();
+  const priceEntered = num(formData.get("pricePerKg"));
+  const converted = convertToAed(priceEntered, priceCurrency, rates);
+
+  const suppliers = (JSON.parse(str(formData.get("suppliers")) || "[]") as SupplierOffer[]).map(
+    (o) => {
+      const cur = (o.sourceCurrency ?? "AED").toUpperCase();
+      const raw = o.sourceAmount ?? o.pricePerKg;
+      const c = convertToAed(raw, cur, rates);
+      return { ...o, pricePerKg: c.aed, sourceCurrency: cur, sourceAmount: raw };
+    },
+  );
   const preferred = suppliers.find((o) => o.preferred) ?? suppliers[0];
 
   // A material you have never bought cannot have stock; keeping a figure here
@@ -73,10 +87,20 @@ export async function saveIngredient(formData: FormData) {
     ifraLimit: ifraRaw === "" ? null : num(formData.get("ifraLimit")),
     supplier: preferred?.name ?? nullable(formData.get("supplier")),
     suppliers,
-    pricePerKg: preferred ? preferred.pricePerKg : num(formData.get("pricePerKg")),
+    pricePerKg: preferred ? preferred.pricePerKg : converted.aed,
+    priceCurrency: preferred?.sourceCurrency ?? priceCurrency,
+    priceOriginal: preferred?.sourceAmount ?? priceEntered,
     stockG: owned ? num(formData.get("stockG")) : 0,
     reorderG: num(formData.get("reorderG")),
-    descriptors,
+    descriptors: list("descriptors"),
+    tags: list("tags"),
+    description: nullable(formData.get("description")),
+    origin: nullable(formData.get("origin")),
+    colour: nullable(formData.get("colour")),
+    solubility: nullable(formData.get("solubility")),
+    usageNotes: nullable(formData.get("usageNotes")),
+    safetyNotes: nullable(formData.get("safetyNotes")),
+    pyramidIcon: nullable(formData.get("pyramidIcon")),
     owned,
     notes: nullable(formData.get("notes")),
     updatedAt: new Date(),
@@ -284,12 +308,38 @@ export async function lookupWhereUsed(ingredientId: string) {
   return whereUsedQuery(ingredientId);
 }
 
+/* -------------------------------------------------------------------- rates */
+
+/**
+ * Pins a conversion rate by hand. A hand-set rate is never overwritten by the
+ * feed, because a real invoice beats a mid-market figure: what a supplier
+ * actually charged, card fee and all, is the true cost of the material.
+ */
+export async function saveManualRate(formData: FormData) {
+  const code = str(formData.get("code")).toUpperCase();
+  const rate = num(formData.get("aedPerUnit"));
+  if (!code || rate <= 0) return;
+  await setManualRate(code, rate);
+  revalidateAll();
+  revalidatePath("/settings");
+}
+
+/** Drops the override and lets the feed set this rate again. */
+export async function clearRateOverride(formData: FormData) {
+  const code = str(formData.get("code")).toUpperCase();
+  if (!code) return;
+  await clearManualRate(code);
+  // The next read has no cached row for this code, so it refetches.
+  await getRates();
+  revalidateAll();
+  revalidatePath("/settings");
+}
+
 /* ----------------------------------------------------------------- settings */
 
 export async function saveSettings(formData: FormData) {
   const row = {
     id: "settings",
-    currency: str(formData.get("currency")) || "£",
     alcoholPricePerKg: num(formData.get("alcoholPricePerKg"), 12),
     macerationDays: num(formData.get("macerationDays"), 28),
   };

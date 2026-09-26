@@ -173,7 +173,7 @@ async function main() {
 
   await db
     .insert(settings)
-    .values({ id: "settings", currency: "£", alcoholPricePerKg: 12, macerationDays: 28 })
+    .values({ id: "settings", alcoholPricePerKg: 12, macerationDays: 28 })
     .onConflictDoNothing();
 
   console.log(

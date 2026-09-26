@@ -38,9 +38,6 @@ export const n2 = (v: number) => (Number.isFinite(v) ? v.toFixed(2) : "—");
 export const n1 = (v: number) => (Number.isFinite(v) ? v.toFixed(1) : "—");
 export const n3 = (v: number) => (Number.isFinite(v) ? v.toFixed(3) : "—");
 
-export const money = (v: number, currency = "£") =>
-  `${currency}${Number.isFinite(v) ? v.toFixed(2) : "0.00"}`;
-
 /** Grams below 1 read better in milligrams on a bench sheet. */
 export const grams = (v: number) => {
   if (!Number.isFinite(v)) return "—";

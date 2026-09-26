@@ -18,7 +18,8 @@ import { FeedPanel } from "@/components/FeedPanel";
 import { RecentlyAdded } from "@/components/RecentlyAdded";
 import { analyseFormula } from "@/lib/calc";
 import { getBenchData, listBatches, listEvaluations, listFeedItems } from "@/db/queries";
-import { grams, money, n1 } from "@/lib/format";
+import { grams, n1 } from "@/lib/format";
+import { SYMBOL, money } from "@/lib/currency";
 
 export const dynamic = "force-dynamic";
 
@@ -31,8 +32,6 @@ export default async function Dashboard() {
       // A slow or empty feed must never take the bench down with it.
       listFeedItems(6).catch(() => []),
     ]);
-
-  const currency = settings.currency;
 
   const analysed = formulas.map((f) => ({
     formula: f,
@@ -83,7 +82,6 @@ export default async function Dashboard() {
           ingredients={ingredients}
           accords={accords}
           formulas={formulas}
-          currency={currency}
         />
 
         <FeedPanel items={feedItems} />
@@ -103,7 +101,6 @@ export default async function Dashboard() {
             formulas={formulas}
             accords={accords}
             ingredients={ingredients}
-            currency={currency}
           />
         <Panel
           title={`Reorder list — ${lowStock.length}`}
@@ -120,7 +117,7 @@ export default async function Dashboard() {
                   <Th align="right">Stock</Th>
                   <Th align="right">Reorder at</Th>
                   <Th>Level</Th>
-                  <Th align="right">{currency}/kg</Th>
+                  <Th align="right">{SYMBOL}/kg</Th>
                 </tr>
               </thead>
               <tbody>
@@ -140,7 +137,7 @@ export default async function Dashboard() {
                         tone={i.stockG === 0 ? "danger" : "warn"}
                       />
                     </Td>
-                    <Td align="right" mono>{money(i.pricePerKg, currency)}</Td>
+                    <Td align="right" mono>{money(i.pricePerKg)}</Td>
                   </Tr>
                 ))}
               </tbody>
@@ -154,7 +151,6 @@ export default async function Dashboard() {
             formulas={formulas}
             accords={accords}
             ingredients={ingredients}
-            currency={currency}
             alcoholPricePerKg={settings.alcoholPricePerKg}
           />
         <Panel
@@ -171,7 +167,7 @@ export default async function Dashboard() {
                   <Th>Status</Th>
                   <Th align="right">Lines</Th>
                   <Th>Structure</Th>
-                  <Th align="right">{currency}/kg</Th>
+                  <Th align="right">{SYMBOL}/kg</Th>
                 </tr>
               </thead>
               <tbody>
@@ -194,7 +190,7 @@ export default async function Dashboard() {
                       <Td className="w-36">
                         <PyramidBar pyramid={a.pyramid} height={6} />
                       </Td>
-                      <Td align="right" mono>{money(a.costPerKgCompound, currency)}</Td>
+                      <Td align="right" mono>{money(a.costPerKgCompound)}</Td>
                     </Tr>
                   );
                 })}

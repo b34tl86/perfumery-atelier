@@ -16,19 +16,18 @@ import {
   Th,
   Tr,
 } from "./ui";
-import { FAMILIES, labelize, money, n1, n2 } from "@/lib/format";
+import { FAMILIES, labelize, n1, n2 } from "@/lib/format";
+import { SYMBOL, money } from "@/lib/currency";
 
 export function AccordsClient({
   accords,
   ingredients,
-  currency,
   alcoholPricePerKg,
   openId,
   startNew = false,
 }: {
   accords: Accord[];
   ingredients: Ingredient[];
-  currency: string;
   alcoholPricePerKg: number;
   /** Deep link from the dashboard: open this accord's editor on arrival. */
   openId?: string;
@@ -69,7 +68,7 @@ export function AccordsClient({
                 <Th>Family</Th>
                 <Th align="right">Materials</Th>
                 <Th>Structure</Th>
-                <Th align="right">{currency}/kg</Th>
+                <Th align="right">{SYMBOL}/kg</Th>
                 <Th>Composition</Th>
                 <Th />
               </tr>
@@ -88,7 +87,7 @@ export function AccordsClient({
                     <Td className="w-32">
                       <PyramidBar pyramid={an.pyramid} height={6} />
                     </Td>
-                    <Td align="right" mono>{money(an.costPerKgCompound, currency)}</Td>
+                    <Td align="right" mono>{money(an.costPerKgCompound)}</Td>
                     <Td className="max-w-[420px] whitespace-normal text-[11px] text-mute">
                       {an.lines
                         .slice(0, 6)
@@ -120,7 +119,6 @@ export function AccordsClient({
           accord={editing}
           accords={accords}
           ingredients={ingredients}
-          currency={currency}
           alcoholPricePerKg={alcoholPricePerKg}
           onClose={() => {
             setEditing(null);
@@ -136,14 +134,12 @@ function AccordEditor({
   accord,
   accords,
   ingredients,
-  currency,
   alcoholPricePerKg,
   onClose,
 }: {
   accord: Accord | null;
   accords: Accord[];
   ingredients: Ingredient[];
-  currency: string;
   alcoholPricePerKg: number;
   onClose: () => void;
 }) {
@@ -235,7 +231,7 @@ function AccordEditor({
                       <Meter value={pct} max={100} tone="gold" />
                     </Td>
                     <Td align="right" mono className="text-dim">
-                      {money(line?.cost ?? 0, currency)}
+                      {money(line?.cost ?? 0)}
                     </Td>
                     <Td align="right">
                       <Button
@@ -254,7 +250,7 @@ function AccordEditor({
                 <Td align="right" mono>{n2(totalParts)}</Td>
                 <Td align="right" mono>100.00</Td>
                 <Td />
-                <Td align="right" mono>{money(analysis.totalCost, currency)}</Td>
+                <Td align="right" mono>{money(analysis.totalCost)}</Td>
                 <Td />
               </tr>
             </tbody>

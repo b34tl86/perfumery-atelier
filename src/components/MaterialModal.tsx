@@ -1,0 +1,603 @@
+"use client";
+
+import { useEffect, useState } from "react";
+import type { Ingredient, SupplierOffer } from "@/db/schema";
+import type { WhereUsed } from "@/db/queries";
+import { deleteIngredient, lookupWhereUsed, saveIngredient } from "@/app/actions";
+import { enrichMaterial, type SuggestedMaterial } from "@/app/actions/enrich";
+import { Modal } from "./Modal";
+import { Tooltip } from "./Tooltip";
+import { PyramidPicker } from "./PyramidPicker";
+import { UsedIn } from "./UsedIn";
+import { Button, TableWrap, Td, Th, Tr } from "./ui";
+import { FAMILIES, NOTES, TYPES, labelize } from "@/lib/format";
+import { CURRENCIES, auditNote, money } from "@/lib/currency";
+
+/** A labelled field with optional helper text, used for every input here. */
+function Field({
+  label,
+  help,
+  span = 1,
+  children,
+}: {
+  label: string;
+  help?: string;
+  span?: 1 | 2 | 3 | 4;
+  children: React.ReactNode;
+}) {
+  const cls = { 1: "", 2: "sm:col-span-2", 3: "sm:col-span-3", 4: "sm:col-span-4" }[span];
+  return (
+    <div className={cls}>
+      <label>{label}</label>
+      {children}
+      {help && <p className="mt-0.5 text-[10px] leading-snug text-mute">{help}</p>}
+    </div>
+  );
+}
+
+function Section({ title, children }: { title: string; children: React.ReactNode }) {
+  return (
+    <section className="border-t border-ink-700 px-4 py-3 first:border-t-0">
+      <h3 className="mb-2 text-[9px] font-semibold uppercase tracking-[0.14em] text-mute">
+        {title}
+      </h3>
+      {children}
+    </section>
+  );
+}
+
+type Tab = "properties" | "purchasing" | "usage";
+
+export function MaterialModal({
+  material,
+  library,
+  open,
+  onClose,
+}: {
+  material: Ingredient | null;
+  library: Ingredient[];
+  open: boolean;
+  onClose: () => void;
+}) {
+  const i = material;
+  const [tab, setTab] = useState<Tab>("properties");
+  const [suppliers, setSuppliers] = useState<SupplierOffer[]>(i?.suppliers ?? []);
+  const [pyramid, setPyramid] = useState(i?.pyramidIcon ?? i?.note ?? "");
+  const [used, setUsed] = useState<WhereUsed | null>(null);
+  const [usedLoading, setUsedLoading] = useState(false);
+
+  // Auto-fill state. Suggestions are held apart from the form until accepted.
+  const [name, setName] = useState(i?.name ?? "");
+  const [suggestion, setSuggestion] = useState<SuggestedMaterial | null>(null);
+  const [accepted, setAccepted] = useState<Record<string, string>>({});
+  const [enriching, setEnriching] = useState(false);
+  const [enrichError, setEnrichError] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!open || !i) return;
+    let live = true;
+    // Kicked off in a microtask so the effect body itself sets no state.
+    Promise.resolve()
+      .then(() => {
+        if (live) setUsedLoading(true);
+        return lookupWhereUsed(i.id);
+      })
+      .then((r) => {
+        if (live) setUsed(r);
+      })
+      .finally(() => {
+        if (live) setUsedLoading(false);
+      });
+    return () => {
+      live = false;
+    };
+  }, [open, i]);
+
+  const patch = (idx: number, next: Partial<SupplierOffer>) =>
+    setSuppliers((d) => d.map((o, k) => (k === idx ? { ...o, ...next } : o)));
+  const prefer = (idx: number) =>
+    setSuppliers((d) => d.map((o, k) => ({ ...o, preferred: k === idx })));
+  const preferred = suppliers.find((o) => o.preferred) ?? suppliers[0];
+
+  /** Value shown in a field: an accepted suggestion wins over the stored value. */
+  const val = (key: string, stored?: string | number | null) =>
+    accepted[key] !== undefined ? accepted[key] : (stored ?? "");
+
+  async function runEnrich() {
+    setEnriching(true);
+    setEnrichError(null);
+    setSuggestion(null);
+    const res = await enrichMaterial(name, i?.synonym ?? undefined);
+    if (!res.ok) setEnrichError(res.error ?? "Lookup failed.");
+    else setSuggestion(res.suggestion ?? null);
+    setEnriching(false);
+  }
+
+  const SUGGESTABLE: { key: string; label: string; get: (s: SuggestedMaterial) => unknown }[] = [
+    { key: "synonym", label: "Synonym", get: (s) => s.synonym },
+    { key: "cas", label: "CAS", get: (s) => s.cas },
+    { key: "type", label: "Type", get: (s) => s.type },
+    { key: "family", label: "Family", get: (s) => s.family },
+    { key: "note", label: "Note", get: (s) => s.note },
+    { key: "origin", label: "Origin", get: (s) => s.origin },
+    { key: "colour", label: "Colour", get: (s) => s.colour },
+    { key: "solubility", label: "Solubility", get: (s) => s.solubility },
+    { key: "description", label: "Description", get: (s) => s.description },
+    { key: "descriptors", label: "Descriptors", get: (s) => s.descriptors?.join(", ") },
+    { key: "usageNotes", label: "Usage notes", get: (s) => s.usageNotes },
+    { key: "safetyNotes", label: "Safety notes", get: (s) => s.safetyNotes },
+    { key: "ifraLimit", label: "IFRA limit", get: (s) => s.ifraLimit },
+    { key: "tenacity", label: "Tenacity", get: (s) => s.tenacity },
+    { key: "impact", label: "Impact", get: (s) => s.impact },
+  ];
+
+  const offered = suggestion
+    ? SUGGESTABLE.map((f) => ({ ...f, value: f.get(suggestion) })).filter(
+        (f) => f.value !== null && f.value !== undefined && f.value !== "",
+      )
+    : [];
+
+  const TABS: { key: Tab; label: string }[] = [
+    { key: "properties", label: "Properties" },
+    { key: "purchasing", label: "Purchasing" },
+    { key: "usage", label: `Used in${used ? ` (${used.formulas.length + used.accords.length})` : ""}` },
+  ];
+
+  return (
+    <Modal
+      open={open}
+      onClose={onClose}
+      width="xl"
+      title={i ? i.name : "New material"}
+      subtitle={
+        i
+          ? [i.cas ? `CAS ${i.cas}` : null, i.origin, labelize(i.family)]
+              .filter(Boolean)
+              .join("  /  ")
+          : "Add a raw material to the library"
+      }
+      footer={
+        <>
+          <Button type="submit" form="material-form" variant="primary">
+            {i ? "Save changes" : "Create material"}
+          </Button>
+          <Button type="button" onClick={onClose}>
+            Cancel
+          </Button>
+          {i && (
+            <span className="ml-auto">
+              <form action={deleteIngredient} onSubmit={onClose}>
+                <input type="hidden" name="id" value={i.id} />
+                <Button type="submit" variant="danger">
+                  Delete material
+                </Button>
+              </form>
+            </span>
+          )}
+        </>
+      }
+    >
+      <div className="flex gap-1 border-b border-ink-700 px-4 pt-2">
+        {TABS.map((t) => (
+          <button
+            key={t.key}
+            type="button"
+            onClick={() => setTab(t.key)}
+            aria-current={tab === t.key}
+            className={`rounded-t border-b-2 px-3 py-1.5 text-[11px] uppercase tracking-wide transition-colors ${
+              tab === t.key
+                ? "border-gold text-bright"
+                : "border-transparent text-mute hover:text-dim"
+            }`}
+          >
+            {t.label}
+          </button>
+        ))}
+      </div>
+
+      <form
+        id="material-form"
+        action={async (fd) => {
+          fd.set("suppliers", JSON.stringify(suppliers));
+          fd.set("pyramidIcon", pyramid);
+          await saveIngredient(fd);
+          onClose();
+        }}
+      >
+        <input type="hidden" name="id" defaultValue={i?.id ?? ""} />
+
+        {/* ------------------------------------------------- properties */}
+        <div hidden={tab !== "properties"}>
+          <Section title="Identity">
+            <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+              <Field label="Material name" span={2} help="As you refer to it at the bench.">
+                <input
+                  name="name"
+                  value={name}
+                  onChange={(e) => setName(e.target.value)}
+                  required
+                />
+              </Field>
+              <Field label="Synonym / trade name" span={2} help="Captiva, Hedione, INCI name.">
+                <input name="synonym" defaultValue={val("synonym", i?.synonym) as string} />
+              </Field>
+              <Field label="CAS number" help="Chemical Abstracts registry number.">
+                <input name="cas" defaultValue={val("cas", i?.cas) as string} />
+              </Field>
+              <Field label="Origin" help="Botanical source or producing region.">
+                <input name="origin" defaultValue={val("origin", i?.origin) as string} />
+              </Field>
+              <Field label="Category / type">
+                <select name="type" defaultValue={(val("type", i?.type) as string) || "aroma-chemical"}>
+                  {TYPES.map((t) => (
+                    <option key={t} value={t}>
+                      {labelize(t)}
+                    </option>
+                  ))}
+                </select>
+              </Field>
+              <Field label="Odour family">
+                <select name="family" defaultValue={(val("family", i?.family) as string) || "woody"}>
+                  {FAMILIES.map((f) => (
+                    <option key={f} value={f}>
+                      {labelize(f)}
+                    </option>
+                  ))}
+                </select>
+              </Field>
+            </div>
+
+            <div className="mt-3">
+              <label>Fragrance pyramid</label>
+              <PyramidPicker value={pyramid} onChange={setPyramid} />
+            </div>
+          </Section>
+
+          <Section title="Behaviour">
+            <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+              <Field label="Note position" help="Drives the pyramid and the temporal arc.">
+                <select name="note" defaultValue={(val("note", i?.note) as string) || "heart"}>
+                  {NOTES.map((n) => (
+                    <option key={n} value={n}>
+                      {labelize(n)}
+                    </option>
+                  ))}
+                </select>
+              </Field>
+              <Field label="Impact (1–10)" help="Perceived strength. Weights the pyramid.">
+                <input type="number" name="impact" min={1} max={10} defaultValue={(val("impact", i?.impact) as number) || 5} />
+              </Field>
+              <Field label="Tenacity (hours)" help="How long it lasts on a blotter.">
+                <input type="number" step="0.5" name="tenacity" defaultValue={(val("tenacity", i?.tenacity) as number) || 24} />
+              </Field>
+              <Field label="Dilution strength %" help="Standard working dilution.">
+                <input type="number" step="0.1" name="dilution" defaultValue={i?.dilution ?? 10} />
+              </Field>
+              <Field label="Solvent" help="What the dilution is made in.">
+                <input name="solvent" defaultValue={i?.solvent ?? ""} placeholder="DPG, ethanol…" />
+              </Field>
+              <Field label="Solubility" help="What it dissolves in, and what it does not.">
+                <input name="solubility" defaultValue={val("solubility", i?.solubility) as string} />
+              </Field>
+              <Field label="Colour / appearance">
+                <input name="colour" defaultValue={val("colour", i?.colour) as string} />
+              </Field>
+              <Field label="IFRA limit %" help="Percent of finished product. Blank if unrestricted.">
+                <input
+                  type="number"
+                  step="0.001"
+                  name="ifraLimit"
+                  defaultValue={(val("ifraLimit", i?.ifraLimit) as number) ?? ""}
+                />
+              </Field>
+            </div>
+          </Section>
+
+          <Section title="Description and notes">
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+              <Field label="Description" span={2} help="How it smells and how it behaves in a blend.">
+                <textarea
+                  name="description"
+                  rows={3}
+                  defaultValue={val("description", i?.description) as string}
+                />
+              </Field>
+              <Field label="Odour profile" span={2} help="Comma separated descriptors.">
+                <input
+                  name="descriptors"
+                  defaultValue={val("descriptors", i?.descriptors.join(", ")) as string}
+                  placeholder="dry, powdery, iris"
+                />
+              </Field>
+              <Field label="Usage notes" help="Typical dosage and handling.">
+                <textarea name="usageNotes" rows={2} defaultValue={val("usageNotes", i?.usageNotes) as string} />
+              </Field>
+              <Field label="Safety notes" help="Sensitisers, phototoxicity, restrictions.">
+                <textarea name="safetyNotes" rows={2} defaultValue={val("safetyNotes", i?.safetyNotes) as string} />
+              </Field>
+              <Field label="Tags" span={2} help="Your own grouping, comma separated.">
+                <input name="tags" defaultValue={i?.tags.join(", ") ?? ""} placeholder="signature, natural, expensive" />
+              </Field>
+              <Field label="Bench notes" span={2}>
+                <input name="notes" defaultValue={i?.notes ?? ""} />
+              </Field>
+            </div>
+          </Section>
+
+          {/* ------------------------------------------- auto-fill */}
+          <Section title="Auto-fill from the web">
+            <div className="flex flex-wrap items-center gap-2">
+              <Button type="button" onClick={runEnrich} disabled={enriching || !name.trim()}>
+                {enriching ? "Looking up…" : "Extract material info"}
+              </Button>
+              <span className="text-[10px] text-mute">
+                Suggests values for “{name || "this material"}”. Nothing is applied until you accept it.
+              </span>
+            </div>
+
+            {enrichError && (
+              <p role="alert" className="mt-2 rounded border border-danger/40 bg-danger/10 px-2 py-1.5 text-[11px] text-danger">
+                {enrichError}
+              </p>
+            )}
+
+            {suggestion && (
+              <div className="mt-2 rounded border border-ink-700 bg-ink-850">
+                <div className="flex flex-wrap items-center justify-between gap-2 border-b border-ink-700 px-3 py-1.5">
+                  <span className="text-[10px] uppercase tracking-wide text-mute">
+                    {offered.length} suggestion{offered.length === 1 ? "" : "s"} · confidence{" "}
+                    <span
+                      className={
+                        suggestion.confidence === "high"
+                          ? "text-ok"
+                          : suggestion.confidence === "medium"
+                            ? "text-warn"
+                            : "text-danger"
+                      }
+                    >
+                      {suggestion.confidence}
+                    </span>
+                  </span>
+                  <Button
+                    type="button"
+                    onClick={() =>
+                      setAccepted((a) => ({
+                        ...a,
+                        ...Object.fromEntries(offered.map((f) => [f.key, String(f.value)])),
+                      }))
+                    }
+                  >
+                    Accept all
+                  </Button>
+                </div>
+                {suggestion.notesForUser && (
+                  <p className="border-b border-ink-700 px-3 py-1.5 text-[10px] text-warn">
+                    {suggestion.notesForUser}
+                  </p>
+                )}
+                <ul className="divide-y divide-ink-800">
+                  {offered.map((f) => {
+                    const isAccepted = accepted[f.key] === String(f.value);
+                    return (
+                      <li key={f.key} className="flex items-start gap-2 px-3 py-1.5">
+                        <span className="w-24 shrink-0 text-[10px] uppercase tracking-wide text-mute">
+                          {f.label}
+                        </span>
+                        <span className="min-w-0 flex-1 text-[11px] text-dim">{String(f.value)}</span>
+                        <Button
+                          type="button"
+                          variant={isAccepted ? "primary" : "default"}
+                          onClick={() =>
+                            setAccepted((a) =>
+                              isAccepted
+                                ? Object.fromEntries(Object.entries(a).filter(([k]) => k !== f.key))
+                                : { ...a, [f.key]: String(f.value) },
+                            )
+                          }
+                        >
+                          {isAccepted ? "Accepted" : "Use"}
+                        </Button>
+                      </li>
+                    );
+                  })}
+                </ul>
+                {offered.length === 0 && (
+                  <p className="px-3 py-2 text-[11px] text-mute">
+                    Nothing confident enough to suggest for this material.
+                  </p>
+                )}
+              </div>
+            )}
+          </Section>
+        </div>
+
+        {/* ------------------------------------------------- purchasing */}
+        <div hidden={tab !== "purchasing"}>
+          <Section title="Stock">
+            <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+              <Field label="Status" help="Wishlist clears stock to zero.">
+                <select name="owned" defaultValue={i ? (i.owned ? "1" : "0") : "1"}>
+                  <option value="1">Owned</option>
+                  <option value="0">Wishlist — not bought yet</option>
+                </select>
+              </Field>
+              <Field label="Qty available (g)">
+                <input type="number" step="0.01" name="stockG" defaultValue={i?.stockG ?? 0} />
+              </Field>
+              <Field label="Reorder at (g)" help="Below this it appears on the shopping list.">
+                <input type="number" step="0.01" name="reorderG" defaultValue={i?.reorderG ?? 0} />
+              </Field>
+              <Field label="Cost basis">
+                <div className="rounded border border-ink-700 bg-ink-900 px-2 py-1.5 text-[12px] text-dim">
+                  {money((preferred?.pricePerKg ?? i?.pricePerKg ?? 0) / 1000, { decimals: 4 })}
+                  <span className="ml-1 text-[10px] text-mute">/ g</span>
+                </div>
+              </Field>
+            </div>
+            {i && auditNote(i.priceOriginal, i.priceCurrency) && (
+              <p className="mt-1.5 text-[10px] text-mute">{auditNote(i.priceOriginal, i.priceCurrency)}</p>
+            )}
+          </Section>
+
+          <Section title="Suppliers">
+            <div className="mb-2 flex items-center justify-between">
+              <p className="text-[10px] text-mute">
+                Prices may be entered in any currency and are converted to AED on save.
+                {preferred && ` Costing uses ${preferred.name || "the preferred offer"}.`}
+              </p>
+              <Button
+                type="button"
+                onClick={() =>
+                  setSuppliers((d) => [
+                    ...d,
+                    { name: "", pricePerKg: 0, sourceCurrency: "AED", sourceAmount: 0, preferred: d.length === 0 },
+                  ])
+                }
+              >
+                + Add supplier
+              </Button>
+            </div>
+
+            {suppliers.length === 0 ? (
+              <div className="rounded border border-dashed border-ink-700 px-3 py-4 text-center text-[11px] text-mute">
+                No suppliers recorded. Add one so cost and reordering have a source.
+              </div>
+            ) : (
+              <div className="overflow-x-auto rounded border border-ink-700">
+                <TableWrap>
+                  <thead>
+                    <tr>
+                      <Th>Use</Th>
+                      <Th>Supplier</Th>
+                      <Th align="right">Price / kg</Th>
+                      <Th>Currency</Th>
+                      <Th align="right">In AED</Th>
+                      <Th align="right">Pack (g)</Th>
+                      <Th>SKU</Th>
+                      <Th align="right">Lead (d)</Th>
+                      <Th />
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {suppliers.map((o, idx) => (
+                      <Tr key={idx}>
+                        <Td align="center">
+                          <Tooltip label="Use this offer as the cost basis">
+                            <input
+                              type="radio"
+                              name="preferredSupplier"
+                              checked={!!o.preferred}
+                              onChange={() => prefer(idx)}
+                              className="h-3.5 w-3.5"
+                              aria-label={`Use ${o.name || "this supplier"} as the cost basis`}
+                            />
+                          </Tooltip>
+                        </Td>
+                        <Td>
+                          <input
+                            value={o.name}
+                            onChange={(e) => patch(idx, { name: e.target.value })}
+                            className="w-36"
+                            placeholder="Scent-DNA"
+                            aria-label="Supplier name"
+                          />
+                        </Td>
+                        <Td align="right">
+                          <input
+                            type="number"
+                            step="0.01"
+                            value={o.sourceAmount ?? o.pricePerKg}
+                            onChange={(e) => patch(idx, { sourceAmount: Number(e.target.value) })}
+                            className="num w-24 text-right"
+                            aria-label="Price per kilogram as entered"
+                          />
+                        </Td>
+                        <Td>
+                          <select
+                            value={o.sourceCurrency ?? "AED"}
+                            onChange={(e) => patch(idx, { sourceCurrency: e.target.value })}
+                            className="w-20"
+                            aria-label="Currency"
+                          >
+                            {CURRENCIES.map((c) => (
+                              <option key={c.code} value={c.code}>
+                                {c.code}
+                              </option>
+                            ))}
+                          </select>
+                        </Td>
+                        <Td align="right" mono className="text-mute">
+                          {(o.sourceCurrency ?? "AED") === "AED" ? "—" : "on save"}
+                        </Td>
+                        <Td align="right">
+                          <input
+                            type="number"
+                            step="1"
+                            value={o.packSizeG ?? ""}
+                            onChange={(e) =>
+                              patch(idx, {
+                                packSizeG: e.target.value === "" ? undefined : Number(e.target.value),
+                              })
+                            }
+                            className="num w-20 text-right"
+                            placeholder="—"
+                            aria-label="Pack size in grams"
+                          />
+                        </Td>
+                        <Td>
+                          <input
+                            value={o.sku ?? ""}
+                            onChange={(e) => patch(idx, { sku: e.target.value })}
+                            className="w-24"
+                            placeholder="—"
+                            aria-label="SKU"
+                          />
+                        </Td>
+                        <Td align="right">
+                          <input
+                            type="number"
+                            step="1"
+                            value={o.leadTimeDays ?? ""}
+                            onChange={(e) =>
+                              patch(idx, {
+                                leadTimeDays:
+                                  e.target.value === "" ? undefined : Number(e.target.value),
+                              })
+                            }
+                            className="num w-16 text-right"
+                            placeholder="—"
+                            aria-label="Lead time in days"
+                          />
+                        </Td>
+                        <Td align="right">
+                          <Button
+                            type="button"
+                            variant="danger"
+                            onClick={() => setSuppliers((d) => d.filter((_, k) => k !== idx))}
+                          >
+                            Remove
+                          </Button>
+                        </Td>
+                      </Tr>
+                    ))}
+                  </tbody>
+                </TableWrap>
+              </div>
+            )}
+          </Section>
+        </div>
+      </form>
+
+      {/* ------------------------------------------------------ used in */}
+      <div hidden={tab !== "usage"}>
+        {i ? (
+          <UsedIn used={used} material={i} library={library} loading={usedLoading} />
+        ) : (
+          <p className="px-4 py-3 text-[11px] text-mute">
+            References appear once the material has been saved.
+          </p>
+        )}
+      </div>
+    </Modal>
+  );
+}

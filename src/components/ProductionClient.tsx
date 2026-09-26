@@ -6,7 +6,11 @@ import type { Accord, Batch, Formula, Ingredient, Settings } from "@/db/schema";
 import { analyseFormula, costBatch, scaleToMass } from "@/lib/calc";
 import { deleteBatch, saveBatch } from "@/app/actions";
 import { Button, Empty, Meter, Panel, Stat, TableWrap, Td, Th, Tr } from "./ui";
-import { grams, money, n1 } from "@/lib/format";
+import { grams, n1 } from "@/lib/format";
+import { ExportMenu } from "./ExportMenu";
+import { amount } from "@/lib/currency";
+import type { Column } from "@/lib/export";
+import { money } from "@/lib/currency";
 
 export function ProductionClient({
   batches,
@@ -28,7 +32,6 @@ export function ProductionClient({
   startFormulaId?: string;
 }) {
   const [open, setOpen] = useState(startOpen);
-  const currency = settings.currency;
 
   const rows = batches.map((b) => {
     const f = formulas.find((x) => x.id === b.formulaId);
@@ -51,21 +54,39 @@ export function ProductionClient({
   const totalCost = rows.reduce((s, r) => s + r.costing.totalCost, 0);
   const totalCompound = rows.reduce((s, r) => s + r.costing.batchCompoundG, 0);
 
+  const batchColumns: Column<(typeof rows)[number]>[] = [
+    { key: "code", header: "Batch", value: (r) => r.batch.code },
+    { key: "formula", header: "Formula", value: (r) => (r.formula ? `${r.formula.name} v${r.formula.version}` : "deleted") },
+    { key: "date", header: "Date", value: (r) => r.batch.date },
+    { key: "vol", header: "Volume ml", value: (r) => amount(r.batch.volumeMl, 0), align: "right" },
+    { key: "conc", header: "Conc %", value: (r) => n1(r.batch.concentration), align: "right" },
+    { key: "units", header: "Units", value: (r) => r.batch.units, align: "right" },
+    { key: "compound", header: "Compound g", value: (r) => amount(r.costing.batchCompoundG), align: "right" },
+    { key: "cpd", header: "Compound AED", value: (r) => amount(r.costing.compoundCost), align: "right" },
+    { key: "alc", header: "Alcohol AED", value: (r) => amount(r.costing.alcoholCost), align: "right" },
+    { key: "pack", header: "Packaging AED", value: (r) => amount(r.costing.packagingCost), align: "right" },
+    { key: "unit", header: "Unit cost AED", value: (r) => amount(r.costing.unitCost), align: "right" },
+    { key: "total", header: "Batch cost AED", value: (r) => amount(r.costing.totalCost), align: "right" },
+  ];
+
   return (
     <div className="space-y-3">
       <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
         <Stat label="Batches" value={rows.length} />
         <Stat label="Units produced" value={totalUnits} />
         <Stat label="Compound used" value={grams(totalCompound)} />
-        <Stat label="Total cost" value={money(totalCost, currency)} sub="materials + alcohol + packaging" />
+        <Stat label="Total cost" value={money(totalCost)} sub="materials + alcohol + packaging" />
       </div>
 
       <Panel
         title="Production batches"
         right={
+          <div className="flex items-center gap-2">
+            <ExportMenu rows={rows} columns={batchColumns} title="Production batches" />
           <Button variant="primary" onClick={() => setOpen((o) => !o)}>
             {open ? "Cancel" : "+ New batch"}
           </Button>
+          </div>
         }
       >
         {open && (
@@ -125,11 +146,11 @@ export function ProductionClient({
                     <Td align="right" mono>{n1(b.concentration)}%</Td>
                     <Td align="right" mono>{b.units}</Td>
                     <Td align="right" mono className="text-gold">{grams(c.batchCompoundG)}</Td>
-                    <Td align="right" mono>{money(c.compoundCost, currency)}</Td>
-                    <Td align="right" mono className="text-dim">{money(c.alcoholCost, currency)}</Td>
-                    <Td align="right" mono className="text-dim">{money(c.packagingCost, currency)}</Td>
-                    <Td align="right" mono className="text-bright">{money(c.unitCost, currency)}</Td>
-                    <Td align="right" mono>{money(c.totalCost, currency)}</Td>
+                    <Td align="right" mono>{money(c.compoundCost)}</Td>
+                    <Td align="right" mono className="text-dim">{money(c.alcoholCost)}</Td>
+                    <Td align="right" mono className="text-dim">{money(c.packagingCost)}</Td>
+                    <Td align="right" mono className="text-bright">{money(c.unitCost)}</Td>
+                    <Td align="right" mono>{money(c.totalCost)}</Td>
                     <Td align="right" mono className={b.deductions.length ? "text-dim" : "text-mute"}>
                       {b.deductions.length
                         ? grams(b.deductions.reduce((s, d) => s + d.grams, 0))

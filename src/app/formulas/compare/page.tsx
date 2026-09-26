@@ -18,7 +18,6 @@ export default async function ComparePage() {
         ingredients={ingredients}
         accords={accords}
         evaluations={evaluations}
-        currency={settings.currency}
         alcoholPricePerKg={settings.alcoholPricePerKg}
       />
     </Suspense>

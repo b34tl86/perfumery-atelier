@@ -20,19 +20,18 @@ import {
   Th,
   Tr,
 } from "./ui";
-import { STATUSES, grams, labelize, money, n1, n2 } from "@/lib/format";
+import { STATUSES, grams, labelize, n1, n2 } from "@/lib/format";
+import { money } from "@/lib/currency";
 
 export function FormulaBench({
   formula,
   ingredients,
   accords,
-  currency,
   alcoholPricePerKg,
 }: {
   formula: Formula;
   ingredients: Ingredient[];
   accords: Accord[];
-  currency: string;
   alcoholPricePerKg: number;
 }) {
   const [components, setComponents] = useState<Component[]>(formula.components);
@@ -153,7 +152,7 @@ export function FormulaBench({
         />
         <Stat
           label="Compound cost"
-          value={money(analysis.costPerKgCompound, currency)}
+          value={money(analysis.costPerKgCompound)}
           sub="per kg"
         />
         <Stat
@@ -292,7 +291,7 @@ export function FormulaBench({
                           <Meter value={pct} max={100} tone="gold" />
                         </Td>
                         <Td align="right" mono className="text-gold">{grams(g)}</Td>
-                        <Td align="right" mono className="text-dim">{money(cost, currency)}</Td>
+                        <Td align="right" mono className="text-dim">{money(cost)}</Td>
                         <Td>
                           <input
                             value={c.comment ?? ""}
@@ -325,7 +324,7 @@ export function FormulaBench({
                     <Td />
                     <Td align="right" mono className="text-gold">{grams(batchSize)}</Td>
                     <Td align="right" mono>
-                      {money((analysis.costPerKgCompound * batchSize) / 1000, currency)}
+                      {money((analysis.costPerKgCompound * batchSize) / 1000)}
                     </Td>
                     <Td />
                     <Td />
@@ -397,7 +396,7 @@ export function FormulaBench({
                       <Td align="right" mono>{n2(line.pct)}</Td>
                       <Td align="right" mono className="text-dim">{n2(line.neatPct)}</Td>
                       <Td align="right" mono className="text-gold">{grams(g)}</Td>
-                      <Td align="right" mono className="text-dim">{money(line.cost, currency)}</Td>
+                      <Td align="right" mono className="text-dim">{money(line.cost)}</Td>
                     </Tr>
                   ))}
                 </tbody>

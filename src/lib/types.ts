@@ -52,7 +52,7 @@ export interface Ingredient {
   /** IFRA category 4 limit as percent of finished product. Null = unrestricted. */
   ifraLimit?: number | null;
   supplier?: string;
-  /** Purchase price per kilogram of the neat material, in the app currency. */
+  /** Purchase price per kilogram of the neat material, in AED. */
   pricePerKg: number;
   /** Stock on hand of the neat material, grams. */
   stockG: number;
@@ -142,7 +142,6 @@ export interface Batch {
 
 export interface Settings {
   id: "settings";
-  currency: string;
   /** Default ethanol cost per kg, used in finished-product costing. */
   alcoholPricePerKg: number;
   /** Default maceration time in days, shown on production cards. */

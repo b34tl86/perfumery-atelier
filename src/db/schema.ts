@@ -30,8 +30,11 @@ export type Component = {
 /** One purchasing option for a material. A material may have several. */
 export type SupplierOffer = {
   name: string;
-  /** Price per kilogram from this supplier. */
+  /** Price per kilogram, normalised to AED. */
   pricePerKg: number;
+  /** What was actually typed, kept for audit. */
+  sourceCurrency?: string;
+  sourceAmount?: number;
   /** Pack size sold, grams — what you actually have to buy. */
   packSizeG?: number;
   sku?: string;
@@ -74,6 +77,28 @@ export const ingredients = pgTable(
     /** Reorder threshold, grams. */
     reorderG: doublePrecision("reorder_g").notNull().default(0),
     descriptors: jsonb("descriptors").$type<string[]>().notNull().default(sql`'[]'::jsonb`),
+    /** Free-form tags, distinct from odour descriptors. */
+    tags: jsonb("tags").$type<string[]>().notNull().default(sql`'[]'::jsonb`),
+    /** Long-form description of the material. */
+    description: text("description"),
+    /** Botanical or geographic origin, e.g. "Haiti", "Cistaceae". */
+    origin: text("origin"),
+    /** Colour and appearance, e.g. "dark amber viscous liquid". */
+    colour: text("colour"),
+    /** What it dissolves in, e.g. "ethanol, DPG; not water". */
+    solubility: text("solubility"),
+    /** How to use it at the bench. */
+    usageNotes: text("usage_notes"),
+    /** Safety and regulatory remarks beyond the numeric IFRA limit. */
+    safetyNotes: text("safety_notes"),
+    /** Key of the chosen fragrance-pyramid icon. */
+    pyramidIcon: text("pyramid_icon"),
+    /** Currency the price was entered in, before normalising to AED. */
+    priceCurrency: text("price_currency"),
+    /** The figure as entered, before conversion. */
+    priceOriginal: doublePrecision("price_original"),
+    /** Last time this material appeared in a batch. */
+    lastUsedAt: timestamp("last_used_at", { withTimezone: true }),
     /**
      * False for a material you want but have never bought. It stays in the
      * library so formulas can reference it and it can be ordered, but it is
@@ -159,7 +184,7 @@ export const batches = pgTable(
     concentration: doublePrecision("concentration").notNull().default(20),
     /** Finished product density, g/ml. Alcohol-based sits near 0.87. */
     density: doublePrecision("density").notNull().default(0.87),
-    /** Bottle, cap, label and carton, per unit. */
+    /** Bottle, cap, label and carton, per unit, in AED. */
     packagingCost: doublePrecision("packaging_cost").notNull().default(0),
     units: integer("units").notNull().default(1),
     /** Neat grams taken from stock per material when this batch was recorded. */
@@ -219,9 +244,19 @@ export const feedItems = pgTable(
   (t) => [index("feed_items_published_idx").on(t.publishedAt)],
 );
 
+/** Cached conversion rates, one row per currency, expressed per 1 unit in AED. */
+export const fxRates = pgTable("fx_rates", {
+  /** ISO 4217 code, e.g. GBP. */
+  code: text("code").primaryKey(),
+  /** How many AED one unit of this currency buys. */
+  aedPerUnit: doublePrecision("aed_per_unit").notNull(),
+  /** True when a person set this by hand and it should not be overwritten. */
+  manual: boolean("manual").notNull().default(false),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+});
+
 export const settings = pgTable("settings", {
   id: text("id").primaryKey().default("settings"),
-  currency: text("currency").notNull().default("£"),
   /** Ethanol cost per kg, used in finished-product costing. */
   alcoholPricePerKg: doublePrecision("alcohol_price_per_kg").notNull().default(12),
   /** Default maceration time, days. */
@@ -236,4 +271,5 @@ export type Evaluation = typeof evaluations.$inferSelect;
 export type Batch = typeof batches.$inferSelect;
 export type Settings = typeof settings.$inferSelect;
 export type Feed = typeof feeds.$inferSelect;
+export type FxRate = typeof fxRates.$inferSelect;
 export type FeedItem = typeof feedItems.$inferSelect;

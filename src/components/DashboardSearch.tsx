@@ -16,7 +16,8 @@ import {
   Td,
   Th,
 } from "./ui";
-import { grams, labelize, money } from "@/lib/format";
+import { grams, labelize } from "@/lib/format";
+import { SYMBOL, money } from "@/lib/currency";
 
 /** The bench is an entry point, not the catalogue: one page, then a link. */
 const PAGE = 25;
@@ -120,13 +121,11 @@ export function CompositionsPanel({
   formulas,
   accords,
   ingredients,
-  currency,
   alcoholPricePerKg,
 }: {
   formulas: Formula[];
   accords: Accord[];
   ingredients: Ingredient[];
-  currency: string;
   alcoholPricePerKg: number;
 }) {
   const [q, setQ] = useState("");
@@ -220,7 +219,7 @@ export function CompositionsPanel({
               <Th>Kind</Th>
               <Th align="right">Materials</Th>
               <Th>Structure</Th>
-              <Th align="right">{currency}/kg</Th>
+              <Th align="right">{SYMBOL}/kg</Th>
             </tr>
           </thead>
           <tbody>
@@ -254,7 +253,7 @@ export function CompositionsPanel({
                 <Td className="w-32">
                   <PyramidBar pyramid={r.analysis.pyramid} height={6} />
                 </Td>
-                <Td align="right" mono>{money(r.analysis.costPerKgCompound, currency)}</Td>
+                <Td align="right" mono>{money(r.analysis.costPerKgCompound)}</Td>
               </ClickRow>
             ))}
           </tbody>
@@ -279,12 +278,10 @@ export function MaterialsPanel({
   formulas,
   accords,
   ingredients,
-  currency,
 }: {
   formulas: Formula[];
   accords: Accord[];
   ingredients: Ingredient[];
-  currency: string;
 }) {
   const [q, setQ] = useState("");
   const [avail, setAvail] = useState("");
@@ -376,7 +373,7 @@ export function MaterialsPanel({
               <Th align="right">Stock</Th>
               <Th>Level</Th>
               <Th align="right">Used in</Th>
-              <Th align="right">{currency}/kg</Th>
+              <Th align="right">{SYMBOL}/kg</Th>
             </tr>
           </thead>
           <tbody>
@@ -417,7 +414,7 @@ export function MaterialsPanel({
                   <Td align="right" mono className="text-dim">
                     {usageCount.get(i.id) ?? 0}
                   </Td>
-                  <Td align="right" mono>{money(i.pricePerKg, currency)}</Td>
+                  <Td align="right" mono>{money(i.pricePerKg)}</Td>
                 </ClickRow>
               );
             })}

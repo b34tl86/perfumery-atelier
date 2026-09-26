@@ -5,7 +5,11 @@ import { useMemo, useState } from "react";
 import type { Accord, Formula, Ingredient } from "@/db/schema";
 import { analyseFormula, scaleToMass } from "@/lib/calc";
 import { Empty, Panel, Stat, TableWrap, Td, Th, Tr } from "./ui";
-import { grams, money } from "@/lib/format";
+import { grams } from "@/lib/format";
+import { ExportMenu } from "./ExportMenu";
+import { amount } from "@/lib/currency";
+import type { Column } from "@/lib/export";
+import { money } from "@/lib/currency";
 
 interface Need {
   ingredient: Ingredient;
@@ -20,13 +24,11 @@ export function ShoppingClient({
   formulas,
   accords,
   ingredients,
-  currency,
   alcoholPricePerKg,
 }: {
   formulas: Formula[];
   accords: Accord[];
   ingredients: Ingredient[];
-  currency: string;
   alcoholPricePerKg: number;
 }) {
   const [plan, setPlan] = useState<Record<string, number>>({});
@@ -110,13 +112,32 @@ export function ShoppingClient({
   );
   const selected = Object.values(plan).filter((v) => v > 0).length;
 
+  type OrderLine = (typeof bySupplier)[number]["lines"][number] & { supplier: string };
+  const orderRows: OrderLine[] = bySupplier.flatMap((g) =>
+    g.lines.map((l) => ({ ...l, supplier: g.supplier })),
+  );
+  const orderColumns: Column<OrderLine>[] = [
+    { key: "supplier", header: "Supplier", value: (l) => l.supplier },
+    { key: "material", header: "Material", value: (l) => l.ingredient.name },
+    { key: "required", header: "Required (g)", value: (l) => amount(l.required), align: "right" },
+    { key: "stock", header: "In stock (g)", value: (l) => amount(l.ingredient.stockG), align: "right" },
+    { key: "short", header: "Short (g)", value: (l) => amount(l.shortfall), align: "right" },
+    { key: "packs", header: "Packs", value: (l) => l.packs || "", align: "right" },
+    { key: "order", header: "Order (g)", value: (l) => amount(l.buyG), align: "right" },
+    { key: "cost", header: "Cost AED", value: (l) => amount(l.cost), align: "right" },
+    { key: "why", header: "Reason", value: (l) => l.reasons.join("; ") },
+  ];
+
   return (
     <div className="space-y-3">
+      <div className="flex justify-end">
+        <ExportMenu rows={orderRows} columns={orderColumns} title="Purchase order" />
+      </div>
       <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
         <Stat label="Formulas planned" value={selected} />
         <Stat label="Materials to buy" value={needs.length} tone={needs.length ? "warn" : "ok"} />
         <Stat label="Suppliers" value={bySupplier.length} />
-        <Stat label="Estimated cost" value={money(total, currency)} sub="at recorded prices" />
+        <Stat label="Estimated cost" value={money(total)} sub="at recorded prices" />
       </div>
 
       <Panel
@@ -179,7 +200,7 @@ export function ShoppingClient({
             <Panel
               key={g.supplier}
               title={g.supplier}
-              right={<span className="num text-[11px] text-bright">{money(subtotal, currency)}</span>}
+              right={<span className="num text-[11px] text-bright">{money(subtotal)}</span>}
             >
               <TableWrap>
                 <thead>
@@ -212,7 +233,7 @@ export function ShoppingClient({
                       <Td align="right" mono className="text-warn">{grams(l.shortfall)}</Td>
                       <Td align="right" mono className="text-mute">{l.packs || "—"}</Td>
                       <Td align="right" mono className="text-gold">{grams(l.buyG)}</Td>
-                      <Td align="right" mono>{money(l.cost, currency)}</Td>
+                      <Td align="right" mono>{money(l.cost)}</Td>
                       <Td className="max-w-[240px] truncate text-[10px] text-mute">
                         {l.reasons.join(", ")}
                       </Td>

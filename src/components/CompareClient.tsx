@@ -6,7 +6,8 @@ import { useMemo } from "react";
 import type { Accord, Evaluation, Formula, Ingredient } from "@/db/schema";
 import { analyseFormula, diffFormulas, type DiffStatus } from "@/lib/calc";
 import { Empty, Panel, PyramidBar, Stat, StatusTag, TableWrap, Td, Th, Tr } from "./ui";
-import { labelize, money, n1, n2 } from "@/lib/format";
+import { labelize, n1, n2 } from "@/lib/format";
+import { money } from "@/lib/currency";
 
 const STATUS: Record<DiffStatus, { label: string; cls: string }> = {
   added: { label: "added", cls: "text-ok" },
@@ -57,14 +58,12 @@ export function CompareClient({
   ingredients,
   accords,
   evaluations,
-  currency,
   alcoholPricePerKg,
 }: {
   formulas: Formula[];
   ingredients: Ingredient[];
   accords: Accord[];
   evaluations: Evaluation[];
-  currency: string;
   alcoholPricePerKg: number;
 }) {
   const router = useRouter();
@@ -163,7 +162,7 @@ export function CompareClient({
             <Stat
               label="Cost per kg"
               value={<Delta v={diff.costPerKg} />}
-              sub={`${money(A.costPerKgCompound, currency)} → ${money(B.costPerKgCompound, currency)}`}
+              sub={`${money(A.costPerKgCompound)} → ${money(B.costPerKgCompound)}`}
             />
             <Stat
               label="IFRA over limit"

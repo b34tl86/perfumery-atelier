@@ -2,7 +2,7 @@ import Link from "next/link";
 import type { Accord, Formula, Ingredient } from "@/db/schema";
 import { Donut } from "./Donut";
 import { Panel } from "./ui";
-import { money } from "@/lib/format";
+import { money } from "@/lib/currency";
 
 const MARK = {
   top: "var(--color-mark-top)",
@@ -20,12 +20,10 @@ export function BenchHero({
   ingredients,
   accords,
   formulas,
-  currency,
 }: {
   ingredients: Ingredient[];
   accords: Accord[];
   formulas: Formula[];
-  currency: string;
 }) {
   // The palette is what you actually have; a wishlist material is not part of it.
   const owned = ingredients.filter((i) => i.owned);
@@ -118,7 +116,7 @@ export function BenchHero({
                 {lowStock + wishlist.length} to buy
               </Link>
             )}
-            <span className="num text-dim">{money(value, currency)}</span>
+            <span className="num text-dim">{money(value)}</span>
           </span>
         </div>
 
