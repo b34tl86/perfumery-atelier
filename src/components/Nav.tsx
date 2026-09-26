@@ -10,6 +10,7 @@ const LINKS = [
   { href: "/formulas", label: "Formulas", key: "formulas" },
   { href: "/evaluations", label: "Evaluations", key: "evaluations" },
   { href: "/production", label: "Production", key: "production" },
+  { href: "/shopping", label: "Shopping", key: "shopping" },
   { href: "/settings", label: "Settings", key: "settings" },
 ];
 

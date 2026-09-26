@@ -15,10 +15,19 @@
   --color-gold: #d3a625;
   --color-gold-dim: #8a6d18;
 
-  /* Note positions read as one scale: volatile -> tenacious. */
+  /* Note positions read as one scale: volatile -> tenacious.
+     These are the UI/text steps — light enough to read as small tag labels. */
   --color-top: #4cc9e8;
   --color-heart: #e8749b;
   --color-base: #e0a458;
+
+  /* Data-mark steps for the same three categories. Validated as a categorical
+     palette against the dark chart surface: lightness band, chroma floor, CVD
+     separation, normal-vision floor and contrast all pass. Do not hand-tune
+     these without re-running the validator. */
+  --color-mark-top: #2b9ab8;
+  --color-mark-heart: #cf4f7b;
+  --color-mark-base: #bb8639;
 
   --color-ok: #3fb950;
   --color-warn: #d29922;
@@ -27,63 +36,65 @@
   --font-mono: ui-monospace, "SF Mono", "JetBrains Mono", Menlo, monospace;
 }
 
-html {
-  color-scheme: dark;
-}
+@layer base {
+  html {
+    color-scheme: dark;
+  }
 
-body {
-  background: var(--color-ink-950);
-  color: var(--color-bright);
-  font-size: 13px;
-  -webkit-font-smoothing: antialiased;
-  /* Home-screen installs sit under the status bar without this. */
-  padding: env(safe-area-inset-top) env(safe-area-inset-right)
-    env(safe-area-inset-bottom) env(safe-area-inset-left);
-}
+  body {
+    background: var(--color-ink-950);
+    color: var(--color-bright);
+    font-size: 13px;
+    -webkit-font-smoothing: antialiased;
+    /* Home-screen installs sit under the status bar without this. */
+    padding: env(safe-area-inset-top) env(safe-area-inset-right)
+      env(safe-area-inset-bottom) env(safe-area-inset-left);
+  }
 
-/* Tabular figures everywhere numbers are compared down a column. */
-.num {
-  font-variant-numeric: tabular-nums;
-  font-family: var(--font-mono);
-}
+  /* Tabular figures everywhere numbers are compared down a column. */
+  .num {
+    font-variant-numeric: tabular-nums;
+    font-family: var(--font-mono);
+  }
 
-::-webkit-scrollbar {
-  width: 10px;
-  height: 10px;
-}
-::-webkit-scrollbar-track {
-  background: var(--color-ink-900);
-}
-::-webkit-scrollbar-thumb {
-  background: var(--color-ink-600);
-  border-radius: 5px;
-}
-::-webkit-scrollbar-thumb:hover {
-  background: var(--color-ink-500);
-}
+  ::-webkit-scrollbar {
+    width: 10px;
+    height: 10px;
+  }
+  ::-webkit-scrollbar-track {
+    background: var(--color-ink-900);
+  }
+  ::-webkit-scrollbar-thumb {
+    background: var(--color-ink-600);
+    border-radius: 5px;
+  }
+  ::-webkit-scrollbar-thumb:hover {
+    background: var(--color-ink-500);
+  }
 
-input,
-select,
-textarea {
-  background: var(--color-ink-900);
-  border: 1px solid var(--color-ink-700);
-  border-radius: 4px;
-  padding: 5px 8px;
-  color: var(--color-bright);
-  width: 100%;
-  font-size: 12px;
-}
-input:focus,
-select:focus,
-textarea:focus {
-  outline: none;
-  border-color: var(--color-gold-dim);
-}
-label {
-  display: block;
-  font-size: 10px;
-  text-transform: uppercase;
-  letter-spacing: 0.08em;
-  color: var(--color-mute);
-  margin-bottom: 3px;
+  input,
+  select,
+  textarea {
+    background: var(--color-ink-900);
+    border: 1px solid var(--color-ink-700);
+    border-radius: 4px;
+    padding: 5px 8px;
+    color: var(--color-bright);
+    width: 100%;
+    font-size: 12px;
+  }
+  input:focus,
+  select:focus,
+  textarea:focus {
+    outline: none;
+    border-color: var(--color-gold-dim);
+  }
+  label {
+    display: block;
+    font-size: 10px;
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+    color: var(--color-mute);
+    margin-bottom: 3px;
+  }
 }

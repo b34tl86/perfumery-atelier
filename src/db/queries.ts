@@ -52,14 +52,21 @@ export async function listBatches() {
   return getDb().select().from(batches).orderBy(desc(batches.date));
 }
 
+export type WhereUsed = {
+  accords: { id: string; name: string }[];
+  formulas: { id: string; name: string; version: number; direct: boolean; via: string[] }[];
+};
+
 /**
- * Formulas and accords that dose a given material, via a jsonb containment
- * match on the components array.
+ * Everywhere a material is dosed, via jsonb containment on the components
+ * array. A material reaches a formula either directly or through an accord,
+ * so accord hits are followed up with a second pass.
  */
-export async function whereUsed(ingredientId: string) {
+export async function whereUsed(ingredientId: string): Promise<WhereUsed> {
   const db = getDb();
   const match = JSON.stringify([{ refId: ingredientId }]);
-  const [inFormulas, inAccords] = await Promise.all([
+
+  const [directFormulas, inAccords] = await Promise.all([
     db
       .select({ id: formulas.id, name: formulas.name, version: formulas.version })
       .from(formulas)
@@ -69,7 +76,32 @@ export async function whereUsed(ingredientId: string) {
       .from(accords)
       .where(sql`${accords.components} @> ${match}::jsonb`),
   ]);
-  return { formulas: inFormulas, accords: inAccords };
+
+  // Formulas that reach the material through one of those accords.
+  const viaAccord = await Promise.all(
+    inAccords.map(async (a) => ({
+      accord: a,
+      rows: await db
+        .select({ id: formulas.id, name: formulas.name, version: formulas.version })
+        .from(formulas)
+        .where(sql`${formulas.components} @> ${JSON.stringify([{ refId: a.id }])}::jsonb`),
+    })),
+  );
+
+  const merged = new Map<string, WhereUsed["formulas"][number]>();
+  for (const f of directFormulas) merged.set(f.id, { ...f, direct: true, via: [] });
+  for (const { accord, rows } of viaAccord) {
+    for (const f of rows) {
+      const hit = merged.get(f.id);
+      if (hit) hit.via.push(accord.name);
+      else merged.set(f.id, { ...f, direct: false, via: [accord.name] });
+    }
+  }
+
+  return {
+    accords: inAccords,
+    formulas: [...merged.values()].sort((a, b) => a.name.localeCompare(b.name)),
+  };
 }
 
 /** Everything the dashboard and the formula bench need, in one round trip. */

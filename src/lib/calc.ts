@@ -286,3 +286,89 @@ export function costBatch(
     batchCompoundG: compoundG * opts.units,
   };
 }
+
+/* -------------------------------------------------------------- evaporation */
+
+/**
+ * A material's perceived intensity decays roughly exponentially. We treat the
+ * recorded tenacity as the point where it has all but gone — 5% left — which
+ * fixes the decay constant:
+ *
+ *   intensity(t) = impact x neatShare x exp(-t x ln(20) / tenacity)
+ *
+ * It is a model, not a measurement: real substantivity depends on substrate,
+ * temperature and the rest of the blend. It is calibrated to be useful for
+ * comparing two drafts of the same formula, not to predict wear time.
+ */
+const DECAY = Math.log(20);
+
+export interface ArcPoint {
+  hour: number;
+  top: number;
+  heart: number;
+  base: number;
+  total: number;
+}
+
+export interface TemporalArc {
+  points: ArcPoint[];
+  /** Hours spanned by the curve. */
+  horizon: number;
+  /** First sampled hour. The axis is logarithmic, so it cannot start at zero. */
+  tMin: number;
+  /** Hour at which total intensity falls below 10% of its peak. */
+  fadeHour: number;
+  /** Hour at which each position stops being the loudest voice. */
+  handover: { topToHeart: number | null; heartToBase: number | null };
+  peak: number;
+}
+
+export function temporalArc(analysis: FormulaAnalysis, steps = 80): TemporalArc {
+  const lines = analysis.lines.filter((l) => l.ingredient.tenacity > 0);
+  // Show the curve out to where the most tenacious material is spent.
+  const horizon = Math.max(12, ...lines.map((l) => l.ingredient.tenacity)) * 1.1;
+  // A perfume does most of its moving in the first hour, while a musk can run
+  // for ten days. On a linear axis that opening collapses into the y-axis, so
+  // both the samples and the axis are logarithmic in time.
+  const tMin = 0.05;
+
+  const points: ArcPoint[] = [];
+  for (let s = 0; s <= steps; s++) {
+    const hour = tMin * Math.pow(horizon / tMin, s / steps);
+    const acc = { top: 0, heart: 0, base: 0 };
+    for (const l of lines) {
+      const share = analysis.totalNeatParts > 0 ? l.neatParts / analysis.totalNeatParts : 0;
+      const v =
+        (l.ingredient.impact || 1) *
+        share *
+        Math.exp((-hour * DECAY) / l.ingredient.tenacity);
+      const pos = l.ingredient.note as "top" | "heart" | "base";
+      if (pos in acc) acc[pos] += v;
+    }
+    points.push({ hour, ...acc, total: acc.top + acc.heart + acc.base });
+  }
+
+  const peak = Math.max(...points.map((p) => p.total), 0.0001);
+  // Normalise so the opening reads as 100 and drafts compare on shape.
+  for (const p of points) {
+    p.top = (p.top / peak) * 100;
+    p.heart = (p.heart / peak) * 100;
+    p.base = (p.base / peak) * 100;
+    p.total = (p.total / peak) * 100;
+  }
+
+  const fade = points.find((p) => p.total < 10);
+  const crossing = (a: "top" | "heart" | "base", b: "top" | "heart" | "base") => {
+    for (const p of points) if (p[b] > p[a]) return p.hour;
+    return null;
+  };
+
+  return {
+    points,
+    horizon,
+    tMin,
+    peak,
+    fadeHour: fade ? fade.hour : horizon,
+    handover: { topToHeart: crossing("top", "heart"), heartToBase: crossing("heart", "base") },
+  };
+}

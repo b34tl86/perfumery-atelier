@@ -77,7 +77,36 @@ async function main() {
     return;
   }
 
-  const rows = PALETTE.map((p) => ({ id: uid(), ...p, ifraLimit: p.ifraLimit ?? null }));
+  // Two indicative offers per material so the shopping list has somewhere to
+  // order from. Replace these with your own accounts and pack sizes.
+  const SUPPLIERS = ["Hermitage Oils", "Pell Wall", "Perfumer's Apprentice"];
+  const rows = PALETTE.map((p, idx) => {
+    const primary = SUPPLIERS[idx % SUPPLIERS.length];
+    const secondary = SUPPLIERS[(idx + 1) % SUPPLIERS.length];
+    const packFor = (price: number) => (price > 2000 ? 5 : price > 500 ? 25 : 100);
+    return {
+      id: uid(),
+      ...p,
+      ifraLimit: p.ifraLimit ?? null,
+      supplier: primary,
+      suppliers: [
+        {
+          name: primary,
+          pricePerKg: p.pricePerKg,
+          packSizeG: packFor(p.pricePerKg),
+          leadTimeDays: 3,
+          preferred: true,
+        },
+        {
+          name: secondary,
+          // A second source is rarely the same price.
+          pricePerKg: Math.round(p.pricePerKg * 1.12 * 100) / 100,
+          packSizeG: packFor(p.pricePerKg) * 2,
+          leadTimeDays: 7,
+        },
+      ],
+    };
+  });
   await db.insert(ingredients).values(rows);
   const byName = new Map(rows.map((r) => [r.name, r.id]));
   const ref = (name: string) => {

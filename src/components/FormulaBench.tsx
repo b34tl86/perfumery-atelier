@@ -4,13 +4,13 @@ import { useMemo, useState } from "react";
 import type { Accord, Component, Formula, Ingredient } from "@/db/schema";
 import { analyseFormula, scaleToMass } from "@/lib/calc";
 import { branchFormula, saveFormula } from "@/app/actions";
+import { FormulaVisuals } from "./FormulaVisuals";
 import {
   Button,
   Empty,
   Meter,
   NoteTag,
   Panel,
-  PyramidBar,
   Stat,
   StatusTag,
   TableWrap,
@@ -157,6 +157,8 @@ export function FormulaBench({
           sub={`for ${n1(batchSize)} g batch`}
         />
       </div>
+
+      <FormulaVisuals analysis={analysis} />
 
       <div className="grid gap-3 xl:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
         {/* ------------------------------------------------------ the sheet */}
@@ -394,64 +396,6 @@ export function FormulaBench({
 
         {/* ------------------------------------------------------- analysis */}
         <div className="space-y-3">
-          <Panel title="Structure">
-            <div className="space-y-3 p-3">
-              <div>
-                <div className="mb-1 flex justify-between text-[10px] uppercase tracking-wide text-mute">
-                  <span>By mass</span>
-                  <span className="num">
-                    {n1(analysis.pyramid.top)} / {n1(analysis.pyramid.heart)} /{" "}
-                    {n1(analysis.pyramid.base)}
-                  </span>
-                </div>
-                <PyramidBar pyramid={analysis.pyramid} />
-              </div>
-              <div>
-                <div className="mb-1 flex justify-between text-[10px] uppercase tracking-wide text-mute">
-                  <span>Impact weighted</span>
-                  <span className="num">
-                    {n1(analysis.perceivedPyramid.top)} / {n1(analysis.perceivedPyramid.heart)} /{" "}
-                    {n1(analysis.perceivedPyramid.base)}
-                  </span>
-                </div>
-                <PyramidBar pyramid={analysis.perceivedPyramid} />
-                <p className="mt-1 text-[10px] text-mute">
-                  Weighted by odour impact — usually closer to what the nose reads
-                  than the mass split.
-                </p>
-              </div>
-              <div className="flex gap-3 border-t border-ink-700 pt-2 text-[10px]">
-                <span className="flex items-center gap-1">
-                  <i className="inline-block h-2 w-2 rounded-full bg-top" /> Top
-                </span>
-                <span className="flex items-center gap-1">
-                  <i className="inline-block h-2 w-2 rounded-full bg-heart" /> Heart
-                </span>
-                <span className="flex items-center gap-1">
-                  <i className="inline-block h-2 w-2 rounded-full bg-base" /> Base
-                </span>
-              </div>
-            </div>
-          </Panel>
-
-          <Panel title="Odour families">
-            {analysis.families.length === 0 ? (
-              <Empty>No materials dosed.</Empty>
-            ) : (
-              <div className="space-y-1.5 p-3">
-                {analysis.families.map((f) => (
-                  <div key={f.family}>
-                    <div className="flex justify-between text-[11px]">
-                      <span className="text-dim">{labelize(f.family)}</span>
-                      <span className="num text-mute">{n1(f.pct)}%</span>
-                    </div>
-                    <Meter value={f.pct} max={100} tone="gold" />
-                  </div>
-                ))}
-              </div>
-            )}
-          </Panel>
-
           <Panel title="IFRA — against finished product">
             {analysis.ifra.length === 0 ? (
               <Empty>No restricted materials in this formula.</Empty>

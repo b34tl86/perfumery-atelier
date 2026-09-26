@@ -219,7 +219,7 @@ export function DashboardSearch({
                 <Th align="right">Materials</Th>
                 <Th>Structure</Th>
                 <Th align="right">{currency}/kg</Th>
-                <Th>Availability</Th>
+                <Th>Can make</Th>
               </tr>
             </thead>
             <tbody>
@@ -307,7 +307,7 @@ export function DashboardSearch({
                 <Th>Level</Th>
                 <Th align="right">Used in</Th>
                 <Th align="right">{currency}/kg</Th>
-                <Th>Status</Th>
+                <Th>Availability</Th>
               </tr>
             </thead>
             <tbody>

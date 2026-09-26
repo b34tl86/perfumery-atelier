@@ -1,8 +1,10 @@
 "use client";
 
-import { useMemo, useState } from "react";
-import type { Ingredient } from "@/db/schema";
-import { deleteIngredient, saveIngredient } from "@/app/actions";
+import Link from "next/link";
+import { useEffect, useMemo, useState } from "react";
+import type { Ingredient, SupplierOffer } from "@/db/schema";
+import { deleteIngredient, lookupWhereUsed, saveIngredient } from "@/app/actions";
+import type { WhereUsed } from "@/db/queries";
 import {
   Button,
   Empty,
@@ -245,7 +247,14 @@ export function IngredientsClient({
                         tone={low ? "warn" : "ok"}
                       />
                     </Td>
-                    <Td className="text-dim">{i.supplier ?? "—"}</Td>
+                    <Td className="text-dim">
+                      {i.supplier ?? "—"}
+                      {i.suppliers.length > 1 && (
+                        <span className="num ml-1 text-[10px] text-mute">
+                          +{i.suppliers.length - 1}
+                        </span>
+                      )}
+                    </Td>
                     <Td align="right">
                       <Button
                         onClick={() => {
@@ -286,10 +295,33 @@ function IngredientForm({
   onClose: () => void;
 }) {
   const i = ingredient;
+  const [suppliers, setSuppliers] = useState<SupplierOffer[]>(i?.suppliers ?? []);
+  const [used, setUsed] = useState<WhereUsed | null>(null);
+
+  // Where a material is dosed is only interesting for one already saved.
+  useEffect(() => {
+    if (!i) return;
+    let live = true;
+    lookupWhereUsed(i.id).then((r) => live && setUsed(r));
+    return () => {
+      live = false;
+    };
+  }, [i]);
+
+  const patch = (idx: number, next: Partial<SupplierOffer>) =>
+    setSuppliers((d) => d.map((o, k) => (k === idx ? { ...o, ...next } : o)));
+
+  /** Exactly one offer is the cost basis, so preferring one clears the rest. */
+  const prefer = (idx: number) =>
+    setSuppliers((d) => d.map((o, k) => ({ ...o, preferred: k === idx })));
+
+  const preferred = suppliers.find((o) => o.preferred) ?? suppliers[0];
+
   return (
     <Panel title={i ? `Edit — ${i.name}` : "New material"}>
       <form
         action={async (fd) => {
+          fd.set("suppliers", JSON.stringify(suppliers));
           await saveIngredient(fd);
           onClose();
         }}
@@ -307,10 +339,6 @@ function IngredientForm({
         <div>
           <label>CAS</label>
           <input name="cas" defaultValue={i?.cas ?? ""} />
-        </div>
-        <div>
-          <label>Supplier</label>
-          <input name="supplier" defaultValue={i?.supplier ?? ""} />
         </div>
         <div>
           <label>Type</label>
@@ -369,11 +397,7 @@ function IngredientForm({
           />
         </div>
         <div>
-          <label>Price / kg</label>
-          <input type="number" step="0.01" name="pricePerKg" defaultValue={i?.pricePerKg ?? 0} />
-        </div>
-        <div>
-          <label>Stock (g)</label>
+          <label>Qty available (g)</label>
           <input type="number" step="0.01" name="stockG" defaultValue={i?.stockG ?? 0} />
         </div>
         <div>
@@ -392,6 +416,175 @@ function IngredientForm({
           <label>Notes</label>
           <input name="notes" defaultValue={i?.notes ?? ""} />
         </div>
+        {/* ------------------------------------------------- purchasing */}
+        <div className="col-span-2 sm:col-span-4 lg:col-span-6">
+          <div className="mb-1.5 flex items-center justify-between">
+            <label className="mb-0">
+              Suppliers
+              {preferred && (
+                <span className="ml-2 normal-case tracking-normal text-mute">
+                  costing uses {preferred.name || "the preferred offer"} at{" "}
+                  <span className="num">{preferred.pricePerKg}</span>/kg
+                </span>
+              )}
+            </label>
+            <Button
+              type="button"
+              onClick={() =>
+                setSuppliers((d) => [
+                  ...d,
+                  { name: "", pricePerKg: 0, preferred: d.length === 0 },
+                ])
+              }
+            >
+              + Add supplier
+            </Button>
+          </div>
+
+          {suppliers.length === 0 ? (
+            <div className="rounded border border-dashed border-ink-700 px-3 py-4 text-center text-[11px] text-mute">
+              No suppliers recorded. Add one so cost and reordering have a source.
+            </div>
+          ) : (
+            <div className="overflow-x-auto rounded border border-ink-700">
+              <table className="w-full min-w-max border-collapse text-xs">
+                <thead>
+                  <tr>
+                    <Th>Use</Th>
+                    <Th>Supplier</Th>
+                    <Th align="right">Price / kg</Th>
+                    <Th align="right">Pack (g)</Th>
+                    <Th>SKU</Th>
+                    <Th align="right">Lead (d)</Th>
+                    <Th>Link</Th>
+                    <Th />
+                  </tr>
+                </thead>
+                <tbody>
+                  {suppliers.map((o, idx) => (
+                    <Tr key={idx}>
+                      <Td align="center">
+                        <input
+                          type="radio"
+                          name="preferredSupplier"
+                          checked={!!o.preferred}
+                          onChange={() => prefer(idx)}
+                          className="h-3.5 w-3.5"
+                          title="Use this offer as the cost basis"
+                        />
+                      </Td>
+                      <Td>
+                        <input
+                          value={o.name}
+                          onChange={(e) => patch(idx, { name: e.target.value })}
+                          className="w-40"
+                          placeholder="Hermitage"
+                        />
+                      </Td>
+                      <Td align="right">
+                        <input
+                          type="number"
+                          step="0.01"
+                          value={o.pricePerKg}
+                          onChange={(e) => patch(idx, { pricePerKg: Number(e.target.value) })}
+                          className="num w-24 text-right"
+                        />
+                      </Td>
+                      <Td align="right">
+                        <input
+                          type="number"
+                          step="1"
+                          value={o.packSizeG ?? ""}
+                          onChange={(e) =>
+                            patch(idx, {
+                              packSizeG: e.target.value === "" ? undefined : Number(e.target.value),
+                            })
+                          }
+                          className="num w-20 text-right"
+                          placeholder="—"
+                        />
+                      </Td>
+                      <Td>
+                        <input
+                          value={o.sku ?? ""}
+                          onChange={(e) => patch(idx, { sku: e.target.value })}
+                          className="w-24"
+                          placeholder="—"
+                        />
+                      </Td>
+                      <Td align="right">
+                        <input
+                          type="number"
+                          step="1"
+                          value={o.leadTimeDays ?? ""}
+                          onChange={(e) =>
+                            patch(idx, {
+                              leadTimeDays:
+                                e.target.value === "" ? undefined : Number(e.target.value),
+                            })
+                          }
+                          className="num w-16 text-right"
+                          placeholder="—"
+                        />
+                      </Td>
+                      <Td>
+                        <input
+                          value={o.url ?? ""}
+                          onChange={(e) => patch(idx, { url: e.target.value })}
+                          className="w-40"
+                          placeholder="https://"
+                        />
+                      </Td>
+                      <Td align="right">
+                        <Button
+                          type="button"
+                          variant="danger"
+                          onClick={() => setSuppliers((d) => d.filter((_, k) => k !== idx))}
+                        >
+                          ×
+                        </Button>
+                      </Td>
+                    </Tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </div>
+
+        {/* --------------------------------------------------- where used */}
+        {i && used && (used.formulas.length > 0 || used.accords.length > 0) && (
+          <div className="col-span-2 sm:col-span-4 lg:col-span-6">
+            <label>
+              Used in {used.formulas.length} formula{used.formulas.length === 1 ? "" : "s"}
+              {used.accords.length > 0 && `, ${used.accords.length} accord`}
+              {used.accords.length > 1 ? "s" : ""}
+            </label>
+            <div className="flex flex-wrap gap-1.5">
+              {used.accords.map((a) => (
+                <Link
+                  key={a.id}
+                  href={`/accords?open=${a.id}`}
+                  className="rounded border border-gold-dim bg-gold/10 px-1.5 py-0.5 text-[10px] text-gold hover:bg-gold/20"
+                >
+                  {a.name}
+                </Link>
+              ))}
+              {used.formulas.map((f) => (
+                <Link
+                  key={f.id}
+                  href={`/formulas/${f.id}`}
+                  className="rounded border border-ink-600 bg-ink-800 px-1.5 py-0.5 text-[10px] text-dim hover:text-bright"
+                  title={f.direct ? "dosed directly" : `via ${f.via.join(", ")}`}
+                >
+                  {f.name} v{f.version}
+                  {!f.direct && <span className="ml-1 text-mute">via {f.via.join(", ")}</span>}
+                </Link>
+              ))}
+            </div>
+          </div>
+        )}
+
         <div className="col-span-2 flex items-center gap-2 sm:col-span-4 lg:col-span-6">
           <Button type="submit" variant="primary">
             {i ? "Save changes" : "Create material"}

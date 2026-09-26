@@ -27,6 +27,21 @@ export type Component = {
   comment?: string;
 };
 
+/** One purchasing option for a material. A material may have several. */
+export type SupplierOffer = {
+  name: string;
+  /** Price per kilogram from this supplier. */
+  pricePerKg: number;
+  /** Pack size sold, grams — what you actually have to buy. */
+  packSizeG?: number;
+  sku?: string;
+  url?: string;
+  leadTimeDays?: number;
+  /** The offer that drives costing. Exactly one should be true. */
+  preferred?: boolean;
+  notes?: string;
+};
+
 export const ingredients = pgTable(
   "ingredients",
   {
@@ -48,8 +63,11 @@ export const ingredients = pgTable(
     solvent: text("solvent"),
     /** IFRA cat.4 limit as percent of finished product. Null = unrestricted. */
     ifraLimit: doublePrecision("ifra_limit"),
+    /** Denormalised name of the preferred offer, kept for tables and search. */
     supplier: text("supplier"),
-    /** Price per kilogram of neat material, in the settings currency. */
+    /** Every place this can be bought. */
+    suppliers: jsonb("suppliers").$type<SupplierOffer[]>().notNull().default(sql`'[]'::jsonb`),
+    /** Effective cost basis — mirrors the preferred offer's price. */
     pricePerKg: doublePrecision("price_per_kg").notNull().default(0),
     /** Stock on hand of neat material, grams. */
     stockG: doublePrecision("stock_g").notNull().default(0),
@@ -138,6 +156,11 @@ export const batches = pgTable(
     /** Bottle, cap, label and carton, per unit. */
     packagingCost: doublePrecision("packaging_cost").notNull().default(0),
     units: integer("units").notNull().default(1),
+    /** Neat grams taken from stock per material when this batch was recorded. */
+    deductions: jsonb("deductions")
+      .$type<{ ingredientId: string; grams: number }[]>()
+      .notNull()
+      .default(sql`'[]'::jsonb`),
     notes: text("notes"),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   },

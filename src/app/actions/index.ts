@@ -12,7 +12,14 @@ import {
   ingredients,
   settings,
   type Component,
+  type SupplierOffer,
 } from "@/db/schema";
+import { getSettings, whereUsed as whereUsedQuery } from "@/db/queries";
+import {
+  applyStockMovements,
+  batchCompoundMass,
+  computeBatchDraw,
+} from "@/lib/stock";
 
 const num = (v: FormDataEntryValue | null, fallback = 0) => {
   const n = Number(v);
@@ -40,6 +47,11 @@ export async function saveIngredient(formData: FormData) {
     .filter(Boolean);
   const ifraRaw = str(formData.get("ifraLimit"));
 
+  const suppliers = JSON.parse(str(formData.get("suppliers")) || "[]") as SupplierOffer[];
+  // The preferred offer is the cost basis; fall back to the first, then to the
+  // plain price field so a material with no offers still costs correctly.
+  const preferred = suppliers.find((o) => o.preferred) ?? suppliers[0];
+
   const row = {
     id,
     name: str(formData.get("name")),
@@ -53,8 +65,9 @@ export async function saveIngredient(formData: FormData) {
     dilution: num(formData.get("dilution"), 10),
     solvent: nullable(formData.get("solvent")),
     ifraLimit: ifraRaw === "" ? null : num(formData.get("ifraLimit")),
-    supplier: nullable(formData.get("supplier")),
-    pricePerKg: num(formData.get("pricePerKg")),
+    supplier: preferred?.name ?? nullable(formData.get("supplier")),
+    suppliers,
+    pricePerKg: preferred ? preferred.pricePerKg : num(formData.get("pricePerKg")),
     stockG: num(formData.get("stockG")),
     reorderG: num(formData.get("reorderG")),
     descriptors,
@@ -191,26 +204,61 @@ export async function deleteEvaluation(formData: FormData) {
 /* ------------------------------------------------------------------ batches */
 
 export async function saveBatch(formData: FormData) {
-  const id = str(formData.get("id")) || uid();
+  const db = getDb();
+  const existingId = str(formData.get("id"));
+  const id = existingId || uid();
+
+  // Editing a batch reverses its previous draw before taking the new one, so
+  // stock never double-counts.
+  if (existingId) {
+    const prior = await db.select().from(batches).where(eq(batches.id, existingId));
+    if (prior[0]) await applyStockMovements(prior[0].deductions, 1);
+  }
+
+  const formulaId = str(formData.get("formulaId"));
+  const volumeMl = num(formData.get("volumeMl"), 50);
+  const concentration = num(formData.get("concentration"), 20);
+  const density = num(formData.get("density"), 0.87);
+  const units = num(formData.get("units"), 1);
+  const compoundG = batchCompoundMass({ volumeMl, density, concentration, units });
+
+  const appSettings = await getSettings();
+  const deductions =
+    str(formData.get("skipStock")) === "1"
+      ? []
+      : await computeBatchDraw(formulaId, compoundG, appSettings.alcoholPricePerKg);
+
   const row = {
     id,
-    formulaId: str(formData.get("formulaId")),
+    formulaId,
     code: str(formData.get("code")),
     date: str(formData.get("date")) || new Date().toISOString().slice(0, 10),
-    volumeMl: num(formData.get("volumeMl"), 50),
-    concentration: num(formData.get("concentration"), 20),
-    density: num(formData.get("density"), 0.87),
+    volumeMl,
+    concentration,
+    density,
     packagingCost: num(formData.get("packagingCost")),
-    units: num(formData.get("units"), 1),
+    units,
+    deductions,
     notes: nullable(formData.get("notes")),
   };
-  await getDb().insert(batches).values(row).onConflictDoUpdate({ target: batches.id, set: row });
+  await db.insert(batches).values(row).onConflictDoUpdate({ target: batches.id, set: row });
+  await applyStockMovements(deductions, -1);
   revalidateAll();
 }
 
 export async function deleteBatch(formData: FormData) {
-  await getDb().delete(batches).where(eq(batches.id, str(formData.get("id"))));
+  const db = getDb();
+  const id = str(formData.get("id"));
+  const rows = await db.select().from(batches).where(eq(batches.id, id));
+  // Deleting a batch returns what it consumed.
+  if (rows[0]) await applyStockMovements(rows[0].deductions, 1);
+  await db.delete(batches).where(eq(batches.id, id));
   revalidateAll();
+}
+
+/** Looked up on demand by the material editor. */
+export async function lookupWhereUsed(ingredientId: string) {
+  return whereUsedQuery(ingredientId);
 }
 
 /* ----------------------------------------------------------------- settings */

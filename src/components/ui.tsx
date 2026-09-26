@@ -117,9 +117,9 @@ export function PyramidBar({
         1,
       )}% · base ${pyramid.base.toFixed(1)}%`}
     >
-      <div style={{ width: `${pyramid.top}%`, background: "var(--color-top)" }} />
-      <div style={{ width: `${pyramid.heart}%`, background: "var(--color-heart)" }} />
-      <div style={{ width: `${pyramid.base}%`, background: "var(--color-base)" }} />
+      <div style={{ width: `${pyramid.top}%`, background: "var(--color-mark-top)" }} />
+      <div style={{ width: `${pyramid.heart}%`, background: "var(--color-mark-heart)" }} />
+      <div style={{ width: `${pyramid.base}%`, background: "var(--color-mark-base)" }} />
     </div>
   );
 }
