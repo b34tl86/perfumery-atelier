@@ -29,7 +29,8 @@ type Seed = {
 
 const PALETTE: Seed[] = [
   // ---------------------------------------------------------------- top
-  { name: "Bergamot Calabria", cas: "8007-75-8", type: "essential-oil", family: "citrus", note: "top", impact: 6, tenacity: 2, dilution: 100, ifraLimit: 0.4, pricePerKg: 180, stockG: 120, reorderG: 40, descriptors: ["fresh", "bright", "tea-like"] },
+  { name: "Bergamot FCF", synonym: "Bergamot, furocoumarin-free", cas: "8007-75-8", type: "essential-oil", family: "citrus", note: "top", impact: 6, tenacity: 2, dilution: 100, pricePerKg: 210, stockG: 140, reorderG: 40, descriptors: ["fresh", "bright", "tea-like"] },
+  { name: "Bergamot Calabria", synonym: "expressed, bergapten-containing", cas: "8007-75-8", type: "essential-oil", family: "citrus", note: "top", impact: 6, tenacity: 2, dilution: 100, ifraLimit: 0.4, pricePerKg: 180, stockG: 120, reorderG: 40, descriptors: ["fresh", "bright", "rounder than FCF"] },
   { name: "Lemon Italy", cas: "8008-56-8", type: "essential-oil", family: "citrus", note: "top", impact: 6, tenacity: 1.5, dilution: 100, ifraLimit: 2, pricePerKg: 95, stockG: 90, reorderG: 40, descriptors: ["zesty", "sparkling"] },
   { name: "Grapefruit", cas: "8016-20-4", type: "essential-oil", family: "citrus", note: "top", impact: 5, tenacity: 2, dilution: 100, pricePerKg: 120, stockG: 25, reorderG: 40, descriptors: ["bitter", "juicy", "sulphury"] },
   { name: "Petitgrain Bigarade", cas: "8014-17-3", type: "essential-oil", family: "green", note: "top", impact: 7, tenacity: 4, dilution: 10, pricePerKg: 130, stockG: 60, reorderG: 25, descriptors: ["green", "woody-floral", "cologne"] },
@@ -125,9 +126,12 @@ async function main() {
     status: "trial",
     concentration: 18,
     brief:
-      "A modern fougère: bright citrus head, lavender heart, mossy-ambery drydown. Testing whether the oakmoss can stay legal at 18%.",
+      "A modern fougère: bright citrus head, lavender heart, mossy-ambery drydown. FCF bergamot carries the head so the expressed oil can stay inside its phototoxicity limit.",
     components: [
-      { kind: "ingredient", refId: ref("Bergamot Calabria"), parts: 18 },
+      { kind: "ingredient", refId: ref("Bergamot FCF"), parts: 16 },
+      // Expressed bergamot is phototoxicity-restricted to 0.4% of the finished
+      // product, which at 18% concentration caps it near 2 parts here.
+      { kind: "ingredient", refId: ref("Bergamot Calabria"), parts: 2 },
       { kind: "ingredient", refId: ref("Lemon Italy"), parts: 6 },
       { kind: "ingredient", refId: ref("Petitgrain Bigarade"), parts: 8 },
       { kind: "accord", refId: fougereId, parts: 34 },
