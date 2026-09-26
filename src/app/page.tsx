@@ -14,16 +14,23 @@ import {
 } from "@/components/ui";
 import { CompositionsPanel, MaterialsPanel } from "@/components/DashboardSearch";
 import { Donut } from "@/components/Donut";
+import { FeedPanel } from "@/components/FeedPanel";
 import { RecentlyAdded } from "@/components/RecentlyAdded";
 import { analyseFormula } from "@/lib/calc";
-import { getBenchData, listBatches, listEvaluations } from "@/db/queries";
+import { getBenchData, listBatches, listEvaluations, listFeedItems } from "@/db/queries";
 import { grams, labelize, money, n1 } from "@/lib/format";
 
 export const dynamic = "force-dynamic";
 
 export default async function Dashboard() {
-  const [{ ingredients, accords, formulas, settings }, evaluations, batches] =
-    await Promise.all([getBenchData(), listEvaluations(), listBatches()]);
+  const [{ ingredients, accords, formulas, settings }, evaluations, batches, feedItems] =
+    await Promise.all([
+      getBenchData(),
+      listEvaluations(),
+      listBatches(),
+      // A slow or empty feed must never take the bench down with it.
+      listFeedItems(6).catch(() => []),
+    ]);
 
   const currency = settings.currency;
 
@@ -307,6 +314,8 @@ export default async function Dashboard() {
             accords={accords}
             formulas={formulas}
           />
+
+          <FeedPanel items={feedItems} />
 
           <Panel title="Most expensive materials">
             {costliest.length === 0 ? (

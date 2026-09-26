@@ -4,6 +4,8 @@ import { getDb } from "./index";
 import {
   accords,
   batches,
+  feedItems,
+  feeds,
   evaluations,
   formulas,
   ingredients,
@@ -103,6 +105,63 @@ export async function whereUsed(ingredientId: string): Promise<WhereUsed> {
     formulas: [...merged.values()].sort((a, b) => a.name.localeCompare(b.name)),
   };
 }
+
+export async function listFeeds() {
+  return getDb().select().from(feeds).orderBy(asc(feeds.title));
+}
+
+/**
+ * Newest cached entries across every enabled feed, interleaved.
+ *
+ * A channel that posts six times a day would otherwise fill the panel and
+ * bury a weekly journal entirely, so sources take turns.
+ */
+export async function listFeedItems(limit = 20) {
+  const db = getDb();
+  const rows = await db
+    .select({
+      id: feedItems.id,
+      title: feedItems.title,
+      link: feedItems.link,
+      author: feedItems.author,
+      summary: feedItems.summary,
+      image: feedItems.image,
+      publishedAt: feedItems.publishedAt,
+      feedTitle: feeds.title,
+      feedKind: feeds.kind,
+      feedCategory: feeds.category,
+    })
+    .from(feedItems)
+    .innerJoin(feeds, eq(feedItems.feedId, feeds.id))
+    .where(eq(feeds.enabled, true))
+    .orderBy(desc(feedItems.publishedAt))
+    // Over-fetch so there is something to interleave from.
+    .limit(Math.max(limit * 6, 60));
+
+  const bySource = new Map<string, typeof rows>();
+  for (const r of rows) {
+    const list = bySource.get(r.feedTitle) ?? [];
+    list.push(r);
+    bySource.set(r.feedTitle, list);
+  }
+
+  const queues = [...bySource.values()];
+  const out: typeof rows = [];
+  for (let round = 0; out.length < limit; round++) {
+    let placed = false;
+    for (const q of queues) {
+      if (q[round]) {
+        out.push(q[round]);
+        placed = true;
+        if (out.length === limit) break;
+      }
+    }
+    if (!placed) break;
+  }
+  return out;
+}
+
+export type FeedItemRow = Awaited<ReturnType<typeof listFeedItems>>[number];
 
 /** Counts for the sidebar, kept to one cheap round trip per render. */
 export async function getNavCounts() {

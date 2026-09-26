@@ -167,6 +167,52 @@ export const batches = pgTable(
   (t) => [index("batches_formula_idx").on(t.formulaId)],
 );
 
+/**
+ * A subscribed source. Only pull-based formats are supported: RSS, Atom and
+ * YouTube's per-channel feed. Instagram has no public feed for accounts you do
+ * not own, so it cannot be subscribed to here.
+ */
+export const feeds = pgTable(
+  "feeds",
+  {
+    id: text("id").primaryKey(),
+    title: text("title").notNull(),
+    /** The feed document URL, not the site's homepage. */
+    url: text("url").notNull(),
+    /** rss | youtube — only affects how the entry is labelled and iconed. */
+    kind: text("kind").notNull().default("rss"),
+    /** Free-form grouping, e.g. "suppliers", "journals", "channels". */
+    category: text("category").notNull().default("general"),
+    enabled: boolean("enabled").notNull().default(true),
+    /** Last successful poll, and the last error if the most recent one failed. */
+    lastFetchedAt: timestamp("last_fetched_at", { withTimezone: true }),
+    lastError: text("last_error"),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [index("feeds_enabled_idx").on(t.enabled)],
+);
+
+/** Cached entries, so the bench never waits on a remote server. */
+export const feedItems = pgTable(
+  "feed_items",
+  {
+    /** Stable hash of the feed id and the entry's guid or link. */
+    id: text("id").primaryKey(),
+    feedId: text("feed_id")
+      .notNull()
+      .references(() => feeds.id, { onDelete: "cascade" }),
+    title: text("title").notNull(),
+    link: text("link").notNull(),
+    author: text("author"),
+    summary: text("summary"),
+    /** Thumbnail where the feed supplies one. */
+    image: text("image"),
+    publishedAt: timestamp("published_at", { withTimezone: true }).notNull(),
+    fetchedAt: timestamp("fetched_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [index("feed_items_published_idx").on(t.publishedAt)],
+);
+
 export const settings = pgTable("settings", {
   id: text("id").primaryKey().default("settings"),
   currency: text("currency").notNull().default("£"),
@@ -183,3 +229,5 @@ export type Formula = typeof formulas.$inferSelect;
 export type Evaluation = typeof evaluations.$inferSelect;
 export type Batch = typeof batches.$inferSelect;
 export type Settings = typeof settings.$inferSelect;
+export type Feed = typeof feeds.$inferSelect;
+export type FeedItem = typeof feedItems.$inferSelect;
