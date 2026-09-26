@@ -19,6 +19,36 @@ import { FAMILIES, NOTES, TYPES, grams, labelize, money, n1 } from "@/lib/format
 
 type SortKey = "name" | "family" | "note" | "pricePerKg" | "stockG" | "impact" | "dilution";
 
+/**
+ * Defined at module scope, not inside the table: a component created during
+ * render is a fresh type each pass, which would remount the filter inputs on
+ * every keystroke.
+ */
+function SortTh({
+  k,
+  sort,
+  desc,
+  onSort,
+  children,
+  align = "left",
+}: {
+  k: SortKey;
+  sort: SortKey;
+  desc: boolean;
+  onSort: (k: SortKey) => void;
+  children: React.ReactNode;
+  align?: "left" | "right";
+}) {
+  return (
+    <Th align={align}>
+      <button onClick={() => onSort(k)} className="uppercase hover:text-bright">
+        {children}
+        {sort === k && <span className="ml-1 text-gold">{desc ? "▼" : "▲"}</span>}
+      </button>
+    </Th>
+  );
+}
+
 export function IngredientsClient({
   ingredients,
   currency,
@@ -71,15 +101,6 @@ export function IngredientsClient({
       setDesc(false);
     }
   };
-
-  const SortTh = ({ k, children, align = "left" }: { k: SortKey; children: React.ReactNode; align?: "left" | "right" }) => (
-    <Th align={align}>
-      <button onClick={() => toggleSort(k)} className="uppercase hover:text-bright">
-        {children}
-        {sort === k && <span className="ml-1 text-gold">{desc ? "▼" : "▲"}</span>}
-      </button>
-    </Th>
-  );
 
   const lowCount = ingredients.filter((i) => i.stockG <= i.reorderG).length;
 
@@ -160,16 +181,16 @@ export function IngredientsClient({
           <TableWrap>
             <thead>
               <tr>
-                <SortTh k="name">Material</SortTh>
+                <SortTh sort={sort} desc={desc} onSort={toggleSort} k="name">Material</SortTh>
                 <Th>Type</Th>
-                <SortTh k="family">Family</SortTh>
-                <SortTh k="note">Note</SortTh>
-                <SortTh k="impact" align="right">Impact</SortTh>
+                <SortTh sort={sort} desc={desc} onSort={toggleSort} k="family">Family</SortTh>
+                <SortTh sort={sort} desc={desc} onSort={toggleSort} k="note">Note</SortTh>
+                <SortTh sort={sort} desc={desc} onSort={toggleSort} k="impact" align="right">Impact</SortTh>
                 <Th align="right">Tenacity</Th>
-                <SortTh k="dilution" align="right">Dil %</SortTh>
+                <SortTh sort={sort} desc={desc} onSort={toggleSort} k="dilution" align="right">Dil %</SortTh>
                 <Th align="right">IFRA %</Th>
-                <SortTh k="pricePerKg" align="right">{currency}/kg</SortTh>
-                <SortTh k="stockG" align="right">Stock</SortTh>
+                <SortTh sort={sort} desc={desc} onSort={toggleSort} k="pricePerKg" align="right">{currency}/kg</SortTh>
+                <SortTh sort={sort} desc={desc} onSort={toggleSort} k="stockG" align="right">Stock</SortTh>
                 <Th>Level</Th>
                 <Th>Supplier</Th>
                 <Th />

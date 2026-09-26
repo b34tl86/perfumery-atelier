@@ -6,7 +6,7 @@ import type { Accord, Batch, Formula, Ingredient, Settings } from "@/db/schema";
 import { analyseFormula, costBatch } from "@/lib/calc";
 import { deleteBatch, saveBatch } from "@/app/actions";
 import { Button, Empty, Panel, Stat, TableWrap, Td, Th, Tr } from "./ui";
-import { grams, money, n1, n2 } from "@/lib/format";
+import { grams, money, n1 } from "@/lib/format";
 
 export function ProductionClient({
   batches,
