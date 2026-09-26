@@ -127,7 +127,7 @@ export default async function Dashboard() {
       />
 
       <div className="grid gap-3 xl:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
-        <div className="space-y-3">
+        <div className="min-w-0 space-y-3">
           <Panel
             title="Formulas in progress"
             right={<LinkButton href="/formulas">All formulas</LinkButton>}
@@ -272,7 +272,7 @@ export default async function Dashboard() {
           </Panel>
         </div>
 
-        <div className="space-y-3">
+        <div className="min-w-0 space-y-3">
           <Panel title="Palette coverage">
             <div className="space-y-3 p-3">
               <div className="grid grid-cols-3 gap-2">

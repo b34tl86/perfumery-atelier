@@ -165,7 +165,7 @@ export function FormulaBench({
 
       <div className="grid gap-3 xl:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
         {/* ------------------------------------------------------ the sheet */}
-        <div className="space-y-3">
+        <div className="min-w-0 space-y-3">
           <Panel
             title="Formula sheet"
             right={
@@ -398,7 +398,7 @@ export function FormulaBench({
         </div>
 
         {/* ------------------------------------------------------- analysis */}
-        <div className="space-y-3">
+        <div className="min-w-0 space-y-3">
           <Panel title="IFRA — against finished product">
             {analysis.ifra.length === 0 ? (
               <Empty>No restricted materials in this formula.</Empty>

@@ -191,8 +191,8 @@ export function DashboardSearch({
           </div>
         }
       >
-        <div className="flex gap-2 border-b border-ink-700 px-3 py-2">
-          <div className="flex-1">
+        <div className="flex flex-wrap gap-2 border-b border-ink-700 px-3 py-2">
+          <div className="min-w-[180px] flex-1">
             <input
               value={compQ}
               onChange={(e) => setCompQ(e.target.value)}
@@ -276,8 +276,8 @@ export function DashboardSearch({
 
       {/* ------------------------------------------------------- ingredients */}
       <Panel title={`Materials — ${materials.length}`}>
-        <div className="flex gap-2 border-b border-ink-700 px-3 py-2">
-          <div className="flex-1">
+        <div className="flex flex-wrap gap-2 border-b border-ink-700 px-3 py-2">
+          <div className="min-w-[180px] flex-1">
             <input
               value={matQ}
               onChange={(e) => setMatQ(e.target.value)}

@@ -31,10 +31,12 @@ const nullable = (v: FormDataEntryValue | null) => {
   return s === "" ? null : s;
 };
 
+/**
+ * Every page reads the same bench, so a write anywhere invalidates everything
+ * below the root layout. Per-path calls did not reach the client render.
+ */
 function revalidateAll() {
-  for (const p of ["/", "/ingredients", "/accords", "/formulas", "/evaluations", "/production"]) {
-    revalidatePath(p);
-  }
+  revalidatePath("/", "layout");
 }
 
 /* ---------------------------------------------------------------- materials */

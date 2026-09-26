@@ -1,4 +1,4 @@
-import { eq } from "drizzle-orm";
+import { eq, sql } from "drizzle-orm";
 import { getDb } from "@/db";
 import { accords, formulas, ingredients } from "@/db/schema";
 import { analyseFormula, scaleToMass } from "./calc";
@@ -38,18 +38,28 @@ export async function computeBatchDraw(
   return [...draw.entries()].map(([ingredientId, grams]) => ({ ingredientId, grams }));
 }
 
-/** Applies movements to stock. `sign` is -1 to consume, +1 to give back. */
+/**
+ * Applies movements to stock. `sign` is -1 to consume, +1 to give back.
+ *
+ * Done as one statement: a formula of 18 materials would otherwise be 36
+ * sequential round-trips, which took four seconds against a remote database.
+ */
 export async function applyStockMovements(moves: Movement[], sign: 1 | -1) {
+  if (moves.length === 0) return;
   const db = getDb();
-  for (const m of moves) {
-    const rows = await db.select().from(ingredients).where(eq(ingredients.id, m.ingredientId));
-    const current = rows[0];
-    if (!current) continue;
-    await db
-      .update(ingredients)
-      .set({ stockG: Math.max(0, current.stockG + sign * m.grams), updatedAt: new Date() })
-      .where(eq(ingredients.id, m.ingredientId));
-  }
+
+  const values = sql.join(
+    moves.map((m) => sql`(${m.ingredientId}, ${sign * m.grams}::double precision)`),
+    sql`, `,
+  );
+
+  await db.execute(sql`
+    UPDATE ${ingredients} AS i
+       SET stock_g   = GREATEST(0, i.stock_g + v.delta),
+           updated_at = now()
+      FROM (VALUES ${values}) AS v(id, delta)
+     WHERE i.id = v.id
+  `);
 }
 
 /** Compound mass a batch of finished product requires, grams. */

@@ -27,7 +27,7 @@ type Seed = {
   descriptors: string[];
 };
 
-const PALETTE: Seed[] = [
+export const PALETTE: Seed[] = [
   // ---------------------------------------------------------------- top
   { name: "Bergamot FCF", synonym: "Bergamot, furocoumarin-free", cas: "8007-75-8", type: "essential-oil", family: "citrus", note: "top", impact: 6, tenacity: 2, dilution: 100, pricePerKg: 210, stockG: 140, reorderG: 40, descriptors: ["fresh", "bright", "tea-like"] },
   { name: "Bergamot Calabria", synonym: "expressed, bergapten-containing", cas: "8007-75-8", type: "essential-oil", family: "citrus", note: "top", impact: 6, tenacity: 2, dilution: 100, ifraLimit: 0.4, pricePerKg: 180, stockG: 120, reorderG: 40, descriptors: ["fresh", "bright", "rounder than FCF"] },
@@ -181,7 +181,10 @@ async function main() {
   );
 }
 
-main().catch((err) => {
-  console.error(err);
-  process.exit(1);
-});
+// Only run when executed directly; the palette is also imported by tooling.
+if (process.argv[1] && /seed\.ts$/.test(process.argv[1])) {
+  main().catch((err) => {
+    console.error(err);
+    process.exit(1);
+  });
+}

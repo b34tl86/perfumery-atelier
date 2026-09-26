@@ -43,3 +43,6 @@ next-env.d.ts
 # Local env pulled from Vercel
 .env*.local
 .vercel
+
+# Scratch
+tsconfig.tsbuildinfo

@@ -14,11 +14,11 @@ export function Panel({
 }) {
   return (
     <section
-      className={`rounded-md border border-ink-700 bg-ink-900 ${className}`}
+      className={`min-w-0 rounded-md border border-ink-700 bg-ink-900 ${className}`}
     >
       {title && (
-        <header className="flex items-center justify-between gap-3 border-b border-ink-700 px-3 py-2">
-          <h2 className="text-[10px] font-semibold uppercase tracking-[0.12em] text-dim">
+        <header className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1.5 border-b border-ink-700 px-3 py-2">
+          <h2 className="min-w-0 text-[10px] font-semibold uppercase tracking-[0.12em] text-dim">
             {title}
           </h2>
           {right}
@@ -47,7 +47,7 @@ export function Stat({
     ok: "text-ok",
   }[tone];
   return (
-    <div className="rounded-md border border-ink-700 bg-ink-900 px-3 py-2.5">
+    <div className="min-w-0 rounded-md border border-ink-700 bg-ink-900 px-3 py-2.5">
       <div className="text-[10px] uppercase tracking-[0.1em] text-mute">{label}</div>
       <div className={`num mt-1 text-xl leading-none ${toneClass}`}>{value}</div>
       {sub && <div className="mt-1 text-[11px] text-mute">{sub}</div>}
@@ -190,7 +190,7 @@ export function Empty({ children }: { children: ReactNode }) {
 /** Table primitives — dense rows, sticky header, horizontal scroll on phones. */
 export function TableWrap({ children }: { children: ReactNode }) {
   return (
-    <div className="overflow-x-auto">
+    <div className="max-w-full overflow-x-auto">
       <table className="w-full min-w-max border-collapse text-xs">{children}</table>
     </div>
   );
