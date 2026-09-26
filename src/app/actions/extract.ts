@@ -1,0 +1,103 @@
+"use server";
+
+import { generateText, Output } from "ai";
+import { z } from "zod";
+import type { ParsedDoc } from "@/lib/parseFormula";
+
+/**
+ * Reads a formula out of a photograph or a PDF.
+ *
+ * Text and markdown are parsed deterministically — see lib/parseFormula — so a
+ * model is only asked for the cases that genuinely need vision: a photographed
+ * bench sheet, a scanned page, a supplier PDF.
+ */
+
+const Extracted = z.object({
+  name: z.string().nullable().describe("Title of the formula or accord, null if absent"),
+  lines: z
+    .array(
+      z.object({
+        name: z.string().describe("Material name exactly as written"),
+        parts: z.number().describe("Numeric quantity for this line"),
+        dilution: z
+          .number()
+          .nullable()
+          .describe("Dilution percent if stated on the line, else null"),
+        comment: z.string().nullable().describe("Any remark on the line, else null"),
+      }),
+    )
+    .describe("One entry per material. Omit totals and header rows."),
+  unreadable: z
+    .array(z.string())
+    .describe("Lines that were visible but could not be read with confidence"),
+});
+
+const SYSTEM = `You transcribe perfumery formulas from images and PDFs.
+
+Rules:
+- Transcribe only what is written. Never invent a material, a number, or a name.
+- One entry per material line. Skip totals, subtotals, headers and page furniture.
+- Quantities may be labelled parts, pts, g, grams or drops — record the number as written.
+- A dilution such as "10%" belongs in the dilution field, not in the material name.
+- If a line is smudged, cropped or ambiguous, put the raw text in the unreadable
+  list rather than guessing at it.
+- If the page contains no formula at all, return empty lines.`;
+
+export interface ExtractResult extends ParsedDoc {
+  /** Model-reported lines it could not read, surfaced for manual entry. */
+  unreadable: string[];
+  model: string;
+}
+
+const MODEL = "anthropic/claude-sonnet-5";
+
+export async function extractFromDocument(
+  dataUrl: string,
+  mediaType: string,
+): Promise<ExtractResult> {
+  const base64 = dataUrl.includes(",") ? dataUrl.slice(dataUrl.indexOf(",") + 1) : dataUrl;
+
+  let output: z.infer<typeof Extracted>;
+  try {
+    ({ output } = await generateText({
+      model: MODEL,
+      system: SYSTEM,
+      output: Output.object({ schema: Extracted }),
+      messages: [
+        {
+          role: "user",
+          content: [
+            { type: "text", text: "Transcribe the perfumery formula on this page." },
+            { type: "file", data: base64, mediaType },
+          ],
+        },
+      ],
+    }));
+  } catch (err) {
+    const msg = err instanceof Error ? err.message : String(err);
+    // Scanning is the only part of the app that costs money, so say plainly
+    // when it is unavailable instead of surfacing a provider stack trace.
+    if (/credit card|billing|quota|insufficient|payment/i.test(msg)) {
+      throw new Error(
+        "Scanning needs AI Gateway billing enabled on your Vercel account. Add a card at vercel.com → AI Gateway, or paste the formula as text instead — text, markdown and CSV are read locally and free.",
+      );
+    }
+    if (/rate limit|429/i.test(msg)) {
+      throw new Error("The model is rate limited right now. Try again in a moment.");
+    }
+    throw new Error(`Could not scan that document: ${msg}`);
+  }
+
+  return {
+    name: output.name ?? undefined,
+    lines: output.lines.map((l) => ({
+      name: l.name,
+      parts: l.parts,
+      dilution: l.dilution ?? undefined,
+      comment: l.comment ?? undefined,
+    })),
+    skipped: [],
+    unreadable: output.unreadable ?? [],
+    model: MODEL,
+  };
+}

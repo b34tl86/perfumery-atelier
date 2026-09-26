@@ -51,6 +51,8 @@ export function DashboardSearch({
   const [matQ, setMatQ] = useState("");
   const [matAvail, setMatAvail] = useState("");
   const [batchG, setBatchG] = useState(10);
+  const [showAllComp, setShowAllComp] = useState(false);
+  const [showAllMat, setShowAllMat] = useState(false);
 
   const byId = useMemo(() => new Map(ingredients.map((i) => [i.id, i])), [ingredients]);
 
@@ -171,11 +173,17 @@ export function DashboardSearch({
 
   const TONE = { ok: "text-ok", warn: "text-warn", danger: "text-danger" };
 
+  // The dashboard is a starting point, not the full catalogue: show a page of
+  // 25 and let search or the dedicated pages handle the rest.
+  const PAGE = 25;
+  const compShown = showAllComp ? compositions : compositions.slice(0, PAGE);
+  const matShown = showAllMat ? materials : materials.slice(0, PAGE);
+
   return (
     <div className="grid gap-3 2xl:grid-cols-2">
       {/* ------------------------------------------------ formulas + accords */}
       <Panel
-        title={`Compositions — ${compositions.length}`}
+        title={`Compositions — ${compShown.length} of ${compositions.length}`}
         right={
           <div className="flex items-center gap-1.5">
             <span className="text-[10px] uppercase tracking-wide text-mute">Can make</span>
@@ -223,7 +231,7 @@ export function DashboardSearch({
               </tr>
             </thead>
             <tbody>
-              {compositions.map((r) => (
+              {compShown.map((r) => (
                 <ClickRow key={`${r.kind}-${r.id}`} href={r.href}>
                   <Td>
                     <Link
@@ -272,10 +280,18 @@ export function DashboardSearch({
             </tbody>
           </TableWrap>
         )}
+        <MoreRow
+          shown={compShown.length}
+          total={compositions.length}
+          expanded={showAllComp}
+          onToggle={() => setShowAllComp((v) => !v)}
+          href="/formulas"
+          hrefLabel="all formulas"
+        />
       </Panel>
 
       {/* ------------------------------------------------------- ingredients */}
-      <Panel title={`Materials — ${materials.length}`}>
+      <Panel title={`Materials — ${matShown.length} of ${materials.length}`}>
         <div className="flex flex-wrap gap-2 border-b border-ink-700 px-3 py-2">
           <div className="min-w-[180px] flex-1">
             <input
@@ -311,7 +327,7 @@ export function DashboardSearch({
               </tr>
             </thead>
             <tbody>
-              {materials.map((i) => {
+              {matShown.map((i) => {
                 const out = i.stockG <= 0;
                 const low = !out && i.stockG <= i.reorderG;
                 const href = `/ingredients?open=${i.id}`;
@@ -368,7 +384,49 @@ export function DashboardSearch({
             </tbody>
           </TableWrap>
         )}
+        <MoreRow
+          shown={matShown.length}
+          total={materials.length}
+          expanded={showAllMat}
+          onToggle={() => setShowAllMat((v) => !v)}
+          href="/ingredients"
+          hrefLabel="full inventory"
+        />
       </Panel>
+    </div>
+  );
+}
+
+/** Footer shown when a table is capped, offering the rest or the full page. */
+function MoreRow({
+  shown,
+  total,
+  expanded,
+  onToggle,
+  href,
+  hrefLabel,
+}: {
+  shown: number;
+  total: number;
+  expanded: boolean;
+  onToggle: () => void;
+  href: string;
+  hrefLabel: string;
+}) {
+  if (total <= shown && !expanded) return null;
+  return (
+    <div className="flex flex-wrap items-center justify-between gap-2 border-t border-ink-700 px-3 py-1.5">
+      <span className="text-[10px] text-mute">
+        {expanded ? `showing all ${total}` : `${total - shown} more not shown`}
+      </span>
+      <span className="flex items-center gap-3">
+        <button onClick={onToggle} className="text-[11px] text-gold hover:underline">
+          {expanded ? "show first 25" : `show all ${total}`}
+        </button>
+        <Link href={href} className="text-[11px] text-mute hover:text-dim">
+          {hrefLabel}
+        </Link>
+      </span>
     </div>
   );
 }

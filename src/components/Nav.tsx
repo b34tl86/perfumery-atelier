@@ -12,6 +12,7 @@ const LINKS = [
   { href: "/evaluations", label: "Evaluations", key: "evaluations" },
   { href: "/production", label: "Production", key: "production" },
   { href: "/shopping", label: "Shopping", key: "shopping" },
+  { href: "/import", label: "Import", key: "import" },
   { href: "/settings", label: "Settings", key: "settings" },
 ];
 

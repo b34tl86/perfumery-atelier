@@ -258,6 +258,22 @@ export async function deleteBatch(formData: FormData) {
   revalidateAll();
 }
 
+/**
+ * Creates a bare material so an import can proceed. Everything but the name is
+ * a placeholder the user is expected to correct — the alternative is losing the
+ * line entirely, which is worse.
+ */
+export async function createQuickIngredient(name: string): Promise<string> {
+  const id = uid();
+  await getDb().insert(ingredients).values({
+    id,
+    name: name.trim() || "Untitled material",
+    notes: "Created by an import — check note, family, dilution and price.",
+  });
+  revalidateAll();
+  return id;
+}
+
 /** Looked up on demand by the material editor. */
 export async function lookupWhereUsed(ingredientId: string) {
   return whereUsedQuery(ingredientId);
