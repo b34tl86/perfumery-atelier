@@ -30,14 +30,21 @@ export function MaterialImport({
   const [report, setReport] = useState<ImportReport | null>(null);
   const [fileName, setFileName] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  /** Only consulted for a bare list, where nothing says whether you own it. */
+  const [listStatus, setListStatus] = useState<"owned" | "wishlist">("wishlist");
   const [done, setDone] = useState<{ created: number; updated: number } | null>(null);
   const fileRef = useRef<HTMLInputElement>(null);
 
-  function read(text: string, from?: string) {
+  function read(text: string, from?: string, status = listStatus) {
     setRaw(text);
     setFileName(from ?? null);
     setDone(null);
-    setReport(text.trim() ? readMaterials(text, library) : null);
+    setReport(text.trim() ? readMaterials(text, library, status) : null);
+  }
+
+  function changeListStatus(status: "owned" | "wishlist") {
+    setListStatus(status);
+    if (raw.trim()) setReport(readMaterials(raw, library, status));
   }
 
   function onFile(e: React.ChangeEvent<HTMLInputElement>) {
@@ -130,17 +137,40 @@ export function MaterialImport({
             rows={5}
             value={raw}
             onChange={(e) => read(e.target.value)}
-            placeholder={"Material,CAS,Maker,Family,Note,AED/g,Stock (g)\nIso E Super,54464-57-2,IFF,woody,base,0.42,250"}
+            placeholder={
+              "A table:\nMaterial,CAS,Maker,Family,Note,AED/g,Stock (g)\nIso E Super,54464-57-2,IFF,woody,base,0.42,250\n\nor just a list of names:\nIso E Super\nCashmeran\nJavanol"
+            }
             className="font-mono text-[11px]"
           />
           <p className="mt-0.5 text-[10px] text-mute">
-            The first row is the header. A file exported from this table imports back
-            unchanged, so export, edit in a spreadsheet, and import is a safe round trip.
+            A table needs a header row, and a file exported from this page imports back
+            unchanged. A plain list of names works too — one per line, bullets and
+            numbering included.
           </p>
         </div>
 
         {report && (
           <>
+            {report.mode === "list" && (
+              <div className="flex flex-wrap items-center gap-2 rounded border border-ink-700 bg-ink-850 px-3 py-2 text-[11px]">
+                <span className="text-mute">
+                  Read as a list of names. Everything else takes the defaults of the
+                  material form, for you to correct later.
+                </span>
+                <label className="ml-auto mb-0 flex items-center gap-1.5 normal-case tracking-normal">
+                  <span className="text-mute">Bring them in as</span>
+                  <select
+                    value={listStatus}
+                    onChange={(e) => changeListStatus(e.target.value as "owned" | "wishlist")}
+                    className="w-auto"
+                  >
+                    <option value="wishlist">Wishlist — not bought yet</option>
+                    <option value="owned">Owned</option>
+                  </select>
+                </label>
+              </div>
+            )}
+
             <div className="flex flex-wrap items-center gap-x-4 gap-y-1 rounded border border-ink-700 bg-ink-850 px-3 py-2 text-[11px]">
               <span>
                 <span className="num text-ok">{report.created}</span>{" "}
@@ -177,7 +207,9 @@ export function MaterialImport({
             )}
 
             {rows.length === 0 ? (
-              <Empty>Nothing readable yet. A header row and one material is enough.</Empty>
+              <Empty>
+                Nothing readable yet. One material name on a line is enough.
+              </Empty>
             ) : (
               <div className="-mx-4">
                 <TableWrap>
@@ -185,11 +217,16 @@ export function MaterialImport({
                     <tr>
                       <Th>Material</Th>
                       <Th>Action</Th>
-                      <Th>Family</Th>
-                      <Th>Note</Th>
-                      <Th>Maker</Th>
-                      <Th align="right">AED/g</Th>
-                      <Th align="right">Stock</Th>
+                      {report.mode === "table" && (
+                        <>
+                          <Th>Family</Th>
+                          <Th>Note</Th>
+                          <Th>Maker</Th>
+                          <Th align="right">AED/g</Th>
+                          <Th align="right">Stock</Th>
+                        </>
+                      )}
+                      {report.mode === "list" && <Th>Status</Th>}
                     </tr>
                   </thead>
                   <tbody>
@@ -205,15 +242,24 @@ export function MaterialImport({
                             <span className="text-ok">new</span>
                           )}
                         </Td>
-                        <Td className="text-dim">{labelize(r.family)}</Td>
-                        <Td className="text-dim">{labelize(r.note)}</Td>
-                        <Td className="text-dim">{r.maker ?? "—"}</Td>
-                        <Td align="right" mono>
-                          {amount(r.pricePerG, 3)}
-                        </Td>
-                        <Td align="right" mono>
-                          {amount(r.stockG, 2)}
-                        </Td>
+                        {report.mode === "table" && (
+                          <>
+                            <Td className="text-dim">{labelize(r.family)}</Td>
+                            <Td className="text-dim">{labelize(r.note)}</Td>
+                            <Td className="text-dim">{r.maker ?? "—"}</Td>
+                            <Td align="right" mono>
+                              {amount(r.pricePerG, 3)}
+                            </Td>
+                            <Td align="right" mono>
+                              {amount(r.stockG, 2)}
+                            </Td>
+                          </>
+                        )}
+                        {report.mode === "list" && (
+                          <Td className={r.owned ? "text-ok" : "text-warn"}>
+                            {r.owned ? "Owned" : "Wishlist"}
+                          </Td>
+                        )}
                       </Tr>
                     ))}
                   </tbody>

@@ -38,6 +38,11 @@ export interface ImportRow {
 export interface ImportReport {
   rows: ImportRow[];
   /**
+   * "list" when the text was a bare list of names rather than a table with a
+   * header — a shopping list, or names copied out of a supplier's catalogue.
+   */
+  mode: "table" | "list";
+  /**
    * Which fields the header actually carried. An update writes only these, so
    * a price list cannot blank the stock and notes it knew nothing about.
    */
@@ -172,11 +177,15 @@ export interface ExistingMaterial {
  * Turns a pasted or uploaded table into rows, matching each against the
  * library so an import updates a material rather than duplicating it.
  */
-export function readMaterials(raw: string, library: ExistingMaterial[]): ImportReport {
+export function readMaterials(
+  raw: string,
+  library: ExistingMaterial[],
+  listStatus: "owned" | "wishlist" = "wishlist",
+): ImportReport {
   const table = parseDelimited(raw.trim(), sniffDelimiter(raw));
   const skipped: { line: number; reason: string }[] = [];
   if (table.length === 0) {
-    return { rows: [], fields: [], skipped, unknownColumns: [], created: 0, updated: 0 };
+    return { rows: [], mode: "table", fields: [], skipped, unknownColumns: [], created: 0, updated: 0 };
   }
 
   const header = table[0].map((h) => norm(h));
@@ -191,11 +200,22 @@ export function readMaterials(raw: string, library: ExistingMaterial[]): ImportR
     if (!map.has(field)) map.set(field, idx);
   });
 
+  // Nothing in the first row is a column this knows: the text is a plain list
+  // of names, so every line is a material — including the first.
+  if (map.size === 0) return readList(table, library, listStatus);
+
   if (!map.has("name")) {
     return {
       rows: [],
+      mode: "table",
       fields: [],
-      skipped: [{ line: 1, reason: "No material-name column found. Expected a column called Material or Name." }],
+      skipped: [
+        {
+          line: 1,
+          reason:
+            "There are columns here, but none of them is the material name. Expected a column called Material or Name.",
+        },
+      ],
       unknownColumns,
       created: 0,
       updated: 0,
@@ -265,5 +285,76 @@ export function readMaterials(raw: string, library: ExistingMaterial[]): ImportR
     });
   });
 
-  return { rows, fields: [...map.keys()], skipped, unknownColumns, created, updated };
+  return { rows, mode: "table", fields: [...map.keys()], skipped, unknownColumns, created, updated };
+}
+
+/** Leading bullets and numbering, without touching a name like 2-Phenylethanol. */
+const debullet = (line: string) => line.replace(/^\s*(?:[-*•–—]|\d+[.)])\s+/, "").trim();
+
+/**
+ * A bare list of names. Each line becomes a material with the defaults of the
+ * material form, and nothing else is claimed about it — a name on a list says
+ * what you want, not what it costs or how it smells.
+ *
+ * A name already in the library is left alone rather than overwritten with
+ * defaults: the list is asking for it to exist, and it already does.
+ */
+function readList(
+  table: string[][],
+  library: ExistingMaterial[],
+  listStatus: "owned" | "wishlist",
+): ImportReport {
+  const byName = new Map(library.map((m) => [norm(m.name), m]));
+  const skipped: { line: number; reason: string }[] = [];
+  const rows: ImportRow[] = [];
+  const seen = new Set<string>();
+  const owned = listStatus === "owned";
+
+  table.forEach((cells, k) => {
+    const line = k + 1;
+    const name = debullet(cells.join(" ").trim());
+    if (!name) return;
+    if (seen.has(norm(name))) {
+      skipped.push({ line, reason: `"${name}" appears twice in this list.` });
+      return;
+    }
+    seen.add(norm(name));
+    if (byName.has(norm(name))) {
+      skipped.push({ line, reason: `"${name}" is already in the library.` });
+      return;
+    }
+    rows.push({
+      name,
+      synonym: null,
+      cas: null,
+      maker: null,
+      origin: null,
+      type: "aroma-chemical",
+      family: "woody",
+      note: "heart",
+      impact: 5,
+      tenacity: 24,
+      dilution: 10,
+      ifraLimit: null,
+      pricePerG: 0,
+      stockG: 0,
+      reorderG: 0,
+      owned,
+      supplier: null,
+      descriptors: [],
+      tags: [],
+      description: null,
+      notes: "Added from a list — check note, family, dilution and price.",
+    });
+  });
+
+  return {
+    rows,
+    mode: "list",
+    fields: [],
+    skipped,
+    unknownColumns: [],
+    created: rows.length,
+    updated: 0,
+  };
 }
