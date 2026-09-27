@@ -30,8 +30,8 @@ export type Component = {
 /** One purchasing option for a material. A material may have several. */
 export type SupplierOffer = {
   name: string;
-  /** Price per kilogram, normalised to AED. */
-  pricePerKg: number;
+  /** Price per gram, normalised to AED. */
+  pricePerG: number;
   /** What was actually typed, kept for audit. */
   sourceCurrency?: string;
   sourceAmount?: number;
@@ -71,7 +71,7 @@ export const ingredients = pgTable(
     /** Every place this can be bought. */
     suppliers: jsonb("suppliers").$type<SupplierOffer[]>().notNull().default(sql`'[]'::jsonb`),
     /** Effective cost basis — mirrors the preferred offer's price. */
-    pricePerKg: doublePrecision("price_per_kg").notNull().default(0),
+    pricePerG: doublePrecision("price_per_g").notNull().default(0),
     /** Stock on hand of neat material, grams. */
     stockG: doublePrecision("stock_g").notNull().default(0),
     /** Reorder threshold, grams. */
@@ -83,6 +83,13 @@ export const ingredients = pgTable(
     description: text("description"),
     /** Botanical or geographic origin, e.g. "Haiti", "Cistaceae". */
     origin: text("origin"),
+    /**
+     * Who makes the material — Firmenich, Givaudan, Symrise, a distiller. Not
+     * the supplier: the same maker's Iso E Super is resold by several shops,
+     * and it is the maker that tells you whether two bottles are the same
+     * thing.
+     */
+    maker: text("maker"),
     /** Colour and appearance, e.g. "dark amber viscous liquid". */
     colour: text("colour"),
     /** What it dissolves in, e.g. "ethanol, DPG; not water". */
@@ -258,7 +265,7 @@ export const fxRates = pgTable("fx_rates", {
 export const settings = pgTable("settings", {
   id: text("id").primaryKey().default("settings"),
   /** Ethanol cost per kg, used in finished-product costing. */
-  alcoholPricePerKg: doublePrecision("alcohol_price_per_kg").notNull().default(12),
+  alcoholPricePerG: doublePrecision("alcohol_price_per_g").notNull().default(0.012),
   /** Default maceration time, days. */
   macerationDays: integer("maceration_days").notNull().default(28),
 });

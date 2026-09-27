@@ -11,7 +11,7 @@ export default async function ShoppingPage() {
       formulas={formulas}
       accords={accords}
       ingredients={ingredients}
-      alcoholPricePerKg={settings.alcoholPricePerKg}
+      alcoholPricePerG={settings.alcoholPricePerG}
     />
   );
 }

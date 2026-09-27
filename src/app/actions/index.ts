@@ -55,15 +55,15 @@ export async function saveIngredient(formData: FormData) {
   // Money is normalised once, here, so nothing downstream converts anything.
   const rates = await getRates();
   const priceCurrency = (str(formData.get("priceCurrency")) || "AED").toUpperCase();
-  const priceEntered = num(formData.get("pricePerKg"));
+  const priceEntered = num(formData.get("pricePerG"));
   const converted = convertToAed(priceEntered, priceCurrency, rates);
 
   const suppliers = (JSON.parse(str(formData.get("suppliers")) || "[]") as SupplierOffer[]).map(
     (o) => {
       const cur = (o.sourceCurrency ?? "AED").toUpperCase();
-      const raw = o.sourceAmount ?? o.pricePerKg;
+      const raw = o.sourceAmount ?? o.pricePerG;
       const c = convertToAed(raw, cur, rates);
-      return { ...o, pricePerKg: c.aed, sourceCurrency: cur, sourceAmount: raw };
+      return { ...o, pricePerG: c.aed, sourceCurrency: cur, sourceAmount: raw };
     },
   );
   const preferred = suppliers.find((o) => o.preferred) ?? suppliers[0];
@@ -87,7 +87,7 @@ export async function saveIngredient(formData: FormData) {
     ifraLimit: ifraRaw === "" ? null : num(formData.get("ifraLimit")),
     supplier: preferred?.name ?? nullable(formData.get("supplier")),
     suppliers,
-    pricePerKg: preferred ? preferred.pricePerKg : converted.aed,
+    pricePerG: preferred ? preferred.pricePerG : converted.aed,
     priceCurrency: preferred?.sourceCurrency ?? priceCurrency,
     priceOriginal: preferred?.sourceAmount ?? priceEntered,
     stockG: owned ? num(formData.get("stockG")) : 0,
@@ -96,6 +96,7 @@ export async function saveIngredient(formData: FormData) {
     tags: list("tags"),
     description: nullable(formData.get("description")),
     origin: nullable(formData.get("origin")),
+    maker: nullable(formData.get("maker")),
     colour: nullable(formData.get("colour")),
     solubility: nullable(formData.get("solubility")),
     usageNotes: nullable(formData.get("usageNotes")),
@@ -257,7 +258,7 @@ export async function saveBatch(formData: FormData) {
   const deductions =
     str(formData.get("skipStock")) === "1"
       ? []
-      : await computeBatchDraw(formulaId, compoundG, appSettings.alcoholPricePerKg);
+      : await computeBatchDraw(formulaId, compoundG, appSettings.alcoholPricePerG);
 
   const row = {
     id,
@@ -340,7 +341,7 @@ export async function clearRateOverride(formData: FormData) {
 export async function saveSettings(formData: FormData) {
   const row = {
     id: "settings",
-    alcoholPricePerKg: num(formData.get("alcoholPricePerKg"), 12),
+    alcoholPricePerG: num(formData.get("alcoholPricePerG"), 0.012),
     macerationDays: num(formData.get("macerationDays"), 28),
   };
   await getDb().insert(settings).values(row).onConflictDoUpdate({ target: settings.id, set: row });

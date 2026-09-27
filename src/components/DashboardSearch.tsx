@@ -121,12 +121,12 @@ export function CompositionsPanel({
   formulas,
   accords,
   ingredients,
-  alcoholPricePerKg,
+  alcoholPricePerG,
 }: {
   formulas: Formula[];
   accords: Accord[];
   ingredients: Ingredient[];
-  alcoholPricePerKg: number;
+  alcoholPricePerG: number;
 }) {
   const [q, setQ] = useState("");
   const [kind, setKind] = useState("");
@@ -182,11 +182,11 @@ export function CompositionsPanel({
         ...r,
         analysis: analyseFormula(r.components, ingredients, accords, {
           concentration: 100,
-          alcoholPricePerKg,
+          alcoholPricePerG,
         }),
       }))
       .sort((a, b) => a.name.localeCompare(b.name));
-  }, [q, kind, formulas, accords, ingredients, byId, alcoholPricePerKg]);
+  }, [q, kind, formulas, accords, ingredients, byId, alcoholPricePerG]);
 
   const shown = showAll ? rows : rows.slice(0, PAGE);
 
@@ -219,7 +219,7 @@ export function CompositionsPanel({
               <Th>Kind</Th>
               <Th align="right">Materials</Th>
               <Th>Structure</Th>
-              <Th align="right">{SYMBOL}/kg</Th>
+              <Th align="right">{SYMBOL}/g</Th>
             </tr>
           </thead>
           <tbody>
@@ -253,7 +253,7 @@ export function CompositionsPanel({
                 <Td className="w-32">
                   <PyramidBar pyramid={r.analysis.pyramid} height={6} />
                 </Td>
-                <Td align="right" mono>{money(r.analysis.costPerKgCompound)}</Td>
+                <Td align="right" mono>{money(r.analysis.costPerGCompound, { decimals: 3 })}</Td>
               </ClickRow>
             ))}
           </tbody>
@@ -373,7 +373,7 @@ export function MaterialsPanel({
               <Th align="right">Stock</Th>
               <Th>Level</Th>
               <Th align="right">Used in</Th>
-              <Th align="right">{SYMBOL}/kg</Th>
+              <Th align="right">{SYMBOL}/g</Th>
             </tr>
           </thead>
           <tbody>
@@ -414,7 +414,7 @@ export function MaterialsPanel({
                   <Td align="right" mono className="text-dim">
                     {usageCount.get(i.id) ?? 0}
                   </Td>
-                  <Td align="right" mono>{money(i.pricePerKg)}</Td>
+                  <Td align="right" mono>{money(i.pricePerG, { decimals: 3 })}</Td>
                 </ClickRow>
               );
             })}

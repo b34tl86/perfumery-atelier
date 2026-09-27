@@ -25,7 +25,7 @@ export default async function FormulaPage({
         formula={formula}
         ingredients={bench.ingredients}
         accords={bench.accords}
-        alcoholPricePerKg={bench.settings.alcoholPricePerKg}
+        alcoholPricePerG={bench.settings.alcoholPricePerG}
       />
       <div className="grid gap-3 xl:grid-cols-2">
         <FormulaMeta formula={formula} formulas={bench.formulas} />

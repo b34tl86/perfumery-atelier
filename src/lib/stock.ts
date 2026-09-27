@@ -15,7 +15,7 @@ export type Movement = { ingredientId: string; grams: number };
 export async function computeBatchDraw(
   formulaId: string,
   compoundG: number,
-  alcoholPricePerKg: number,
+  alcoholPricePerG: number,
 ): Promise<Movement[]> {
   const db = getDb();
   const [[formula], allIngredients, allAccords] = await Promise.all([
@@ -27,7 +27,7 @@ export async function computeBatchDraw(
 
   const analysis = analyseFormula(formula.components, allIngredients, allAccords, {
     concentration: formula.concentration,
-    alcoholPricePerKg,
+    alcoholPricePerG,
   });
 
   const draw = new Map<string, number>();

@@ -18,7 +18,7 @@ calculation.
 ## What it does
 
 **Materials.** A sortable, filterable library: note position, odour family,
-impact, tenacity, working dilution, IFRA limit, price per kilogram, stock on
+impact, tenacity, working dilution, IFRA limit, price per gram, stock on
 hand and reorder threshold. Search spans name, synonym, CAS, supplier and
 descriptors.
 
@@ -30,7 +30,7 @@ recalculates live:
 
 - percentage of compound, per line and expanded through accords
 - grams to weigh for any batch size
-- material cost, and cost per kilogram of compound
+- material cost, and cost per gram of compound
 - note pyramid by mass *and* weighted by odour impact
 - odour family breakdown
 - IFRA use level against the finished product at the formula's concentration

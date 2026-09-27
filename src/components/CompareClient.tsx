@@ -58,13 +58,13 @@ export function CompareClient({
   ingredients,
   accords,
   evaluations,
-  alcoholPricePerKg,
+  alcoholPricePerG,
 }: {
   formulas: Formula[];
   ingredients: Ingredient[];
   accords: Accord[];
   evaluations: Evaluation[];
-  alcoholPricePerKg: number;
+  alcoholPricePerG: number;
 }) {
   const router = useRouter();
   const params = useSearchParams();
@@ -89,20 +89,20 @@ export function CompareClient({
       aFormula
         ? analyseFormula(aFormula.components, ingredients, accords, {
             concentration: aFormula.concentration,
-            alcoholPricePerKg,
+            alcoholPricePerG,
           })
         : null,
-    [aFormula, ingredients, accords, alcoholPricePerKg],
+    [aFormula, ingredients, accords, alcoholPricePerG],
   );
   const B = useMemo(
     () =>
       bFormula
         ? analyseFormula(bFormula.components, ingredients, accords, {
             concentration: bFormula.concentration,
-            alcoholPricePerKg,
+            alcoholPricePerG,
           })
         : null,
-    [bFormula, ingredients, accords, alcoholPricePerKg],
+    [bFormula, ingredients, accords, alcoholPricePerG],
   );
   const diff = useMemo(() => (A && B ? diffFormulas(A, B) : null), [A, B]);
 
@@ -161,8 +161,8 @@ export function CompareClient({
             <Stat label="Materials changed" value={diff.changed} sub={`of ${diff.rows.length}`} />
             <Stat
               label="Cost per kg"
-              value={<Delta v={diff.costPerKg} />}
-              sub={`${money(A.costPerKgCompound)} → ${money(B.costPerKgCompound)}`}
+              value={<Delta v={diff.costPerG} />}
+              sub={`${money(A.costPerGCompound, { decimals: 3 })} → ${money(B.costPerGCompound, { decimals: 3 })}`}
             />
             <Stat
               label="IFRA over limit"

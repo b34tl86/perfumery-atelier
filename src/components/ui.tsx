@@ -239,6 +239,41 @@ export function Td({
   );
 }
 
-export function Tr({ children }: { children: ReactNode }) {
-  return <tr className="transition-colors hover:bg-ink-850">{children}</tr>;
+export function Tr({
+  children,
+  onClick,
+  title,
+  className = "",
+}: {
+  children: ReactNode;
+  /**
+   * Makes the whole row the control. A row is not a button, so it also takes
+   * focus and answers Enter and Space — otherwise the table is unreachable
+   * without a mouse.
+   */
+  onClick?: () => void;
+  title?: string;
+  className?: string;
+}) {
+  return (
+    <tr
+      className={`transition-colors hover:bg-ink-850 ${
+        onClick ? "cursor-pointer focus:bg-ink-850 focus:outline-none" : ""
+      } ${className}`}
+      onClick={onClick}
+      title={title}
+      tabIndex={onClick ? 0 : undefined}
+      onKeyDown={
+        onClick &&
+        ((e) => {
+          if (e.key === "Enter" || e.key === " ") {
+            e.preventDefault();
+            onClick();
+          }
+        })
+      }
+    >
+      {children}
+    </tr>
+  );
 }

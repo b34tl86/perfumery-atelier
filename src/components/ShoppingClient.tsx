@@ -24,12 +24,12 @@ export function ShoppingClient({
   formulas,
   accords,
   ingredients,
-  alcoholPricePerKg,
+  alcoholPricePerG,
 }: {
   formulas: Formula[];
   accords: Accord[];
   ingredients: Ingredient[];
-  alcoholPricePerKg: number;
+  alcoholPricePerG: number;
 }) {
   const [plan, setPlan] = useState<Record<string, number>>({});
   const [includeLow, setIncludeLow] = useState(true);
@@ -46,7 +46,7 @@ export function ShoppingClient({
       if (!batchG || batchG <= 0) continue;
       const analysis = analyseFormula(f.components, ingredients, accords, {
         concentration: f.concentration,
-        alcoholPricePerKg,
+        alcoholPricePerG,
       });
       for (const { line, grams: g } of scaleToMass(analysis, batchG)) {
         const n = touch(line.ingredient);
@@ -82,7 +82,7 @@ export function ShoppingClient({
     }
 
     return [...acc.values()].filter((n) => n.shortfall > 0);
-  }, [plan, includeLow, formulas, accords, ingredients, alcoholPricePerKg]);
+  }, [plan, includeLow, formulas, accords, ingredients, alcoholPricePerG]);
 
   /** Grouped by the offer that will actually be used to buy each material. */
   const bySupplier = useMemo(() => {
@@ -98,9 +98,9 @@ export function ShoppingClient({
       // With a known pack size you cannot buy a fraction of one.
       const packs = pack && pack > 0 ? Math.ceil(n.shortfall / pack) : 0;
       const buyG = packs > 0 ? packs * pack! : n.shortfall;
-      const price = offer?.pricePerKg ?? n.ingredient.pricePerKg;
+      const price = offer?.pricePerG ?? n.ingredient.pricePerG;
       const g = groups.get(key) ?? { supplier: key, lines: [] };
-      g.lines.push({ ...n, packs, buyG, cost: (buyG * price) / 1000 });
+      g.lines.push({ ...n, packs, buyG, cost: buyG * price });
       groups.set(key, g);
     }
     return [...groups.values()].sort((a, b) => a.supplier.localeCompare(b.supplier));

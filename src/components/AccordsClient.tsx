@@ -22,13 +22,13 @@ import { SYMBOL, money } from "@/lib/currency";
 export function AccordsClient({
   accords,
   ingredients,
-  alcoholPricePerKg,
+  alcoholPricePerG,
   openId,
   startNew = false,
 }: {
   accords: Accord[];
   ingredients: Ingredient[];
-  alcoholPricePerKg: number;
+  alcoholPricePerG: number;
   /** Deep link from the dashboard: open this accord's editor on arrival. */
   openId?: string;
   /** Deep link: ?new=1 opens a blank accord editor. */
@@ -68,7 +68,7 @@ export function AccordsClient({
                 <Th>Family</Th>
                 <Th align="right">Materials</Th>
                 <Th>Structure</Th>
-                <Th align="right">{SYMBOL}/kg</Th>
+                <Th align="right">{SYMBOL}/g</Th>
                 <Th>Composition</Th>
                 <Th />
               </tr>
@@ -77,7 +77,7 @@ export function AccordsClient({
               {accords.map((a) => {
                 const an = analyseFormula(a.components, ingredients, accords, {
                   concentration: 100,
-                  alcoholPricePerKg,
+                  alcoholPricePerG,
                 });
                 return (
                   <Tr key={a.id}>
@@ -87,7 +87,7 @@ export function AccordsClient({
                     <Td className="w-32">
                       <PyramidBar pyramid={an.pyramid} height={6} />
                     </Td>
-                    <Td align="right" mono>{money(an.costPerKgCompound)}</Td>
+                    <Td align="right" mono>{money(an.costPerGCompound, { decimals: 3 })}</Td>
                     <Td className="max-w-[420px] whitespace-normal text-[11px] text-mute">
                       {an.lines
                         .slice(0, 6)
@@ -119,7 +119,7 @@ export function AccordsClient({
           accord={editing}
           accords={accords}
           ingredients={ingredients}
-          alcoholPricePerKg={alcoholPricePerKg}
+          alcoholPricePerG={alcoholPricePerG}
           onClose={() => {
             setEditing(null);
             setCreating(false);
@@ -134,13 +134,13 @@ function AccordEditor({
   accord,
   accords,
   ingredients,
-  alcoholPricePerKg,
+  alcoholPricePerG,
   onClose,
 }: {
   accord: Accord | null;
   accords: Accord[];
   ingredients: Ingredient[];
-  alcoholPricePerKg: number;
+  alcoholPricePerG: number;
   onClose: () => void;
 }) {
   const [components, setComponents] = useState<Component[]>(accord?.components ?? []);
@@ -148,7 +148,7 @@ function AccordEditor({
 
   const analysis = analyseFormula(components, ingredients, accords, {
     concentration: 100,
-    alcoholPricePerKg,
+    alcoholPricePerG,
   });
   const totalParts = components.reduce((s, c) => s + (c.parts || 0), 0);
 

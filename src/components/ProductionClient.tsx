@@ -37,7 +37,7 @@ export function ProductionClient({
     const f = formulas.find((x) => x.id === b.formulaId);
     const analysis = analyseFormula(f?.components ?? [], ingredients, accords, {
       concentration: b.concentration,
-      alcoholPricePerKg: settings.alcoholPricePerKg,
+      alcoholPricePerG: settings.alcoholPricePerG,
     });
     const costing = costBatch(analysis, {
       volumeMl: b.volumeMl,
@@ -45,7 +45,7 @@ export function ProductionClient({
       density: b.density,
       packagingCost: b.packagingCost,
       units: b.units,
-      alcoholPricePerKg: settings.alcoholPricePerKg,
+      alcoholPricePerG: settings.alcoholPricePerG,
     });
     return { batch: b, formula: f, costing };
   });
@@ -179,7 +179,7 @@ export function ProductionClient({
         <div className="grid gap-3 p-3 text-[11px] text-mute sm:grid-cols-3">
           <p>
             <span className="text-dim">Compound cost</span> comes from the formula as
-            written: each line&apos;s neat material at its price per kilogram, plus the
+            written: each line&apos;s neat material at its price per gram, plus the
             carrier solvent its dilution brings in.
           </p>
           <p>
@@ -238,7 +238,7 @@ function BatchForm({
     if (!formula) return [];
     const analysis = analyseFormula(formula.components, ingredients, accords, {
       concentration,
-      alcoholPricePerKg: settings.alcoholPricePerKg,
+      alcoholPricePerG: settings.alcoholPricePerG,
     });
     return scaleToMass(analysis, compoundG)
       .map(({ line, grams: g }) => {
@@ -251,7 +251,7 @@ function BatchForm({
         };
       })
       .sort((a, b) => Number(b.short) - Number(a.short) || b.needed - a.needed);
-  }, [formula, ingredients, accords, concentration, compoundG, settings.alcoholPricePerKg]);
+  }, [formula, ingredients, accords, concentration, compoundG, settings.alcoholPricePerG]);
 
   const shortages = draw.filter((d) => d.short);
 

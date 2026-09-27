@@ -46,7 +46,7 @@ function Section({ title, children }: { title: string; children: React.ReactNode
   );
 }
 
-type Tab = "properties" | "purchasing" | "usage";
+type Tab = "properties" | "purchasing";
 
 export function MaterialModal({
   material,
@@ -72,6 +72,7 @@ export function MaterialModal({
   const [accepted, setAccepted] = useState<Record<string, string>>({});
   const [enriching, setEnriching] = useState(false);
   const [enrichError, setEnrichError] = useState<string | null>(null);
+  const [enrichModel, setEnrichModel] = useState<string | null>(null);
 
   useEffect(() => {
     if (!open || !i) return;
@@ -109,7 +110,10 @@ export function MaterialModal({
     setSuggestion(null);
     const res = await enrichMaterial(name, i?.synonym ?? undefined);
     if (!res.ok) setEnrichError(res.error ?? "Lookup failed.");
-    else setSuggestion(res.suggestion ?? null);
+    else {
+      setSuggestion(res.suggestion ?? null);
+      setEnrichModel(res.model ?? null);
+    }
     setEnriching(false);
   }
 
@@ -119,6 +123,7 @@ export function MaterialModal({
     { key: "type", label: "Type", get: (s) => s.type },
     { key: "family", label: "Family", get: (s) => s.family },
     { key: "note", label: "Note", get: (s) => s.note },
+    { key: "maker", label: "Maker", get: (s) => s.maker },
     { key: "origin", label: "Origin", get: (s) => s.origin },
     { key: "colour", label: "Colour", get: (s) => s.colour },
     { key: "solubility", label: "Solubility", get: (s) => s.solubility },
@@ -140,7 +145,6 @@ export function MaterialModal({
   const TABS: { key: Tab; label: string }[] = [
     { key: "properties", label: "Properties" },
     { key: "purchasing", label: "Purchasing" },
-    { key: "usage", label: `Used in${used ? ` (${used.formulas.length + used.accords.length})` : ""}` },
   ];
 
   return (
@@ -151,7 +155,7 @@ export function MaterialModal({
       title={i ? i.name : "New material"}
       subtitle={
         i
-          ? [i.cas ? `CAS ${i.cas}` : null, i.origin, labelize(i.family)]
+          ? [i.cas ? `CAS ${i.cas}` : null, i.maker, i.origin, labelize(i.family)]
               .filter(Boolean)
               .join("  /  ")
           : "Add a raw material to the library"
@@ -223,6 +227,13 @@ export function MaterialModal({
               </Field>
               <Field label="CAS number" help="Chemical Abstracts registry number.">
                 <input name="cas" defaultValue={val("cas", i?.cas) as string} />
+              </Field>
+              <Field label="Maker" help="Who manufactures it — not who sells it.">
+                <input
+                  name="maker"
+                  defaultValue={val("maker", i?.maker) as string}
+                  placeholder="Firmenich, Givaudan…"
+                />
               </Field>
               <Field label="Origin" help="Botanical source or producing region.">
                 <input name="origin" defaultValue={val("origin", i?.origin) as string} />
@@ -357,6 +368,11 @@ export function MaterialModal({
                     >
                       {suggestion.confidence}
                     </span>
+                    {enrichModel && (
+                      <span className="ml-2 normal-case tracking-normal">
+                        via <span className="text-dim">{enrichModel}</span>
+                      </span>
+                    )}
                   </span>
                   <Button
                     type="button"
@@ -409,6 +425,20 @@ export function MaterialModal({
               </div>
             )}
           </Section>
+
+          {/* Where it is dosed belongs with the material's properties: it is
+              what tells you whether a change here is safe to make. */}
+          <Section title={`Used in${used ? ` — ${used.formulas.length + used.accords.length} references` : ""}`}>
+            {i ? (
+              <div className="-mx-4 -mb-3">
+                <UsedIn used={used} material={i} library={library} loading={usedLoading} />
+              </div>
+            ) : (
+              <p className="text-[11px] text-mute">
+                References appear once the material has been saved.
+              </p>
+            )}
+          </Section>
         </div>
 
         {/* ------------------------------------------------- purchasing */}
@@ -429,7 +459,7 @@ export function MaterialModal({
               </Field>
               <Field label="Cost basis">
                 <div className="rounded border border-ink-700 bg-ink-900 px-2 py-1.5 text-[12px] text-dim">
-                  {money((preferred?.pricePerKg ?? i?.pricePerKg ?? 0) / 1000, { decimals: 4 })}
+                  {money((preferred?.pricePerG ?? i?.pricePerG ?? 0) / 1000, { decimals: 4 })}
                   <span className="ml-1 text-[10px] text-mute">/ g</span>
                 </div>
               </Field>
@@ -450,7 +480,7 @@ export function MaterialModal({
                 onClick={() =>
                   setSuppliers((d) => [
                     ...d,
-                    { name: "", pricePerKg: 0, sourceCurrency: "AED", sourceAmount: 0, preferred: d.length === 0 },
+                    { name: "", pricePerG: 0, sourceCurrency: "AED", sourceAmount: 0, preferred: d.length === 0 },
                   ])
                 }
               >
@@ -469,7 +499,7 @@ export function MaterialModal({
                     <tr>
                       <Th>Use</Th>
                       <Th>Supplier</Th>
-                      <Th align="right">Price / kg</Th>
+                      <Th align="right">Price / g</Th>
                       <Th>Currency</Th>
                       <Th align="right">In AED</Th>
                       <Th align="right">Pack (g)</Th>
@@ -506,10 +536,10 @@ export function MaterialModal({
                           <input
                             type="number"
                             step="0.01"
-                            value={o.sourceAmount ?? o.pricePerKg}
+                            value={o.sourceAmount ?? o.pricePerG}
                             onChange={(e) => patch(idx, { sourceAmount: Number(e.target.value) })}
                             className="num w-24 text-right"
-                            aria-label="Price per kilogram as entered"
+                            aria-label="Price per gram as entered"
                           />
                         </Td>
                         <Td>
@@ -588,16 +618,6 @@ export function MaterialModal({
         </div>
       </form>
 
-      {/* ------------------------------------------------------ used in */}
-      <div hidden={tab !== "usage"}>
-        {i ? (
-          <UsedIn used={used} material={i} library={library} loading={usedLoading} />
-        ) : (
-          <p className="px-4 py-3 text-[11px] text-mute">
-            References appear once the material has been saved.
-          </p>
-        )}
-      </div>
     </Modal>
   );
 }

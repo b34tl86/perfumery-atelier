@@ -49,8 +49,8 @@ export interface FormulaAnalysis {
   totalNeatParts: number;
   /** Total solvent carried in from dilutions. */
   totalSolventParts: number;
-  /** Cost of one kilogram of the finished compound. */
-  costPerKgCompound: number;
+  /** Cost of one gram of the finished compound. */
+  costPerGCompound: number;
   /** Material cost of the whole compound as written. */
   totalCost: number;
   /** Mass share by note position, percent of neat material. */
@@ -145,7 +145,7 @@ export function analyseFormula(
   components: Component[],
   ingredients: Ingredient[],
   accords: Accord[],
-  opts: { concentration: number; alcoholPricePerKg?: number },
+  opts: { concentration: number; alcoholPricePerG?: number },
 ): FormulaAnalysis {
   const ingredientsById = new Map(ingredients.map((i) => [i.id, i]));
   const accordsById = new Map(accords.map((a) => [a.id, a]));
@@ -157,20 +157,18 @@ export function analyseFormula(
   const totalParts = lines.reduce((s, l) => s + l.parts, 0);
   const totalNeatParts = lines.reduce((s, l) => s + l.neatParts, 0);
   const totalSolventParts = lines.reduce((s, l) => s + l.solventParts, 0);
-  const alcoholPerKg = opts.alcoholPricePerKg ?? 0;
+  const alcoholPerG = opts.alcoholPricePerG ?? 0;
 
   for (const l of lines) {
     l.pct = totalParts > 0 ? (l.parts / totalParts) * 100 : 0;
     l.neatPct = totalNeatParts > 0 ? (l.neatParts / totalNeatParts) * 100 : 0;
-    // Parts are grams, prices are per kilogram.
-    l.cost =
-      (l.neatParts * l.ingredient.pricePerKg) / 1000 +
-      (l.solventParts * alcoholPerKg) / 1000;
+    // Parts are grams and prices are per gram, so cost is a plain product.
+    l.cost = l.neatParts * l.ingredient.pricePerG + l.solventParts * alcoholPerG;
   }
   lines.sort((a, b) => b.pct - a.pct);
 
   const totalCost = lines.reduce((s, l) => s + l.cost, 0);
-  const costPerKgCompound = totalParts > 0 ? (totalCost / totalParts) * 1000 : 0;
+  const costPerGCompound = totalParts > 0 ? totalCost / totalParts : 0;
 
   const pyramid = { ...EMPTY_PYRAMID };
   const perceived = { ...EMPTY_PYRAMID };
@@ -224,7 +222,7 @@ export function analyseFormula(
     totalParts,
     totalNeatParts,
     totalSolventParts,
-    costPerKgCompound,
+    costPerGCompound,
     totalCost,
     pyramid: toPct(pyramid, totalNeatParts),
     perceivedPyramid: toPct(perceived, impactTotal),
@@ -265,14 +263,14 @@ export function costBatch(
     density: number;
     packagingCost: number;
     units: number;
-    alcoholPricePerKg: number;
+    alcoholPricePerG: number;
   },
 ): BatchCosting {
   const unitMassG = opts.volumeMl * opts.density;
   const compoundG = (unitMassG * opts.concentration) / 100;
   const alcoholG = unitMassG - compoundG;
-  const compoundCost = (compoundG * analysis.costPerKgCompound) / 1000;
-  const alcoholCost = (alcoholG * opts.alcoholPricePerKg) / 1000;
+  const compoundCost = compoundG * analysis.costPerGCompound;
+  const alcoholCost = alcoholG * opts.alcoholPricePerG;
   const unitCost = compoundCost + alcoholCost + opts.packagingCost;
   return {
     unitMassG,
@@ -482,7 +480,7 @@ export interface FormulaDiff {
   rows: DiffRow[];
   changed: number;
   /** Signed differences, b minus a. */
-  costPerKg: number;
+  costPerG: number;
   pyramid: Pyramid;
   /** Families whose share moved by more than a tenth of a percent. */
   families: { family: string; a: number; b: number; delta: number }[];
@@ -558,7 +556,7 @@ export function diffFormulas(a: FormulaAnalysis, b: FormulaAnalysis): FormulaDif
     rows,
     // Only deliberate edits count as changes; a shifted share is a consequence.
     changed: rows.filter((r) => !["same", "shifted"].includes(r.status)).length,
-    costPerKg: b.costPerKgCompound - a.costPerKgCompound,
+    costPerG: b.costPerGCompound - a.costPerGCompound,
     pyramid: {
       top: b.pyramid.top - a.pyramid.top,
       heart: b.pyramid.heart - a.pyramid.heart,

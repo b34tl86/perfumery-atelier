@@ -19,7 +19,7 @@ export default async function FormulasPage({
       formulas={formulas}
       ingredients={ingredients}
       accords={accords}
-      alcoholPricePerKg={settings.alcoholPricePerKg}
+      alcoholPricePerG={settings.alcoholPricePerG}
     />
   );
 }

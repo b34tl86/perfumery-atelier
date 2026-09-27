@@ -26,13 +26,13 @@ export function FormulasClient({
   formulas,
   ingredients,
   accords,
-  alcoholPricePerKg,
+  alcoholPricePerG,
   startNew = false,
 }: {
   formulas: Formula[];
   ingredients: Ingredient[];
   accords: Accord[];
-  alcoholPricePerKg: number;
+  alcoholPricePerG: number;
   /** Deep link: ?new=1 opens a blank formula form. */
   startNew?: boolean;
 }) {
@@ -45,7 +45,7 @@ export function FormulasClient({
       formula: f,
       analysis: analyseFormula(f.components, ingredients, accords, {
         concentration: f.concentration,
-        alcoholPricePerKg,
+        alcoholPricePerG,
       }),
     }));
 
@@ -59,7 +59,7 @@ export function FormulasClient({
     { key: "top", header: "Top %", value: (r) => n1(r.analysis.pyramid.top), align: "right" },
     { key: "heart", header: "Heart %", value: (r) => n1(r.analysis.pyramid.heart), align: "right" },
     { key: "base", header: "Base %", value: (r) => n1(r.analysis.pyramid.base), align: "right" },
-    { key: "cost", header: "AED/kg", value: (r) => amount(r.analysis.costPerKgCompound), align: "right" },
+    { key: "cost", header: "AED/g", value: (r) => amount(r.analysis.costPerGCompound, 3), align: "right" },
     {
       key: "ifra",
       header: "IFRA over limit",
@@ -140,7 +140,7 @@ export function FormulasClient({
                 <Th align="right">Conc %</Th>
                 <Th align="right">Lines</Th>
                 <Th>Structure T / H / B</Th>
-                <Th align="right">{SYMBOL}/kg cpd</Th>
+                <Th align="right">{SYMBOL}/g cpd</Th>
                 <Th align="right">IFRA</Th>
                 <Th>Updated</Th>
               </tr>
@@ -175,7 +175,7 @@ export function FormulasClient({
                         {n1(a.pyramid.top)} / {n1(a.pyramid.heart)} / {n1(a.pyramid.base)}
                       </div>
                     </Td>
-                    <Td align="right" mono>{money(a.costPerKgCompound)}</Td>
+                    <Td align="right" mono>{money(a.costPerGCompound, { decimals: 3 })}</Td>
                     <Td
                       align="right"
                       mono

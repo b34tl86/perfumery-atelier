@@ -38,12 +38,12 @@ export default async function SettingsPage() {
             </p>
           </div>
           <div>
-            <label>Ethanol price / kg</label>
+            <label>Ethanol price / g</label>
             <input
               type="number"
               step="0.01"
-              name="alcoholPricePerKg"
-              defaultValue={settings.alcoholPricePerKg}
+              name="alcoholPricePerG"
+              defaultValue={settings.alcoholPricePerG}
             />
           </div>
           <div>

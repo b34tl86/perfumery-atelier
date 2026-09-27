@@ -12,6 +12,10 @@ import { FAMILIES, NOTES, TYPES } from "@/lib/format";
 
 const Suggested = z.object({
   synonym: z.string().nullable().describe("Common trade or alternative name"),
+  maker: z
+    .string()
+    .nullable()
+    .describe("Who manufactures it — Firmenich, Givaudan, Symrise, a named distiller. Not a reseller"),
   cas: z.string().nullable().describe("CAS registry number, digits and hyphens only"),
   type: z.enum(TYPES).nullable(),
   family: z.enum(FAMILIES).nullable(),
@@ -35,10 +39,21 @@ export type SuggestedMaterial = z.infer<typeof Suggested>;
 export interface EnrichResult {
   ok: boolean;
   suggestion?: SuggestedMaterial;
+  /** Which model actually answered, so a fallback is visible rather than silent. */
+  model?: string;
   error?: string;
 }
 
-const MODEL = "anthropic/claude-sonnet-5";
+/**
+ * Gemini answers first. The rest of the chain is there so a withdrawn preview,
+ * a rate limit or a provider outage never leaves the bench without lookup —
+ * each is tried in turn and the first that answers wins.
+ */
+const MODELS = [
+  "google/gemini-3.1-pro-preview",
+  "google/gemini-3.8-flash",
+  "anthropic/claude-sonnet-5",
+] as const;
 
 const SYSTEM = `You provide reference information about perfumery raw materials.
 
@@ -47,6 +62,10 @@ Rules:
   confident it is a real perfumery material, set confidence to "low" and leave
   fields null.
 - Never invent a CAS number. Omit it unless you are certain.
+- The maker is the manufacturer or producer, never the shop that resells it.
+  Give it only for materials with a known originator, such as a captive or a
+  branded aroma chemical, and leave it null for a commodity natural.
+- Synonyms should be the trade or alternative names a perfumer would recognise.
 - IFRA limits change between amendments. Give a figure only for materials where
   a restriction is well known, and say so in notesForUser.
 - Leave a field null rather than guessing. Partial data is expected and fine.`;
@@ -55,26 +74,37 @@ export async function enrichMaterial(name: string, hint?: string): Promise<Enric
   const subject = name.trim();
   if (!subject) return { ok: false, error: "Enter a material name first." };
 
-  try {
-    const { output } = await generateText({
-      model: MODEL,
-      system: SYSTEM,
-      output: Output.object({ schema: Suggested }),
-      prompt: `Perfumery raw material: "${subject}".${
-        hint ? ` Additional context from the user: ${hint}.` : ""
-      }\n\nReturn reference information for a perfumer's material database.`,
-    });
-    return { ok: true, suggestion: output };
-  } catch (err) {
-    const msg = err instanceof Error ? err.message : String(err);
-    if (/credit card|billing|quota|insufficient|payment/i.test(msg)) {
-      return {
-        ok: false,
-        error:
-          "Auto-fill needs AI Gateway billing enabled on your Vercel account, or a Gemini key. Everything else on this form works without it.",
-      };
+  let lastError = "";
+
+  for (const model of MODELS) {
+    try {
+      const { output } = await generateText({
+        model,
+        system: SYSTEM,
+        output: Output.object({ schema: Suggested }),
+        prompt: `Perfumery raw material: "${subject}".${
+          hint ? ` Additional context from the user: ${hint}.` : ""
+        }\n\nReturn reference information for a perfumer's material database.`,
+      });
+      return { ok: true, suggestion: output, model };
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : String(err);
+      lastError = msg;
+      // Billing is account-wide, so trying the next model cannot help.
+      if (/credit card|billing|quota|insufficient|payment/i.test(msg)) {
+        return {
+          ok: false,
+          error:
+            "Auto-fill needs AI Gateway billing enabled on your Vercel account. Everything else on this form works without it.",
+        };
+      }
+      // Anything else — a withdrawn model, a rate limit, an outage — falls
+      // through to the next engine in the chain.
     }
-    if (/rate limit|429/i.test(msg)) return { ok: false, error: "Rate limited — try again shortly." };
-    return { ok: false, error: `Lookup failed: ${msg}` };
   }
+
+  if (/rate limit|429/i.test(lastError)) {
+    return { ok: false, error: "Every engine is rate limited — try again shortly." };
+  }
+  return { ok: false, error: `Lookup failed on all engines: ${lastError}` };
 }

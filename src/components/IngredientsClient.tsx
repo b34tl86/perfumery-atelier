@@ -10,7 +10,7 @@ import { FAMILIES, NOTES, TYPES, grams, labelize, n1 } from "@/lib/format";
 import { amount, money } from "@/lib/currency";
 import type { Column } from "@/lib/export";
 
-type SortKey = "name" | "family" | "note" | "pricePerKg" | "stockG" | "impact" | "dilution";
+type SortKey = "name" | "family" | "note" | "pricePerG" | "stockG" | "impact" | "dilution";
 
 /**
  * Defined at module scope, not inside the table: a component created during
@@ -85,6 +85,7 @@ export function IngredientsClient({
         (i.synonym ?? "").toLowerCase().includes(needle) ||
         (i.cas ?? "").toLowerCase().includes(needle) ||
         (i.supplier ?? "").toLowerCase().includes(needle) ||
+        (i.maker ?? "").toLowerCase().includes(needle) ||
         (i.origin ?? "").toLowerCase().includes(needle) ||
         i.tags.some((t) => t.toLowerCase().includes(needle)) ||
         i.descriptors.some((d) => d.toLowerCase().includes(needle))
@@ -115,6 +116,7 @@ export function IngredientsClient({
     { key: "name", header: "Material", value: (i) => i.name },
     { key: "synonym", header: "Synonym", value: (i) => i.synonym ?? "" },
     { key: "cas", header: "CAS", value: (i) => i.cas ?? "" },
+    { key: "maker", header: "Maker", value: (i) => i.maker ?? "" },
     { key: "type", header: "Type", value: (i) => labelize(i.type) },
     { key: "family", header: "Family", value: (i) => labelize(i.family) },
     { key: "note", header: "Note", value: (i) => labelize(i.note) },
@@ -123,7 +125,7 @@ export function IngredientsClient({
     { key: "tenacity", header: "Tenacity (h)", value: (i) => i.tenacity, align: "right" },
     { key: "dilution", header: "Dilution %", value: (i) => n1(i.dilution), align: "right" },
     { key: "ifra", header: "IFRA %", value: (i) => (i.ifraLimit == null ? "" : n1(i.ifraLimit)), align: "right" },
-    { key: "price", header: "AED/kg", value: (i) => amount(i.pricePerKg), align: "right" },
+    { key: "price", header: "AED/g", value: (i) => amount(i.pricePerG, 3), align: "right" },
     { key: "stock", header: "Stock (g)", value: (i) => amount(i.stockG), align: "right" },
     { key: "reorder", header: "Reorder at (g)", value: (i) => amount(i.reorderG), align: "right" },
     { key: "status", header: "Status", value: (i) => (i.owned ? "Owned" : "Wishlist") },
@@ -230,18 +232,24 @@ export function IngredientsClient({
                 <SortTh k="impact" sort={sort} desc={desc} onSort={toggleSort} align="right">Impact</SortTh>
                 <SortTh k="dilution" sort={sort} desc={desc} onSort={toggleSort} align="right">Dil %</SortTh>
                 <Th align="right">IFRA %</Th>
-                <SortTh k="pricePerKg" sort={sort} desc={desc} onSort={toggleSort} align="right">AED/kg</SortTh>
+                <SortTh k="pricePerG" sort={sort} desc={desc} onSort={toggleSort} align="right">AED/g</SortTh>
                 <SortTh k="stockG" sort={sort} desc={desc} onSort={toggleSort} align="right">Stock</SortTh>
                 <Th>Level</Th>
                 <Th>Supplier</Th>
-                <Th />
               </tr>
             </thead>
             <tbody>
               {rows.map((i) => {
                 const low = i.stockG <= i.reorderG;
                 return (
-                  <Tr key={i.id}>
+                  <Tr
+                    key={i.id}
+                    title={`Open ${i.name}`}
+                    onClick={() => {
+                      setEditing(i);
+                      setCreating(false);
+                    }}
+                  >
                     <Td>
                       <div className="flex items-center gap-1.5">
                         <span className={`font-medium ${i.owned ? "text-bright" : "text-mute"}`}>
@@ -253,11 +261,20 @@ export function IngredientsClient({
                           </span>
                         )}
                       </div>
-                      {(i.synonym || i.cas) && (
+                      {(i.synonym || i.cas || i.maker) && (
                         <div className="text-[10px] text-mute">
-                          {i.synonym}
-                          {i.synonym && i.cas ? " · " : ""}
-                          {i.cas && <span className="num">CAS {i.cas}</span>}
+                          {[
+                            i.synonym,
+                            i.cas ? <span key="cas" className="num">CAS {i.cas}</span> : null,
+                            i.maker ? <span key="maker" className="text-dim">{i.maker}</span> : null,
+                          ]
+                            .filter(Boolean)
+                            .map((part, idx) => (
+                              <span key={idx}>
+                                {idx > 0 && " · "}
+                                {part}
+                              </span>
+                            ))}
                         </div>
                       )}
                       {i.descriptors.length > 0 && (
@@ -280,7 +297,7 @@ export function IngredientsClient({
                     <Td align="right" mono className={i.ifraLimit == null ? "text-mute" : "text-warn"}>
                       {i.ifraLimit == null ? "—" : n1(i.ifraLimit)}
                     </Td>
-                    <Td align="right" mono>{amount(i.pricePerKg)}</Td>
+                    <Td align="right" mono>{amount(i.pricePerG, 3)}</Td>
                     <Td align="right" mono className={low ? "text-warn" : ""}>
                       {grams(i.stockG)}
                     </Td>
@@ -299,16 +316,6 @@ export function IngredientsClient({
                         </span>
                       )}
                     </Td>
-                    <Td align="right">
-                      <Button
-                        onClick={() => {
-                          setEditing(i);
-                          setCreating(false);
-                        }}
-                      >
-                        Edit
-                      </Button>
-                    </Td>
                   </Tr>
                 );
               })}
@@ -320,7 +327,7 @@ export function IngredientsClient({
           <span>
             Inventory value{" "}
             <span className="num text-dim">
-              {money(rows.reduce((s, i) => s + (i.stockG * i.pricePerKg) / 1000, 0))}
+              {money(rows.reduce((s, i) => s + i.stockG * i.pricePerG, 0))}
             </span>{" "}
             across the {rows.length} shown
           </span>

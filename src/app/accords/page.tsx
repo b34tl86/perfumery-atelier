@@ -19,7 +19,7 @@ export default async function AccordsPage({
       startNew={isNew === "1"}
       accords={accords}
       ingredients={ingredients}
-      alcoholPricePerKg={settings.alcoholPricePerKg}
+      alcoholPricePerG={settings.alcoholPricePerG}
     />
   );
 }

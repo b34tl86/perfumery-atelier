@@ -27,12 +27,12 @@ export function FormulaBench({
   formula,
   ingredients,
   accords,
-  alcoholPricePerKg,
+  alcoholPricePerG,
 }: {
   formula: Formula;
   ingredients: Ingredient[];
   accords: Accord[];
-  alcoholPricePerKg: number;
+  alcoholPricePerG: number;
 }) {
   const [components, setComponents] = useState<Component[]>(formula.components);
   const [concentration, setConcentration] = useState(formula.concentration);
@@ -42,8 +42,8 @@ export function FormulaBench({
   const [saving, setSaving] = useState(false);
 
   const analysis = useMemo(
-    () => analyseFormula(components, ingredients, accords, { concentration, alcoholPricePerKg }),
-    [components, ingredients, accords, concentration, alcoholPricePerKg],
+    () => analyseFormula(components, ingredients, accords, { concentration, alcoholPricePerG }),
+    [components, ingredients, accords, concentration, alcoholPricePerG],
   );
 
   const scaled = useMemo(() => scaleToMass(analysis, batchSize), [analysis, batchSize]);
@@ -152,7 +152,7 @@ export function FormulaBench({
         />
         <Stat
           label="Compound cost"
-          value={money(analysis.costPerKgCompound)}
+          value={money(analysis.costPerGCompound, { decimals: 3 })}
           sub="per kg"
         />
         <Stat
@@ -324,7 +324,7 @@ export function FormulaBench({
                     <Td />
                     <Td align="right" mono className="text-gold">{grams(batchSize)}</Td>
                     <Td align="right" mono>
-                      {money((analysis.costPerKgCompound * batchSize) / 1000)}
+                      {money(analysis.costPerGCompound * batchSize)}
                     </Td>
                     <Td />
                     <Td />

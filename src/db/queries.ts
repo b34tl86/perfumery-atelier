@@ -15,7 +15,7 @@ import {
 
 export const DEFAULT_SETTINGS: Settings = {
   id: "settings",
-  alcoholPricePerKg: 12,
+  alcoholPricePerG: 0.012,
   macerationDays: 28,
 };
 

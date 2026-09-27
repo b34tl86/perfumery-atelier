@@ -34,7 +34,7 @@ export function BenchHero({
   }));
   const total = counts.reduce((s, c) => s + c.count, 0);
   const lowStock = owned.filter((i) => i.stockG <= i.reorderG).length;
-  const value = owned.reduce((s, i) => s + (i.stockG * i.pricePerKg) / 1000, 0);
+  const value = owned.reduce((s, i) => s + i.stockG * i.pricePerG, 0);
 
   const tiles: { label: string; value: number; href: string; tone?: "warn" }[] = [
     { label: "Owned", value: owned.length, href: "/ingredients?own=owned" },

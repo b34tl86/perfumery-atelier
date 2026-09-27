@@ -37,7 +37,7 @@ export default async function Dashboard() {
     formula: f,
     analysis: analyseFormula(f.components, ingredients, accords, {
       concentration: f.concentration,
-      alcoholPricePerKg: settings.alcoholPricePerKg,
+      alcoholPricePerG: settings.alcoholPricePerG,
     }),
   }));
 
@@ -62,7 +62,7 @@ export default async function Dashboard() {
           <p className="text-sm text-dim">The bench is empty.</p>
           <p className="mx-auto max-w-md text-xs text-mute">
             Start by adding the materials you actually own — name, note position,
-            dilution, price per kilogram and what is on the shelf. Formulas, accords
+            dilution, price per gram and what is on the shelf. Formulas, accords
             and costing all build on that library.
           </p>
           <div className="flex justify-center gap-2 pt-2">
@@ -117,7 +117,7 @@ export default async function Dashboard() {
                   <Th align="right">Stock</Th>
                   <Th align="right">Reorder at</Th>
                   <Th>Level</Th>
-                  <Th align="right">{SYMBOL}/kg</Th>
+                  <Th align="right">{SYMBOL}/g</Th>
                 </tr>
               </thead>
               <tbody>
@@ -137,7 +137,7 @@ export default async function Dashboard() {
                         tone={i.stockG === 0 ? "danger" : "warn"}
                       />
                     </Td>
-                    <Td align="right" mono>{money(i.pricePerKg)}</Td>
+                    <Td align="right" mono>{money(i.pricePerG, { decimals: 3 })}</Td>
                   </Tr>
                 ))}
               </tbody>
@@ -151,7 +151,7 @@ export default async function Dashboard() {
             formulas={formulas}
             accords={accords}
             ingredients={ingredients}
-            alcoholPricePerKg={settings.alcoholPricePerKg}
+            alcoholPricePerG={settings.alcoholPricePerG}
           />
         <Panel
           title="Formulas in progress"
@@ -167,7 +167,7 @@ export default async function Dashboard() {
                   <Th>Status</Th>
                   <Th align="right">Lines</Th>
                   <Th>Structure</Th>
-                  <Th align="right">{SYMBOL}/kg</Th>
+                  <Th align="right">{SYMBOL}/g</Th>
                 </tr>
               </thead>
               <tbody>
@@ -190,7 +190,7 @@ export default async function Dashboard() {
                       <Td className="w-36">
                         <PyramidBar pyramid={a.pyramid} height={6} />
                       </Td>
-                      <Td align="right" mono>{money(a.costPerKgCompound)}</Td>
+                      <Td align="right" mono>{money(a.costPerGCompound, { decimals: 3 })}</Td>
                     </Tr>
                   );
                 })}
