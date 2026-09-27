@@ -109,6 +109,39 @@ function StockCell({ material }: { material: Ingredient }) {
   );
 }
 
+/** Extracted, distilled or expressed from something that grew. */
+const NATURAL_TYPES = ["essential-oil", "absolute", "resinoid", "tincture", "co2-extract"];
+
+/** Within this many days of expiry a material is worth smelling again. */
+const RETEST_WINDOW_DAYS = 30;
+
+type Segment = "all" | "low" | "out" | "wishlist" | "naturals" | "retest";
+
+/**
+ * The questions asked of a shelf often enough to deserve one tap. Each is a
+ * predicate rather than a combination of dropdowns, because "what is running
+ * out" and "what needs smelling" are single thoughts.
+ */
+const SEGMENTS: { key: Segment; label: string; match: (i: Ingredient) => boolean }[] = [
+  { key: "all", label: "All", match: () => true },
+  // Low means owned and at or under its own threshold: a wishlist material
+  // has no stock to run low on.
+  { key: "low", label: "Low stock", match: (i) => i.owned && i.stockG <= i.reorderG },
+  { key: "out", label: "Out of stock", match: (i) => i.owned && i.stockG <= 0 },
+  { key: "wishlist", label: "Wishlist", match: (i) => !i.owned },
+  { key: "naturals", label: "Naturals", match: (i) => NATURAL_TYPES.includes(i.type) },
+  {
+    key: "retest",
+    label: "Requires retest",
+    match: (i) => {
+      if (!i.expiryDate) return false;
+      const due = new Date(i.expiryDate).getTime();
+      if (Number.isNaN(due)) return false;
+      return due <= Date.now() + RETEST_WINDOW_DAYS * 86_400_000;
+    },
+  },
+];
+
 export function IngredientsClient({
   ingredients,
   openId,
@@ -127,8 +160,9 @@ export function IngredientsClient({
   const [family, setFamily] = useState("");
   const [note, setNote] = useState("");
   const [type, setType] = useState("");
-  const [ownership, setOwnership] = useState(startOwnership);
-  const [lowOnly, setLowOnly] = useState(false);
+  const [segment, setSegment] = useState<Segment>(
+    startOwnership === "wishlist" ? "wishlist" : "all",
+  );
   /** Ticking is for exporting a subset, so the column only exists then. */
   const [selecting, setSelecting] = useState(false);
   const [selected, setSelected] = useState<Set<string>>(new Set());
@@ -148,9 +182,8 @@ export function IngredientsClient({
       if (family && i.family !== family) return false;
       if (note && i.note !== note) return false;
       if (type && i.type !== type) return false;
-      if (lowOnly && i.stockG > i.reorderG) return false;
-      if (ownership === "owned" && !i.owned) return false;
-      if (ownership === "wishlist" && i.owned) return false;
+      if (startOwnership === "owned" && !i.owned) return false;
+      if (!SEGMENTS.find((sg) => sg.key === segment)!.match(i)) return false;
       if (!needle) return true;
       return (
         i.name.toLowerCase().includes(needle) ||
@@ -177,7 +210,7 @@ export function IngredientsClient({
       return desc ? -cmp : cmp;
     });
     return out;
-  }, [ingredients, q, family, note, type, lowOnly, ownership, sort, desc]);
+  }, [ingredients, q, family, note, type, segment, startOwnership, sort, desc]);
 
   const toggleSort = (k: SortKey) => {
     if (k === sort) setDesc((d) => !d);
@@ -233,7 +266,6 @@ export function IngredientsClient({
       return next;
     });
 
-  const lowCount = ingredients.filter((i) => i.stockG <= i.reorderG).length;
   const modalOpen = editing !== null || creating;
 
   return (
@@ -308,14 +340,6 @@ export function IngredientsClient({
               ))}
             </select>
           </div>
-          <div className="w-32">
-            <label>Ownership</label>
-            <select value={ownership} onChange={(e) => setOwnership(e.target.value)}>
-              <option value="">All</option>
-              <option value="owned">Owned</option>
-              <option value="wishlist">Wishlist</option>
-            </select>
-          </div>
           <div className="w-36">
             <label>Type</label>
             <select value={type} onChange={(e) => setType(e.target.value)}>
@@ -327,17 +351,33 @@ export function IngredientsClient({
               ))}
             </select>
           </div>
-          <label className="flex cursor-pointer items-center gap-1.5 pb-1.5 normal-case tracking-normal">
-            <input
-              type="checkbox"
-              checked={lowOnly}
-              onChange={(e) => setLowOnly(e.target.checked)}
-              className="h-3.5 w-3.5"
-            />
-            <span className="text-[11px] text-dim">
-              Low stock{lowCount > 0 && <span className="ml-1 text-warn">({lowCount})</span>}
-            </span>
-          </label>
+        </div>
+
+        {/* One tap for the questions a shelf gets asked every day. */}
+        <div className="flex flex-wrap gap-1 border-b border-ink-700 px-3 pb-2">
+          {SEGMENTS.map((sg) => {
+            const count = ingredients.filter(sg.match).length;
+            const active = segment === sg.key;
+            return (
+              <button
+                key={sg.key}
+                type="button"
+                onClick={() => setSegment(sg.key)}
+                aria-pressed={active}
+                disabled={count === 0 && !active}
+                className={`rounded-full border px-2.5 py-1 text-[11px] transition-colors disabled:opacity-30 ${
+                  active
+                    ? "border-gold-dim bg-gold/15 text-gold"
+                    : "border-ink-600 bg-ink-800 text-mute hover:text-bright"
+                }`}
+              >
+                {sg.label}
+                <span className={`num ml-1.5 ${active ? "text-gold/70" : "text-mute"}`}>
+                  {count}
+                </span>
+              </button>
+            );
+          })}
         </div>
 
         {rows.length === 0 ? (
