@@ -2,6 +2,8 @@
 
 import { useState, useMemo } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { exportRows, type ExportFormat } from "@/lib/export";
 import type { Accord, Component, Formula, Ingredient } from "@/db/schema";
 import { analyseFormula } from "@/lib/calc";
 import { deleteFormula, deleteAccord, saveFormula, saveAccord } from "@/app/actions";
@@ -71,6 +73,21 @@ function DeleteItem({ item }: { item: LibraryItem }) {
   );
 }
 
+
+const EXPORT_COLUMNS = [
+  { key: "Type", header: "Type", value: (r: LibraryItem) => r.type },
+  { key: "Name", header: "Name", value: (r: LibraryItem) => r.name },
+  { key: "Status", header: "Status", value: (r: LibraryItem) => r.status },
+  { key: "Version", header: "Version", value: (r: LibraryItem) => r.version },
+  { key: "Class", header: "Class", value: (r: LibraryItem) => r.classification },
+  { key: "Family", header: "Family", value: (r: LibraryItem) => r.family },
+  { key: "Lines", header: "Lines", value: (r: LibraryItem) => r.analysis.lines.length },
+  { key: "Cost (AED)", header: "Cost (AED)", value: (r: LibraryItem) => r.analysis.costPerGCompound },
+  { key: "Top %", header: "Top %", value: (r: LibraryItem) => r.analysis.pyramid.top },
+  { key: "Heart %", header: "Heart %", value: (r: LibraryItem) => r.analysis.pyramid.heart },
+  { key: "Base %", header: "Base %", value: (r: LibraryItem) => r.analysis.pyramid.base },
+];
+
 export function LibraryClient({
   formulas,
   accords,
@@ -86,6 +103,7 @@ export function LibraryClient({
   initialTab?: Tab;
   startNew?: boolean;
 }) {
+  const router = useRouter();
   const [tab, setTab] = useState<Tab>(initialTab);
   const [search, setSearch] = useState("");
   const [classification, setClassification] = useState("");
@@ -229,6 +247,11 @@ export function LibraryClient({
     return null;
   };
 
+  
+  const runExport = (format: ExportFormat) => {
+    exportRows(format, filtered, EXPORT_COLUMNS, `${tab}-export`);
+  };
+
   const getTitle = () => {
     if (search || classification || status) {
       return `RESULTS — ${filtered.length}`;
@@ -249,17 +272,18 @@ export function LibraryClient({
               <button className="px-3 py-1.5 text-xs font-medium border border-ink-600 bg-ink-800 text-mute hover:text-bright rounded flex items-center gap-1.5 transition-colors">
                 Import / Export ▾
               </button>
+              
               <div className="absolute right-0 top-full mt-1 w-48 bg-ink-900 border border-ink-700 rounded-md shadow-xl opacity-0 invisible group-hover:opacity-100 group-hover:visible transition-all z-20 flex flex-col py-1">
                 <div className="px-3 py-1.5 text-[10px] uppercase text-mute font-semibold tracking-wider">Import</div>
-                <button className="text-left px-3 py-1.5 text-[12px] hover:bg-ink-800 text-ink-300 hover:text-bright">From CSV / TXT...</button>
-                <button className="text-left px-3 py-1.5 text-[12px] hover:bg-ink-800 text-ink-300 hover:text-bright">Import from image</button>
-                <button className="text-left px-3 py-1.5 text-[12px] hover:bg-ink-800 text-ink-300 hover:text-bright">Import from PDF</button>
+                <button onClick={() => router.push("/import")} className="text-left px-3 py-1.5 text-[12px] hover:bg-ink-800 text-ink-300 hover:text-bright">From CSV / TXT...</button>
+                <button onClick={() => router.push("/import")} className="text-left px-3 py-1.5 text-[12px] hover:bg-ink-800 text-ink-300 hover:text-bright">Import from image</button>
+                <button onClick={() => router.push("/import")} className="text-left px-3 py-1.5 text-[12px] hover:bg-ink-800 text-ink-300 hover:text-bright">Import from PDF</button>
                 <div className="my-1 border-t border-ink-700"></div>
                 <div className="px-3 py-1.5 text-[10px] uppercase text-mute font-semibold tracking-wider">Export</div>
-                <button className="text-left px-3 py-1.5 text-[12px] hover:bg-ink-800 text-ink-300 hover:text-bright">To CSV</button>
-                <button className="text-left px-3 py-1.5 text-[12px] hover:bg-ink-800 text-ink-300 hover:text-bright">To TXT</button>
-                <button className="text-left px-3 py-1.5 text-[12px] hover:bg-ink-800 text-ink-300 hover:text-bright">To Markdown</button>
-                <button className="text-left px-3 py-1.5 text-[12px] hover:bg-ink-800 text-ink-300 hover:text-bright">To PDF</button>
+                <button onClick={() => runExport("csv")} className="text-left px-3 py-1.5 text-[12px] hover:bg-ink-800 text-ink-300 hover:text-bright">To CSV</button>
+                <button onClick={() => runExport("txt")} className="text-left px-3 py-1.5 text-[12px] hover:bg-ink-800 text-ink-300 hover:text-bright">To TXT</button>
+                <button onClick={() => runExport("md")} className="text-left px-3 py-1.5 text-[12px] hover:bg-ink-800 text-ink-300 hover:text-bright">To Markdown</button>
+                <button onClick={() => runExport("pdf")} className="text-left px-3 py-1.5 text-[12px] hover:bg-ink-800 text-ink-300 hover:text-bright">To PDF</button>
               </div>
             </div>
             <Button
