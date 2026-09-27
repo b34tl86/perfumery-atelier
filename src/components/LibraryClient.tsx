@@ -267,14 +267,24 @@ export function LibraryClient({
               placeholder={`Search ${tab}...`}
             />
           </div>
-          <div className="w-32">
-            <label>Classes</label>
-            <select value={classification} onChange={(e) => setClassification(e.target.value)}>
-              <option value="">All</option>
-              {CLASSIFICATIONS.map((c) => <option key={c} value={c}>{c}</option>)}
-              {FAMILIES.map((f) => <option key={f} value={f}>{labelize(f)}</option>)}
-            </select>
-          </div>
+          {tab === "formulas" && (
+            <div className="w-32">
+              <label>Classes</label>
+              <select value={classification} onChange={(e) => setClassification(e.target.value)}>
+                <option value="">All</option>
+                {CLASSIFICATIONS.map((c) => <option key={c} value={c}>{c}</option>)}
+              </select>
+            </div>
+          )}
+          {tab === "accords" && (
+            <div className="w-32">
+              <label>Families</label>
+              <select value={classification} onChange={(e) => setClassification(e.target.value)}>
+                <option value="">All</option>
+                {FAMILIES.map((f) => <option key={f} value={f}>{labelize(f)}</option>)}
+              </select>
+            </div>
+          )}
           <div className="w-32">
             <label>Status</label>
             <select value={status} onChange={(e) => setStatus(e.target.value)}>
