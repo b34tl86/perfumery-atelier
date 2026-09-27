@@ -25,6 +25,9 @@ import {
 import { STATUSES, grams, labelize, n1, n2 } from "@/lib/format";
 import { money } from "@/lib/currency";
 
+/** The batch sizes a personal balance is actually used at. */
+const BATCH_PRESETS = [5, 10, 25, 50, 100];
+
 export function FormulaBench({
   formula,
   ingredients,
@@ -50,6 +53,13 @@ export function FormulaBench({
   const [weighing, setWeighing] = useState(false);
   /** Index of the row a normalisation should pivot around, and its new parts. */
   const [anchor, setAnchor] = useState<{ idx: number; parts: number } | null>(null);
+  /**
+   * The field only appears for a size off the presets. Re-scaling after an
+   * overdose lands on a figure like 102.4 g, so the field has to open itself
+   * when the size stops being one of the buttons.
+   */
+  const [customBatch, setCustomBatch] = useState(false);
+  const showBatchField = customBatch || !BATCH_PRESETS.includes(batchSize);
   const [saving, setSaving] = useState(false);
 
   const analysis = useMemo(
@@ -421,15 +431,40 @@ export function FormulaBench({
                 <Button onClick={() => window.print()}>Print sheet</Button>
                 <div className="mx-1 h-4 w-px bg-ink-700" />
                 <span className="text-[10px] uppercase tracking-wide text-mute">Batch</span>
-                <input
-                  type="number"
-                  step="0.1"
-                  min="0"
-                  value={batchSize}
-                  onChange={(e) => setBatchSize(Number(e.target.value))}
-                  className="w-20"
-                />
-                <span className="text-[10px] text-mute">g</span>
+                {BATCH_PRESETS.map((size) => (
+                  <Button
+                    key={size}
+                    variant={!showBatchField && batchSize === size ? "primary" : "default"}
+                    onClick={() => {
+                      setBatchSize(size);
+                      setCustomBatch(false);
+                    }}
+                    title={`Weigh a ${size} g batch`}
+                  >
+                    {size} g
+                  </Button>
+                ))}
+                <Button
+                  variant={showBatchField ? "primary" : "default"}
+                  onClick={() => setCustomBatch(true)}
+                >
+                  Custom
+                </Button>
+                {showBatchField && (
+                  <>
+                    <input
+                      type="number"
+                      step="0.1"
+                      min="0"
+                      value={batchSize}
+                      onChange={(e) => setBatchSize(Number(e.target.value))}
+                      aria-label="Batch size in grams"
+                      autoFocus
+                      className="num w-20 text-right"
+                    />
+                    <span className="text-[10px] text-mute">g</span>
+                  </>
+                )}
               </div>
             }
           >
