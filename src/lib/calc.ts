@@ -202,14 +202,24 @@ export function analyseFormula(
   // IFRA limits are expressed against the finished product, so a material's
   // share of the compound is scaled down by the dilution in alcohol.
   const ifra: IfraFlag[] = [];
+  const ingTotals = new Map<string, { ingredient: Ingredient; neatParts: number }>();
   for (const l of lines) {
-    const limit = l.ingredient.ifraLimit;
-    if (limit == null || limit <= 0) continue;
-    const inCompound = totalParts > 0 ? (l.neatParts / totalParts) * 100 : 0;
+    if (l.ingredient.ifraLimit == null || l.ingredient.ifraLimit <= 0) continue;
+    const existing = ingTotals.get(l.ingredient.id);
+    if (existing) {
+      existing.neatParts += l.neatParts;
+    } else {
+      ingTotals.set(l.ingredient.id, { ingredient: l.ingredient, neatParts: l.neatParts });
+    }
+  }
+
+  for (const { ingredient, neatParts } of ingTotals.values()) {
+    const limit = ingredient.ifraLimit!;
+    const inCompound = totalParts > 0 ? (neatParts / totalParts) * 100 : 0;
     const inProduct = (inCompound * opts.concentration) / 100;
     ifra.push({
-      ingredientId: l.ingredient.id,
-      name: l.ingredient.name,
+      ingredientId: ingredient.id,
+      name: ingredient.name,
       inProduct,
       limit,
       ratio: inProduct / limit,

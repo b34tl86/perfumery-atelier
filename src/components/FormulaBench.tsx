@@ -314,12 +314,16 @@ export function FormulaBench({
   const missingCount = analysis.lines.filter((l) => l.ingredient.stockG <= 0).length;
 
   // Stock is held as neat material, so compare against neat grams needed.
-  const shortages = scaled
-    .map(({ line, grams: g }) => ({
-      line,
-      needed: (g * line.dilution) / 100,
-    }))
-    .filter((s) => s.needed > s.line.ingredient.stockG);
+  const neededByIng = new Map<string, { ingredient: Ingredient; needed: number }>();
+  for (const { line, grams: g } of scaled) {
+    const needed = (g * line.dilution) / 100;
+    const existing = neededByIng.get(line.ingredient.id);
+    if (existing) existing.needed += needed;
+    else neededByIng.set(line.ingredient.id, { ingredient: line.ingredient, needed });
+  }
+  const shortages = Array.from(neededByIng.values()).filter(
+    (s) => s.needed > s.ingredient.stockG,
+  );
 
   /** What the sheet says to weigh, in sheet order, at the current batch size. */
   const weighLines: WeighLine[] = components.map((c, idx) => {
@@ -1023,35 +1027,37 @@ export function FormulaBench({
                   </tr>
                 </thead>
                 <tbody>
-                  {shortages.map((s) => (
-                    <Tr key={s.line.ingredient.id}>
-                      <Td className="text-bright">{s.line.ingredient.name}</Td>
-                      <Td align="right" mono className="text-warn">{grams(s.needed)}</Td>
-                      <Td align="right" mono className="text-mute">
-                        {grams(s.line.ingredient.stockG)}
-                      </Td>
-                      <Td className="max-w-[260px] whitespace-normal align-top">
-                        <Substitutes
-                          target={s.line.ingredient}
-                          library={ingredients}
-                          neededG={s.needed}
-                          /* A material reached through an accord is not on
-                             this sheet, so there is no line here to swap. */
-                          onSwap={
-                            s.line.via.length === 0
-                              ? (replacementId) =>
-                                  swapMaterial(s.line.ingredient.id, replacementId)
-                              : undefined
-                          }
-                        />
-                        {s.line.via.length > 0 && (
-                          <p className="mt-1 text-[10px] text-mute">
-                            dosed through {s.line.via.join(" › ")} — swap it in the accord
-                          </p>
-                        )}
-                      </Td>
-                    </Tr>
-                  ))}
+                  {shortages.map((s) => {
+                    const isDirect = components.some(c => c.kind === "ingredient" && c.refId === s.ingredient.id);
+                    const isIndirect = analysis.lines.some(l => l.ingredient.id === s.ingredient.id && l.via.length > 0);
+                    return (
+                      <Tr key={s.ingredient.id}>
+                        <Td className="text-bright">{s.ingredient.name}</Td>
+                        <Td align="right" mono className="text-warn">{grams(s.needed)}</Td>
+                        <Td align="right" mono className="text-mute">
+                          {grams(s.ingredient.stockG)}
+                        </Td>
+                        <Td className="max-w-[260px] whitespace-normal align-top">
+                          <Substitutes
+                            target={s.ingredient}
+                            library={ingredients}
+                            neededG={s.needed}
+                            onSwap={
+                              isDirect
+                                ? (replacementId) =>
+                                    swapMaterial(s.ingredient.id, replacementId)
+                                : undefined
+                            }
+                          />
+                          {isIndirect && (
+                            <p className="mt-1 text-[10px] text-mute">
+                              dosed through accords — swap it in the accord
+                            </p>
+                          )}
+                        </Td>
+                      </Tr>
+                    );
+                  })}
                 </tbody>
               </TableWrap>
             </Panel>
