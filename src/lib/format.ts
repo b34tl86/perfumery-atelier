@@ -32,6 +32,7 @@ export const FAMILIES = [
 
 export const NOTES = ["top", "heart", "base"] as const;
 export const STATUSES = ["concept", "trial", "refining", "approved", "archived"] as const;
+export const CLASSIFICATIONS = ["Original", "Bought", "Public", "Study", "Availability check"] as const;
 export const SUBSTRATES = ["blotter", "skin", "fabric"] as const;
 
 export const n2 = (v: number) => (Number.isFinite(v) ? v.toFixed(2) : "—");

@@ -16,7 +16,7 @@ import {
   Th,
   Tr,
 } from "./ui";
-import { STATUSES, labelize, n1 } from "@/lib/format";
+import { STATUSES, CLASSIFICATIONS, labelize, n1 } from "@/lib/format";
 import { ExportMenu } from "./ExportMenu";
 import { amount } from "@/lib/currency";
 import type { Column } from "@/lib/export";
@@ -74,9 +74,10 @@ export function FormulasClient({
 }) {
   const [creating, setCreating] = useState(startNew);
   const [status, setStatus] = useState("");
+  const [classification, setClassification] = useState("");
 
   const rows = formulas
-    .filter((f) => !status || f.status === status)
+    .filter((f) => (!status || f.status === status) && (!classification || f.classification === classification))
     .map((f) => ({
       formula: f,
       analysis: analyseFormula(f.components, ingredients, accords, {
@@ -90,6 +91,7 @@ export function FormulasClient({
     { key: "code", header: "Code", value: (r) => r.formula.code ?? "" },
     { key: "version", header: "Version", value: (r) => r.formula.version, align: "right" },
     { key: "status", header: "Status", value: (r) => labelize(r.formula.status) },
+    { key: "classification", header: "Class", value: (r) => r.formula.classification },
     { key: "conc", header: "Concentration %", value: (r) => n1(r.formula.concentration), align: "right" },
     { key: "lines", header: "Materials", value: (r) => r.analysis.lines.length, align: "right" },
     { key: "top", header: "Top %", value: (r) => n1(r.analysis.pyramid.top), align: "right" },
@@ -112,6 +114,14 @@ export function FormulasClient({
         right={
           <div className="flex items-center gap-2">
             <ExportMenu rows={rows} columns={columns} title="Formulas" />
+            <select value={classification} onChange={(e) => setClassification(e.target.value)} className="w-32">
+              <option value="">All classes</option>
+              {CLASSIFICATIONS.map((c) => (
+                <option key={c} value={c}>
+                  {c}
+                </option>
+              ))}
+            </select>
             <select value={status} onChange={(e) => setStatus(e.target.value)} className="w-28">
               <option value="">All statuses</option>
               {STATUSES.map((s) => (
@@ -127,7 +137,7 @@ export function FormulasClient({
         }
       >
         {creating && (
-          <form action={saveFormula} className="grid grid-cols-2 gap-2.5 border-b border-ink-700 p-3 sm:grid-cols-5">
+          <form action={saveFormula} className="grid grid-cols-2 gap-2.5 border-b border-ink-700 p-3 sm:grid-cols-6">
             <input type="hidden" name="components" value="[]" />
             <input type="hidden" name="version" value="1" />
             <div className="col-span-2">
@@ -137,6 +147,16 @@ export function FormulasClient({
             <div>
               <label>Code</label>
               <input name="code" placeholder="FG-01" />
+            </div>
+            <div>
+              <label>Classification</label>
+              <select name="classification" defaultValue="Original">
+                {CLASSIFICATIONS.map((c) => (
+                  <option key={c} value={c}>
+                    {c}
+                  </option>
+                ))}
+              </select>
             </div>
             <div>
               <label>Status</label>
@@ -152,11 +172,11 @@ export function FormulasClient({
               <label>Concentration %</label>
               <input type="number" step="0.5" name="concentration" defaultValue={20} />
             </div>
-            <div className="col-span-2 sm:col-span-5">
+            <div className="col-span-2 sm:col-span-6">
               <label>Brief</label>
               <input name="brief" placeholder="What this is meant to be." />
             </div>
-            <div className="col-span-2 sm:col-span-5">
+            <div className="col-span-2 sm:col-span-6">
               <Button type="submit" variant="primary">
                 Create formula
               </Button>

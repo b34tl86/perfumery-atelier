@@ -165,6 +165,8 @@ export const formulas = pgTable(
     parentId: text("parent_id"),
     /** concept | trial | refining | approved | archived */
     status: text("status").notNull().default("concept"),
+    /** Original | Bought | Public | Study | Availability check */
+    classification: text("classification").notNull().default("Original"),
     /** Target compound concentration in the finished product, percent. */
     concentration: doublePrecision("concentration").notNull().default(20),
     components: jsonb("components").$type<Component[]>().notNull().default(sql`'[]'::jsonb`),

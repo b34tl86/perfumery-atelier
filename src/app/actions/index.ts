@@ -310,6 +310,7 @@ export async function saveFormula(formData: FormData) {
     version: num(formData.get("version"), 1),
     parentId: nullable(formData.get("parentId")),
     status: str(formData.get("status")) || "concept",
+    classification: str(formData.get("classification")) || "Original",
     concentration: num(formData.get("concentration"), 20),
     components: JSON.parse(str(formData.get("components")) || "[]") as Component[],
     brief: nullable(formData.get("brief")),
@@ -339,6 +340,7 @@ export async function saveFormulaMeta(formData: FormData) {
     .set({
       name: str(formData.get("name")),
       code: nullable(formData.get("code")),
+      classification: str(formData.get("classification")) || "Original",
       brief: nullable(formData.get("brief")),
       notes: nullable(formData.get("notes")),
       imageUrl: nullable(formData.get("imageUrl")),

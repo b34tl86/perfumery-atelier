@@ -5,6 +5,7 @@ import { useRef, useState } from "react";
 import type { Formula } from "@/db/schema";
 import { deleteFormula, saveFormulaMeta } from "@/app/actions";
 import { Button, Info, InfoGrid, Panel, Unset } from "./ui";
+import { CLASSIFICATIONS } from "@/lib/format";
 
 /** Long side, in pixels, that a reference image is reduced to before storing. */
 const MAX_EDGE = 1100;
@@ -126,6 +127,9 @@ export function FormulaMeta({
                 <Info label="Code" mono>
                   {formula.code ? formula.code : <Unset />}
                 </Info>
+                <Info label="Class" span={2}>
+                  {formula.classification || "Original"}
+                </Info>
                 <Info label="Brief" span={2}>
                   {formula.brief ? (
                     <span className="whitespace-pre-wrap">{formula.brief}</span>
@@ -213,13 +217,23 @@ export function FormulaMeta({
           {/* Column 2: Details */}
           <div className="space-y-2.5">
             <div className="grid grid-cols-2 gap-2">
-              <div>
+              <div className="col-span-2 sm:col-span-1">
                 <label>Name</label>
                 <input name="name" defaultValue={formula.name} required />
               </div>
-              <div>
+              <div className="col-span-2 sm:col-span-1">
                 <label>Code</label>
                 <input name="code" defaultValue={formula.code ?? ""} />
+              </div>
+              <div className="col-span-2">
+                <label>Classification</label>
+                <select name="classification" defaultValue={formula.classification ?? "Original"}>
+                  {CLASSIFICATIONS.map((c) => (
+                    <option key={c} value={c}>
+                      {c}
+                    </option>
+                  ))}
+                </select>
               </div>
             </div>
             <div>
