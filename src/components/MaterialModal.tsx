@@ -423,18 +423,25 @@ export function MaterialModal({
               .join("  /  ")
           : "Add a raw material to the library"
       }
+      /*
+       * Each mode's buttons are keyed, so React replaces the nodes instead of
+       * reusing them. Reusing them turned the clicked Edit button into the
+       * Save button mid-click, and the click's own default action then
+       * submitted the form that had just mounted.
+       */
       footer={
         mode === "view" ? (
-          <>
+          <div key="view-actions" className="contents">
             <Button
               ref={editRef}
               type="button"
               variant="primary"
-              onClick={startEditing}
-              // Enter must not carry through. React mounts the form inside
-              // this same key event, and the browser's default action then
-              // finds a form to submit — so asking to edit would save the
-              // record and close the dialog before a key was typed.
+              onClick={(e) => {
+                // Belt and braces with the keyed footer above: cancel this
+                // event's activation behaviour before the mode switches.
+                e.preventDefault();
+                startEditing();
+              }}
               onKeyDown={(e) => {
                 if (e.key !== "Enter" && e.key !== " ") return;
                 e.preventDefault();
@@ -446,9 +453,9 @@ export function MaterialModal({
             <Button type="button" onClick={onClose}>
               Close
             </Button>
-          </>
+          </div>
         ) : (
-          <>
+          <div key="edit-actions" className="contents">
             <Button type="submit" form="material-form" variant="primary">
               {i ? "Save changes" : "Create material"}
             </Button>
@@ -467,7 +474,7 @@ export function MaterialModal({
                 </form>
               </span>
             )}
-          </>
+          </div>
         )
       }
     >
