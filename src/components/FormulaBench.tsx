@@ -8,6 +8,7 @@ import { FormulaVisuals } from "./FormulaVisuals";
 import { Substitutes } from "./Substitutes";
 import { WeighMode, type WeighLine } from "./WeighMode";
 import { MaterialHover } from "./MaterialHover";
+import { ComponentPicker } from "./ComponentPicker";
 import { Modal } from "./Modal";
 import {
   Button,
@@ -121,9 +122,6 @@ export function FormulaBench({
   const [components, setComponents] = useState<Component[]>(formula.components);
   const [concentration, setConcentration] = useState(formula.concentration);
   const [batchSize, setBatchSize] = useState(10);
-  const [picker, setPicker] = useState("");
-  /** Typed into the add-component box: filters by name, synonym or CAS. */
-  const [pickerQuery, setPickerQuery] = useState("");
   const [dirty, setDirty] = useState(false);
   /**
    * With this on, changing a line's dilution keeps the neat material constant
@@ -153,21 +151,6 @@ export function FormulaBench({
   const mutate = (fn: (draft: Component[]) => Component[]) => {
     setComponents((c) => fn([...c]));
     setDirty(true);
-  };
-
-  const pickerNeedle = pickerQuery.trim().toLowerCase();
-  const matches = (haystack: (string | null | undefined)[]) =>
-    !pickerNeedle || haystack.some((h) => (h ?? "").toLowerCase().includes(pickerNeedle));
-  const pickableAccords = accords.filter((a) => matches([a.name]));
-  const pickableMaterials = ingredients.filter((i) =>
-    matches([i.name, i.synonym, i.cas, i.maker]),
-  );
-
-  const addRef = (value: string) => {
-    if (!value) return;
-    const [kind, refId] = value.split(":") as ["ingredient" | "accord", string];
-    mutate((d) => [...d, { kind, refId, parts: 1 }]);
-    setPicker("");
   };
 
   /** Scales every line so the parts add up to `target`, keeping all ratios. */
@@ -737,53 +720,21 @@ export function FormulaBench({
 
             <div className="flex flex-wrap items-end gap-2 border-t border-ink-700 px-3 py-2">
               <div className="min-w-[240px] flex-1">
-                <label>Add component</label>
-                {/* Typing narrows the list rather than scrolling it: a
-                    library of a few hundred materials is unusable as a plain
-                    dropdown, and the thing you remember is often the CAS. */}
-                <div className="flex flex-wrap items-center gap-2">
-                  <input
-                    value={pickerQuery}
-                    onChange={(e) => setPickerQuery(e.target.value)}
-                    placeholder="Search name, synonym, CAS or maker…"
-                    aria-label="Filter the materials and accords"
-                    className="min-w-[180px] flex-1"
-                  />
-                  <select
-                    value={picker}
-                    onChange={(e) => {
-                      addRef(e.target.value);
-                      setPickerQuery("");
-                    }}
-                    className="min-w-[180px] flex-1"
-                  >
-                    <option value="">
-                      {pickableAccords.length + pickableMaterials.length === 0
-                        ? "Nothing matches that"
-                        : `Select from ${pickableAccords.length + pickableMaterials.length}…`}
-                    </option>
-                    {pickableAccords.length > 0 && (
-                      <optgroup label="Accords">
-                        {pickableAccords.map((a) => (
-                          <option key={a.id} value={`accord:${a.id}`}>
-                            {a.name}
-                          </option>
-                        ))}
-                      </optgroup>
-                    )}
-                    {pickableMaterials.length > 0 && (
-                      <optgroup label="Materials">
-                        {pickableMaterials.map((i) => (
-                          <option key={i.id} value={`ingredient:${i.id}`}>
-                            {i.name}
-                            {i.cas ? ` · ${i.cas}` : ""} — {labelize(i.note)} ·{" "}
-                            {labelize(i.family)}
-                          </option>
-                        ))}
-                      </optgroup>
-                    )}
-                  </select>
-                </div>
+                <ComponentPicker
+                  ingredients={ingredients}
+                  accords={accords}
+                  onAdd={(line) => {
+                    mutate((d) => [
+                      ...d,
+                      {
+                        kind: line.kind,
+                        refId: line.refId,
+                        parts: line.parts,
+                        ...(line.dilution != null ? { dilution: line.dilution } : {}),
+                      },
+                    ]);
+                  }}
+                />
               </div>
               <div className="w-32">
                 <label>Concentration %</label>
