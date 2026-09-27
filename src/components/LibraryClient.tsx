@@ -1,0 +1,483 @@
+"use client";
+
+import { useState, useMemo } from "react";
+import Link from "next/link";
+import type { Accord, Component, Formula, Ingredient } from "@/db/schema";
+import { analyseFormula } from "@/lib/calc";
+import { deleteFormula, deleteAccord, saveFormula, saveAccord } from "@/app/actions";
+import {
+  Button,
+  Empty,
+  LinkButton,
+  Meter,
+  NoteTag,
+  Panel,
+  PyramidBar,
+  StatusTag,
+  TableWrap,
+  Td,
+  Th,
+  Tr,
+} from "./ui";
+import { CLASSIFICATIONS, FAMILIES, STATUSES, labelize, n1, n2 } from "@/lib/format";
+import { SYMBOL, money, amount } from "@/lib/currency";
+
+type Tab = "all" | "formulas" | "accords";
+type ItemType = "formula" | "accord";
+
+interface LibraryItem {
+  id: string;
+  type: ItemType;
+  name: string;
+  code?: string | null;
+  version?: number;
+  status?: string;
+  classification?: string;
+  brief?: string | null;
+  notes?: string | null;
+  concentration?: number;
+  components: Component[];
+  createdAt: Date;
+  updatedAt: Date;
+  raw: Formula | Accord;
+  analysis: ReturnType<typeof analyseFormula>;
+}
+
+function DeleteItem({ item }: { item: LibraryItem }) {
+  const [armed, setArmed] = useState(false);
+
+  if (!armed) {
+    return (
+      <button
+        onClick={(e) => { e.stopPropagation(); setArmed(true); }}
+        className="flex items-center justify-center w-6 h-6 rounded border border-ink-700 bg-ink-900 text-mute hover:text-bright hover:border-ink-500 transition-colors"
+        title={`Delete ${item.name}`}
+      >
+        ×
+      </button>
+    );
+  }
+
+  return (
+    <span className="flex items-center justify-end gap-1.5" onClick={(e) => e.stopPropagation()}>
+      <span className="whitespace-nowrap text-[10px] text-danger">delete it?</span>
+      <form action={item.type === "formula" ? deleteFormula : deleteAccord}>
+        <input type="hidden" name="id" value={item.id} />
+        <Button type="submit" variant="danger">Yes</Button>
+      </form>
+      <Button onClick={() => setArmed(false)}>No</Button>
+    </span>
+  );
+}
+
+export function LibraryClient({
+  formulas,
+  accords,
+  ingredients,
+  alcoholPricePerG,
+  initialTab = "all",
+  startNew = false,
+}: {
+  formulas: Formula[];
+  accords: Accord[];
+  ingredients: Ingredient[];
+  alcoholPricePerG: number;
+  initialTab?: Tab;
+  startNew?: boolean;
+}) {
+  const [tab, setTab] = useState<Tab>(initialTab);
+  const [search, setSearch] = useState("");
+  const [classification, setClassification] = useState("");
+  const [status, setStatus] = useState("");
+  const [creating, setCreating] = useState<"formula" | "accord" | null>(startNew ? (initialTab === "accords" ? "accord" : "formula") : null);
+  const [previewItem, setPreviewItem] = useState<LibraryItem | null>(null);
+
+  const items: LibraryItem[] = useMemo(() => {
+    const f: LibraryItem[] = formulas.map((f) => ({
+      id: f.id,
+      type: "formula",
+      name: f.name,
+      code: f.code,
+      version: f.version,
+      status: f.status,
+      classification: f.classification,
+      brief: f.brief,
+      notes: f.notes,
+      concentration: f.concentration,
+      components: f.components,
+      createdAt: f.createdAt,
+      updatedAt: f.updatedAt,
+      raw: f,
+      analysis: analyseFormula(f.components, ingredients, accords, {
+        concentration: f.concentration,
+        alcoholPricePerG,
+      }),
+    }));
+
+    const a: LibraryItem[] = accords.map((a) => ({
+      id: a.id,
+      type: "accord",
+      name: a.name,
+      classification: a.family,
+      notes: a.notes,
+      components: a.components,
+      createdAt: a.createdAt,
+      updatedAt: a.updatedAt,
+      raw: a,
+      analysis: analyseFormula(a.components, ingredients, accords, {
+        concentration: 100,
+        alcoholPricePerG,
+      }),
+    }));
+
+    return [...f, ...a].sort((x, y) => y.updatedAt.getTime() - x.updatedAt.getTime());
+  }, [formulas, accords, ingredients, alcoholPricePerG]);
+
+  const filtered = items.filter((item) => {
+    if (tab === "formulas" && item.type !== "formula") return false;
+    if (tab === "accords" && item.type !== "accord") return false;
+
+    if (search) {
+      const q = search.toLowerCase();
+      if (!item.name.toLowerCase().includes(q) && 
+          !item.code?.toLowerCase().includes(q) && 
+          !item.classification?.toLowerCase().includes(q) &&
+          !item.brief?.toLowerCase().includes(q)) {
+        return false;
+      }
+    }
+
+    if (classification && item.classification !== classification) return false;
+    if (status && item.status !== status) return false;
+
+    return true;
+  });
+
+  const renderCreateForm = () => {
+    if (creating === "formula") {
+      return (
+        <form action={saveFormula} className="grid grid-cols-2 gap-2.5 bg-ink-950 border-b border-ink-800 p-4 sm:grid-cols-6">
+          <input type="hidden" name="components" value="[]" />
+          <input type="hidden" name="version" value="1" />
+          <div className="col-span-2">
+            <label className="text-[10px] uppercase tracking-wider text-mute block mb-1">New Formula Name</label>
+            <input name="name" required autoFocus placeholder="Fougère Study" className="w-full bg-ink-900 border border-ink-700 rounded px-2 py-1.5 text-bright" />
+          </div>
+          <div>
+            <label className="text-[10px] uppercase tracking-wider text-mute block mb-1">Code</label>
+            <input name="code" placeholder="FG-01" className="w-full bg-ink-900 border border-ink-700 rounded px-2 py-1.5 text-bright" />
+          </div>
+          <div>
+            <label className="text-[10px] uppercase tracking-wider text-mute block mb-1">Class</label>
+            <select name="classification" defaultValue="Original" className="w-full bg-ink-900 border border-ink-700 rounded px-2 py-1.5 text-bright text-sm">
+              {CLASSIFICATIONS.map((c) => <option key={c} value={c}>{c}</option>)}
+            </select>
+          </div>
+          <div>
+            <label className="text-[10px] uppercase tracking-wider text-mute block mb-1">Status</label>
+            <select name="status" defaultValue="concept" className="w-full bg-ink-900 border border-ink-700 rounded px-2 py-1.5 text-bright text-sm">
+              {STATUSES.map((s) => <option key={s} value={s}>{labelize(s)}</option>)}
+            </select>
+          </div>
+          <div>
+            <label className="text-[10px] uppercase tracking-wider text-mute block mb-1">Conc %</label>
+            <input type="number" step="0.5" name="concentration" defaultValue={20} className="w-full bg-ink-900 border border-ink-700 rounded px-2 py-1.5 text-bright" />
+          </div>
+          <div className="col-span-2 sm:col-span-6 flex gap-2 pt-1">
+            <Button type="submit" variant="primary">Create formula</Button>
+            <Button type="button" onClick={() => setCreating(null)}>Cancel</Button>
+          </div>
+        </form>
+      );
+    }
+    if (creating === "accord") {
+      return (
+        <form action={saveAccord} className="grid grid-cols-2 gap-2.5 bg-ink-950 border-b border-ink-800 p-4 sm:grid-cols-4">
+          <input type="hidden" name="components" value="[]" />
+          <div className="col-span-2">
+            <label className="text-[10px] uppercase tracking-wider text-mute block mb-1">New Accord Name</label>
+            <input name="name" required autoFocus placeholder="New Accord" className="w-full bg-ink-900 border border-ink-700 rounded px-2 py-1.5 text-bright" />
+          </div>
+          <div className="col-span-2">
+            <label className="text-[10px] uppercase tracking-wider text-mute block mb-1">Family</label>
+            <select name="family" defaultValue="woody" className="w-full bg-ink-900 border border-ink-700 rounded px-2 py-1.5 text-bright text-sm">
+              {FAMILIES.map((f) => <option key={f} value={f}>{labelize(f)}</option>)}
+            </select>
+          </div>
+          <div className="col-span-2 sm:col-span-4 flex gap-2 pt-1">
+            <Button type="submit" variant="primary">Create accord</Button>
+            <Button type="button" onClick={() => setCreating(null)}>Cancel</Button>
+          </div>
+        </form>
+      );
+    }
+    return null;
+  };
+
+  const getTitle = () => {
+    if (search || classification || status) {
+      return `RESULTS — ${filtered.length}`;
+    }
+    if (tab === "formulas") return `FORMULAS — ${filtered.length}`;
+    if (tab === "accords") return `ACCORDS — ${filtered.length}`;
+    return `LIBRARY — ${filtered.length}`;
+  };
+
+  return (
+    <div className="space-y-4">
+      {/* Tab Switcher (Optional if we want to keep it minimal, we can put it above the panel) */}
+      <div className="flex items-center gap-4 text-[13px] font-medium px-1">
+        {(["all", "formulas", "accords"] as Tab[]).map((t) => (
+          <button
+            key={t}
+            onClick={() => { setTab(t); setCreating(null); }}
+            className={`transition-colors ${
+              tab === t ? "text-gold border-b-2 border-gold pb-1" : "text-mute hover:text-bright pb-1 border-b-2 border-transparent"
+            }`}
+          >
+            {labelize(t)} <span className="ml-1 opacity-50 text-[10px]">{t === "all" ? items.length : t === "formulas" ? formulas.length : accords.length}</span>
+          </button>
+        ))}
+      </div>
+
+      <Panel
+        title={getTitle()}
+        right={
+          <div className="flex items-center gap-2.5">
+            <input
+              type="search"
+              placeholder={`Search ${tab}...`}
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              className="w-48 px-3 py-1.5 text-[13px] bg-ink-900 border border-ink-700 rounded text-bright placeholder:text-mute focus:border-ink-500 focus:outline-none transition-colors"
+            />
+            
+            <button className="px-3 py-1.5 text-[13px] bg-ink-900 border border-ink-700 rounded text-mute hover:text-bright transition-colors">
+              Export 1
+            </button>
+
+            <select 
+              value={classification} 
+              onChange={(e) => setClassification(e.target.value)} 
+              className="w-32 px-2 py-1.5 text-[13px] bg-ink-900 border border-ink-700 rounded text-bright focus:outline-none focus:border-ink-500"
+            >
+              <option value="">All classes</option>
+              {CLASSIFICATIONS.map((c) => <option key={c} value={c}>{c}</option>)}
+              {FAMILIES.map((f) => <option key={f} value={f}>{labelize(f)}</option>)}
+            </select>
+
+            <select 
+              value={status} 
+              onChange={(e) => setStatus(e.target.value)} 
+              className={`w-32 px-2 py-1.5 text-[13px] bg-ink-900 border rounded focus:outline-none transition-colors ${status ? 'border-gold text-gold' : 'border-ink-700 text-bright focus:border-ink-500'}`}
+            >
+              <option value="">All statuses</option>
+              {STATUSES.map((s) => <option key={s} value={s}>{labelize(s)}</option>)}
+            </select>
+
+            {tab === "formulas" || tab === "all" ? (
+              <button 
+                onClick={() => setCreating(creating === "formula" ? null : "formula")}
+                className="px-3 py-1.5 text-[13px] font-medium bg-ink-900 border border-gold text-gold rounded hover:bg-gold/10 transition-colors"
+              >
+                {creating === "formula" ? "Cancel" : "+ New formula"}
+              </button>
+            ) : null}
+
+            {tab === "accords" ? (
+              <button 
+                onClick={() => setCreating(creating === "accord" ? null : "accord")}
+                className="px-3 py-1.5 text-[13px] font-medium bg-ink-900 border border-gold text-gold rounded hover:bg-gold/10 transition-colors"
+              >
+                {creating === "accord" ? "Cancel" : "+ New accord"}
+              </button>
+            ) : null}
+          </div>
+        }
+      >
+        {creating && renderCreateForm()}
+
+        {filtered.length === 0 ? (
+          <Empty>No items match your criteria.</Empty>
+        ) : (
+          <TableWrap>
+            <thead>
+              <tr>
+                <Th>{tab === "accords" ? "ACCORD" : tab === "formulas" ? "FORMULA" : "ITEM"}</Th>
+                <Th>STATUS</Th>
+                <Th align="right">VER</Th>
+                <Th align="right">CONC %</Th>
+                <Th align="right">LINES</Th>
+                <Th>STRUCTURE T / H / B</Th>
+                <Th align="right">AED/G CPD</Th>
+                <Th align="right">IFRA</Th>
+                <Th>UPDATED</Th>
+                <Th />
+              </tr>
+            </thead>
+            <tbody>
+              {filtered.map((r) => {
+                const breaches = r.analysis.ifra.filter((x) => x.ratio > 1).length;
+                return (
+                  <Tr 
+                    key={r.id}
+                    onClick={() => setPreviewItem(r)}
+                    className="group cursor-pointer hover:bg-ink-900/40 transition-colors"
+                  >
+                    <Td className="max-w-[320px]">
+                      <div className="flex flex-col">
+                        <div className="flex items-center gap-2">
+                          <Link
+                            href={`/${r.type}s/${r.id}`}
+                            onClick={(e) => e.stopPropagation()}
+                            className="font-medium text-bright hover:text-gold transition-colors truncate"
+                          >
+                            {r.name}
+                          </Link>
+                          {r.code && <span className="text-[10px] text-mute font-mono">{r.code}</span>}
+                          {tab === "all" && (
+                            <span className={`text-[9px] px-1 py-0.5 rounded border uppercase tracking-wider ${r.type === 'formula' ? 'text-gold border-gold/30' : 'text-blue-400 border-blue-400/30'}`}>
+                              {r.type === 'formula' ? 'F' : 'A'}
+                            </span>
+                          )}
+                        </div>
+                        {(r.brief || r.notes) && (
+                          <div className="text-[11px] text-mute truncate mt-0.5 leading-snug">
+                            {r.brief || r.notes}
+                          </div>
+                        )}
+                      </div>
+                    </Td>
+                    <Td>
+                      {r.status ? (
+                        <span className="inline-flex items-center px-1.5 py-0.5 rounded text-[9px] font-semibold uppercase tracking-wider border border-cyan-900/50 bg-cyan-950 text-cyan-400">
+                          {r.status}
+                        </span>
+                      ) : <span className="text-ink-700">—</span>}
+                    </Td>
+                    <Td align="right" mono className="text-bright">{r.version || <span className="text-ink-700">—</span>}</Td>
+                    <Td align="right" mono className="text-bright">{r.concentration ? n1(r.concentration) : <span className="text-ink-700">—</span>}</Td>
+                    <Td align="right" mono className="text-bright">{r.analysis.lines.length}</Td>
+                    <Td className="w-40">
+                      <div className="flex flex-col gap-1">
+                        <PyramidBar pyramid={r.analysis.pyramid} height={4} />
+                        <div className="flex gap-1.5 text-[9px] text-mute font-mono tracking-tighter">
+                          <span>{n1(r.analysis.pyramid.top)}</span>
+                          <span className="text-ink-700">/</span>
+                          <span>{n1(r.analysis.pyramid.heart)}</span>
+                          <span className="text-ink-700">/</span>
+                          <span>{n1(r.analysis.pyramid.base)}</span>
+                        </div>
+                      </div>
+                    </Td>
+                    <Td align="right" mono>
+                      <span className="text-[9px] text-mute mr-1">AED</span>
+                      <span className="text-bright">{amount(r.analysis.costPerGCompound, 3)}</span>
+                    </Td>
+                    <Td align="right">
+                      {breaches > 0 ? (
+                        <span className="text-danger text-[11px] font-mono">{breaches} over</span>
+                      ) : (
+                        <span className="text-ink-700">—</span>
+                      )}
+                    </Td>
+                    <Td className="text-[11px] text-mute font-mono">
+                      {new Date(r.updatedAt).toISOString().split('T')[0]}
+                    </Td>
+                    <Td align="right">
+                      <DeleteItem item={r} />
+                    </Td>
+                  </Tr>
+                );
+              })}
+            </tbody>
+          </TableWrap>
+        )}
+      </Panel>
+
+      {/* Preview Drawer */}
+      {previewItem && (
+        <div className="fixed inset-y-0 right-0 w-[400px] bg-ink-950 border-l border-ink-800 shadow-2xl flex flex-col z-50 animate-in slide-in-from-right-8 duration-200">
+          <div className="px-5 py-4 border-b border-ink-800 flex items-center justify-between bg-ink-950">
+            <div className="flex items-center gap-3">
+              <span className={`inline-flex items-center justify-center w-8 h-8 rounded text-[12px] font-bold ${
+                previewItem.type === "formula" ? "bg-gold/10 text-gold border border-gold/20" : "bg-blue-500/10 text-blue-400 border border-blue-500/20"
+              }`}>
+                {previewItem.type === "formula" ? "F" : "A"}
+              </span>
+              <div>
+                <h2 className="font-semibold text-bright text-base">{previewItem.name}</h2>
+                <div className="flex gap-2 text-[10px] text-mute mt-0.5 font-mono">
+                  {previewItem.code && <span>{previewItem.code}</span>}
+                  {previewItem.version && <span>v{previewItem.version}</span>}
+                </div>
+              </div>
+            </div>
+            <button onClick={() => setPreviewItem(null)} className="text-mute hover:text-bright p-1 text-lg leading-none transition-colors">×</button>
+          </div>
+          <div className="flex-1 overflow-y-auto p-5 space-y-6 text-sm">
+            
+            {/* Meta */}
+            <div className="grid grid-cols-2 gap-4">
+              <div>
+                <span className="block text-[10px] uppercase text-mute tracking-wider mb-1">Class</span>
+                <span className="text-bright">{previewItem.classification || "—"}</span>
+              </div>
+              <div>
+                <span className="block text-[10px] uppercase text-mute tracking-wider mb-1">Status</span>
+                <span className="text-bright">{previewItem.status ? labelize(previewItem.status) : "—"}</span>
+              </div>
+              <div className="col-span-2">
+                <span className="block text-[10px] uppercase text-mute tracking-wider mb-1">Brief / Notes</span>
+                <span className="text-dim leading-relaxed">{previewItem.brief || previewItem.notes || "—"}</span>
+              </div>
+            </div>
+
+            <div className="w-full h-px bg-ink-800"></div>
+
+            {/* Stats */}
+            <div>
+              <span className="block text-[10px] uppercase text-mute tracking-wider mb-3">Composition Overview</span>
+              <div className="mb-4 bg-ink-900 border border-ink-800 p-3 rounded">
+                <PyramidBar pyramid={previewItem.analysis.pyramid} height={8} />
+                <div className="flex justify-between text-[10px] text-mute mt-2 font-mono">
+                  <span>Top: {n1(previewItem.analysis.pyramid.top)}%</span>
+                  <span>Heart: {n1(previewItem.analysis.pyramid.heart)}%</span>
+                  <span>Base: {n1(previewItem.analysis.pyramid.base)}%</span>
+                </div>
+              </div>
+              <div className="grid grid-cols-2 gap-4">
+                <div>
+                  <span className="block text-[10px] uppercase text-mute tracking-wider mb-1">Total Lines</span>
+                  <span className="text-bright font-mono text-lg">{previewItem.analysis.lines.length}</span>
+                </div>
+                <div>
+                  <span className="block text-[10px] uppercase text-mute tracking-wider mb-1">Cost / g</span>
+                  <div className="font-mono text-lg text-bright">
+                    <span className="text-[10px] text-mute mr-1">AED</span>
+                    {amount(previewItem.analysis.costPerGCompound, 3)}
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <div className="w-full h-px bg-ink-800"></div>
+
+            {/* Quick Actions */}
+            <div>
+              <span className="block text-[10px] uppercase text-mute tracking-wider mb-2">Actions</span>
+              <div className="flex flex-col gap-2">
+                <LinkButton href={`/${previewItem.type}s/${previewItem.id}`}>
+                  Edit on Bench
+                </LinkButton>
+                <Button>Duplicate</Button>
+                <Button className="w-full justify-center text-danger border-danger/20 hover:bg-danger/10 hover:border-danger/30">Archive</Button>
+              </div>
+            </div>
+
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}

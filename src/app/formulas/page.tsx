@@ -1,4 +1,4 @@
-import { FormulasClient } from "@/components/FormulasClient";
+import { LibraryClient } from "@/components/LibraryClient";
 import { getBenchData } from "@/db/queries";
 
 export const dynamic = "force-dynamic";
@@ -14,7 +14,8 @@ export default async function FormulasPage({
     searchParams,
   ]);
   return (
-    <FormulasClient
+    <LibraryClient
+      initialTab="formulas"
       startNew={params.new === "1"}
       formulas={formulas}
       ingredients={ingredients}

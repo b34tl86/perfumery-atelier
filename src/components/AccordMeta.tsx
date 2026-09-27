@@ -1,0 +1,101 @@
+"use client";
+
+import { useState } from "react";
+import type { Accord } from "@/db/schema";
+import { saveAccord } from "@/app/actions";
+import { Button, Info, InfoGrid, Panel, Unset } from "./ui";
+import { FAMILIES, labelize } from "@/lib/format";
+
+export function AccordMeta({
+  accord,
+}: {
+  accord: Accord;
+}) {
+  const [editing, setEditing] = useState(false);
+
+  return (
+    <Panel
+      title="Accord details"
+      right={
+        editing ? (
+          <span className="rounded-full border border-gold-dim bg-gold/15 px-2 py-0.5 text-[9px] uppercase tracking-[0.12em] text-gold">
+            Editing
+          </span>
+        ) : (
+          <Button
+            onClick={(e) => {
+              e.preventDefault();
+              setEditing(true);
+            }}
+          >
+            Edit details
+          </Button>
+        )
+      }
+    >
+      {!editing && (
+        <div className="space-y-3 p-3">
+          <InfoGrid cols={2}>
+            <Info label="Name">
+              <span className="text-bright font-medium">{accord.name}</span>
+            </Info>
+            <Info label="Family">
+              <span className="text-dim">{labelize(accord.family)}</span>
+            </Info>
+          </InfoGrid>
+
+          <div className="border-t border-ink-700/60 pt-3">
+            <Info label="Notes">
+              {accord.notes ? (
+                <div className="mt-1 whitespace-pre-wrap rounded border border-ink-700/70 bg-ink-900/40 p-2.5 text-[12px] text-bright/90">
+                  {accord.notes}
+                </div>
+              ) : (
+                <Unset />
+              )}
+            </Info>
+          </div>
+        </div>
+      )}
+
+      {editing && (
+        <form action={async (fd) => {
+          fd.set("id", accord.id);
+          fd.set("components", JSON.stringify(accord.components));
+          await saveAccord(fd);
+          setEditing(false);
+        }} className="space-y-3 p-3">
+          <div className="grid grid-cols-2 gap-2">
+            <div>
+              <label>Name</label>
+              <input name="name" defaultValue={accord.name} required />
+            </div>
+            <div>
+              <label>Family</label>
+              <select name="family" defaultValue={accord.family ?? "woody"}>
+                {FAMILIES.map((f) => (
+                  <option key={f} value={f}>
+                    {labelize(f)}
+                  </option>
+                ))}
+              </select>
+            </div>
+          </div>
+          <div>
+            <label>Notes</label>
+            <textarea name="notes" defaultValue={accord.notes ?? ""} rows={3} />
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2 pt-1">
+            <Button type="submit" variant="primary">
+              Save details
+            </Button>
+            <Button type="button" onClick={() => setEditing(false)}>
+              Cancel
+            </Button>
+          </div>
+        </form>
+      )}
+    </Panel>
+  );
+}

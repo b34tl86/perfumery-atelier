@@ -1,4 +1,4 @@
-import { AccordsClient } from "@/components/AccordsClient";
+import { LibraryClient } from "@/components/LibraryClient";
 import { getBenchData } from "@/db/queries";
 
 export const dynamic = "force-dynamic";
@@ -9,14 +9,15 @@ export default async function AccordsPage({
 }: {
   searchParams: Promise<{ open?: string; new?: string }>;
 }) {
-  const [{ accords, ingredients, settings }, { open, new: isNew }] = await Promise.all([
+  const [{ formulas, accords, ingredients, settings }, { open, new: isNew }] = await Promise.all([
     getBenchData(),
     searchParams,
   ]);
   return (
-    <AccordsClient
-      openId={open}
+    <LibraryClient
+      initialTab="accords"
       startNew={isNew === "1"}
+      formulas={formulas}
       accords={accords}
       ingredients={ingredients}
       alcoholPricePerG={settings.alcoholPricePerG}

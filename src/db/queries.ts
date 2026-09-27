@@ -215,3 +215,7 @@ export async function getBenchData() {
   ]);
   return { ingredients: ing, accords: acc, formulas: forms, settings: settingsRow };
 }
+export async function getAccord(id: string) {
+  const [accord] = await getDb().select().from(accords).where(eq(accords.id, id)).limit(1);
+  return accord || null;
+}

@@ -99,8 +99,6 @@ export function FormulasClient({
 
   const totalFormulas = formulas.length;
   const activeTrials = formulas.filter((f) => f.status === "trial" || f.status === "concept").length;
-  const avgCost = rows.length ? rows.reduce((acc, r) => acc + r.analysis.costPerGCompound, 0) / rows.length : 0;
-  const avgConc = rows.length ? rows.reduce((acc, r) => acc + r.formula.concentration, 0) / rows.length : 0;
 
   const columns: Column<(typeof rows)[number]>[] = [
     { key: "name", header: "Formula", value: (r) => r.formula.name },
@@ -126,11 +124,9 @@ export function FormulasClient({
   return (
     <div className="space-y-4">
       {/* Dashboard Stats */}
-      <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+      <div className="grid grid-cols-2 gap-2">
         <Stat label="Total formulas" value={totalFormulas} />
         <Stat label="Active trials" value={activeTrials} />
-        <Stat label="Avg cost" value={money(avgCost, { decimals: 3 })} sub="per g compound" />
-        <Stat label="Avg concentration" value={`${n1(avgConc)}%`} sub="in product" />
       </div>
 
       <Panel

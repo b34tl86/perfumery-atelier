@@ -1,0 +1,1054 @@
+"use client";
+
+import { Fragment, useEffect, useMemo, useState } from "react";
+import type { Accord, Component, Ingredient } from "@/db/schema";
+import { analyseFormula, scaleToMass } from "@/lib/calc";
+import { addMaterialDilution, saveAccord } from "@/app/actions";
+import { FormulaVisuals } from "./FormulaVisuals";
+import { Substitutes } from "./Substitutes";
+import { WeighMode, type WeighLine } from "./WeighMode";
+import { MaterialHover } from "./MaterialHover";
+import { ComponentPicker } from "./ComponentPicker";
+import { Modal } from "./Modal";
+import {
+  Button,
+  Empty,
+  LinkButton,
+  Meter,
+  NoteTag,
+  Panel,
+  Stat,
+  StatusTag,
+  TableWrap,
+  Td,
+  Th,
+  Tr,
+} from "./ui";
+import { STATUSES, grams, labelize, n1, n2 } from "@/lib/format";
+import { money } from "@/lib/currency";
+
+/**
+ * The strength a line is dosed at, chosen from the solutions the material is
+ * actually kept at.
+ *
+ * Anything else is a custom strength, and a custom strength that gets used is
+ * a bottle that now exists on the shelf — so it is written back to the
+ * material, where the next accord will find it offered.
+ */
+function DilutionPicker({
+  material,
+  value,
+  onChange,
+}: {
+  material: Ingredient;
+  value: number;
+  onChange: (next: number, previous: number) => void;
+}) {
+  const [custom, setCustom] = useState(false);
+  const offered = [...new Set([100, material.dilution, ...material.dilutions])]
+    .filter((d) => Number.isFinite(d) && d > 0 && d <= 100)
+    .sort((a, b) => b - a);
+  const known = offered.includes(value);
+
+  if (custom || !known) {
+    return (
+      <span className="flex items-center justify-end gap-1">
+        <input
+          type="number"
+          step="0.1"
+          min="0.01"
+          max="100"
+          value={value}
+          autoFocus={custom}
+          onChange={(e) => onChange(Number(e.target.value), value)}
+          onBlur={() => {
+            setCustom(false);
+            // Record the bottle this implies against the material itself.
+            if (!offered.includes(value)) void addMaterialDilution(material.id, value);
+          }}
+          aria-label={`Dilution percent for ${material.name}`}
+          className="num w-16 text-right"
+        />
+      </span>
+    );
+  }
+
+  return (
+    <select
+      value={String(value)}
+      onChange={(e) => {
+        if (e.target.value === "custom") {
+          setCustom(true);
+          return;
+        }
+        onChange(Number(e.target.value), value);
+      }}
+      aria-label={`Dilution for ${material.name}`}
+      className="num w-20 text-right"
+    >
+      {offered.map((d) => (
+        <option key={d} value={d}>
+          {d === 100 ? "—" : `${d}%`}
+        </option>
+      ))}
+      <option value="custom">custom…</option>
+    </select>
+  );
+}
+
+/** The batch sizes a personal balance is actually used at. */
+const BATCH_PRESETS = [5, 10, 25, 50, 100];
+
+export function AccordBench({
+  accord,
+  ingredients,
+  accords,
+  alcoholPricePerG,
+  asideLead,
+  aside,
+}: {
+  accord: Accord;
+  ingredients: Ingredient[];
+  accords: Accord[];
+  alcoholPricePerG: number;
+  /**
+   * Panels for the analysis column. They belong beside the sheet they
+   * describe rather than a screen below it: the brief leads the column, the
+   * rest follows the IFRA table.
+   */
+  asideLead?: React.ReactNode;
+  aside?: React.ReactNode;
+}) {
+  const [components, setComponents] = useState<Component[]>(accord.components);
+  const [concentration, setConcentration] = useState(100);
+  const [batchSize, setBatchSize] = useState(10);
+  const [dirty, setDirty] = useState(false);
+  /**
+   * With this on, changing a line's dilution keeps the neat material constant
+   * by rescaling its parts: 1 part at 100% becomes 10 parts at 10%, which is
+   * the same aromatic dose in a larger volume of solution.
+   */
+  const [holdNeat, setHoldNeat] = useState(false);
+  const [weighing, setWeighing] = useState(false);
+  /** Index of the row a normalisation should pivot around, and its new parts. */
+  const [anchor, setAnchor] = useState<{ idx: number; parts: number } | null>(null);
+  /**
+   * The field only appears for a size off the presets. Re-scaling after an
+   * overdose lands on a figure like 102.4 g, so the field has to open itself
+   * when the size stops being one of the buttons.
+   */
+  const [customBatch, setCustomBatch] = useState(false);
+  const showBatchField = customBatch || !BATCH_PRESETS.includes(batchSize);
+  const [saving, setSaving] = useState(false);
+  const [costQty, setCostQty] = useState(1);
+
+  useEffect(() => {
+    const saved = localStorage.getItem("costQty");
+    if (saved) setCostQty(Number(saved));
+  }, []);
+
+  const analysis = useMemo(
+    () => analyseFormula(components, ingredients, accords, { concentration, alcoholPricePerG }),
+    [components, ingredients, accords, concentration, alcoholPricePerG],
+  );
+
+  const scaled = useMemo(() => scaleToMass(analysis, batchSize), [analysis, batchSize]);
+
+  const mutate = (fn: (draft: Component[]) => Component[]) => {
+    setComponents((c) => fn([...c]));
+    setDirty(true);
+  };
+
+  /** Scales every line so the parts add up to `target`, keeping all ratios. */
+  const normaliseTo = (target: number) => {
+    const total = components.reduce((sum, c) => sum + (c.parts || 0), 0);
+    if (total <= 0) return;
+    const factor = target / total;
+    mutate((d) =>
+      d.map((c) => ({ ...c, parts: Number(((c.parts || 0) * factor).toFixed(3)) })),
+    );
+  };
+
+  /**
+   * Scales the accord so one chosen line lands on an exact figure, keeping
+   * every ratio. A perfumer reads a accord against its benchmark — Iso E
+   * Super at 100, the musk at 200 — and the rest follows from there, which is
+   * a different question from what the parts add up to.
+   */
+  const normaliseAround = (idx: number, targetParts: number) => {
+    const current = components[idx]?.parts || 0;
+    if (current <= 0 || targetParts <= 0) return;
+    const factor = targetParts / current;
+    mutate((d) =>
+      d.map((c) => ({ ...c, parts: Number(((c.parts || 0) * factor).toFixed(3)) })),
+    );
+  };
+
+  const [expandedAccords, setExpandedAccords] = useState<Set<string>>(new Set());
+
+  const toggleAccordExpand = (refId: string) => {
+    setExpandedAccords((prev) => {
+      const next = new Set(prev);
+      if (next.has(refId)) next.delete(refId);
+      else next.add(refId);
+      return next;
+    });
+  };
+
+  const sortComponents = (by: string) => {
+    mutate((d) => {
+      return d.sort((a, b) => {
+        const nameA = a.kind === "accord"
+          ? accords.find((x) => x.id === a.refId)?.name ?? "z"
+          : ingredients.find((x) => x.id === a.refId)?.name ?? "z";
+        const nameB = b.kind === "accord"
+          ? accords.find((x) => x.id === b.refId)?.name ?? "z"
+          : ingredients.find((x) => x.id === b.refId)?.name ?? "z";
+        const ingA = a.kind === "ingredient" ? ingredients.find((i) => i.id === a.refId) : undefined;
+        const ingB = b.kind === "ingredient" ? ingredients.find((i) => i.id === b.refId) : undefined;
+        
+        switch (by) {
+          case "alpha":
+            return nameA.localeCompare(nameB);
+          case "mass": {
+            const getPhase = (ing?: Ingredient) => {
+              if (!ing) return 3;
+              const n = ing.name.toLowerCase();
+              if (
+                n.includes("crystal") ||
+                n.includes("powder") ||
+                n.includes("solid") ||
+                n.includes("vanillin") ||
+                n.includes("coumarin") ||
+                n.includes("heliotropin") ||
+                n.includes("maltol") ||
+                n.includes("ambroxan") ||
+                n.includes("cedrol") ||
+                n.includes("musk ketone")
+              ) return 1; // Solids
+              if (
+                ing.type === "resinoid" ||
+                ing.type === "absolute" ||
+                n.includes("resin") ||
+                n.includes("balsam") ||
+                (ing.colour && ing.colour.toLowerCase().includes("viscous"))
+              ) return 2; // Viscous
+              if (
+                ing.type === "solvent" ||
+                n.includes("dpg") ||
+                n.includes("ipm") ||
+                n.includes("tec") ||
+                n.includes("ethanol") ||
+                n.includes("alcohol")
+              ) return 4; // Solvents
+              return 3; // Standard liquids
+            };
+            const phaseA = getPhase(ingA);
+            const phaseB = getPhase(ingB);
+            if (phaseA !== phaseB) return phaseA - phaseB;
+            if ((b.parts || 0) !== (a.parts || 0)) return (b.parts || 0) - (a.parts || 0);
+            return nameA.localeCompare(nameB);
+          }
+          case "pyramid": {
+            const val = (n: string | null | undefined) => n === "base" ? 1 : n === "heart" ? 2 : n === "top" ? 3 : 4;
+            const pA = val(ingA?.note);
+            const pB = val(ingB?.note);
+            if (pA !== pB) return pA - pB;
+            return nameA.localeCompare(nameB);
+          }
+          case "family": {
+            const fA = ingA?.family || "zz_accord";
+            const fB = ingB?.family || "zz_accord";
+            if (fA !== fB) return fA.localeCompare(fB);
+            return nameA.localeCompare(nameB);
+          }
+          case "tenacity": {
+            const tA = ingA?.tenacity || 0;
+            const tB = ingB?.tenacity || 0;
+            if (tA !== tB) return tB - tA; // Longest lasting first
+            return nameA.localeCompare(nameB);
+          }
+          case "cost": {
+            const costA = (a.parts || 0) * (ingA?.pricePerG || 0);
+            const costB = (b.parts || 0) * (ingB?.pricePerG || 0);
+            if (costA !== costB) return costB - costA; // Highest cost first
+            return nameA.localeCompare(nameB);
+          }
+          default:
+            return 0;
+        }
+      });
+    });
+  };
+
+  /**
+   * The largest parts this line may hold before it breaches its IFRA limit,
+   * at the accord's concentration. Solution parts, so a dilution is honoured.
+   */
+  const maxSafeParts = (ingredientId: string) => {
+    const entry = analysis.ifra.find((f) => f.ingredientId === ingredientId);
+    const idx = components.findIndex(
+      (c) => c.kind === "ingredient" && c.refId === ingredientId,
+    );
+    if (!entry || idx === -1 || entry.ratio <= 0) return null;
+    const c = components[idx];
+    const others = totalParts - (c.parts || 0);
+    // inProduct is proportional to this line's share of the whole, so solve
+    // the share that lands exactly on the limit and convert it back to parts.
+    const targetShare = ((c.parts || 0) / totalParts) / entry.ratio;
+    if (targetShare >= 1) return null;
+    return { idx, parts: Number(((targetShare * others) / (1 - targetShare)).toFixed(3)) };
+  };
+
+  /** Puts `replacementId` wherever `targetId` is dosed directly on the sheet. */
+  const swapMaterial = (targetId: string, replacementId: string) =>
+    mutate((d) =>
+      d.map((c) =>
+        c.kind === "ingredient" && c.refId === targetId ? { ...c, refId: replacementId } : c,
+      ),
+    );
+
+  const nameOf = (c: Component) =>
+    c.kind === "accord"
+      ? accords.find((a) => a.id === c.refId)?.name ?? "· missing accord ·"
+      : ingredients.find((i) => i.id === c.refId)?.name ?? "· missing material ·";
+
+  const totalParts = components.reduce((s, c) => s + (c.parts || 0), 0);
+
+  const breaches = analysis.ifra.filter((f) => f.ratio > 1);
+  const nearLimit = analysis.ifra.filter((f) => f.ratio > 0.8 && f.ratio <= 1);
+  const missingCount = analysis.lines.filter((l) => l.ingredient.stockG <= 0).length;
+
+  // Stock is held as neat material, so compare against neat grams needed.
+  const neededByIng = new Map<string, { ingredient: Ingredient; needed: number }>();
+  for (const { line, grams: g } of scaled) {
+    const needed = (g * line.dilution) / 100;
+    const existing = neededByIng.get(line.ingredient.id);
+    if (existing) existing.needed += needed;
+    else neededByIng.set(line.ingredient.id, { ingredient: line.ingredient, needed });
+  }
+  const shortages = Array.from(neededByIng.values()).filter(
+    (s) => s.needed > s.ingredient.stockG,
+  );
+
+  /** What the sheet says to weigh, in sheet order, at the current batch size. */
+  const weighLines: WeighLine[] = components.map((c, idx) => {
+    const ing = c.kind === "ingredient" ? ingredients.find((i) => i.id === c.refId) : undefined;
+    return {
+      key: `${c.refId}-${idx}`,
+      name: nameOf(c),
+      note: ing?.note ?? null,
+      isAccord: c.kind === "accord",
+      dilution: c.kind === "ingredient" ? (c.dilution ?? ing?.dilution ?? 100) : null,
+      targetG: totalParts > 0 ? ((c.parts || 0) / totalParts) * batchSize : 0,
+    };
+  });
+
+  async function persist(extra?: Record<string, string>) {
+    setSaving(true);
+    const fd = new FormData();
+    fd.set("id", accord.id);
+    fd.set("name", accord.name);
+    fd.set("family", accord.family ?? "woody");
+    fd.set("notes", accord.notes ?? "");
+    fd.set("components", JSON.stringify(components));
+    for (const [k, v] of Object.entries(extra ?? {})) fd.set(k, v);
+    await saveAccord(fd);
+    setDirty(false);
+    setSaving(false);
+  }
+
+  return (
+    <div className="space-y-3">
+      {/* ---------------------------------------------------------- header */}
+      <div className="flex flex-wrap items-center gap-2">
+        <h1 className="text-base font-semibold text-bright">{accord.name}</h1>
+        <span className="text-xs text-dim">{labelize(accord.family)}</span>
+        <div className="ml-auto flex items-center gap-2">
+          <Button variant="primary" disabled={(!dirty || saving) ? true : undefined} onClick={() => persist()}>
+            {saving ? "Saving…" : dirty ? "Save accord" : "Saved"}
+          </Button>
+        </div>
+      </div>
+
+      {/* ----------------------------------------------------------- stats */}
+      <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-6">
+        <Stat
+          label="Materials"
+          value={analysis.lines.length}
+          tone={analysis.unresolved.length > 0 || missingCount > 0 ? "danger" : "default"}
+          sub={
+            <div className="flex flex-col">
+              <span>{components.length} dosed</span>
+              {(analysis.unresolved.length > 0 || missingCount > 0) ? (
+                 <span className="text-danger leading-tight mt-0.5">
+                   {analysis.unresolved.length > 0 && `${analysis.unresolved.length} unresolved`}
+                   {analysis.unresolved.length > 0 && missingCount > 0 && <br/>}
+                   {missingCount > 0 && `${missingCount} out of stock`}
+                 </span>
+              ) : (
+                 <span className="text-ok leading-tight mt-0.5">All in stock</span>
+              )}
+            </div>
+          }
+        />
+        <Stat label="Total parts" value={n1(analysis.totalParts)} sub="solution basis" />
+        <Stat
+          label="Neat material"
+          value={`${n1(
+            analysis.totalParts > 0
+              ? (analysis.totalNeatParts / analysis.totalParts) * 100
+              : 0,
+          )}%`}
+          sub={`${n2(analysis.totalNeatParts)} parts odorous`}
+        />
+        <Stat
+          label="Compound cost"
+          value={money(analysis.costPerGCompound * costQty, { decimals: 3 })}
+          sub={
+            <select
+              value={costQty}
+              onChange={(e) => {
+                setCostQty(Number(e.target.value));
+                localStorage.setItem("costQty", e.target.value);
+              }}
+              className="bg-transparent text-mute hover:text-bright outline-none cursor-pointer border-b border-dashed border-ink-600 hover:border-bright p-0 m-0 w-auto text-left"
+              style={{ paddingBottom: '1px' }}
+            >
+              <option value="1">per 1 g</option>
+              <option value="10">per 10 g</option>
+              <option value="30">per 30 g</option>
+              <option value="50">per 50 g</option>
+              <option value="100">per 100 g</option>
+              <option value="1000">per 1 kg</option>
+            </select>
+          }
+        />
+        <Stat
+          label="IFRA"
+          value={breaches.length > 0 ? `${breaches.length} over` : nearLimit.length > 0 ? `${nearLimit.length} near` : "Clear"}
+          tone={breaches.length > 0 ? "danger" : nearLimit.length > 0 ? "warn" : "ok"}
+          sub={`at ${n1(concentration)}% in product`}
+        />
+        <Stat
+          label="Stock"
+          value={shortages.length > 0 ? `${shortages.length} short` : "Sufficient"}
+          tone={shortages.length > 0 ? "warn" : "ok"}
+          sub={`for ${n1(batchSize)} g batch`}
+        />
+      </div>
+
+      {/* --------------------------------------- normalise around a line */}
+      <Modal
+        open={anchor !== null}
+        onClose={() => setAnchor(null)}
+        width="sm"
+        title="Normalise around a material"
+        subtitle="Everything scales with it, so the balance of the accord does not move"
+        footer={
+          <div key="anchor-actions" className="contents">
+            <Button
+              type="button"
+              variant="primary"
+              disabled={
+                (!anchor || (components[anchor.idx]?.parts || 0) <= 0 || anchor.parts <= 0) ? true : undefined
+              }
+              onClick={() => {
+                if (!anchor) return;
+                normaliseAround(anchor.idx, anchor.parts);
+                setAnchor(null);
+              }}
+            >
+              Apply
+            </Button>
+            <Button type="button" onClick={() => setAnchor(null)}>
+              Cancel
+            </Button>
+          </div>
+        }
+      >
+        {anchor && (
+          <div className="space-y-3 p-4">
+            <div>
+              <label htmlFor="anchor-line">Material</label>
+              <select
+                id="anchor-line"
+                value={anchor.idx}
+                onChange={(e) => setAnchor({ ...anchor, idx: Number(e.target.value) })}
+              >
+                {components.map((c, k) => (
+                  <option key={`${c.refId}-${k}`} value={k}>
+                    {nameOf(c)} — {n2(c.parts || 0)} parts
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            <div>
+              <label htmlFor="anchor-parts">Set it to</label>
+              <div className="flex flex-wrap items-center gap-2">
+                <input
+                  id="anchor-parts"
+                  type="number"
+                  step="0.1"
+                  min="0"
+                  value={anchor.parts}
+                  onChange={(e) => setAnchor({ ...anchor, parts: Number(e.target.value) })}
+                  className="num w-24 text-right"
+                />
+                <span className="text-[10px] text-mute">parts</span>
+                {[10, 100, 200, 1000].map((v) => (
+                  <Button key={v} type="button" onClick={() => setAnchor({ ...anchor, parts: v })}>
+                    {v}
+                  </Button>
+                ))}
+              </div>
+            </div>
+
+            {(components[anchor.idx]?.parts || 0) <= 0 ? (
+              <p className="text-[11px] text-danger">
+                {nameOf(components[anchor.idx])} is dosed at nothing, so there is no ratio to
+                scale from. Give it some parts first, or pick another line.
+              </p>
+            ) : (
+              <p className="text-[11px] text-mute">
+                Every line multiplies by{" "}
+                <span className="num text-dim">
+                  {n2(anchor.parts / (components[anchor.idx]?.parts || 1))}×
+                </span>
+                . The sheet totals{" "}
+                <span className="num text-dim">
+                  {n2((totalParts * anchor.parts) / (components[anchor.idx]?.parts || 1))}
+                </span>{" "}
+                parts afterwards, and every percentage stays where it is.
+              </p>
+            )}
+          </div>
+        )}
+      </Modal>
+
+      <WeighMode
+        open={weighing}
+        onClose={() => setWeighing(false)}
+        lines={weighLines}
+        batchSize={batchSize}
+        formulaName={accord.name}
+        recordHref={`/production?accord=${accord.id}`}
+        onRescale={setBatchSize}
+      />
+
+      <FormulaVisuals analysis={analysis} />
+
+      <div className="grid gap-3 xl:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
+        {/* ------------------------------------------------------ the sheet */}
+        <div className="min-w-0 space-y-3">
+          <Panel
+            title="Accord sheet"
+            right={
+              <div className="flex flex-wrap items-center gap-2">
+                <select
+                  value=""
+                  aria-label="Sort the accord"
+                  onChange={(e) => {
+                    const choice = e.target.value;
+                    e.currentTarget.value = "";
+                    if (!choice) return;
+                    sortComponents(choice);
+                  }}
+                  disabled={components.length === 0}
+                  className="w-32"
+                >
+                  <option value="">Sort by…</option>
+                  <option value="mass">Standard mixing order</option>
+                  <option value="alpha">Alphabetical</option>
+                  <option value="pyramid">Pyramid (base to top)</option>
+                  <option value="family">Odor family</option>
+                  <option value="tenacity">Tenacity (longest lasting)</option>
+                  <option value="cost">Cost contribution</option>
+                </select>
+                <select
+                  value=""
+                  aria-label="Normalise the parts"
+                  onChange={(e) => {
+                    const choice = e.target.value;
+                    e.currentTarget.value = "";
+                    if (!choice) return;
+                    if (choice === "anchor") {
+                      // Default to the largest line: the benchmark is usually
+                      // the material the accord is built around.
+                      const biggest = components.reduce(
+                        (best, c, k) => ((c.parts || 0) > (components[best]?.parts || 0) ? k : best),
+                        0,
+                      );
+                      setAnchor({ idx: biggest, parts: 100 });
+                      return;
+                    }
+                    normaliseTo(Number(choice));
+                  }}
+                  disabled={totalParts === 0}
+                  className="w-32"
+                >
+                  <option value="">Normalise…</option>
+                  <option value="1000">to 1000 parts</option>
+                  <option value="100">to 100%</option>
+                  <option value="anchor">around a material…</option>
+                </select>
+                <label className="mb-0 flex items-center gap-1 normal-case tracking-normal">
+                  <input
+                    type="checkbox"
+                    checked={holdNeat}
+                    onChange={(e) => setHoldNeat(e.target.checked)}
+                    className="h-3 w-3"
+                  />
+                  <span
+                    className="text-[10px] text-mute"
+                    title="Changing a dilution rescales the parts so the neat material dosed stays the same"
+                  >
+                    hold neat
+                  </span>
+                </label>
+                <Button onClick={() => setWeighing(true)} disabled={components.length === 0}>
+                  Weigh batch
+                </Button>
+                <Button onClick={() => window.print()}>Print sheet</Button>
+                <div className="mx-1 h-4 w-px bg-ink-700" />
+                <span className="text-[10px] uppercase tracking-wide text-mute">Batch</span>
+                {BATCH_PRESETS.map((size) => (
+                  <Button
+                    key={size}
+                    variant={!showBatchField && batchSize === size ? "primary" : "default"}
+                    onClick={() => {
+                      setBatchSize(size);
+                      setCustomBatch(false);
+                    }}
+                    title={`Weigh a ${size} g batch`}
+                  >
+                    {size} g
+                  </Button>
+                ))}
+                <Button
+                  variant={showBatchField ? "primary" : "default"}
+                  onClick={() => setCustomBatch(true)}
+                >
+                  Custom
+                </Button>
+                {showBatchField && (
+                  <>
+                    <input
+                      type="number"
+                      step="0.1"
+                      min="0"
+                      value={batchSize}
+                      onChange={(e) => setBatchSize(Number(e.target.value))}
+                      aria-label="Batch size in grams"
+                      autoFocus
+                      className="num w-20 text-right"
+                    />
+                    <span className="text-[10px] text-mute">g</span>
+                  </>
+                )}
+              </div>
+            }
+          >
+            {components.length === 0 ? (
+              <Empty>Nothing dosed yet. Add a material or an accord below.</Empty>
+            ) : (
+              <TableWrap>
+                <thead>
+                  <tr>
+                    <Th>Component</Th>
+                    <Th align="right">Parts</Th>
+                    <Th align="right">Dil %</Th>
+                    <Th align="right">% of cpd</Th>
+                    <Th>Share</Th>
+                    <Th align="right">Weigh</Th>
+                    <Th align="right">Cost</Th>
+                    <Th>Comment</Th>
+                    <Th />
+                  </tr>
+                </thead>
+                <tbody>
+                  {components.map((c, idx) => {
+                    const ing =
+                      c.kind === "ingredient"
+                        ? ingredients.find((i) => i.id === c.refId)
+                        : undefined;
+                    const pct = totalParts > 0 ? ((c.parts || 0) / totalParts) * 100 : 0;
+                    /*
+                     * A row weighs its own share of the batch. Reading it back
+                     * out of the analysis double-counted: expand() merges
+                     * repeated doses of one material at one dilution into a
+                     * single line, so two rows of the same material each
+                     * matched that merged line and each claimed the total.
+                     */
+                    const g = totalParts > 0 ? ((c.parts || 0) / totalParts) * batchSize : 0;
+                    const matched =
+                      c.kind === "accord"
+                        ? analysis.lines.filter(
+                            (l) => l.via[0] === accords.find((a) => a.id === c.refId)?.name,
+                          )
+                        : analysis.lines.filter(
+                            (l) => l.ingredient.id === c.refId && l.via.length === 0,
+                          );
+                    // Cost is shared the same way, for the same reason.
+                    const matchedParts = matched.reduce((sum, l) => sum + l.parts, 0);
+                    const share = matchedParts > 0 ? (c.parts || 0) / matchedParts : 0;
+                    const batchFactor = totalParts > 0 ? batchSize / totalParts : 0;
+                    const cost = matched.reduce((sum, l) => sum + l.cost, 0) * share * batchFactor;
+                    return (
+                      <Fragment key={`frag-${c.refId}-${idx}`}>
+                        <Tr key={`${c.refId}-${idx}`}>
+                          <Td>
+                            <div className="flex items-center gap-1.5">
+                              {c.kind === "accord" && (
+                                <span className="rounded border border-gold-dim bg-gold/10 px-1 text-[9px] uppercase text-gold">
+                                  acc
+                                </span>
+                              )}
+                              {ing ? (
+                                <MaterialHover material={ing}>
+                                  <span className="font-medium text-bright underline decoration-ink-600 decoration-dotted underline-offset-2">
+                                    {nameOf(c)}
+                                  </span>
+                                </MaterialHover>
+                              ) : (
+                                <span className="font-medium text-bright">{nameOf(c)}</span>
+                              )}
+                              {ing && <NoteTag note={ing.note} />}
+                            </div>
+                            {ing && (
+                              <div className="text-[10px] text-mute">
+                                {labelize(ing.family)} · impact {ing.impact} · {ing.tenacity}h
+                              </div>
+                            )}
+                          </Td>
+                          <Td align="right">
+                            <input
+                              type="number"
+                              step="0.01"
+                              min="0"
+                              value={c.parts}
+                              onChange={(e) =>
+                                mutate((d) => {
+                                  d[idx] = { ...d[idx], parts: Number(e.target.value) };
+                                  return d;
+                                })
+                              }
+                              className="num w-20 text-right"
+                            />
+                          </Td>
+                          <Td align="right">
+                            {c.kind === "ingredient" && ing ? (
+                              <DilutionPicker
+                                material={ing}
+                                value={c.dilution ?? ing.dilution ?? 100}
+                                onChange={(next, previous) =>
+                                  mutate((d) => {
+                                    const parts =
+                                      holdNeat && next > 0 && previous > 0
+                                        ? Number((((d[idx].parts || 0) * previous) / next).toFixed(3))
+                                        : d[idx].parts;
+                                    d[idx] = { ...d[idx], dilution: next, parts };
+                                    return d;
+                                  })
+                                }
+                              />
+                            ) : (
+                              <span className="text-mute">—</span>
+                            )}
+                          </Td>
+                          <Td align="right" mono>{n2(pct)}</Td>
+                          <Td className="w-24">
+                            <Meter value={pct} max={100} tone="gold" />
+                          </Td>
+                          <Td align="right" mono className="text-gold">{grams(g)}</Td>
+                          <Td align="right" mono className="text-dim">{money(cost)}</Td>
+                          <Td>
+                            <input
+                              value={c.comment ?? ""}
+                              onChange={(e) =>
+                                mutate((d) => {
+                                  d[idx] = { ...d[idx], comment: e.target.value };
+                                  return d;
+                                })
+                              }
+                              className="w-32"
+                              placeholder="—"
+                            />
+                          </Td>
+                          <Td align="right">
+                            <div className="flex items-center justify-end gap-1.5">
+                              {c.kind === "accord" && (
+                                <Button
+                                  type="button"
+                                  onClick={() => toggleAccordExpand(c.refId)}
+                                  title="Show or hide materials in this accord"
+                                >
+                                  {expandedAccords.has(c.refId) ? "Hide" : "Show"}
+                                </Button>
+                              )}
+                              <Button
+                                variant="danger"
+                                onClick={() => mutate((d) => d.filter((_, k) => k !== idx))}
+                              >
+                                ×
+                              </Button>
+                            </div>
+                          </Td>
+                        </Tr>
+                        {c.kind === "accord" && expandedAccords.has(c.refId) && (
+                          matched.length > 0 ? (
+                            matched.map((subLine, subK) => {
+                              const subG = totalParts > 0 ? ((subLine.parts * share) / totalParts) * batchSize : 0;
+                              return (
+                                <Tr key={`sub-${idx}-${subLine.ingredient.id}-${subK}`} className="bg-ink-900/50">
+                                  <Td className="pl-6 text-[11px]">
+                                    <div className="flex items-center gap-1.5 pl-3">
+                                      <span className="text-mute/60">↳</span>
+                                      <MaterialHover material={subLine.ingredient}>
+                                        <span className="font-medium text-dim hover:text-bright underline decoration-ink-600 decoration-dotted underline-offset-2">
+                                          {subLine.ingredient.name}
+                                        </span>
+                                      </MaterialHover>
+                                      <NoteTag note={subLine.ingredient.note} />
+                                    </div>
+                                  </Td>
+                                  <Td align="right" mono className="text-mute">{n2(subLine.parts * share)}</Td>
+                                  <Td align="right" mono className="text-mute">{subLine.dilution === 100 ? "—" : `${subLine.dilution}%`}</Td>
+                                  <Td align="right" mono className="text-mute">{n2(subLine.pct * share)}</Td>
+                                  <Td />
+                                  <Td align="right" mono className="text-mute">{grams(subG)}</Td>
+                                  <Td align="right" mono className="text-mute">{money(subLine.cost * share * batchFactor)}</Td>
+                                  <Td />
+                                  <Td />
+                                </Tr>
+                              );
+                            })
+                          ) : (
+                            <Tr className="bg-ink-900/30">
+                              <td colSpan={9} className="px-3 py-2 pl-10 text-[11px] text-mute italic">
+                                No ingredients found in this accord.
+                              </td>
+                            </Tr>
+                          )
+                        )}
+                      </Fragment>
+                    );
+                  })}
+                  <tr className="bg-ink-850 font-semibold">
+                    <Td>Total</Td>
+                    <Td align="right" mono>{n2(totalParts)}</Td>
+                    <Td />
+                    <Td align="right" mono>100.00</Td>
+                    <Td />
+                    <Td align="right" mono className="text-gold">{grams(batchSize)}</Td>
+                    <Td align="right" mono>
+                      {money(analysis.costPerGCompound * batchSize)}
+                    </Td>
+                    <Td />
+                    <Td />
+                  </tr>
+                </tbody>
+              </TableWrap>
+            )}
+
+            <div className="flex flex-wrap items-end gap-2 border-t border-ink-700 px-3 py-2">
+              <div className="min-w-[240px] flex-1">
+                <ComponentPicker
+                  ingredients={ingredients}
+                  accords={accords}
+                  onAdd={(line) => {
+                    mutate((d) => [
+                      ...d,
+                      {
+                        kind: line.kind,
+                        refId: line.refId,
+                        parts: line.parts,
+                        ...(line.dilution != null ? { dilution: line.dilution } : {}),
+                      },
+                    ]);
+                  }}
+                />
+              </div>
+              
+            </div>
+          </Panel>
+
+          {/* ------------------------------------------- expanded materials */}
+          {(() => {
+            const expandedAccordNames = new Set(
+              [...expandedAccords]
+                .map((id) => accords.find((a) => a.id === id)?.name)
+                .filter(Boolean)
+            );
+            const bottomScaled = scaled.filter(
+              (s) => s.line.via.length > 0 && !expandedAccordNames.has(s.line.via[0])
+            );
+
+            if (bottomScaled.length === 0) return null;
+
+            return (
+              <Panel title="Expanded material list — accords resolved">
+                <TableWrap>
+                  <thead>
+                    <tr>
+                      <Th>Material</Th>
+                      <Th>Via</Th>
+                      <Th align="right">% of cpd</Th>
+                      <Th align="right">Neat %</Th>
+                      <Th align="right">Weigh</Th>
+                      <Th align="right">Cost</Th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {bottomScaled.map(({ line, grams: g }, k) => (
+                      <Tr key={`${line.ingredient.id}-${k}`}>
+                        <Td>
+                          <span className="font-medium text-bright">{line.ingredient.name}</span>{" "}
+                          <NoteTag note={line.ingredient.note} />
+                        </Td>
+                        <Td className="text-[10px] text-mute">
+                          {line.via.length > 0 ? line.via.join(" › ") : "direct"}
+                        </Td>
+                        <Td align="right" mono>{n2(line.pct)}</Td>
+                        <Td align="right" mono className="text-dim">{n2(line.neatPct)}</Td>
+                        <Td align="right" mono className="text-gold">{grams(g)}</Td>
+                        <Td align="right" mono className="text-dim">{money(line.cost)}</Td>
+                      </Tr>
+                    ))}
+                  </tbody>
+                </TableWrap>
+              </Panel>
+            );
+          })()}
+        </div>
+
+        {/* ------------------------------------------------------- analysis */}
+        <div className="min-w-0 space-y-3">
+          {asideLead}
+
+          <Panel title="IFRA — against finished product">
+            {analysis.ifra.length === 0 ? (
+              <Empty>No restricted materials in this accord.</Empty>
+            ) : (
+              <TableWrap>
+                <thead>
+                  <tr>
+                    <Th>Material</Th>
+                    <Th align="right">In product</Th>
+                    <Th align="right">Limit</Th>
+                    <Th align="right">Use</Th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {analysis.ifra.map((f) => {
+                    const cap = f.ratio > 1 ? maxSafeParts(f.ingredientId) : null;
+                    return (
+                      <Tr key={f.ingredientId}>
+                        <Td className="text-bright">
+                          {f.name}
+                          {cap && (
+                            <div className="num mt-0.5 text-[10px] text-mute">
+                              legal at {n2(cap.parts)} parts
+                            </div>
+                          )}
+                        </Td>
+                        <Td align="right" mono>{n2(f.inProduct)}%</Td>
+                        <Td align="right" mono className="text-mute">{n2(f.limit)}%</Td>
+                        <Td
+                          align="right"
+                          mono
+                          className={
+                            f.ratio > 1 ? "text-danger" : f.ratio > 0.8 ? "text-warn" : "text-ok"
+                          }
+                        >
+                          <div className="flex items-center justify-end gap-2">
+                            {n1(f.ratio * 100)}%
+                            {/* Only a line dosed on this sheet can be capped
+                                here; through an accord it is the accord's. */}
+                            {cap && (
+                              <Button
+                                onClick={() =>
+                                  mutate((d) => {
+                                    d[cap.idx] = { ...d[cap.idx], parts: cap.parts };
+                                    return d;
+                                  })
+                                }
+                                title={`Reduce to ${n2(cap.parts)} parts, the most this accord may hold`}
+                              >
+                                Cap to limit
+                              </Button>
+                            )}
+                          </div>
+                        </Td>
+                      </Tr>
+                    );
+                  })}
+                </tbody>
+              </TableWrap>
+            )}
+          </Panel>
+
+          {aside}
+
+          {shortages.length > 0 && (
+            <Panel title={`Stock shortfall for a ${n1(batchSize)} g batch`}>
+              <TableWrap>
+                <thead>
+                  <tr>
+                    <Th>Material</Th>
+                    <Th align="right">Need</Th>
+                    <Th align="right">Have</Th>
+                    <Th>Instead</Th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {shortages.map((s) => {
+                    const isDirect = components.some(c => c.kind === "ingredient" && c.refId === s.ingredient.id);
+                    const isIndirect = analysis.lines.some(l => l.ingredient.id === s.ingredient.id && l.via.length > 0);
+                    return (
+                      <Tr key={s.ingredient.id}>
+                        <Td className="text-bright">{s.ingredient.name}</Td>
+                        <Td align="right" mono className="text-warn">{grams(s.needed)}</Td>
+                        <Td align="right" mono className="text-mute">
+                          {grams(s.ingredient.stockG)}
+                        </Td>
+                        <Td className="max-w-[260px] whitespace-normal align-top">
+                          <Substitutes
+                            target={s.ingredient}
+                            library={ingredients}
+                            neededG={s.needed}
+                            onSwap={
+                              isDirect
+                                ? (replacementId) =>
+                                    swapMaterial(s.ingredient.id, replacementId)
+                                : undefined
+                            }
+                          />
+                          {isIndirect && (
+                            <p className="mt-1 text-[10px] text-mute">
+                              dosed through accords — swap it in the accord
+                            </p>
+                          )}
+                        </Td>
+                      </Tr>
+                    );
+                  })}
+                </tbody>
+              </TableWrap>
+            </Panel>
+          )}
+
+          {analysis.unresolved.length > 0 && (
+            <Panel title="Unresolved references">
+              <div className="p-3 text-[11px] text-danger">
+                {analysis.unresolved.length} line(s) point at a material or accord that no
+                longer exists. Remove them from the sheet.
+              </div>
+            </Panel>
+          )}
+        </div>
+      </div>
+    </div>
+  );
+}
