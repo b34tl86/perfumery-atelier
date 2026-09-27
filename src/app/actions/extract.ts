@@ -1,7 +1,7 @@
 "use server";
 
 import { generateText, Output } from "ai";
-import { openai } from "@ai-sdk/openai";
+import { google } from "@ai-sdk/google";
 import { z } from "zod";
 import type { ParsedDoc } from "@/lib/parseFormula";
 
@@ -50,9 +50,9 @@ export interface ExtractResult extends ParsedDoc {
   model: string;
 }
 
-// If the user has an OpenAI key, use GPT-4o directly to bypass Vercel AI Gateway blocking.
-const MODEL = process.env.OPENAI_API_KEY ? openai("gpt-4o") : "anthropic/claude-sonnet-5";
-const MODEL_NAME = process.env.OPENAI_API_KEY ? "gpt-4o" : "anthropic/claude-sonnet-5";
+// Use Gemini for image parsing
+const MODEL = google("gemini-1.5-flash");
+const MODEL_NAME = "gemini-1.5-flash";
 
 export async function extractFromDocument(
   dataUrl: string,
