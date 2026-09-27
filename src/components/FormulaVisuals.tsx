@@ -5,6 +5,7 @@ import type { FormulaAnalysis } from "@/lib/calc";
 import { temporalArc } from "@/lib/calc";
 import { Panel } from "./ui";
 import { Donut } from "./Donut";
+import { PieChart, Pie, Cell, ResponsiveContainer, BarChart, Bar, XAxis, YAxis, Tooltip as RechartsTooltip, Legend as RechartsLegend } from 'recharts';
 import { Tooltip } from "./Tooltip";
 import { labelize, n1 } from "@/lib/format";
 
@@ -42,6 +43,7 @@ function Legend({ active }: { active?: Position | null }) {
 
 /* ------------------------------------------------------------ pyramid balance */
 
+
 function BalanceBar({
   label,
   values,
@@ -49,33 +51,42 @@ function BalanceBar({
   label: string;
   values: Record<Position, number>;
 }) {
+  const data = [{
+    name: 'Balance',
+    top: values.top,
+    heart: values.heart,
+    base: values.base,
+  }];
+
   return (
-    <div>
+    <div className="mb-2">
       <div className="mb-1 flex items-baseline justify-between">
         <span className="text-[10px] uppercase tracking-wide text-mute">{label}</span>
         <span className="num text-[10px] text-mute">
           {POSITIONS.map((p) => n1(values[p])).join(" / ")}
         </span>
       </div>
-      {/* 2px surface gaps between segments keep adjacent fills readable. */}
-      <div className="flex h-6 w-full gap-[2px] overflow-hidden rounded">
-        {POSITIONS.map((p) => {
-          const v = values[p];
-          if (v <= 0) return null;
-          return (
-            <div
-              key={p}
-              className="relative grid place-items-center overflow-hidden first:rounded-l last:rounded-r"
-              style={{ width: `${v}%`, background: MARK[p] }}
-              title={`${labelize(p)} ${n1(v)}%`}
-            >
-              {/* Direct-label only where the segment can actually hold it. */}
-              {v >= 12 && (
-                <span className="num text-[10px] font-semibold text-ink-950">{n1(v)}%</span>
-              )}
-            </div>
-          );
-        })}
+      <div className="h-6 w-full">
+        <ResponsiveContainer width="100%" height="100%">
+          <BarChart
+            layout="vertical"
+            data={data}
+            stackOffset="expand"
+            margin={{ top: 0, right: 0, bottom: 0, left: 0 }}
+          >
+            <XAxis type="number" hide />
+            <YAxis type="category" dataKey="name" hide />
+            <RechartsTooltip 
+              cursor={{fill: 'transparent'}}
+              contentStyle={{ backgroundColor: 'var(--color-ink-900)', border: '1px solid var(--color-ink-700)', borderRadius: '4px', fontSize: '11px', color: 'var(--color-bright)', padding: '4px 8px' }}
+              itemStyle={{ color: 'var(--color-bright)', padding: 0 }}
+              formatter={(value: any, name: any) => [`${n1(value)}%`, labelize(name)]}
+            />
+            {POSITIONS.map((p) => (
+              <Bar key={p} dataKey={p} stackId="a" fill={MARK[p]} isAnimationActive={false} />
+            ))}
+          </BarChart>
+        </ResponsiveContainer>
       </div>
     </div>
   );
@@ -109,6 +120,7 @@ const SLICE_COLOURS = [
 const OTHER_COLOUR = "var(--color-ink-600)";
 const TOP_SLICES = 6;
 
+
 function OdourProfile({ families }: { families: { family: string; pct: number }[] }) {
   if (families.length === 0)
     return <div className="px-3 py-8 text-center text-xs text-mute">No materials dosed.</div>;
@@ -118,33 +130,59 @@ function OdourProfile({ families }: { families: { family: string; pct: number }[
   const tail = ranked.slice(TOP_SLICES);
   const tailPct = tail.reduce((sum, f) => sum + f.pct, 0);
 
-  const slices = [
+  const data = [
     ...head.map((f, i) => ({
-      key: f.family,
-      label: labelize(f.family),
+      name: labelize(f.family),
       value: f.pct,
       color: SLICE_COLOURS[i % SLICE_COLOURS.length],
     })),
     ...(tailPct > 0
-      ? [{ key: "other", label: `${tail.length} more`, value: tailPct, color: OTHER_COLOUR }]
+      ? [{ name: `${tail.length} more`, value: tailPct, color: OTHER_COLOUR }]
       : []),
   ];
-  const lead = ranked[0];
 
-  /* The donut carries its own legend, with the hover that ties a slice to its
-     row, so this adds only the padding the panel needs. */
   return (
-    <div className="p-3">
-      <Donut
-        slices={slices}
-        size={116}
-        thickness={15}
-        centreLabel={labelize(lead.family)}
-        centreValue={`${n1(lead.pct)}%`}
-      />
+    <div className="flex items-center h-[160px] p-2">
+      <div className="w-1/2 h-full relative">
+        <ResponsiveContainer width="100%" height="100%">
+          <PieChart>
+            <Pie
+              data={data}
+              innerRadius="65%"
+              outerRadius="90%"
+              paddingAngle={2}
+              dataKey="value"
+              stroke="none"
+            >
+              {data.map((entry, index) => (
+                <Cell key={`cell-${index}`} fill={entry.color} />
+              ))}
+            </Pie>
+            <RechartsTooltip 
+              contentStyle={{ backgroundColor: 'var(--color-ink-900)', border: '1px solid var(--color-ink-700)', borderRadius: '4px', fontSize: '11px', color: 'var(--color-bright)' }}
+              itemStyle={{ color: 'var(--color-bright)' }}
+              formatter={(value: any) => [`${n1(value)}%`, 'Share']}
+            />
+          </PieChart>
+        </ResponsiveContainer>
+        <div className="absolute inset-0 flex flex-col items-center justify-center pointer-events-none text-center">
+           <span className="text-[12px] font-medium text-bright">{data[0].name}</span>
+           <span className="text-[10px] font-mono text-mute">{n1(data[0].value)}%</span>
+        </div>
+      </div>
+      <div className="w-1/2 flex flex-col justify-center gap-1.5 pl-2 overflow-y-auto">
+        {data.map((entry, i) => (
+          <div key={entry.name} className="flex items-center gap-2 text-[10px]">
+             <span className="w-2 h-2 rounded-sm" style={{ background: entry.color }} />
+             <span className="text-bright truncate flex-1">{entry.name}</span>
+             <span className="text-mute font-mono">{n1(entry.value)}%</span>
+          </div>
+        ))}
+      </div>
     </div>
   );
 }
+
 
 /* ---------------------------------------------------------------- temporal arc */
 

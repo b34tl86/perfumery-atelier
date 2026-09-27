@@ -1,5 +1,9 @@
 @import "tailwindcss";
 
+@source "../components";
+@source "../app";
+@source "../lib";
+
 @theme {
   --color-ink-950: #08090b;
   --color-ink-900: #0c0e11;
