@@ -42,7 +42,7 @@ export function ImportClient({
   const toRows = (lines: ParsedLine[]): Row[] =>
     lines.map((l, idx) => {
       const { match, confidence } = matchIngredient(l.name, ingredients);
-      return { ...l, key: `${idx}-${l.name}`, refId: match?.id ?? "", confidence };
+      return { ...l, key: `${idx}-${l.name}`, refId: match?.id ?? "__new__", confidence };
     });
 
   function applyDoc(
