@@ -178,6 +178,7 @@ export function FormulasClient({
                 <Th>Structure T / H / B</Th>
                 <Th align="right">{SYMBOL}/g cpd</Th>
                 <Th align="right">IFRA</Th>
+                <Th align="right">Stock</Th>
                 <Th>Updated</Th>
                 <Th />
               </tr>
@@ -219,6 +220,13 @@ export function FormulasClient({
                       className={breaches ? "text-danger" : near ? "text-warn" : "text-ok"}
                     >
                       {breaches ? `${breaches} over` : near ? `${near} near` : "clear"}
+                    </Td>
+                    <Td
+                      align="right"
+                      mono
+                      className={a.lines.filter(l => l.ingredient.stockG <= 0).length > 0 ? "text-danger" : "text-ok"}
+                    >
+                      {a.lines.filter(l => l.ingredient.stockG <= 0).length > 0 ? `${a.lines.filter(l => l.ingredient.stockG <= 0).length} missing` : "Available"}
                     </Td>
                     <Td mono className="text-mute">
                       {new Date(f.updatedAt).toISOString().slice(0, 10)}

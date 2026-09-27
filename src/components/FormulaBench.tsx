@@ -311,6 +311,7 @@ export function FormulaBench({
 
   const breaches = analysis.ifra.filter((f) => f.ratio > 1);
   const nearLimit = analysis.ifra.filter((f) => f.ratio > 0.8 && f.ratio <= 1);
+  const missingCount = analysis.lines.filter((l) => l.ingredient.stockG <= 0).length;
 
   // Stock is held as neat material, so compare against neat grams needed.
   const shortages = scaled
@@ -393,7 +394,7 @@ export function FormulaBench({
       </div>
 
       {/* ----------------------------------------------------------- stats */}
-      <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-6">
+      <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-7">
         <Stat
           label="Lines"
           value={analysis.lines.length}
@@ -431,6 +432,12 @@ export function FormulaBench({
           value={breaches.length > 0 ? `${breaches.length} over` : nearLimit.length > 0 ? `${nearLimit.length} near` : "Clear"}
           tone={breaches.length > 0 ? "danger" : nearLimit.length > 0 ? "warn" : "ok"}
           sub={`at ${n1(concentration)}% in product`}
+        />
+        <Stat
+          label="Inventory"
+          value={missingCount > 0 ? `${missingCount} missing` : "All available"}
+          tone={missingCount > 0 ? "danger" : "ok"}
+          sub={`${analysis.lines.length - missingCount}/${analysis.lines.length} materials`}
         />
         <Stat
           label="Stock"
