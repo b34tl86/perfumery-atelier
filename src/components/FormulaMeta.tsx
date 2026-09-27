@@ -162,7 +162,10 @@ export function FormulaMeta({
         unsaved — the panel renders from the server's copy, not the bench's.
       */}
       {editing && (
-      <form key={session} action={saveFormulaMeta} className="space-y-3 p-3">
+      <form key={session} action={async (fd) => {
+        await saveFormulaMeta(fd);
+        setEditing(false);
+      }} className="space-y-3 p-3">
         <input type="hidden" name="id" value={formula.id} />
         
         {/* Two columns: Image and Details */}
@@ -250,7 +253,7 @@ export function FormulaMeta({
         </div>
 
         <div className="flex flex-wrap items-center gap-2 pt-1">
-          <Button type="submit" variant="primary" onClick={() => setEditing(false)}>
+          <Button type="submit" variant="primary">
             Save brief
           </Button>
           <Button type="button" onClick={cancel}>
