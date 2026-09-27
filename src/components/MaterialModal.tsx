@@ -270,6 +270,9 @@ type Tab = "properties" | "purchasing";
  */
 type Mode = "view" | "edit";
 
+/** Neat, and the two dilutions a bench keeps as standing solutions. */
+const DILUTIONS = [100, 10, 1];
+
 export function MaterialModal({
   material,
   library,
@@ -306,6 +309,8 @@ export function MaterialModal({
   /** What still doses this material, when a delete was refused. */
   const [blocked, setBlocked] = useState<{ formulas: string[]; accords: string[] } | null>(null);
   const [deleting, setDeleting] = useState(false);
+  /** Kept in state so the preset list and the field agree on one figure. */
+  const [dilution, setDilution] = useState<number>(i?.dilution ?? 10);
 
   useEffect(() => {
     if (!open || !i) return;
@@ -373,6 +378,7 @@ export function MaterialModal({
     }
     setSuppliers(i.suppliers ?? []);
     setPyramid(i.pyramidIcon ?? i.note ?? "");
+    setDilution(i.dilution ?? 10);
     setName(i.name ?? "");
     setAccepted({});
     setSuggestion(null);
@@ -647,8 +653,41 @@ export function MaterialModal({
               <Field label="Tenacity (hours)" help="How long it lasts on a blotter.">
                 <input type="number" step="0.5" name="tenacity" defaultValue={(val("tenacity", i?.tenacity) as number) || 24} />
               </Field>
-              <Field label="Dilution strength %" help="Standard working dilution.">
-                <input type="number" step="0.1" name="dilution" defaultValue={i?.dilution ?? 10} />
+              <Field
+                label="Dilution strength %"
+                help="Standard working dilution. 100% is the neat material."
+              >
+                <div className="flex items-center gap-1.5">
+                  <select
+                    value={DILUTIONS.includes(dilution) ? String(dilution) : "custom"}
+                    onChange={(e) => {
+                      if (e.target.value === "custom") {
+                        // Move off a preset so the field appears, without
+                        // pretending to know what the new strength is.
+                        setDilution((d) => (DILUTIONS.includes(d) ? d - 0.5 : d));
+                      } else setDilution(Number(e.target.value));
+                    }}
+                    aria-label="Dilution strength"
+                  >
+                    <option value="100">100% — neat</option>
+                    <option value="10">10%</option>
+                    <option value="1">1%</option>
+                    <option value="custom">Custom…</option>
+                  </select>
+                  {!DILUTIONS.includes(dilution) && (
+                    <input
+                      type="number"
+                      step="0.1"
+                      min="0"
+                      max="100"
+                      value={dilution}
+                      onChange={(e) => setDilution(Number(e.target.value))}
+                      aria-label="Dilution percent"
+                      className="num w-20 text-right"
+                    />
+                  )}
+                </div>
+                <input type="hidden" name="dilution" value={dilution} />
               </Field>
               <Field label="Solvent" help="What the dilution is made in.">
                 <input name="solvent" defaultValue={i?.solvent ?? ""} placeholder="DPG, ethanol…" />
