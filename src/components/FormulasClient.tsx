@@ -11,6 +11,7 @@ import {
   Panel,
   PyramidBar,
   StatusTag,
+  Stat,
   TableWrap,
   Td,
   Th,
@@ -75,9 +76,19 @@ export function FormulasClient({
   const [creating, setCreating] = useState(startNew);
   const [status, setStatus] = useState("");
   const [classification, setClassification] = useState("");
+  const [search, setSearch] = useState("");
 
   const rows = formulas
     .filter((f) => (!status || f.status === status) && (!classification || f.classification === classification))
+    .filter((f) => {
+      if (!search) return true;
+      const q = search.toLowerCase();
+      return (
+        f.name.toLowerCase().includes(q) ||
+        (f.code && f.code.toLowerCase().includes(q)) ||
+        (f.brief && f.brief.toLowerCase().includes(q))
+      );
+    })
     .map((f) => ({
       formula: f,
       analysis: analyseFormula(f.components, ingredients, accords, {
@@ -85,6 +96,11 @@ export function FormulasClient({
         alcoholPricePerG,
       }),
     }));
+
+  const totalFormulas = formulas.length;
+  const activeTrials = formulas.filter((f) => f.status === "trial" || f.status === "concept").length;
+  const avgCost = rows.length ? rows.reduce((acc, r) => acc + r.analysis.costPerGCompound, 0) / rows.length : 0;
+  const avgConc = rows.length ? rows.reduce((acc, r) => acc + r.formula.concentration, 0) / rows.length : 0;
 
   const columns: Column<(typeof rows)[number]>[] = [
     { key: "name", header: "Formula", value: (r) => r.formula.name },
@@ -108,11 +124,26 @@ export function FormulasClient({
   ];
 
   return (
-    <div className="space-y-3">
+    <div className="space-y-4">
+      {/* Dashboard Stats */}
+      <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+        <Stat label="Total formulas" value={totalFormulas} />
+        <Stat label="Active trials" value={activeTrials} />
+        <Stat label="Avg cost" value={money(avgCost, { decimals: 3 })} sub="per g compound" />
+        <Stat label="Avg concentration" value={`${n1(avgConc)}%`} sub="in product" />
+      </div>
+
       <Panel
-        title={`Formulas — ${rows.length}`}
+        title={search || status || classification ? `Results — ${rows.length}` : `Formulas — ${rows.length}`}
         right={
           <div className="flex items-center gap-2">
+            <input
+              type="search"
+              placeholder="Search formulas..."
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              className="w-48 mr-2 px-2 py-1 text-sm bg-ink-800 border border-ink-600 rounded"
+            />
             <ExportMenu rows={rows} columns={columns} title="Formulas" />
             <select value={classification} onChange={(e) => setClassification(e.target.value)} className="w-32">
               <option value="">All classes</option>
