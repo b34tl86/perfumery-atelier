@@ -158,70 +158,73 @@ export function ImportClient({
   };
 
   return (
-    <div className="space-y-3">
-      <Panel
-        title="Import a formula or accord"
-        right={
+    <div className="space-y-4">
+      {/* Header Controls */}
+      <div className="flex items-center justify-between pb-1 pt-2">
+        <p className="text-[12px] text-mute">Paste text or upload a file to digitize a formula.</p>
+        <div className="flex items-center gap-2">
+          <span className="text-[11px] font-semibold uppercase tracking-wider text-dim">Import as</span>
           <select
             value={target}
             onChange={(e) => setTarget(e.target.value as Target)}
             className="w-32"
           >
-            <option value="formula">As a formula</option>
-            <option value="accord">As an accord</option>
+            <option value="formula">Formula</option>
+            <option value="accord">Accord</option>
           </select>
-        }
-      >
-        <div className="grid gap-3 p-3 lg:grid-cols-2">
-          <div>
-            <label>Paste text, markdown or CSV</label>
-            <textarea
-              value={text}
-              onChange={(e) => setText(e.target.value)}
-              rows={9}
-              className="font-mono"
-              placeholder={"# Chypre Trial\n\n| Material | Parts |\n|---|---|\n| Bergamot | 18 |\n| Oakmoss 1% | 4 |"}
-            />
-            <div className="mt-2">
-              <Button type="button" onClick={readText} disabled={!text.trim()}>
-                Read pasted text
-              </Button>
-            </div>
-          </div>
+        </div>
+      </div>
 
-          <div>
-            <label>Or upload a file</label>
-            <label className="flex h-[124px] cursor-pointer flex-col items-center justify-center gap-1 rounded border border-dashed border-ink-600 bg-ink-850 text-center normal-case tracking-normal hover:border-ink-500">
-              <input
-                type="file"
-                accept=".txt,.md,.csv,.pdf,image/*"
-                className="hidden"
-                onChange={(e) => {
-                  const f = e.target.files?.[0];
-                  if (f) onFile(f);
-                  e.target.value = "";
-                }}
-              />
-              <span className="text-[11px] text-dim">
-                {busy ?? "Choose a file, or photograph a bench sheet"}
-              </span>
-              <span className="text-[10px] text-mute">
-                .txt .md .csv read directly · images and PDFs are scanned
-              </span>
-            </label>
-            <p className="mt-2 text-[10px] text-mute">
-              Text formats are parsed on your machine. Images and PDFs are sent to a
-              vision model to be transcribed, and every line comes back for you to
-              check before anything is saved.
-            </p>
+      <div className="grid gap-6 lg:grid-cols-2">
+        {/* Left: Paste Area */}
+        <div className="flex flex-col gap-2">
+          <label className="text-[11px] font-semibold uppercase tracking-wider text-mute">Paste raw text or CSV</label>
+          <textarea
+            value={text}
+            onChange={(e) => setText(e.target.value)}
+            rows={7}
+            className="font-mono text-[11px] leading-relaxed resize-none transition-colors border border-ink-700 bg-ink-900 rounded p-2 focus:border-gold focus:outline-none"
+            placeholder={"# Chypre Trial\n\n| Material | Parts |\n|---|---|\n| Bergamot | 18 |\n| Oakmoss 1% | 4 |"}
+          />
+          <div className="flex justify-end">
+            <Button type="button" onClick={readText} disabled={!text.trim()}>
+              Parse Text
+            </Button>
           </div>
         </div>
 
-        {error && (
+        {/* Right: Upload Area */}
+        <div className="flex flex-col gap-2">
+          <label className="text-[11px] font-semibold uppercase tracking-wider text-mute">Or upload a document</label>
+          <label className="group relative flex flex-1 cursor-pointer flex-col items-center justify-center gap-3 rounded border border-dashed border-ink-600 bg-ink-850 hover:bg-ink-800 transition-all hover:border-gold/50">
+            <input
+              type="file"
+              accept=".txt,.md,.csv,.pdf,image/*"
+              className="absolute inset-0 opacity-0 cursor-pointer"
+              onChange={(e) => {
+                const f = e.target.files?.[0];
+                if (f) onFile(f);
+                e.target.value = "";
+              }}
+            />
+            <div className="flex h-10 w-10 items-center justify-center rounded-full bg-ink-900 border border-ink-700 text-dim group-hover:text-gold group-hover:border-gold/30 transition-colors shadow-sm">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="17 8 12 3 7 8"></polyline><line x1="12" y1="3" x2="12" y2="15"></line></svg>
+            </div>
+            <div className="text-center px-4">
+              <span className="block text-[12px] font-medium text-bright group-hover:text-gold transition-colors">
+                {busy ?? "Click to browse or drag and drop"}
+              </span>
+              <span className="mt-1 block text-[10px] text-mute">
+                Text formats (.txt, .md, .csv) are parsed instantly.<br/>Images and PDFs are sent to Gemini to be transcribed securely.
+              </span>
+            </div>
+          </label>
+        </div>
+      </div>
+
+      {error && (
           <p className="border-t border-ink-700 px-3 py-2 text-[11px] text-danger">{error}</p>
         )}
-      </Panel>
-
       {rows && (
         <Panel
           title={`Review — ${usable.length} of ${rows.length} mapped`}
