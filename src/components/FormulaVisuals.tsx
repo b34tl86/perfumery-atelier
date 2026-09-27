@@ -4,6 +4,8 @@ import { useMemo, useState } from "react";
 import type { FormulaAnalysis } from "@/lib/calc";
 import { temporalArc } from "@/lib/calc";
 import { Panel } from "./ui";
+import { Donut } from "./Donut";
+import { Tooltip } from "./Tooltip";
 import { labelize, n1 } from "@/lib/format";
 
 /** Validated categorical steps — see --color-mark-* in globals.css. */
@@ -89,35 +91,57 @@ function verdict(mass: Record<Position, number>) {
 
 /* -------------------------------------------------------------- odour profile */
 
+/**
+ * Families as a ring.
+ *
+ * A donut wants few slices, and a formula can touch a dozen families, so the
+ * tail is gathered into one "other" slice and the legend carries the figures.
+ * The ring answers "what is this built from"; the legend answers "how much".
+ */
+const SLICE_COLOURS = [
+  "var(--color-mark-heart)",
+  "var(--color-mark-top)",
+  "var(--color-mark-base)",
+  "var(--color-gold)",
+  "color-mix(in oklab, var(--color-mark-top) 55%, var(--color-mark-base))",
+  "color-mix(in oklab, var(--color-mark-heart) 50%, var(--color-mark-base))",
+];
+const OTHER_COLOUR = "var(--color-ink-600)";
+const TOP_SLICES = 6;
+
 function OdourProfile({ families }: { families: { family: string; pct: number }[] }) {
-  const max = Math.max(...families.map((f) => f.pct), 1);
   if (families.length === 0)
     return <div className="px-3 py-8 text-center text-xs text-mute">No materials dosed.</div>;
 
+  const ranked = [...families].sort((a, b) => b.pct - a.pct);
+  const head = ranked.slice(0, TOP_SLICES);
+  const tail = ranked.slice(TOP_SLICES);
+  const tailPct = tail.reduce((sum, f) => sum + f.pct, 0);
+
+  const slices = [
+    ...head.map((f, i) => ({
+      key: f.family,
+      label: labelize(f.family),
+      value: f.pct,
+      color: SLICE_COLOURS[i % SLICE_COLOURS.length],
+    })),
+    ...(tailPct > 0
+      ? [{ key: "other", label: `${tail.length} more`, value: tailPct, color: OTHER_COLOUR }]
+      : []),
+  ];
+  const lead = ranked[0];
+
+  /* The donut carries its own legend, with the hover that ties a slice to its
+     row, so this adds only the padding the panel needs. */
   return (
-    <div className="space-y-1 p-3">
-      {families.map((f) => (
-        <div key={f.family} className="group flex items-center gap-2">
-          <span className="w-20 shrink-0 truncate text-[11px] text-dim" title={labelize(f.family)}>
-            {labelize(f.family)}
-          </span>
-          <div className="relative h-4 flex-1 rounded bg-ink-800">
-            <div
-              className="h-full rounded transition-[width]"
-              style={{
-                width: `${(f.pct / max) * 100}%`,
-                // Sequential: one hue, more is stronger.
-                background: `color-mix(in oklab, var(--color-gold) ${Math.round(
-                  45 + (f.pct / max) * 55,
-                )}%, var(--color-ink-700))`,
-              }}
-            />
-          </div>
-          <span className="num w-12 shrink-0 text-right text-[11px] text-mute">
-            {n1(f.pct)}%
-          </span>
-        </div>
-      ))}
+    <div className="p-3">
+      <Donut
+        slices={slices}
+        size={116}
+        thickness={15}
+        centreLabel={labelize(lead.family)}
+        centreValue={`${n1(lead.pct)}%`}
+      />
     </div>
   );
 }
@@ -163,10 +187,11 @@ function TemporalArcChart({ analysis }: { analysis: FormulaAnalysis }) {
   const active = hover != null ? arc.points[hover] : null;
 
   return (
-    <div className="p-3">
+    <div className="flex h-full flex-col px-3 py-2">
       <svg
         viewBox={`0 0 ${W} ${H}`}
-        className="w-full"
+        preserveAspectRatio="none"
+        className="min-h-0 w-full flex-1"
         role="img"
         aria-label="Perceived intensity of each note position over time"
         onMouseLeave={() => setHover(null)}
@@ -260,7 +285,7 @@ function TemporalArcChart({ analysis }: { analysis: FormulaAnalysis }) {
         </div>
       </div>
 
-      <dl className="mt-2 grid grid-cols-3 gap-2 border-t border-ink-700 pt-2 text-[10px]">
+      <dl className="mt-1.5 grid shrink-0 grid-cols-3 gap-2 border-t border-ink-700 pt-1.5 text-[10px]">
         <div>
           <dt className="uppercase tracking-wide text-mute">Heart takes over</dt>
           <dd className="num text-dim">
@@ -284,20 +309,35 @@ function TemporalArcChart({ analysis }: { analysis: FormulaAnalysis }) {
 
 /* --------------------------------------------------------------------- export */
 
+/**
+ * One height for the three. They are read against each other, and panels of
+ * different heights make the row look like a list of unrelated things.
+ */
+const BODY = "h-[192px] overflow-y-auto";
+/** The arc fills its box; the others sit inside it. */
+const CHART_BODY = "h-[192px]";
+
 export function FormulaVisuals({ analysis }: { analysis: FormulaAnalysis }) {
   return (
     <div className="grid gap-3 lg:grid-cols-2 xl:grid-cols-4">
-      <Panel title="Temporal arc" className="xl:col-span-2">
-        <TemporalArcChart analysis={analysis} />
-        <p className="border-t border-ink-700 px-3 py-2 text-[10px] text-mute">
-          Modelled: each material decays exponentially to 5% of its strength at its
-          recorded tenacity, weighted by odour impact and dose. Useful for comparing
-          two drafts of the same formula, not for predicting wear time.
-        </p>
+      <Panel
+        title="Temporal arc"
+        className="xl:col-span-2"
+        right={
+          <Tooltip label="Each material decays exponentially to 5% of its strength at its recorded tenacity, weighted by odour impact and dose. Good for comparing two drafts of one formula, not for predicting wear time.">
+            <span className="cursor-help text-[10px] text-mute underline decoration-dotted underline-offset-2">
+              how this is modelled
+            </span>
+          </Tooltip>
+        }
+      >
+        <div className={CHART_BODY}>
+          <TemporalArcChart analysis={analysis} />
+        </div>
       </Panel>
 
       <Panel title="Pyramid balance" className="xl:col-span-1">
-        <div className="space-y-3 p-3">
+        <div className={`${BODY} space-y-2.5 p-3`}>
           <BalanceBar label="By mass" values={analysis.pyramid} />
           <BalanceBar label="Impact weighted" values={analysis.perceivedPyramid} />
           <Legend />
@@ -308,7 +348,9 @@ export function FormulaVisuals({ analysis }: { analysis: FormulaAnalysis }) {
       </Panel>
 
       <Panel title="Odour profile" className="lg:col-span-2 xl:col-span-1">
-        <OdourProfile families={analysis.families} />
+        <div className={BODY}>
+          <OdourProfile families={analysis.families} />
+        </div>
       </Panel>
     </div>
   );
