@@ -391,7 +391,7 @@ export function FormulaBench({
           >
             Compare
           </LinkButton>
-          <Button variant="primary" disabled={!dirty || saving} onClick={() => persist()}>
+          <Button variant="primary" disabled={(!dirty || saving) ? true : undefined} onClick={() => persist()}>
             {saving ? "Saving…" : dirty ? "Save formula" : "Saved"}
           </Button>
         </div>
@@ -464,7 +464,7 @@ export function FormulaBench({
               type="button"
               variant="primary"
               disabled={
-                !anchor || (components[anchor.idx]?.parts || 0) <= 0 || anchor.parts <= 0
+                (!anchor || (components[anchor.idx]?.parts || 0) <= 0 || anchor.parts <= 0) ? true : undefined
               }
               onClick={() => {
                 if (!anchor) return;
