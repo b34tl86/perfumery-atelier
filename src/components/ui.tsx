@@ -125,6 +125,42 @@ export function PyramidBar({
 }
 
 /** A single-value meter, used for stock levels and IFRA headroom. */
+/**
+ * A label and its value, for read-only detail panels. The counterpart to a
+ * form Field: same information, nothing editable, so a panel cannot be
+ * mistaken for a form.
+ */
+export function Info({
+  label,
+  span = 1,
+  mono,
+  children,
+}: {
+  label: string;
+  span?: 1 | 2 | 3 | 4;
+  mono?: boolean;
+  children: ReactNode;
+}) {
+  const cls = { 1: "", 2: "sm:col-span-2", 3: "sm:col-span-3", 4: "sm:col-span-4" }[span];
+  return (
+    <div className={`min-w-0 ${cls}`}>
+      <dt className="text-[9px] font-semibold uppercase tracking-[0.12em] text-mute">{label}</dt>
+      <dd className={`mt-0.5 break-words text-[12px] text-dim ${mono ? "num" : ""}`}>{children}</dd>
+    </div>
+  );
+}
+
+/** Lays Info items out in columns. */
+export function InfoGrid({ cols = 4, children }: { cols?: 2 | 3 | 4; children: ReactNode }) {
+  const cls = { 2: "sm:grid-cols-2", 3: "sm:grid-cols-3", 4: "sm:grid-cols-4" }[cols];
+  return <dl className={`grid grid-cols-2 gap-x-3 gap-y-2.5 ${cls}`}>{children}</dl>;
+}
+
+/** An absent value, so a blank never reads as a missing row. */
+export function Unset() {
+  return <span className="text-mute">—</span>;
+}
+
 export function Meter({
   value,
   max,
@@ -151,9 +187,12 @@ export function Meter({
 export function Button({
   children,
   variant = "default",
+  ref,
   ...props
 }: React.ButtonHTMLAttributes<HTMLButtonElement> & {
   variant?: "default" | "primary" | "danger";
+  /** So a caller can put focus back on the button that opened a mode. */
+  ref?: React.Ref<HTMLButtonElement>;
 }) {
   const v = {
     default: "border-ink-600 bg-ink-800 text-dim hover:text-bright hover:border-ink-500",
@@ -162,6 +201,7 @@ export function Button({
   }[variant];
   return (
     <button
+      ref={ref}
       {...props}
       className={`rounded border px-2.5 py-1 text-[11px] font-medium transition-colors disabled:opacity-40 ${v} ${
         props.className ?? ""

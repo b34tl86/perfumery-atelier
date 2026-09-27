@@ -1,17 +1,17 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { Ingredient, SupplierOffer } from "@/db/schema";
 import type { WhereUsed } from "@/db/queries";
 import { deleteIngredient, lookupWhereUsed, saveIngredient } from "@/app/actions";
 import { enrichMaterial, type SuggestedMaterial } from "@/app/actions/enrich";
 import { Modal } from "./Modal";
 import { Tooltip } from "./Tooltip";
-import { PyramidPicker } from "./PyramidPicker";
+import { PyramidBadge, PyramidPicker } from "./PyramidPicker";
 import { UsedIn } from "./UsedIn";
-import { Button, TableWrap, Td, Th, Tr } from "./ui";
-import { FAMILIES, NOTES, TYPES, labelize } from "@/lib/format";
-import { CURRENCIES, auditNote, money } from "@/lib/currency";
+import { Button, Info, InfoGrid, NoteTag, Tag, TableWrap, Td, Th, Tr, Unset } from "./ui";
+import { FAMILIES, NOTES, TYPES, grams, labelize, n1 } from "@/lib/format";
+import { CURRENCIES, amount, auditNote, money } from "@/lib/currency";
 
 /** A labelled field with optional helper text, used for every input here. */
 function Field({
@@ -46,7 +46,229 @@ function Section({ title, children }: { title: string; children: React.ReactNode
   );
 }
 
+/** A value, or a dash when there is nothing recorded. */
+function V({ children }: { children: React.ReactNode }) {
+  return children === null || children === undefined || children === "" ? <Unset /> : <>{children}</>;
+}
+
+/**
+ * The material as information: labels and values, no controls. Everything a
+ * perfumer needs to read before deciding whether to change anything.
+ */
+function MaterialView({
+  i,
+  library,
+  used,
+  usedLoading,
+}: {
+  i: Ingredient;
+  library: Ingredient[];
+  used: WhereUsed | null;
+  usedLoading: boolean;
+}) {
+  const preferred = i.suppliers.find((o) => o.preferred) ?? i.suppliers[0];
+  const low = i.owned && i.stockG <= i.reorderG;
+  const audit = auditNote(i.priceOriginal, i.priceCurrency);
+
+  return (
+    <div>
+      <Section title="Basic information">
+        <InfoGrid>
+          <Info label="Material" span={2}>
+            <span className="text-bright">{i.name}</span>
+          </Info>
+          <Info label="Synonym / trade name" span={2}>
+            <V>{i.synonym}</V>
+          </Info>
+          <Info label="CAS" mono>
+            <V>{i.cas}</V>
+          </Info>
+          <Info label="Maker">
+            <V>{i.maker}</V>
+          </Info>
+          <Info label="Origin">
+            <V>{i.origin}</V>
+          </Info>
+          <Info label="Category">{labelize(i.type)}</Info>
+          <Info label="Odour family">{labelize(i.family)}</Info>
+          <Info label="Status">
+            {i.owned ? (
+              <span className="text-ok">Owned</span>
+            ) : (
+              <span className="text-warn">Wishlist — not bought yet</span>
+            )}
+          </Info>
+          <Info label="Pyramid">
+            <PyramidBadge value={i.pyramidIcon} />
+          </Info>
+        </InfoGrid>
+      </Section>
+
+      <Section title="Properties">
+        <InfoGrid>
+          <Info label="Note position">
+            <NoteTag note={i.note} />
+          </Info>
+          <Info label="Impact" mono>
+            {i.impact} <span className="text-mute">/ 10</span>
+          </Info>
+          <Info label="Tenacity" mono>
+            {n1(i.tenacity)} <span className="text-mute">h</span>
+          </Info>
+          <Info label="Working dilution" mono>
+            {n1(i.dilution)}
+            <span className="text-mute"> %</span>
+          </Info>
+          <Info label="Solvent">
+            <V>{i.solvent}</V>
+          </Info>
+          <Info label="Solubility">
+            <V>{i.solubility}</V>
+          </Info>
+          <Info label="Colour / appearance">
+            <V>{i.colour}</V>
+          </Info>
+          <Info label="IFRA limit" mono>
+            {i.ifraLimit == null ? (
+              <span className="text-mute">unrestricted</span>
+            ) : (
+              <span className="text-warn">{n1(i.ifraLimit)} %</span>
+            )}
+          </Info>
+          <Info label="Odour profile" span={4}>
+            {i.descriptors.length === 0 ? (
+              <Unset />
+            ) : (
+              <span className="flex flex-wrap gap-1">
+                {i.descriptors.map((d) => (
+                  <Tag key={d}>{d}</Tag>
+                ))}
+              </span>
+            )}
+          </Info>
+        </InfoGrid>
+      </Section>
+
+      <Section title="Costing">
+        <InfoGrid>
+          <Info label="Cost basis" mono>
+            {money(preferred?.pricePerG ?? i.pricePerG, { decimals: 4 })}
+            <span className="ml-1 text-[10px] text-mute">/ g</span>
+          </Info>
+          <Info label="Preferred supplier">
+            <V>{preferred?.name ?? i.supplier}</V>
+          </Info>
+          <Info label="Pack size" mono>
+            {preferred?.packSizeG ? `${preferred.packSizeG} g` : <Unset />}
+          </Info>
+          <Info label="Lead time" mono>
+            {preferred?.leadTimeDays ? `${preferred.leadTimeDays} d` : <Unset />}
+          </Info>
+        </InfoGrid>
+        {audit && <p className="mt-1.5 text-[10px] text-mute">{audit}</p>}
+
+        {i.suppliers.length > 0 && (
+          <div className="mt-3 -mx-4">
+            <TableWrap>
+              <thead>
+                <tr>
+                  <Th>Supplier</Th>
+                  <Th align="right">AED / g</Th>
+                  <Th align="right">Pack</Th>
+                  <Th>SKU</Th>
+                  <Th align="right">Lead</Th>
+                  <Th>Source</Th>
+                </tr>
+              </thead>
+              <tbody>
+                {i.suppliers.map((o, idx) => (
+                  <Tr key={`${o.name}-${idx}`}>
+                    <Td>
+                      {o.name || <Unset />}
+                      {o.preferred && (
+                        <span className="ml-1.5 text-[9px] uppercase tracking-wide text-gold">
+                          cost basis
+                        </span>
+                      )}
+                    </Td>
+                    <Td align="right" mono>
+                      {amount(o.pricePerG, 4)}
+                    </Td>
+                    <Td align="right" mono>
+                      {o.packSizeG ?? "—"}
+                    </Td>
+                    <Td>{o.sku || "—"}</Td>
+                    <Td align="right" mono>
+                      {o.leadTimeDays ?? "—"}
+                    </Td>
+                    <Td className="text-mute">
+                      {o.sourceCurrency && o.sourceCurrency !== "AED"
+                        ? `${o.sourceCurrency} ${amount(o.sourceAmount ?? 0, 2)}`
+                        : "—"}
+                    </Td>
+                  </Tr>
+                ))}
+              </tbody>
+            </TableWrap>
+          </div>
+        )}
+      </Section>
+
+      <Section title="Usage">
+        <InfoGrid>
+          <Info label="Stock on hand" mono>
+            <span className={low ? "text-warn" : ""}>{grams(i.stockG)}</span>
+          </Info>
+          <Info label="Reorder at" mono>
+            {grams(i.reorderG)}
+          </Info>
+          <Info label="Last used">
+            {i.lastUsedAt ? new Date(i.lastUsedAt).toISOString().slice(0, 10) : <Unset />}
+          </Info>
+          <Info label="Tags">
+            {i.tags.length === 0 ? (
+              <Unset />
+            ) : (
+              <span className="flex flex-wrap gap-1">
+                {i.tags.map((t) => (
+                  <Tag key={t}>{t}</Tag>
+                ))}
+              </span>
+            )}
+          </Info>
+          <Info label="Usage notes" span={2}>
+            <V>{i.usageNotes}</V>
+          </Info>
+          <Info label="Safety notes" span={2}>
+            <V>{i.safetyNotes}</V>
+          </Info>
+        </InfoGrid>
+        <div className="-mx-4 mt-2">
+          <UsedIn used={used} material={i} library={library} loading={usedLoading} />
+        </div>
+      </Section>
+
+      <Section title="Notes">
+        <InfoGrid cols={2}>
+          <Info label="Description" span={2}>
+            <V>{i.description}</V>
+          </Info>
+          <Info label="Bench notes" span={2}>
+            <V>{i.notes}</V>
+          </Info>
+        </InfoGrid>
+      </Section>
+    </div>
+  );
+}
+
 type Tab = "properties" | "purchasing";
+
+/**
+ * A saved material opens as information. Editing is a deliberate act, not the
+ * default state of a record you only wanted to look at.
+ */
+type Mode = "view" | "edit";
 
 export function MaterialModal({
   material,
@@ -60,7 +282,15 @@ export function MaterialModal({
   onClose: () => void;
 }) {
   const i = material;
+  // A new material has nothing to view, so it opens ready to fill in.
+  const [mode, setMode] = useState<Mode>(material ? "view" : "edit");
   const [tab, setTab] = useState<Tab>("properties");
+  /** Bumped on cancel: remounting the form restores every defaultValue. */
+  const [editSession, setEditSession] = useState(0);
+  const nameRef = useRef<HTMLInputElement>(null);
+  const editRef = useRef<HTMLButtonElement>(null);
+  /** True once this material has been edited, so focus knows where to return. */
+  const cameFromEdit = useRef(false);
   const [suppliers, setSuppliers] = useState<SupplierOffer[]>(i?.suppliers ?? []);
   const [pyramid, setPyramid] = useState(i?.pyramidIcon ?? i?.note ?? "");
   const [used, setUsed] = useState<WhereUsed | null>(null);
@@ -93,6 +323,39 @@ export function MaterialModal({
       live = false;
     };
   }, [open, i]);
+
+  /** Entering edit puts the cursor where typing starts. */
+  useEffect(() => {
+    if (mode === "edit") nameRef.current?.focus();
+    // Leaving edit hands focus back to the control that opened it, rather
+    // than dropping it on the body where the keyboard has nowhere to go.
+    else if (cameFromEdit.current) editRef.current?.focus();
+  }, [mode, editSession]);
+
+  function startEditing() {
+    cameFromEdit.current = true;
+    setMode("edit");
+    setTab("properties");
+  }
+
+  /**
+   * Cancel throws away everything unsaved. The uncontrolled fields reset by
+   * remounting the form; the controlled ones are put back by hand.
+   */
+  function cancelEditing() {
+    if (!i) {
+      onClose();
+      return;
+    }
+    setSuppliers(i.suppliers ?? []);
+    setPyramid(i.pyramidIcon ?? i.note ?? "");
+    setName(i.name ?? "");
+    setAccepted({});
+    setSuggestion(null);
+    setEnrichError(null);
+    setEditSession((n) => n + 1);
+    setMode("view");
+  }
 
   const patch = (idx: number, next: Partial<SupplierOffer>) =>
     setSuppliers((d) => d.map((o, k) => (k === idx ? { ...o, ...next } : o)));
@@ -161,28 +424,56 @@ export function MaterialModal({
           : "Add a raw material to the library"
       }
       footer={
-        <>
-          <Button type="submit" form="material-form" variant="primary">
-            {i ? "Save changes" : "Create material"}
-          </Button>
-          <Button type="button" onClick={onClose}>
-            Cancel
-          </Button>
-          {i && (
-            <span className="ml-auto">
-              <form action={deleteIngredient} onSubmit={onClose}>
-                <input type="hidden" name="id" value={i.id} />
-                <Button type="submit" variant="danger">
-                  Delete material
-                </Button>
-              </form>
-            </span>
-          )}
-        </>
+        mode === "view" ? (
+          <>
+            <Button
+              ref={editRef}
+              type="button"
+              variant="primary"
+              onClick={startEditing}
+              // Enter must not carry through. React mounts the form inside
+              // this same key event, and the browser's default action then
+              // finds a form to submit — so asking to edit would save the
+              // record and close the dialog before a key was typed.
+              onKeyDown={(e) => {
+                if (e.key !== "Enter" && e.key !== " ") return;
+                e.preventDefault();
+                startEditing();
+              }}
+            >
+              Edit material
+            </Button>
+            <Button type="button" onClick={onClose}>
+              Close
+            </Button>
+          </>
+        ) : (
+          <>
+            <Button type="submit" form="material-form" variant="primary">
+              {i ? "Save changes" : "Create material"}
+            </Button>
+            <Button type="button" onClick={cancelEditing}>
+              Cancel
+            </Button>
+            {/* Deleting lives in edit mode: looking at a material should not
+                put a destructive action under the cursor. */}
+            {i && (
+              <span className="ml-auto">
+                <form action={deleteIngredient} onSubmit={onClose}>
+                  <input type="hidden" name="id" value={i.id} />
+                  <Button type="submit" variant="danger">
+                    Delete material
+                  </Button>
+                </form>
+              </span>
+            )}
+          </>
+        )
       }
     >
-      <div className="flex gap-1 border-b border-ink-700 px-4 pt-2">
-        {TABS.map((t) => (
+      <div className="flex flex-wrap items-center gap-1 border-b border-ink-700 px-4 pt-2">
+        {mode === "edit" &&
+          TABS.map((t) => (
           <button
             key={t.key}
             type="button"
@@ -194,12 +485,25 @@ export function MaterialModal({
                 : "border-transparent text-mute hover:text-dim"
             }`}
           >
-            {t.label}
-          </button>
-        ))}
+              {t.label}
+            </button>
+          ))}
+        <span
+          className={`mb-1.5 ml-auto rounded-full border px-2 py-0.5 text-[9px] uppercase tracking-[0.12em] ${
+            mode === "view"
+              ? "border-ink-600 bg-ink-800 text-mute"
+              : "border-gold-dim bg-gold/15 text-gold"
+          }`}
+        >
+          {mode === "view" ? "Viewing" : "Editing"}
+        </span>
       </div>
 
+      {mode === "view" && i ? (
+        <MaterialView i={i} library={library} used={used} usedLoading={usedLoading} />
+      ) : (
       <form
+        key={editSession}
         id="material-form"
         action={async (fd) => {
           fd.set("suppliers", JSON.stringify(suppliers));
@@ -216,6 +520,7 @@ export function MaterialModal({
             <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
               <Field label="Material name" span={2} help="As you refer to it at the bench.">
                 <input
+                  ref={nameRef}
                   name="name"
                   value={name}
                   onChange={(e) => setName(e.target.value)}
@@ -459,7 +764,7 @@ export function MaterialModal({
               </Field>
               <Field label="Cost basis">
                 <div className="rounded border border-ink-700 bg-ink-900 px-2 py-1.5 text-[12px] text-dim">
-                  {money((preferred?.pricePerG ?? i?.pricePerG ?? 0) / 1000, { decimals: 4 })}
+                  {money(preferred?.pricePerG ?? i?.pricePerG ?? 0, { decimals: 4 })}
                   <span className="ml-1 text-[10px] text-mute">/ g</span>
                 </div>
               </Field>
@@ -617,6 +922,7 @@ export function MaterialModal({
           </Section>
         </div>
       </form>
+      )}
 
     </Modal>
   );
