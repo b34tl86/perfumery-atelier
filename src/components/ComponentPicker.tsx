@@ -163,7 +163,10 @@ export function ComponentPicker({
                 <button
                   type="button"
                   onMouseEnter={() => setCursor(k)}
-                  onClick={() => choose(c)}
+                  onMouseDown={(e) => {
+                    e.preventDefault();
+                    choose(c);
+                  }}
                   className={`flex w-full flex-col items-start gap-0.5 px-3 py-1.5 text-left transition-colors ${
                     k === cursor ? "bg-ink-800" : ""
                   }`}

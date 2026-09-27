@@ -589,7 +589,8 @@ export function FormulaBench({
                     // Cost is shared the same way, for the same reason.
                     const matchedParts = matched.reduce((sum, l) => sum + l.parts, 0);
                     const share = matchedParts > 0 ? (c.parts || 0) / matchedParts : 0;
-                    const cost = matched.reduce((sum, l) => sum + l.cost, 0) * share;
+                    const batchFactor = totalParts > 0 ? batchSize / totalParts : 0;
+                    const cost = matched.reduce((sum, l) => sum + l.cost, 0) * share * batchFactor;
                     return (
                       <Fragment key={`frag-${c.refId}-${idx}`}>
                         <Tr key={`${c.refId}-${idx}`}>
@@ -713,7 +714,7 @@ export function FormulaBench({
                                   <Td align="right" mono className="text-mute">{n2(subLine.pct * share)}</Td>
                                   <Td />
                                   <Td align="right" mono className="text-mute">{grams(subG)}</Td>
-                                  <Td align="right" mono className="text-mute">{money(subLine.cost * share)}</Td>
+                                  <Td align="right" mono className="text-mute">{money(subLine.cost * share * batchFactor)}</Td>
                                   <Td />
                                   <Td />
                                 </Tr>
