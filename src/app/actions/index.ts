@@ -97,6 +97,9 @@ export async function saveIngredient(formData: FormData) {
     tags: list("tags"),
     description: nullable(formData.get("description")),
     origin: nullable(formData.get("origin")),
+    organLocation: nullable(formData.get("organLocation")),
+    lotNumber: nullable(formData.get("lotNumber")),
+    expiryDate: nullable(formData.get("expiryDate")),
     maker: nullable(formData.get("maker")),
     colour: nullable(formData.get("colour")),
     solubility: nullable(formData.get("solubility")),
@@ -220,6 +223,29 @@ export async function importIngredients(rows: ImportRow[], fields: string[]) {
 
   revalidateAll();
   return { created, updated };
+}
+
+/**
+ * Records that a working dilution was made up: the neat material and the
+ * solvent both leave the shelf.
+ *
+ * The solvent is only deducted when it is a material in the library — a bench
+ * that buys DPG by the litre and never inventories it should not be blocked
+ * from recording the dilution it just made.
+ */
+export async function compoundDilution(formData: FormData) {
+  const ingredientId = str(formData.get("ingredientId"));
+  const neatG = num(formData.get("neatG"));
+  const solventId = str(formData.get("solventId"));
+  const solventG = num(formData.get("solventG"));
+  if (!ingredientId || neatG <= 0) return { ok: false as const, error: "Nothing to weigh out." };
+
+  const moves = [{ ingredientId, grams: neatG }];
+  if (solventId && solventG > 0) moves.push({ ingredientId: solventId, grams: solventG });
+
+  await applyStockMovements(moves, -1);
+  revalidateAll();
+  return { ok: true as const, error: null };
 }
 
 /* ------------------------------------------------------------------ accords */

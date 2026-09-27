@@ -104,6 +104,16 @@ export const ingredients = pgTable(
     priceCurrency: text("price_currency"),
     /** The figure as entered, before conversion. */
     priceOriginal: doublePrecision("price_original"),
+    /** Where the bottle physically lives — "Organ tier 2, right", "Fridge A". */
+    organLocation: text("organ_location"),
+    /** The supplier's batch number, so a bad lot can be traced to its bottles. */
+    lotNumber: text("lot_number"),
+    /**
+     * When this bottle should be retested or discarded, as YYYY-MM-DD. Dates
+     * here are strings like the rest of the bench: they are calendar days, not
+     * instants, and a timezone would only misplace them.
+     */
+    expiryDate: text("expiry_date"),
     /** Last time this material appeared in a batch. */
     lastUsedAt: timestamp("last_used_at", { withTimezone: true }),
     /**

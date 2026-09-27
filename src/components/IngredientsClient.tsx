@@ -1,9 +1,11 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useMemo, useState, useTransition } from "react";
 import type { Ingredient } from "@/db/schema";
 import { MaterialModal } from "./MaterialModal";
 import { MaterialImport } from "./MaterialImport";
+import { DilutionCalculator } from "./DilutionCalculator";
+import { adjustStock } from "@/app/actions";
 import { ExportMenu } from "./ExportMenu";
 import { Button, Empty, Meter, NoteTag, Panel, Tag, TableWrap, Td, Th, Tr } from "./ui";
 import { FAMILIES, NOTES, TYPES, grams, labelize, n1 } from "@/lib/format";
@@ -50,6 +52,63 @@ function SortTh({
   );
 }
 
+/**
+ * Stock as it changes at the bench: a decant out, a delivery in. Routine
+ * movements are a button, not a trip through the editor.
+ *
+ * The step is 5 g for a material held in grams and 1 g for anything scarce,
+ * because ±5 on a 12 g bottle of absolute is not an adjustment, it is a typo
+ * waiting to happen. The editor remains the place for an exact figure.
+ */
+function StockCell({ material }: { material: Ingredient }) {
+  const [pending, startTransition] = useTransition();
+  const step = material.stockG >= 50 ? 5 : 1;
+
+  const move = (delta: number) =>
+    startTransition(async () => {
+      const fd = new FormData();
+      fd.set("id", material.id);
+      fd.set("delta", String(delta));
+      await adjustStock(fd);
+    });
+
+  const low = material.stockG <= material.reorderG;
+
+  return (
+    <div className="flex items-center justify-end gap-1">
+      <button
+        type="button"
+        disabled={pending || material.stockG <= 0}
+        onClick={(e) => {
+          e.stopPropagation();
+          move(-step);
+        }}
+        aria-label={`Take ${step} g of ${material.name} off the shelf`}
+        title={`−${step} g`}
+        className="rounded border border-ink-600 bg-ink-800 px-1.5 leading-4 text-mute transition-colors hover:border-ink-500 hover:text-bright disabled:opacity-30"
+      >
+        −
+      </button>
+      <span className={`num w-16 text-right ${pending ? "opacity-50" : ""} ${low ? "text-warn" : ""}`}>
+        {grams(material.stockG)}
+      </span>
+      <button
+        type="button"
+        disabled={pending}
+        onClick={(e) => {
+          e.stopPropagation();
+          move(step);
+        }}
+        aria-label={`Put ${step} g of ${material.name} back on the shelf`}
+        title={`+${step} g`}
+        className="rounded border border-ink-600 bg-ink-800 px-1.5 leading-4 text-mute transition-colors hover:border-ink-500 hover:text-bright disabled:opacity-30"
+      >
+        +
+      </button>
+    </div>
+  );
+}
+
 export function IngredientsClient({
   ingredients,
   openId,
@@ -74,6 +133,7 @@ export function IngredientsClient({
   const [selecting, setSelecting] = useState(false);
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [importing, setImporting] = useState(false);
+  const [diluting, setDiluting] = useState(false);
   const [sort, setSort] = useState<SortKey>("name");
   const [desc, setDesc] = useState(false);
 
@@ -198,6 +258,7 @@ export function IngredientsClient({
               {selecting ? "Done selecting" : "Select"}
             </Button>
             <Button onClick={() => setImporting(true)}>Import</Button>
+            <Button onClick={() => setDiluting(true)}>Dilute</Button>
             <ExportMenu
               rows={picked.length > 0 ? picked : rows}
               columns={columns}
@@ -382,8 +443,9 @@ export function IngredientsClient({
                       {i.ifraLimit == null ? "—" : n1(i.ifraLimit)}
                     </Td>
                     <Td align="right" mono>{amount(i.pricePerG, 3)}</Td>
-                    <Td align="right" mono className={low ? "text-warn" : ""}>
-                      {grams(i.stockG)}
+                    {/* The buttons swallow their clicks; the cell still opens the row. */}
+                    <Td align="right" onClick={(e) => e.stopPropagation()}>
+                      <StockCell material={i} />
                     </Td>
                     <Td className="w-24">
                       <Meter
@@ -419,6 +481,12 @@ export function IngredientsClient({
           <span>All figures in AED.</span>
         </div>
       </Panel>
+
+      <DilutionCalculator
+        library={ingredients}
+        open={diluting}
+        onClose={() => setDiluting(false)}
+      />
 
       <MaterialImport
         library={ingredients}

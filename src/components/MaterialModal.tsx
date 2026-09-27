@@ -184,7 +184,20 @@ function MaterialView({
                 {i.suppliers.map((o, idx) => (
                   <Tr key={`${o.name}-${idx}`}>
                     <Td>
-                      {o.name || <Unset />}
+                      {o.url ? (
+                        <a
+                          href={o.url}
+                          target="_blank"
+                          rel="noreferrer noopener"
+                          className="text-bright underline decoration-ink-600 underline-offset-2 hover:text-gold"
+                          title={o.url}
+                        >
+                          {o.name || o.url}
+                          <span aria-hidden className="ml-1 text-[9px] text-mute">↗</span>
+                        </a>
+                      ) : (
+                        o.name || <Unset />
+                      )}
                       {o.preferred && (
                         <span className="ml-1.5 text-[9px] uppercase tracking-wide text-gold">
                           cost basis
@@ -221,6 +234,28 @@ function MaterialView({
           </Info>
           <Info label="Reorder at" mono>
             {grams(i.reorderG)}
+          </Info>
+          <Info label="Where it lives">
+            <V>{i.organLocation}</V>
+          </Info>
+          <Info label="Lot number" mono>
+            <V>{i.lotNumber}</V>
+          </Info>
+          <Info label="Expires">
+            {i.expiryDate ? (
+              <span
+                className={
+                  new Date(i.expiryDate) < new Date() ? "text-danger" : "text-dim"
+                }
+              >
+                {i.expiryDate}
+                {new Date(i.expiryDate) < new Date() && (
+                  <span className="ml-1 text-[10px] uppercase tracking-wide">past</span>
+                )}
+              </span>
+            ) : (
+              <Unset />
+            )}
           </Info>
           <Info label="Last used">
             {i.lastUsedAt ? new Date(i.lastUsedAt).toISOString().slice(0, 10) : <Unset />}
@@ -862,6 +897,19 @@ export function MaterialModal({
               <Field label="Reorder at (g)" help="Below this it appears on the shopping list.">
                 <input type="number" step="0.01" name="reorderG" defaultValue={i?.reorderG ?? 0} />
               </Field>
+              <Field label="Where it lives" help="Organ tier, shelf, fridge — where to reach for it.">
+                <input
+                  name="organLocation"
+                  defaultValue={i?.organLocation ?? ""}
+                  placeholder="Organ tier 2, right"
+                />
+              </Field>
+              <Field label="Lot number" help="The supplier's batch, so a bad lot is traceable.">
+                <input name="lotNumber" defaultValue={i?.lotNumber ?? ""} placeholder="—" />
+              </Field>
+              <Field label="Expires" help="Retest or discard after this date.">
+                <input type="date" name="expiryDate" defaultValue={i?.expiryDate ?? ""} />
+              </Field>
               <Field label="Cost basis">
                 <div className="rounded border border-ink-700 bg-ink-900 px-2 py-1.5 text-[12px] text-dim">
                   {money(preferred?.pricePerG ?? i?.pricePerG ?? 0, { decimals: 4 })}
@@ -910,6 +958,7 @@ export function MaterialModal({
                       <Th align="right">Pack (g)</Th>
                       <Th>SKU</Th>
                       <Th align="right">Lead (d)</Th>
+                      <Th>Link</Th>
                       <Th />
                     </tr>
                   </thead>
@@ -1002,6 +1051,16 @@ export function MaterialModal({
                             className="num w-16 text-right"
                             placeholder="—"
                             aria-label="Lead time in days"
+                          />
+                        </Td>
+                        <Td>
+                          <input
+                            type="url"
+                            value={o.url ?? ""}
+                            onChange={(e) => patch(idx, { url: e.target.value || undefined })}
+                            className="w-44"
+                            placeholder="https://"
+                            aria-label="Supplier product page"
                           />
                         </Td>
                         <Td align="right">
