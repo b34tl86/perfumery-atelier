@@ -9,7 +9,15 @@ import { FAMILIES, NOTES, TYPES, grams, labelize, n1 } from "@/lib/format";
 import { amount, money } from "@/lib/currency";
 import type { Column } from "@/lib/export";
 
-type SortKey = "name" | "family" | "note" | "pricePerG" | "stockG" | "impact" | "dilution";
+type SortKey =
+  | "name"
+  | "maker"
+  | "family"
+  | "note"
+  | "pricePerG"
+  | "stockG"
+  | "impact"
+  | "dilution";
 
 /**
  * Defined at module scope, not inside the table: a component created during
@@ -93,10 +101,14 @@ export function IngredientsClient({
     out.sort((a, b) => {
       const va = a[sort];
       const vb = b[sort];
-      const cmp =
-        typeof va === "number" && typeof vb === "number"
-          ? va - vb
-          : String(va).localeCompare(String(vb));
+      if (typeof va === "number" && typeof vb === "number") {
+        return desc ? vb - va : va - vb;
+      }
+      const sa = va == null ? "" : String(va);
+      const sb = vb == null ? "" : String(vb);
+      // Blanks sink to the bottom whichever way the column is sorted.
+      if (sa === "" || sb === "") return sa === sb ? 0 : sa === "" ? 1 : -1;
+      const cmp = sa.localeCompare(sb);
       return desc ? -cmp : cmp;
     });
     return out;
@@ -233,6 +245,7 @@ export function IngredientsClient({
                 <SortTh k="pricePerG" sort={sort} desc={desc} onSort={toggleSort} align="right">AED/g</SortTh>
                 <SortTh k="stockG" sort={sort} desc={desc} onSort={toggleSort} align="right">Stock</SortTh>
                 <Th>Level</Th>
+                <SortTh k="maker" sort={sort} desc={desc} onSort={toggleSort}>Maker</SortTh>
                 <Th>Supplier</Th>
               </tr>
             </thead>
@@ -259,12 +272,11 @@ export function IngredientsClient({
                           </span>
                         )}
                       </div>
-                      {(i.synonym || i.cas || i.maker) && (
+                      {(i.synonym || i.cas) && (
                         <div className="text-[10px] text-mute">
                           {[
                             i.synonym,
                             i.cas ? <span key="cas" className="num">CAS {i.cas}</span> : null,
-                            i.maker ? <span key="maker" className="text-dim">{i.maker}</span> : null,
                           ]
                             .filter(Boolean)
                             .map((part, idx) => (
@@ -303,6 +315,7 @@ export function IngredientsClient({
                         tone={low ? "warn" : "ok"}
                       />
                     </Td>
+                    <Td className={i.maker ? "text-dim" : "text-mute"}>{i.maker ?? "—"}</Td>
                     <Td className="text-dim">
                       {i.supplier ?? "—"}
                       {i.suppliers.length > 1 && (
