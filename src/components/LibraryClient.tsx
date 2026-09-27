@@ -33,6 +33,7 @@ interface LibraryItem {
   version?: number;
   status?: string;
   classification?: string;
+  family?: string;
   brief?: string | null;
   notes?: string | null;
   concentration?: number;
@@ -88,6 +89,7 @@ export function LibraryClient({
   const [tab, setTab] = useState<Tab>(initialTab);
   const [search, setSearch] = useState("");
   const [classification, setClassification] = useState("");
+  const [family, setFamily] = useState("");
   const [status, setStatus] = useState("");
   const [availability, setAvailability] = useState("");
   const [creating, setCreating] = useState<"formula" | "accord" | null>(startNew ? (initialTab === "accords" ? "accord" : "formula") : null);
@@ -102,6 +104,7 @@ export function LibraryClient({
       version: f.version,
       status: f.status,
       classification: f.classification,
+      family: undefined,
       brief: f.brief,
       notes: f.notes,
       concentration: f.concentration,
@@ -119,7 +122,8 @@ export function LibraryClient({
       id: a.id,
       type: "accord",
       name: a.name,
-      classification: a.family,
+      classification: a.classification || "Original",
+      family: a.family,
       notes: a.notes,
       components: a.components,
       createdAt: a.createdAt,
@@ -149,6 +153,7 @@ export function LibraryClient({
     }
 
     if (classification && item.classification !== classification) return false;
+    if (family && item.family !== family) return false;
     if (status && item.status !== status) return false;
     if (availability && availability !== "all") { if (availability === "missing") return false; /* Mock */ }
 
@@ -192,9 +197,9 @@ export function LibraryClient({
         </form>
       );
     }
-    if (creating === "accord") {
+        if (creating === "accord") {
       return (
-        <form action={saveAccord} className="grid grid-cols-2 gap-2.5 bg-ink-950 border-b border-ink-800 p-4 sm:grid-cols-4">
+        <form action={saveAccord} className="grid grid-cols-2 gap-2.5 bg-ink-950 border-b border-ink-800 p-4 sm:grid-cols-6">
           <input type="hidden" name="components" value="[]" />
           <div className="col-span-2">
             <label className="text-[10px] uppercase tracking-wider text-mute block mb-1">New Accord Name</label>
@@ -206,7 +211,13 @@ export function LibraryClient({
               {FAMILIES.map((f) => <option key={f} value={f}>{labelize(f)}</option>)}
             </select>
           </div>
-          <div className="col-span-2 sm:col-span-4 flex gap-2 pt-1">
+          <div className="col-span-2">
+            <label className="text-[10px] uppercase tracking-wider text-mute block mb-1">Class</label>
+            <select name="classification" defaultValue="Original" className="w-full bg-ink-900 border border-ink-700 rounded px-2 py-1.5 text-bright text-sm">
+              {CLASSIFICATIONS.map((c) => <option key={c} value={c}>{c}</option>)}
+            </select>
+          </div>
+          <div className="col-span-2 sm:col-span-6 flex gap-2 pt-1">
             <Button type="submit" variant="primary">Create accord</Button>
             <Button type="button" onClick={() => setCreating(null)}>Cancel</Button>
           </div>
@@ -277,13 +288,22 @@ export function LibraryClient({
             </div>
           )}
           {tab === "accords" && (
-            <div className="w-32">
-              <label>Families</label>
-              <select value={classification} onChange={(e) => setClassification(e.target.value)}>
-                <option value="">All</option>
-                {FAMILIES.map((f) => <option key={f} value={f}>{labelize(f)}</option>)}
-              </select>
-            </div>
+            <>
+              <div className="w-32">
+                <label>Classes</label>
+                <select value={classification} onChange={(e) => setClassification(e.target.value)}>
+                  <option value="">All</option>
+                  {CLASSIFICATIONS.map((c) => <option key={c} value={c}>{c}</option>)}
+                </select>
+              </div>
+              <div className="w-32">
+                <label>Families</label>
+                <select value={family} onChange={(e) => setFamily(e.target.value)}>
+                  <option value="">All</option>
+                  {FAMILIES.map((f) => <option key={f} value={f}>{labelize(f)}</option>)}
+                </select>
+              </div>
+            </>
           )}
           <div className="w-32">
             <label>Status</label>

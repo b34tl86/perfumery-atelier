@@ -4,7 +4,7 @@ import { useState } from "react";
 import type { Accord } from "@/db/schema";
 import { saveAccord } from "@/app/actions";
 import { Button, Info, InfoGrid, Panel, Unset } from "./ui";
-import { FAMILIES, labelize } from "@/lib/format";
+import { CLASSIFICATIONS, FAMILIES, labelize } from "@/lib/format";
 
 export function AccordMeta({
   accord,
@@ -39,6 +39,9 @@ export function AccordMeta({
             <Info label="Name">
               <span className="text-bright font-medium">{accord.name}</span>
             </Info>
+                        <Info label="Class">
+              {accord.classification ? <span className="text-dim">{accord.classification}</span> : <Unset />}
+            </Info>
             <Info label="Family">
               <span className="text-dim">{labelize(accord.family)}</span>
             </Info>
@@ -69,6 +72,14 @@ export function AccordMeta({
             <div>
               <label>Name</label>
               <input name="name" defaultValue={accord.name} required />
+            </div>
+                        <div>
+              <label>Class</label>
+              <select name="classification" defaultValue={accord.classification ?? "Original"}>
+                {CLASSIFICATIONS.map((c) => (
+                  <option key={c} value={c}>{c}</option>
+                ))}
+              </select>
             </div>
             <div>
               <label>Family</label>
