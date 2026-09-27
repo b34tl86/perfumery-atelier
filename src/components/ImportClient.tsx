@@ -81,13 +81,9 @@ export function ImportClient({
         return;
       }
       setBusy(`Scanning ${file.name}…`);
-      const dataUrl = await new Promise<string>((res, rej) => {
-        const r = new FileReader();
-        r.onload = () => res(String(r.result));
-        r.onerror = () => rej(new Error("Could not read the file"));
-        r.readAsDataURL(file);
-      });
-      const doc = await extractFromDocument(dataUrl, file.type);
+      const fd = new FormData();
+      fd.append("file", file);
+      const doc = await extractFromDocument(fd);
       applyDoc(
         doc,
         doc.unreadable.map((u) => `unreadable: ${u}`),

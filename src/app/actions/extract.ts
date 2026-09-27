@@ -55,10 +55,14 @@ const MODEL = google("gemini-1.5-flash");
 const MODEL_NAME = "gemini-1.5-flash";
 
 export async function extractFromDocument(
-  dataUrl: string,
-  mediaType: string,
+  formData: FormData
 ): Promise<ExtractResult> {
-  const base64 = dataUrl.includes(",") ? dataUrl.slice(dataUrl.indexOf(",") + 1) : dataUrl;
+  const file = formData.get("file") as File;
+  if (!file) throw new Error("No file uploaded");
+  const mediaType = file.type;
+  const buffer = await file.arrayBuffer();
+  const base64 = Buffer.from(buffer).toString("base64");
+  
 
   let output: z.infer<typeof Extracted>;
   try {
