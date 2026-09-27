@@ -1,6 +1,6 @@
 "use client";
 
-import { Fragment, useMemo, useState } from "react";
+import { Fragment, useEffect, useMemo, useState } from "react";
 import type { Accord, Component, Formula, Ingredient } from "@/db/schema";
 import { analyseFormula, scaleToMass } from "@/lib/calc";
 import { addMaterialDilution, branchFormula, saveFormula } from "@/app/actions";
@@ -140,6 +140,12 @@ export function FormulaBench({
   const [customBatch, setCustomBatch] = useState(false);
   const showBatchField = customBatch || !BATCH_PRESETS.includes(batchSize);
   const [saving, setSaving] = useState(false);
+  const [costQty, setCostQty] = useState(1);
+
+  useEffect(() => {
+    const saved = localStorage.getItem("costQty");
+    if (saved) setCostQty(Number(saved));
+  }, []);
 
   const analysis = useMemo(
     () => analyseFormula(components, ingredients, accords, { concentration, alcoholPricePerG }),
@@ -398,22 +404,24 @@ export function FormulaBench({
       </div>
 
       {/* ----------------------------------------------------------- stats */}
-      <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-7">
+      <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-6">
         <Stat
-          label="Lines"
+          label="Materials"
           value={analysis.lines.length}
-          tone={analysis.unresolved.length > 0 ? "danger" : "default"}
+          tone={analysis.unresolved.length > 0 || missingCount > 0 ? "danger" : "default"}
           sub={
-            analysis.unresolved.length > 0 ? (
-              <>
-                {components.length} dosed ·{" "}
-                <span className="text-danger">
-                  {analysis.unresolved.length} missing
-                </span>
-              </>
-            ) : (
-              `${components.length} dosed`
-            )
+            <div className="flex flex-col">
+              <span>{components.length} dosed</span>
+              {(analysis.unresolved.length > 0 || missingCount > 0) ? (
+                 <span className="text-danger leading-tight mt-0.5">
+                   {analysis.unresolved.length > 0 && `${analysis.unresolved.length} unresolved`}
+                   {analysis.unresolved.length > 0 && missingCount > 0 && <br/>}
+                   {missingCount > 0 && `${missingCount} out of stock`}
+                 </span>
+              ) : (
+                 <span className="text-ok leading-tight mt-0.5">All in stock</span>
+              )}
+            </div>
           }
         />
         <Stat label="Total parts" value={n1(analysis.totalParts)} sub="solution basis" />
@@ -428,20 +436,31 @@ export function FormulaBench({
         />
         <Stat
           label="Compound cost"
-          value={money(analysis.costPerGCompound, { decimals: 3 })}
-          sub="per kg"
+          value={money(analysis.costPerGCompound * costQty, { decimals: 3 })}
+          sub={
+            <select
+              value={costQty}
+              onChange={(e) => {
+                setCostQty(Number(e.target.value));
+                localStorage.setItem("costQty", e.target.value);
+              }}
+              className="bg-transparent text-mute hover:text-bright outline-none cursor-pointer border-b border-dashed border-ink-600 hover:border-bright p-0 m-0 w-auto text-left"
+              style={{ paddingBottom: '1px' }}
+            >
+              <option value="1">per 1 g</option>
+              <option value="10">per 10 g</option>
+              <option value="30">per 30 g</option>
+              <option value="50">per 50 g</option>
+              <option value="100">per 100 g</option>
+              <option value="1000">per 1 kg</option>
+            </select>
+          }
         />
         <Stat
           label="IFRA"
           value={breaches.length > 0 ? `${breaches.length} over` : nearLimit.length > 0 ? `${nearLimit.length} near` : "Clear"}
           tone={breaches.length > 0 ? "danger" : nearLimit.length > 0 ? "warn" : "ok"}
           sub={`at ${n1(concentration)}% in product`}
-        />
-        <Stat
-          label="Inventory"
-          value={missingCount > 0 ? `${missingCount} missing` : "All available"}
-          tone={missingCount > 0 ? "danger" : "ok"}
-          sub={`${analysis.lines.length - missingCount}/${analysis.lines.length} materials`}
         />
         <Stat
           label="Stock"
