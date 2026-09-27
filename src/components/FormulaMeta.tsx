@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useRef, useState } from "react";
 import type { Formula } from "@/db/schema";
 import { deleteFormula, saveFormulaMeta } from "@/app/actions";
-import { Button, Panel } from "./ui";
+import { Button, Info, InfoGrid, Panel, Unset } from "./ui";
 
 /** Long side, in pixels, that a reference image is reduced to before storing. */
 const MAX_EDGE = 1100;
@@ -43,6 +43,10 @@ export function FormulaMeta({
   formula: Formula;
   formulas: Formula[];
 }) {
+  /** A brief is read far more often than it is rewritten. */
+  const [editing, setEditing] = useState(false);
+  /** Bumped on cancel so the form remounts and every default comes back. */
+  const [session, setSession] = useState(0);
   const [image, setImage] = useState<string | null>(formula.imageUrl ?? null);
   const [imageError, setImageError] = useState<string | null>(null);
   const fileRef = useRef<HTMLInputElement>(null);
@@ -57,17 +61,84 @@ export function FormulaMeta({
     }
   }
 
+  function cancel() {
+    // The text fields reset by remounting; the picture is state, so it is put
+    // back by hand.
+    setImage(formula.imageUrl ?? null);
+    setImageError(null);
+    setSession((n) => n + 1);
+    setEditing(false);
+  }
+
   const parent = formulas.find((f) => f.id === formula.parentId);
   const children = formulas.filter((f) => f.parentId === formula.id);
 
   return (
-    <Panel title="Brief & lineage">
+    <Panel
+      title="Brief & lineage"
+      right={
+        editing ? (
+          <span className="rounded-full border border-gold-dim bg-gold/15 px-2 py-0.5 text-[9px] uppercase tracking-[0.12em] text-gold">
+            Editing
+          </span>
+        ) : (
+          <Button
+            onClick={(e) => {
+              // The form mounts inside this click, and its default action
+              // would submit it; see the material editor for the full story.
+              e.preventDefault();
+              setEditing(true);
+            }}
+          >
+            Edit brief
+          </Button>
+        )
+      }
+    >
+      {!editing && (
+        <div className="space-y-3 p-3">
+          {formula.imageUrl && (
+            <div className="overflow-hidden rounded border border-ink-700">
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img
+                src={formula.imageUrl}
+                alt="Reference image for this formula"
+                className="max-h-56 w-full bg-ink-950 object-contain"
+              />
+            </div>
+          )}
+          <InfoGrid cols={2}>
+            <Info label="Name">
+              <span className="text-bright">{formula.name}</span>
+            </Info>
+            <Info label="Code" mono>
+              {formula.code ? formula.code : <Unset />}
+            </Info>
+            <Info label="Brief" span={2}>
+              {formula.brief ? (
+                <span className="whitespace-pre-wrap">{formula.brief}</span>
+              ) : (
+                <Unset />
+              )}
+            </Info>
+            <Info label="Bench notes" span={2}>
+              {formula.notes ? (
+                <span className="whitespace-pre-wrap">{formula.notes}</span>
+              ) : (
+                <Unset />
+              )}
+            </Info>
+          </InfoGrid>
+        </div>
+      )}
+
       {/*
         Only the written fields are posted. Carrying components and
         concentration from this panel would overwrite whatever the bench has
         unsaved — the panel renders from the server's copy, not the bench's.
       */}
-      <form action={saveFormulaMeta} className="space-y-2.5 p-3">
+      {editing && (
+      <form key={session} action={saveFormulaMeta} className="space-y-2.5 p-3">
         <input type="hidden" name="id" value={formula.id} />
         <div className="grid grid-cols-2 gap-2.5">
           <div>
@@ -135,10 +206,15 @@ export function FormulaMeta({
           <label>Bench notes</label>
           <textarea name="notes" defaultValue={formula.notes ?? ""} rows={3} />
         </div>
-        <div className="flex items-center gap-2">
-          <Button type="submit" variant="primary">
+        <div className="flex flex-wrap items-center gap-2">
+          <Button type="submit" variant="primary" onClick={() => setEditing(false)}>
             Save brief
           </Button>
+          <Button type="button" onClick={cancel}>
+            Cancel
+          </Button>
+          {/* Destructive, so it lives in edit mode rather than under the
+              cursor of someone only reading the brief. */}
           <span className="ml-auto">
             <Button type="submit" variant="danger" formAction={deleteFormula} formNoValidate>
               Delete formula
@@ -146,6 +222,7 @@ export function FormulaMeta({
           </span>
         </div>
       </form>
+      )}
 
       {(parent || children.length > 0) && (
         <div className="border-t border-ink-700 px-3 py-2 text-[11px]">

@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useState } from "react";
 import type { Accord, Formula, Ingredient } from "@/db/schema";
 import { analyseFormula } from "@/lib/calc";
-import { saveFormula } from "@/app/actions";
+import { deleteFormula, saveFormula } from "@/app/actions";
 import {
   Button,
   Empty,
@@ -21,6 +21,42 @@ import { ExportMenu } from "./ExportMenu";
 import { amount } from "@/lib/currency";
 import type { Column } from "@/lib/export";
 import { SYMBOL, money } from "@/lib/currency";
+
+/**
+ * Deleting from the list, behind a confirmation in the row itself.
+ *
+ * A formula takes its evaluations and its batch records with it, and the
+ * batches are the reason this asks twice: deleting credits their materials
+ * back to stock, which is right, but it also erases what was made and when.
+ */
+function DeleteFormula({ formula }: { formula: Formula }) {
+  const [armed, setArmed] = useState(false);
+
+  if (!armed) {
+    return (
+      <Button
+        onClick={() => setArmed(true)}
+        title={`Delete ${formula.name}`}
+        aria-label={`Delete ${formula.name}`}
+      >
+        ×
+      </Button>
+    );
+  }
+
+  return (
+    <span className="flex items-center justify-end gap-1.5">
+      <span className="whitespace-nowrap text-[10px] text-danger">delete it?</span>
+      <form action={deleteFormula}>
+        <input type="hidden" name="id" value={formula.id} />
+        <Button type="submit" variant="danger">
+          Yes
+        </Button>
+      </form>
+      <Button onClick={() => setArmed(false)}>No</Button>
+    </span>
+  );
+}
 
 export function FormulasClient({
   formulas,
@@ -143,6 +179,7 @@ export function FormulasClient({
                 <Th align="right">{SYMBOL}/g cpd</Th>
                 <Th align="right">IFRA</Th>
                 <Th>Updated</Th>
+                <Th />
               </tr>
             </thead>
             <tbody>
@@ -185,6 +222,9 @@ export function FormulasClient({
                     </Td>
                     <Td mono className="text-mute">
                       {new Date(f.updatedAt).toISOString().slice(0, 10)}
+                    </Td>
+                    <Td align="right">
+                      <DeleteFormula formula={f} />
                     </Td>
                   </Tr>
                 );
