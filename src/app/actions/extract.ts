@@ -1,6 +1,7 @@
 "use server";
 
 import { generateText, Output } from "ai";
+import { openai } from "@ai-sdk/openai";
 import { z } from "zod";
 import type { ParsedDoc } from "@/lib/parseFormula";
 
@@ -49,7 +50,9 @@ export interface ExtractResult extends ParsedDoc {
   model: string;
 }
 
-const MODEL = "anthropic/claude-sonnet-5";
+// If the user has an OpenAI key, use GPT-4o directly to bypass Vercel AI Gateway blocking.
+const MODEL = process.env.OPENAI_API_KEY ? openai("gpt-4o") : "anthropic/claude-sonnet-5";
+const MODEL_NAME = process.env.OPENAI_API_KEY ? "gpt-4o" : "anthropic/claude-sonnet-5";
 
 export async function extractFromDocument(
   dataUrl: string,
@@ -60,7 +63,7 @@ export async function extractFromDocument(
   let output: z.infer<typeof Extracted>;
   try {
     ({ output } = await generateText({
-      model: MODEL,
+      model: MODEL as any,
       system: SYSTEM,
       output: Output.object({ schema: Extracted }),
       messages: [
@@ -98,6 +101,6 @@ export async function extractFromDocument(
     })),
     skipped: [],
     unreadable: output.unreadable ?? [],
-    model: MODEL,
+    model: MODEL_NAME,
   };
 }
