@@ -56,6 +56,9 @@ export const ingredients = pgTable(
     type: text("type").notNull().default("aroma-chemical"),
     family: text("family").notNull().default("woody"),
   classification: text("classification").default("Original"),
+  status: text("status").notNull().default("concept"),
+  version: integer("version").notNull().default(1),
+  parentId: text("parent_id"),
     /** top | heart | base */
     note: text("note").notNull().default("heart"),
     /** Perceived odour strength 1-10; drives the impact-weighted pyramid. */
@@ -150,6 +153,9 @@ export const accords = pgTable("accords", {
   name: text("name").notNull(),
   family: text("family").notNull().default("woody"),
   classification: text("classification").default("Original"),
+  status: text("status").notNull().default("concept"),
+  version: integer("version").notNull().default(1),
+  parentId: text("parent_id"),
   components: jsonb("components").$type<Component[]>().notNull().default(sql`'[]'::jsonb`),
   notes: text("notes"),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),

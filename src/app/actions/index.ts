@@ -282,17 +282,42 @@ export async function addMaterialDilution(ingredientId: string, percent: number)
 
 export async function saveAccord(formData: FormData) {
   const id = str(formData.get("id")) || uid();
+  const rawVersion = formData.get("version");
   const row = {
     id,
     name: str(formData.get("name")),
     family: str(formData.get("family")) || "woody",
     classification: str(formData.get("classification")) || "Original",
+    status: str(formData.get("status")) || "concept",
+    version: rawVersion ? parseInt(str(rawVersion), 10) : 1,
+    parentId: nullable(formData.get("parentId")),
     components: JSON.parse(str(formData.get("components")) || "[]") as Component[],
     notes: nullable(formData.get("notes")),
     updatedAt: new Date(),
   };
   await getDb().insert(accords).values(row).onConflictDoUpdate({ target: accords.id, set: row });
   revalidateAll();
+}
+
+export async function branchAccord(formData: FormData) {
+  const db = getDb();
+  const parentId = str(formData.get("id"));
+  const a = await db.query.accords.findFirst({ where: eq(accords.id, parentId) });
+  if (!a) throw new Error("Accord not found");
+
+  const id = uid();
+  const row = {
+    ...a,
+    id,
+    version: a.version + 1,
+    parentId,
+    status: "trial",
+    createdAt: new Date(),
+    updatedAt: new Date(),
+  };
+  await db.insert(accords).values(row);
+  revalidateAll();
+  redirect(`/accords/${id}`);
 }
 
 export async function deleteAccord(formData: FormData) {

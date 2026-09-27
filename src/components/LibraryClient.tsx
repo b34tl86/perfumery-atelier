@@ -123,6 +123,8 @@ export function LibraryClient({
       type: "accord",
       name: a.name,
       classification: a.classification || "Original",
+      status: a.status,
+      version: a.version,
       family: a.family,
       notes: a.notes,
       components: a.components,

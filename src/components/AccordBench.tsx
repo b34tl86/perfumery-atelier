@@ -3,7 +3,7 @@
 import { Fragment, useEffect, useMemo, useState } from "react";
 import type { Accord, Component, Ingredient } from "@/db/schema";
 import { analyseFormula, scaleToMass } from "@/lib/calc";
-import { addMaterialDilution, saveAccord } from "@/app/actions";
+import { addMaterialDilution, saveAccord, branchAccord } from "@/app/actions";
 import { FormulaVisuals } from "./FormulaVisuals";
 import { Substitutes } from "./Substitutes";
 import { WeighMode, type WeighLine } from "./WeighMode";
@@ -364,7 +364,35 @@ export function AccordBench({
       <div className="flex flex-wrap items-center gap-2">
         <h1 className="text-base font-semibold text-bright">{accord.name}</h1>
         <span className="text-xs text-dim">{labelize(accord.family)}</span>
-        <div className="ml-auto flex items-center gap-2">
+                <div className="ml-auto flex items-center gap-2">
+          <select
+            value={accord.status}
+            onChange={(e) => {
+              accord.status = e.target.value;
+              persist();
+            }}
+            className="h-[26px] bg-ink-900 border border-ink-700 rounded px-2 text-xs text-bright focus:border-ink-500 outline-none"
+          >
+            {STATUSES.map((s) => (
+              <option key={s} value={s}>
+                {labelize(s)}
+              </option>
+            ))}
+          </select>
+          <form action={branchAccord}>
+            <input type="hidden" name="id" value={accord.id} />
+            <Button type="submit">Branch v{accord.version + 1}</Button>
+          </form>
+          <LinkButton href={`/production?accord=${accord.id}`}>Record batch</LinkButton>
+          <LinkButton
+            href={
+              accord.parentId
+                ? `/accords/compare?a=${accord.parentId}&b=${accord.id}`
+                : `/accords/compare?b=${accord.id}`
+            }
+          >
+            Compare
+          </LinkButton>
           <Button variant="primary" disabled={(!dirty || saving) ? true : undefined} onClick={() => persist()}>
             {saving ? "Saving…" : dirty ? "Save accord" : "Saved"}
           </Button>
