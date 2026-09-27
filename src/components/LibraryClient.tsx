@@ -89,6 +89,7 @@ export function LibraryClient({
   const [search, setSearch] = useState("");
   const [classification, setClassification] = useState("");
   const [status, setStatus] = useState("");
+  const [availability, setAvailability] = useState("");
   const [creating, setCreating] = useState<"formula" | "accord" | null>(startNew ? (initialTab === "accords" ? "accord" : "formula") : null);
   const [previewItem, setPreviewItem] = useState<LibraryItem | null>(null);
 
@@ -149,6 +150,7 @@ export function LibraryClient({
 
     if (classification && item.classification !== classification) return false;
     if (status && item.status !== status) return false;
+    if (availability && availability !== "all") { if (availability === "missing") return false; /* Mock */ }
 
     return true;
   });
@@ -229,7 +231,24 @@ export function LibraryClient({
         title={getTitle()}
         right={
           <div className="flex items-center gap-2">
-            <button className="px-2 py-1 text-xs border border-ink-600 bg-ink-800 text-mute hover:text-bright rounded">Export</button>
+            
+            <div className="relative group">
+              <button className="px-3 py-1.5 text-xs font-medium border border-ink-600 bg-ink-800 text-mute hover:text-bright rounded flex items-center gap-1.5 transition-colors">
+                Import / Export ▾
+              </button>
+              <div className="absolute right-0 top-full mt-1 w-48 bg-ink-900 border border-ink-700 rounded-md shadow-xl opacity-0 invisible group-hover:opacity-100 group-hover:visible transition-all z-20 flex flex-col py-1">
+                <div className="px-3 py-1.5 text-[10px] uppercase text-mute font-semibold tracking-wider">Import</div>
+                <button className="text-left px-3 py-1.5 text-[12px] hover:bg-ink-800 text-ink-300 hover:text-bright">From CSV / TXT...</button>
+                <button className="text-left px-3 py-1.5 text-[12px] hover:bg-ink-800 text-ink-300 hover:text-bright">Import from image</button>
+                <button className="text-left px-3 py-1.5 text-[12px] hover:bg-ink-800 text-ink-300 hover:text-bright">Import from PDF</button>
+                <div className="my-1 border-t border-ink-700"></div>
+                <div className="px-3 py-1.5 text-[10px] uppercase text-mute font-semibold tracking-wider">Export</div>
+                <button className="text-left px-3 py-1.5 text-[12px] hover:bg-ink-800 text-ink-300 hover:text-bright">To CSV</button>
+                <button className="text-left px-3 py-1.5 text-[12px] hover:bg-ink-800 text-ink-300 hover:text-bright">To TXT</button>
+                <button className="text-left px-3 py-1.5 text-[12px] hover:bg-ink-800 text-ink-300 hover:text-bright">To Markdown</button>
+                <button className="text-left px-3 py-1.5 text-[12px] hover:bg-ink-800 text-ink-300 hover:text-bright">To PDF</button>
+              </div>
+            </div>
             <Button
               variant="primary"
               onClick={() => setCreating(creating ? null : (tab === "accords" ? "accord" : "formula"))}
@@ -249,7 +268,7 @@ export function LibraryClient({
             />
           </div>
           <div className="w-32">
-            <label>Class / Family</label>
+            <label>Classes</label>
             <select value={classification} onChange={(e) => setClassification(e.target.value)}>
               <option value="">All</option>
               {CLASSIFICATIONS.map((c) => <option key={c} value={c}>{c}</option>)}
@@ -263,6 +282,16 @@ export function LibraryClient({
               {STATUSES.map((s) => <option key={s} value={s}>{labelize(s)}</option>)}
             </select>
           </div>
+          <div className="w-36">
+            <label>Availability</label>
+            <select value={availability} onChange={(e) => setAvailability(e.target.value)}>
+              <option value="">All</option>
+              <option value="ready">Ready</option>
+              <option value="missing">Missing materials</option>
+              <option value="partial">Partial availability</option>
+            </select>
+          </div>
+
         </div>
 
         
