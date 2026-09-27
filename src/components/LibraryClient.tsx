@@ -225,76 +225,47 @@ export function LibraryClient({
 
   return (
     <div className="space-y-4">
-      {/* Tab Switcher (Optional if we want to keep it minimal, we can put it above the panel) */}
-      <div className="flex items-center gap-4 text-[13px] font-medium px-1">
-        {(["all", "formulas", "accords"] as Tab[]).map((t) => (
-          <button
-            key={t}
-            onClick={() => { setTab(t); setCreating(null); }}
-            className={`transition-colors ${
-              tab === t ? "text-gold border-b-2 border-gold pb-1" : "text-mute hover:text-bright pb-1 border-b-2 border-transparent"
-            }`}
-          >
-            {labelize(t)} <span className="ml-1 opacity-50 text-[10px]">{t === "all" ? items.length : t === "formulas" ? formulas.length : accords.length}</span>
-          </button>
-        ))}
-      </div>
-
-      <Panel
+            <Panel
         title={getTitle()}
         right={
-          <div className="flex items-center gap-2.5">
-            <input
-              type="search"
-              placeholder={`Search ${tab}...`}
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-              className="w-48 px-3 py-1.5 text-[13px] bg-ink-900 border border-ink-700 rounded text-bright placeholder:text-mute focus:border-ink-500 focus:outline-none transition-colors"
-            />
-            
-            <button className="px-3 py-1.5 text-[13px] bg-ink-900 border border-ink-700 rounded text-mute hover:text-bright transition-colors">
-              Export 1
-            </button>
-
-            <select 
-              value={classification} 
-              onChange={(e) => setClassification(e.target.value)} 
-              className="w-32 px-2 py-1.5 text-[13px] bg-ink-900 border border-ink-700 rounded text-bright focus:outline-none focus:border-ink-500"
+          <div className="flex items-center gap-2">
+            <button className="px-2 py-1 text-xs border border-ink-600 bg-ink-800 text-mute hover:text-bright rounded">Export</button>
+            <Button
+              variant="primary"
+              onClick={() => setCreating(creating ? null : (tab === "accords" ? "accord" : "formula"))}
             >
-              <option value="">All classes</option>
-              {CLASSIFICATIONS.map((c) => <option key={c} value={c}>{c}</option>)}
-              {FAMILIES.map((f) => <option key={f} value={f}>{labelize(f)}</option>)}
-            </select>
-
-            <select 
-              value={status} 
-              onChange={(e) => setStatus(e.target.value)} 
-              className={`w-32 px-2 py-1.5 text-[13px] bg-ink-900 border rounded focus:outline-none transition-colors ${status ? 'border-gold text-gold' : 'border-ink-700 text-bright focus:border-ink-500'}`}
-            >
-              <option value="">All statuses</option>
-              {STATUSES.map((s) => <option key={s} value={s}>{labelize(s)}</option>)}
-            </select>
-
-            {tab === "formulas" || tab === "all" ? (
-              <button 
-                onClick={() => setCreating(creating === "formula" ? null : "formula")}
-                className="px-3 py-1.5 text-[13px] font-medium bg-ink-900 border border-gold text-gold rounded hover:bg-gold/10 transition-colors"
-              >
-                {creating === "formula" ? "Cancel" : "+ New formula"}
-              </button>
-            ) : null}
-
-            {tab === "accords" ? (
-              <button 
-                onClick={() => setCreating(creating === "accord" ? null : "accord")}
-                className="px-3 py-1.5 text-[13px] font-medium bg-ink-900 border border-gold text-gold rounded hover:bg-gold/10 transition-colors"
-              >
-                {creating === "accord" ? "Cancel" : "+ New accord"}
-              </button>
-            ) : null}
+              {creating ? "Cancel" : (tab === "accords" ? "+ New accord" : "+ New formula")}
+            </Button>
           </div>
         }
       >
+        <div className="flex flex-wrap items-end gap-2 border-b border-ink-700 px-3 py-2">
+          <div className="min-w-[180px] flex-1">
+            <label>Search</label>
+            <input
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              placeholder={`Search ${tab}...`}
+            />
+          </div>
+          <div className="w-32">
+            <label>Class / Family</label>
+            <select value={classification} onChange={(e) => setClassification(e.target.value)}>
+              <option value="">All</option>
+              {CLASSIFICATIONS.map((c) => <option key={c} value={c}>{c}</option>)}
+              {FAMILIES.map((f) => <option key={f} value={f}>{labelize(f)}</option>)}
+            </select>
+          </div>
+          <div className="w-32">
+            <label>Status</label>
+            <select value={status} onChange={(e) => setStatus(e.target.value)}>
+              <option value="">All</option>
+              {STATUSES.map((s) => <option key={s} value={s}>{labelize(s)}</option>)}
+            </select>
+          </div>
+        </div>
+
+        
         {creating && renderCreateForm()}
 
         {filtered.length === 0 ? (
