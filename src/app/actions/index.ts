@@ -84,6 +84,10 @@ export async function saveIngredient(formData: FormData) {
     impact: num(formData.get("impact"), 5),
     tenacity: num(formData.get("tenacity"), 24),
     dilution: num(formData.get("dilution"), 10),
+    dilutions: list("dilutions")
+      .map(Number)
+      .filter((d) => Number.isFinite(d) && d > 0 && d <= 100)
+      .sort((a, b) => b - a),
     solvent: nullable(formData.get("solvent")),
     ifraLimit: ifraRaw === "" ? null : num(formData.get("ifraLimit")),
     supplier: preferred?.name ?? nullable(formData.get("supplier")),
@@ -246,6 +250,31 @@ export async function compoundDilution(formData: FormData) {
   await applyStockMovements(moves, -1);
   revalidateAll();
   return { ok: true as const, error: null };
+}
+
+/**
+ * Records a strength against the material it belongs to.
+ *
+ * A dilution made up at the bench is a fact about the bottle on the shelf, not
+ * about the formula that prompted it, so it is kept with the material and is
+ * there the next time anything doses it.
+ */
+export async function addMaterialDilution(ingredientId: string, percent: number) {
+  if (!ingredientId || !Number.isFinite(percent) || percent <= 0 || percent > 100) return;
+  const db = getDb();
+  const rows = await db.select().from(ingredients).where(eq(ingredients.id, ingredientId));
+  const material = rows[0];
+  if (!material) return;
+  const rounded = Number(percent.toFixed(2));
+  if (material.dilutions.includes(rounded)) return;
+  await db
+    .update(ingredients)
+    .set({
+      dilutions: [...material.dilutions, rounded].sort((a, b) => b - a),
+      updatedAt: new Date(),
+    })
+    .where(eq(ingredients.id, ingredientId));
+  revalidateAll();
 }
 
 /* ------------------------------------------------------------------ accords */

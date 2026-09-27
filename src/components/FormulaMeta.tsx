@@ -97,11 +97,13 @@ export function FormulaMeta({
     >
       {!editing && (
         <div className="space-y-3 p-3">
-          {formula.imageUrl && (
+          {/* The picture just saved, not the one this page was rendered with:
+              revalidation lands after the panel returns to reading. */}
+          {image && (
             <div className="overflow-hidden rounded border border-ink-700">
               {/* eslint-disable-next-line @next/next/no-img-element */}
               <img
-                src={formula.imageUrl}
+                src={image}
                 alt="Reference image for this formula"
                 className="max-h-56 w-full bg-ink-950 object-contain"
               />

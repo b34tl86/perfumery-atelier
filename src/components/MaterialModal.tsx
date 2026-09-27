@@ -119,6 +119,13 @@ function MaterialView({
             {n1(i.dilution)}
             <span className="text-mute"> %</span>
           </Info>
+          <Info label="Strengths kept">
+            {i.dilutions.length === 0 ? (
+              <span className="text-mute">neat only</span>
+            ) : (
+              <span className="num">{i.dilutions.map((d) => `${d}%`).join(" · ")}</span>
+            )}
+          </Info>
           <Info label="Solvent">
             <V>{i.solvent}</V>
           </Info>
@@ -346,6 +353,9 @@ export function MaterialModal({
   const [deleting, setDeleting] = useState(false);
   /** Kept in state so the preset list and the field agree on one figure. */
   const [dilution, setDilution] = useState<number>(i?.dilution ?? 10);
+  /** Every strength this material is kept at, dosed straight from a formula. */
+  const [dilutions, setDilutions] = useState<number[]>(i?.dilutions ?? []);
+  const [newDilution, setNewDilution] = useState("");
 
   useEffect(() => {
     if (!open || !i) return;
@@ -414,6 +424,8 @@ export function MaterialModal({
     setSuppliers(i.suppliers ?? []);
     setPyramid(i.pyramidIcon ?? i.note ?? "");
     setDilution(i.dilution ?? 10);
+    setDilutions(i.dilutions ?? []);
+    setNewDilution("");
     setName(i.name ?? "");
     setAccepted({});
     setSuggestion(null);
@@ -723,6 +735,56 @@ export function MaterialModal({
                   )}
                 </div>
                 <input type="hidden" name="dilution" value={dilution} />
+              </Field>
+              <Field
+                label="Strengths kept"
+                span={2}
+                help="Every solution of this you hold. A formula doses one of these by name instead of the library growing a second entry for it."
+              >
+                <input type="hidden" name="dilutions" value={dilutions.join(", ")} />
+                <div className="flex flex-wrap items-center gap-1.5">
+                  {dilutions.length === 0 && (
+                    <span className="text-[11px] text-mute">Neat only.</span>
+                  )}
+                  {dilutions.map((d) => (
+                    <span
+                      key={d}
+                      className="inline-flex items-center gap-1 rounded-full border border-ink-600 bg-ink-800 px-2 py-0.5 text-[11px] text-dim"
+                    >
+                      <span className="num">{d}%</span>
+                      <button
+                        type="button"
+                        onClick={() => setDilutions((list) => list.filter((x) => x !== d))}
+                        aria-label={`Remove the ${d}% solution`}
+                        className="text-mute transition-colors hover:text-danger"
+                      >
+                        ×
+                      </button>
+                    </span>
+                  ))}
+                  <input
+                    type="number"
+                    step="0.1"
+                    min="0.01"
+                    max="100"
+                    value={newDilution}
+                    onChange={(e) => setNewDilution(e.target.value)}
+                    onKeyDown={(e) => {
+                      if (e.key !== "Enter") return;
+                      // Enter here must add a strength, not submit the form.
+                      e.preventDefault();
+                      const v = Number(newDilution);
+                      if (!Number.isFinite(v) || v <= 0 || v > 100) return;
+                      setDilutions((list) =>
+                        list.includes(v) ? list : [...list, v].sort((a, b) => b - a),
+                      );
+                      setNewDilution("");
+                    }}
+                    placeholder="add %"
+                    aria-label="Add a strength"
+                    className="num w-20 text-right"
+                  />
+                </div>
               </Field>
               <Field label="Solvent" help="What the dilution is made in.">
                 <input name="solvent" defaultValue={i?.solvent ?? ""} placeholder="DPG, ethanol…" />

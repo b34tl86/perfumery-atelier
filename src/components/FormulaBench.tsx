@@ -3,10 +3,11 @@
 import { useMemo, useState } from "react";
 import type { Accord, Component, Formula, Ingredient } from "@/db/schema";
 import { analyseFormula, scaleToMass } from "@/lib/calc";
-import { branchFormula, saveFormula } from "@/app/actions";
+import { addMaterialDilution, branchFormula, saveFormula } from "@/app/actions";
 import { FormulaVisuals } from "./FormulaVisuals";
 import { Substitutes } from "./Substitutes";
 import { WeighMode, type WeighLine } from "./WeighMode";
+import { MaterialHover } from "./MaterialHover";
 import { Modal } from "./Modal";
 import {
   Button,
@@ -24,6 +25,75 @@ import {
 } from "./ui";
 import { STATUSES, grams, labelize, n1, n2 } from "@/lib/format";
 import { money } from "@/lib/currency";
+
+/**
+ * The strength a line is dosed at, chosen from the solutions the material is
+ * actually kept at.
+ *
+ * Anything else is a custom strength, and a custom strength that gets used is
+ * a bottle that now exists on the shelf — so it is written back to the
+ * material, where the next formula will find it offered.
+ */
+function DilutionPicker({
+  material,
+  value,
+  onChange,
+}: {
+  material: Ingredient;
+  value: number;
+  onChange: (next: number, previous: number) => void;
+}) {
+  const [custom, setCustom] = useState(false);
+  const offered = [...new Set([100, material.dilution, ...material.dilutions])]
+    .filter((d) => Number.isFinite(d) && d > 0 && d <= 100)
+    .sort((a, b) => b - a);
+  const known = offered.includes(value);
+
+  if (custom || !known) {
+    return (
+      <span className="flex items-center justify-end gap-1">
+        <input
+          type="number"
+          step="0.1"
+          min="0.01"
+          max="100"
+          value={value}
+          autoFocus={custom}
+          onChange={(e) => onChange(Number(e.target.value), value)}
+          onBlur={() => {
+            setCustom(false);
+            // Record the bottle this implies against the material itself.
+            if (!offered.includes(value)) void addMaterialDilution(material.id, value);
+          }}
+          aria-label={`Dilution percent for ${material.name}`}
+          className="num w-16 text-right"
+        />
+      </span>
+    );
+  }
+
+  return (
+    <select
+      value={String(value)}
+      onChange={(e) => {
+        if (e.target.value === "custom") {
+          setCustom(true);
+          return;
+        }
+        onChange(Number(e.target.value), value);
+      }}
+      aria-label={`Dilution for ${material.name}`}
+      className="num w-20 text-right"
+    >
+      {offered.map((d) => (
+        <option key={d} value={d}>
+          {d === 100 ? "neat" : `${d}%`}
+        </option>
+      ))}
+      <option value="custom">custom…</option>
+    </select>
+  );
+}
 
 /** The batch sizes a personal balance is actually used at. */
 const BATCH_PRESETS = [5, 10, 25, 50, 100];
@@ -52,6 +122,8 @@ export function FormulaBench({
   const [concentration, setConcentration] = useState(formula.concentration);
   const [batchSize, setBatchSize] = useState(10);
   const [picker, setPicker] = useState("");
+  /** Typed into the add-component box: filters by name, synonym or CAS. */
+  const [pickerQuery, setPickerQuery] = useState("");
   const [dirty, setDirty] = useState(false);
   /**
    * With this on, changing a line's dilution keeps the neat material constant
@@ -82,6 +154,14 @@ export function FormulaBench({
     setComponents((c) => fn([...c]));
     setDirty(true);
   };
+
+  const pickerNeedle = pickerQuery.trim().toLowerCase();
+  const matches = (haystack: (string | null | undefined)[]) =>
+    !pickerNeedle || haystack.some((h) => (h ?? "").toLowerCase().includes(pickerNeedle));
+  const pickableAccords = accords.filter((a) => matches([a.name]));
+  const pickableMaterials = ingredients.filter((i) =>
+    matches([i.name, i.synonym, i.cas, i.maker]),
+  );
 
   const addRef = (value: string) => {
     if (!value) return;
@@ -546,7 +626,15 @@ export function FormulaBench({
                                 acc
                               </span>
                             )}
-                            <span className="font-medium text-bright">{nameOf(c)}</span>
+                            {ing ? (
+                              <MaterialHover material={ing}>
+                                <span className="font-medium text-bright underline decoration-ink-600 decoration-dotted underline-offset-2">
+                                  {nameOf(c)}
+                                </span>
+                              </MaterialHover>
+                            ) : (
+                              <span className="font-medium text-bright">{nameOf(c)}</span>
+                            )}
                             {ing && <NoteTag note={ing.note} />}
                           </div>
                           {ing && (
@@ -571,16 +659,11 @@ export function FormulaBench({
                           />
                         </Td>
                         <Td align="right">
-                          {c.kind === "ingredient" ? (
-                            <input
-                              type="number"
-                              step="0.1"
-                              min="0"
-                              max="100"
-                              value={c.dilution ?? ing?.dilution ?? 100}
-                              onChange={(e) => {
-                                const next = Number(e.target.value);
-                                const previous = c.dilution ?? ing?.dilution ?? 100;
+                          {c.kind === "ingredient" && ing ? (
+                            <DilutionPicker
+                              material={ing}
+                              value={c.dilution ?? ing.dilution ?? 100}
+                              onChange={(next, previous) =>
                                 mutate((d) => {
                                   const parts =
                                     holdNeat && next > 0 && previous > 0
@@ -588,9 +671,8 @@ export function FormulaBench({
                                       : d[idx].parts;
                                   d[idx] = { ...d[idx], dilution: next, parts };
                                   return d;
-                                });
-                              }}
-                              className="num w-16 text-right"
+                                })
+                              }
                             />
                           ) : (
                             <span className="text-mute">—</span>
@@ -656,23 +738,52 @@ export function FormulaBench({
             <div className="flex flex-wrap items-end gap-2 border-t border-ink-700 px-3 py-2">
               <div className="min-w-[240px] flex-1">
                 <label>Add component</label>
-                <select value={picker} onChange={(e) => addRef(e.target.value)}>
-                  <option value="">Select a material or accord…</option>
-                  <optgroup label="Accords">
-                    {accords.map((a) => (
-                      <option key={a.id} value={`accord:${a.id}`}>
-                        {a.name}
-                      </option>
-                    ))}
-                  </optgroup>
-                  <optgroup label="Materials">
-                    {ingredients.map((i) => (
-                      <option key={i.id} value={`ingredient:${i.id}`}>
-                        {i.name} — {labelize(i.note)} · {labelize(i.family)}
-                      </option>
-                    ))}
-                  </optgroup>
-                </select>
+                {/* Typing narrows the list rather than scrolling it: a
+                    library of a few hundred materials is unusable as a plain
+                    dropdown, and the thing you remember is often the CAS. */}
+                <div className="flex flex-wrap items-center gap-2">
+                  <input
+                    value={pickerQuery}
+                    onChange={(e) => setPickerQuery(e.target.value)}
+                    placeholder="Search name, synonym, CAS or maker…"
+                    aria-label="Filter the materials and accords"
+                    className="min-w-[180px] flex-1"
+                  />
+                  <select
+                    value={picker}
+                    onChange={(e) => {
+                      addRef(e.target.value);
+                      setPickerQuery("");
+                    }}
+                    className="min-w-[180px] flex-1"
+                  >
+                    <option value="">
+                      {pickableAccords.length + pickableMaterials.length === 0
+                        ? "Nothing matches that"
+                        : `Select from ${pickableAccords.length + pickableMaterials.length}…`}
+                    </option>
+                    {pickableAccords.length > 0 && (
+                      <optgroup label="Accords">
+                        {pickableAccords.map((a) => (
+                          <option key={a.id} value={`accord:${a.id}`}>
+                            {a.name}
+                          </option>
+                        ))}
+                      </optgroup>
+                    )}
+                    {pickableMaterials.length > 0 && (
+                      <optgroup label="Materials">
+                        {pickableMaterials.map((i) => (
+                          <option key={i.id} value={`ingredient:${i.id}`}>
+                            {i.name}
+                            {i.cas ? ` · ${i.cas}` : ""} — {labelize(i.note)} ·{" "}
+                            {labelize(i.family)}
+                          </option>
+                        ))}
+                      </optgroup>
+                    )}
+                  </select>
+                </div>
               </div>
               <div className="w-32">
                 <label>Concentration %</label>

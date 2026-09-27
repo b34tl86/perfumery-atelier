@@ -64,6 +64,16 @@ export const ingredients = pgTable(
     /** Standard working dilution, percent of neat material. */
     dilution: doublePrecision("dilution").notNull().default(10),
     solvent: text("solvent"),
+    /**
+     * Every strength this material is kept at, as percentages.
+     *
+     * A bench holds one bottle of a material and several dilutions of it, not
+     * several materials. Keeping the strengths here means a formula can dose
+     * "the 10%" without the library growing a near-duplicate entry for each
+     * solution, and a strength made up at the bench is recorded against the
+     * material it belongs to.
+     */
+    dilutions: jsonb("dilutions").$type<number[]>().notNull().default(sql`'[]'::jsonb`),
     /** IFRA cat.4 limit as percent of finished product. Null = unrestricted. */
     ifraLimit: doublePrecision("ifra_limit"),
     /** Denormalised name of the preferred offer, kept for tables and search. */
