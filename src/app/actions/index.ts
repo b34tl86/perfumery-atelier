@@ -312,6 +312,7 @@ export async function saveFormulaMeta(formData: FormData) {
       code: nullable(formData.get("code")),
       brief: nullable(formData.get("brief")),
       notes: nullable(formData.get("notes")),
+      imageUrl: nullable(formData.get("imageUrl")),
       updatedAt: new Date(),
     })
     .where(eq(formulas.id, id));

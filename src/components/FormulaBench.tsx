@@ -33,11 +33,20 @@ export function FormulaBench({
   ingredients,
   accords,
   alcoholPricePerG,
+  asideLead,
+  aside,
 }: {
   formula: Formula;
   ingredients: Ingredient[];
   accords: Accord[];
   alcoholPricePerG: number;
+  /**
+   * Panels for the analysis column. They belong beside the sheet they
+   * describe rather than a screen below it: the brief leads the column, the
+   * rest follows the IFRA table.
+   */
+  asideLead?: React.ReactNode;
+  aside?: React.ReactNode;
 }) {
   const [components, setComponents] = useState<Component[]>(formula.components);
   const [concentration, setConcentration] = useState(formula.concentration);
@@ -718,6 +727,8 @@ export function FormulaBench({
 
         {/* ------------------------------------------------------- analysis */}
         <div className="min-w-0 space-y-3">
+          {asideLead}
+
           <Panel title="IFRA — against finished product">
             {analysis.ifra.length === 0 ? (
               <Empty>No restricted materials in this formula.</Empty>
@@ -779,6 +790,8 @@ export function FormulaBench({
               </TableWrap>
             )}
           </Panel>
+
+          {aside}
 
           {shortages.length > 0 && (
             <Panel title={`Stock shortfall for a ${n1(batchSize)} g batch`}>

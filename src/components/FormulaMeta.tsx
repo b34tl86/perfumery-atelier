@@ -1,9 +1,40 @@
 "use client";
 
 import Link from "next/link";
+import { useRef, useState } from "react";
 import type { Formula } from "@/db/schema";
 import { deleteFormula, saveFormulaMeta } from "@/app/actions";
 import { Button, Panel } from "./ui";
+
+/** Long side, in pixels, that a reference image is reduced to before storing. */
+const MAX_EDGE = 1100;
+/** Refuse anything that would still be heavy in a row of the database. */
+const MAX_STORED_BYTES = 600_000;
+
+/**
+ * Shrinks a chosen picture to something a database row can carry.
+ *
+ * A phone photograph is several megabytes and none of that detail survives
+ * being looked at in a 300px panel, so it is drawn to a canvas at a sane size
+ * and re-encoded as JPEG. What comes back is a data URL, which is why the
+ * size is checked rather than assumed.
+ */
+async function downscale(file: File): Promise<string> {
+  const bitmap = await createImageBitmap(file);
+  const scale = Math.min(1, MAX_EDGE / Math.max(bitmap.width, bitmap.height));
+  const canvas = document.createElement("canvas");
+  canvas.width = Math.round(bitmap.width * scale);
+  canvas.height = Math.round(bitmap.height * scale);
+  const ctx = canvas.getContext("2d");
+  if (!ctx) throw new Error("This browser cannot resize the image.");
+  ctx.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+  bitmap.close();
+  for (const quality of [0.82, 0.7, 0.55]) {
+    const url = canvas.toDataURL("image/jpeg", quality);
+    if (url.length <= MAX_STORED_BYTES) return url;
+  }
+  throw new Error("That image is too detailed to store. Try a smaller crop.");
+}
 
 export function FormulaMeta({
   formula,
@@ -12,6 +43,20 @@ export function FormulaMeta({
   formula: Formula;
   formulas: Formula[];
 }) {
+  const [image, setImage] = useState<string | null>(formula.imageUrl ?? null);
+  const [imageError, setImageError] = useState<string | null>(null);
+  const fileRef = useRef<HTMLInputElement>(null);
+
+  async function chooseImage(file: File | undefined) {
+    if (!file) return;
+    setImageError(null);
+    try {
+      setImage(await downscale(file));
+    } catch (err) {
+      setImageError(err instanceof Error ? err.message : "Could not read that image.");
+    }
+  }
+
   const parent = formulas.find((f) => f.id === formula.parentId);
   const children = formulas.filter((f) => f.parentId === formula.id);
 
@@ -34,6 +79,54 @@ export function FormulaMeta({
             <input name="code" defaultValue={formula.code ?? ""} />
           </div>
         </div>
+        {/* The picture a brief is written against: a mood shot, a label
+            sketch, the bottle it is going into. */}
+        <div>
+          <label>Reference image</label>
+          <input type="hidden" name="imageUrl" value={image ?? ""} />
+          {image ? (
+            <div className="relative overflow-hidden rounded border border-ink-700">
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img
+                src={image}
+                alt="Reference image for this formula"
+                className="max-h-56 w-full bg-ink-950 object-contain"
+              />
+              <div className="flex items-center gap-2 border-t border-ink-700 px-2 py-1.5">
+                <Button type="button" onClick={() => fileRef.current?.click()}>
+                  Replace
+                </Button>
+                <Button type="button" variant="danger" onClick={() => setImage(null)}>
+                  Remove
+                </Button>
+                <span className="ml-auto text-[10px] text-mute">
+                  saved with the brief
+                </span>
+              </div>
+            </div>
+          ) : (
+            <button
+              type="button"
+              onClick={() => fileRef.current?.click()}
+              className="flex h-28 w-full flex-col items-center justify-center gap-1 rounded border border-dashed border-ink-600 bg-ink-850 text-[11px] text-mute transition-colors hover:border-gold-dim hover:text-dim"
+            >
+              <span className="text-lg leading-none">+</span>
+              Add a reference image
+            </button>
+          )}
+          <input
+            ref={fileRef}
+            type="file"
+            accept="image/*"
+            hidden
+            onChange={(e) => {
+              void chooseImage(e.target.files?.[0]);
+              e.target.value = "";
+            }}
+          />
+          {imageError && <p className="mt-1 text-[10px] text-danger">{imageError}</p>}
+        </div>
+
         <div>
           <label>Brief</label>
           <textarea name="brief" defaultValue={formula.brief ?? ""} rows={3} />

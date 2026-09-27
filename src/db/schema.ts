@@ -159,6 +159,13 @@ export const formulas = pgTable(
     concentration: doublePrecision("concentration").notNull().default(20),
     components: jsonb("components").$type<Component[]>().notNull().default(sql`'[]'::jsonb`),
     brief: text("brief"),
+    /**
+     * A reference image for the brief — a mood shot, a label sketch, a photo
+     * of the bottle. Held inline as a downscaled data URL: a handful of
+     * formulas want one picture each, and object storage for that would be a
+     * service to provision, a token to rotate and a thing to go wrong.
+     */
+    imageUrl: text("image_url"),
     notes: text("notes"),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
     updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
