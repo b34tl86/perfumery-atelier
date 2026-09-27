@@ -189,6 +189,55 @@ export function FormulaBench({
     });
   };
 
+  const sortComponents = (by: string) => {
+    mutate((d) => {
+      return d.sort((a, b) => {
+        const nameA = a.kind === "accord"
+          ? accords.find((x) => x.id === a.refId)?.name ?? "z"
+          : ingredients.find((x) => x.id === a.refId)?.name ?? "z";
+        const nameB = b.kind === "accord"
+          ? accords.find((x) => x.id === b.refId)?.name ?? "z"
+          : ingredients.find((x) => x.id === b.refId)?.name ?? "z";
+        const ingA = a.kind === "ingredient" ? ingredients.find((i) => i.id === a.refId) : undefined;
+        const ingB = b.kind === "ingredient" ? ingredients.find((i) => i.id === b.refId) : undefined;
+        
+        switch (by) {
+          case "alpha":
+            return nameA.localeCompare(nameB);
+          case "mass":
+            return (b.parts || 0) - (a.parts || 0);
+          case "pyramid": {
+            const val = (n: string | null | undefined) => n === "base" ? 1 : n === "heart" ? 2 : n === "top" ? 3 : 4;
+            const pA = val(ingA?.note);
+            const pB = val(ingB?.note);
+            if (pA !== pB) return pA - pB;
+            return nameA.localeCompare(nameB);
+          }
+          case "family": {
+            const fA = ingA?.family || "zz_accord";
+            const fB = ingB?.family || "zz_accord";
+            if (fA !== fB) return fA.localeCompare(fB);
+            return nameA.localeCompare(nameB);
+          }
+          case "tenacity": {
+            const tA = ingA?.tenacity || 0;
+            const tB = ingB?.tenacity || 0;
+            if (tA !== tB) return tB - tA; // Longest lasting first
+            return nameA.localeCompare(nameB);
+          }
+          case "cost": {
+            const costA = (a.parts || 0) * (ingA?.pricePerG || 0);
+            const costB = (b.parts || 0) * (ingB?.pricePerG || 0);
+            if (costA !== costB) return costB - costA; // Highest cost first
+            return nameA.localeCompare(nameB);
+          }
+          default:
+            return 0;
+        }
+      });
+    });
+  };
+
   /**
    * The largest parts this line may hold before it breaches its IFRA limit,
    * at the formula's concentration. Solution parts, so a dilution is honoured.
@@ -462,6 +511,26 @@ export function FormulaBench({
             title="Formula sheet"
             right={
               <div className="flex flex-wrap items-center gap-2">
+                <select
+                  value=""
+                  aria-label="Sort the formula"
+                  onChange={(e) => {
+                    const choice = e.target.value;
+                    e.currentTarget.value = "";
+                    if (!choice) return;
+                    sortComponents(choice);
+                  }}
+                  disabled={components.length === 0}
+                  className="w-32"
+                >
+                  <option value="">Sort by…</option>
+                  <option value="mass">Mixing order (mass)</option>
+                  <option value="alpha">Alphabetical</option>
+                  <option value="pyramid">Pyramid (base to top)</option>
+                  <option value="family">Odor family</option>
+                  <option value="tenacity">Tenacity (longest lasting)</option>
+                  <option value="cost">Cost contribution</option>
+                </select>
                 <select
                   value=""
                   aria-label="Normalise the parts"
