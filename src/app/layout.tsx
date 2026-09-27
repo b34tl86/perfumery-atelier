@@ -4,6 +4,7 @@ import { getNavCounts } from "@/db/queries";
 import { PaletteProvider } from "@/components/PaletteProvider";
 import { Shell } from "@/components/Shell";
 import { PWARegister } from "@/components/PWARegister";
+import { PrivacyProvider } from "@/components/PrivacyProvider";
 import "./globals.css";
 
 export const metadata: Metadata = {
@@ -40,6 +41,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
         <Shell>{children}</Shell>
         <PaletteProvider />
         <PWARegister />
+        <PrivacyProvider />
       </body>
     </html>
   );

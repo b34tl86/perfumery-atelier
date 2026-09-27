@@ -204,3 +204,12 @@
     content: "";
   }
 }
+
+
+/* Privacy Mode */
+body.privacy-mode .obfuscated {
+  filter: blur(5px);
+  opacity: 0.5;
+  pointer-events: none;
+  user-select: none;
+}
