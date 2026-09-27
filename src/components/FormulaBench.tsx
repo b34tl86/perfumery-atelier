@@ -204,8 +204,45 @@ export function FormulaBench({
         switch (by) {
           case "alpha":
             return nameA.localeCompare(nameB);
-          case "mass":
-            return (b.parts || 0) - (a.parts || 0);
+          case "mass": {
+            const getPhase = (ing?: Ingredient) => {
+              if (!ing) return 3;
+              const n = ing.name.toLowerCase();
+              if (
+                n.includes("crystal") ||
+                n.includes("powder") ||
+                n.includes("solid") ||
+                n.includes("vanillin") ||
+                n.includes("coumarin") ||
+                n.includes("heliotropin") ||
+                n.includes("maltol") ||
+                n.includes("ambroxan") ||
+                n.includes("cedrol") ||
+                n.includes("musk ketone")
+              ) return 1; // Solids
+              if (
+                ing.type === "resinoid" ||
+                ing.type === "absolute" ||
+                n.includes("resin") ||
+                n.includes("balsam") ||
+                (ing.colour && ing.colour.toLowerCase().includes("viscous"))
+              ) return 2; // Viscous
+              if (
+                ing.type === "solvent" ||
+                n.includes("dpg") ||
+                n.includes("ipm") ||
+                n.includes("tec") ||
+                n.includes("ethanol") ||
+                n.includes("alcohol")
+              ) return 4; // Solvents
+              return 3; // Standard liquids
+            };
+            const phaseA = getPhase(ingA);
+            const phaseB = getPhase(ingB);
+            if (phaseA !== phaseB) return phaseA - phaseB;
+            if ((b.parts || 0) !== (a.parts || 0)) return (b.parts || 0) - (a.parts || 0);
+            return nameA.localeCompare(nameB);
+          }
           case "pyramid": {
             const val = (n: string | null | undefined) => n === "base" ? 1 : n === "heart" ? 2 : n === "top" ? 3 : 4;
             const pA = val(ingA?.note);
@@ -524,7 +561,7 @@ export function FormulaBench({
                   className="w-32"
                 >
                   <option value="">Sort by…</option>
-                  <option value="mass">Mixing order (mass)</option>
+                  <option value="mass">Standard mixing order</option>
                   <option value="alpha">Alphabetical</option>
                   <option value="pyramid">Pyramid (base to top)</option>
                   <option value="family">Odor family</option>
