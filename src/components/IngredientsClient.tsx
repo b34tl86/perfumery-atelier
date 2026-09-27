@@ -69,6 +69,7 @@ export function IngredientsClient({
   const [type, setType] = useState("");
   const [ownership, setOwnership] = useState(startOwnership);
   const [lowOnly, setLowOnly] = useState(false);
+  const [selected, setSelected] = useState<Set<string>>(new Set());
   const [sort, setSort] = useState<SortKey>("name");
   const [desc, setDesc] = useState(false);
 
@@ -145,6 +146,29 @@ export function IngredientsClient({
     { key: "tags", header: "Tags", value: (i) => i.tags.join("; ") },
   ];
 
+  /**
+   * Only what is both ticked and currently shown. A material that a filter
+   * has hidden cannot be exported by surprise.
+   */
+  const picked = rows.filter((i) => selected.has(i.id));
+  const allShown = rows.length > 0 && picked.length === rows.length;
+
+  const toggleOne = (id: string) =>
+    setSelected((prev) => {
+      const next = new Set(prev);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
+
+  const toggleAllShown = () =>
+    setSelected((prev) => {
+      const next = new Set(prev);
+      if (allShown) rows.forEach((i) => next.delete(i.id));
+      else rows.forEach((i) => next.add(i.id));
+      return next;
+    });
+
   const lowCount = ingredients.filter((i) => i.stockG <= i.reorderG).length;
   const modalOpen = editing !== null || creating;
 
@@ -154,7 +178,24 @@ export function IngredientsClient({
         title={`Materials — ${rows.length} of ${ingredients.length}`}
         right={
           <div className="flex items-center gap-2">
-            <ExportMenu rows={rows} columns={columns} title="Materials" />
+            {picked.length > 0 && (
+              <span className="flex items-center gap-1.5 text-[10px] text-mute">
+                <span className="num text-gold">{picked.length}</span> selected
+                <button
+                  type="button"
+                  onClick={() => setSelected(new Set())}
+                  className="rounded border border-ink-600 bg-ink-800 px-1.5 py-0.5 text-[10px] text-mute transition-colors hover:text-bright"
+                >
+                  Clear
+                </button>
+              </span>
+            )}
+            <ExportMenu
+              rows={picked.length > 0 ? picked : rows}
+              columns={columns}
+              title={picked.length > 0 ? "Materials (selection)" : "Materials"}
+              label={picked.length > 0 ? "Export selected" : "Export"}
+            />
             <Button
               variant="primary"
               onClick={() => {
@@ -236,6 +277,20 @@ export function IngredientsClient({
           <TableWrap>
             <thead>
               <tr>
+                <Th align="center" className="w-8">
+                  <input
+                    type="checkbox"
+                    checked={allShown}
+                    ref={(el) => {
+                      if (el) el.indeterminate = picked.length > 0 && !allShown;
+                    }}
+                    onChange={toggleAllShown}
+                    disabled={rows.length === 0}
+                    aria-label={allShown ? "Clear selection" : "Select every material shown"}
+                    title={allShown ? "Clear selection" : "Select every material shown"}
+                    className="h-3.5 w-3.5 align-middle"
+                  />
+                </Th>
                 <SortTh k="name" sort={sort} desc={desc} onSort={toggleSort}>Material</SortTh>
                 <SortTh k="family" sort={sort} desc={desc} onSort={toggleSort}>Family</SortTh>
                 <SortTh k="note" sort={sort} desc={desc} onSort={toggleSort}>Note</SortTh>
@@ -261,6 +316,16 @@ export function IngredientsClient({
                       setCreating(false);
                     }}
                   >
+                    {/* Ticking a material must not also open it. */}
+                    <Td align="center" onClick={(e) => e.stopPropagation()}>
+                      <input
+                        type="checkbox"
+                        checked={selected.has(i.id)}
+                        onChange={() => toggleOne(i.id)}
+                        aria-label={`Select ${i.name}`}
+                        className="h-3.5 w-3.5 align-middle"
+                      />
+                    </Td>
                     <Td>
                       <div className="flex items-center gap-1.5">
                         <span className={`font-medium ${i.owned ? "text-bright" : "text-mute"}`}>

@@ -262,14 +262,18 @@ export function Td({
   align = "left",
   className = "",
   mono = false,
+  onClick,
 }: {
   children?: ReactNode;
   align?: "left" | "right" | "center";
   className?: string;
   mono?: boolean;
+  /** Given a handler, the cell can stop a clickable row from also firing. */
+  onClick?: (e: React.MouseEvent<HTMLTableCellElement>) => void;
 }) {
   return (
     <td
+      onClick={onClick}
       className={`whitespace-nowrap border-b border-ink-800 px-2.5 py-1.5 ${ALIGN[align]} ${
         mono ? "num" : ""
       } ${className}`}
@@ -306,6 +310,7 @@ export function Tr({
       onKeyDown={
         onClick &&
         ((e) => {
+          if (e.target !== e.currentTarget) return;
           if (e.key === "Enter" || e.key === " ") {
             e.preventDefault();
             onClick();
