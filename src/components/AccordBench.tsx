@@ -371,7 +371,7 @@ export function AccordBench({
               accord.status = e.target.value;
               persist();
             }}
-            className="h-[26px] bg-ink-900 border border-ink-700 rounded px-2 text-xs text-bright focus:border-ink-500 outline-none"
+            className="w-28"
           >
             {STATUSES.map((s) => (
               <option key={s} value={s}>
