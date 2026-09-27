@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import type { Formula } from "@/db/schema";
-import { deleteFormula, saveFormula } from "@/app/actions";
+import { deleteFormula, saveFormulaMeta } from "@/app/actions";
 import { Button, Panel } from "./ui";
 
 export function FormulaMeta({
@@ -17,13 +17,13 @@ export function FormulaMeta({
 
   return (
     <Panel title="Brief & lineage">
-      <form action={saveFormula} className="space-y-2.5 p-3">
+      {/*
+        Only the written fields are posted. Carrying components and
+        concentration from this panel would overwrite whatever the bench has
+        unsaved — the panel renders from the server's copy, not the bench's.
+      */}
+      <form action={saveFormulaMeta} className="space-y-2.5 p-3">
         <input type="hidden" name="id" value={formula.id} />
-        <input type="hidden" name="version" value={formula.version} />
-        <input type="hidden" name="parentId" value={formula.parentId ?? ""} />
-        <input type="hidden" name="status" value={formula.status} />
-        <input type="hidden" name="concentration" value={formula.concentration} />
-        <input type="hidden" name="components" value={JSON.stringify(formula.components)} />
         <div className="grid grid-cols-2 gap-2.5">
           <div>
             <label>Name</label>

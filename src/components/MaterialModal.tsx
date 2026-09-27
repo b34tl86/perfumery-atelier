@@ -303,6 +303,9 @@ export function MaterialModal({
   const [enriching, setEnriching] = useState(false);
   const [enrichError, setEnrichError] = useState<string | null>(null);
   const [enrichModel, setEnrichModel] = useState<string | null>(null);
+  /** What still doses this material, when a delete was refused. */
+  const [blocked, setBlocked] = useState<{ formulas: string[]; accords: string[] } | null>(null);
+  const [deleting, setDeleting] = useState(false);
 
   useEffect(() => {
     if (!open || !i) return;
@@ -331,6 +334,27 @@ export function MaterialModal({
     // than dropping it on the body where the keyboard has nowhere to go.
     else if (cameFromEdit.current) editRef.current?.focus();
   }, [mode, editSession]);
+
+  /**
+   * Deleting asks the server first. It refuses while anything doses the
+   * material, and the refusal says what — so the warning names the formulas
+   * that would break rather than a generic "are you sure".
+   */
+  async function remove(confirmed: boolean) {
+    if (!i) return;
+    setDeleting(true);
+    const fd = new FormData();
+    fd.set("id", i.id);
+    if (confirmed) fd.set("confirm", "1");
+    const res = await deleteIngredient(fd);
+    setDeleting(false);
+    if (res?.ok) {
+      setBlocked(null);
+      onClose();
+    } else if (res?.blockedBy) {
+      setBlocked(res.blockedBy);
+    }
+  }
 
   function startEditing() {
     cameFromEdit.current = true;
@@ -466,12 +490,14 @@ export function MaterialModal({
                 put a destructive action under the cursor. */}
             {i && (
               <span className="ml-auto">
-                <form action={deleteIngredient} onSubmit={onClose}>
-                  <input type="hidden" name="id" value={i.id} />
-                  <Button type="submit" variant="danger">
-                    Delete material
-                  </Button>
-                </form>
+                <Button
+                  type="button"
+                  variant="danger"
+                  disabled={deleting}
+                  onClick={() => remove(false)}
+                >
+                  {deleting ? "Checking…" : "Delete material"}
+                </Button>
               </span>
             )}
           </div>
@@ -520,6 +546,34 @@ export function MaterialModal({
         }}
       >
         <input type="hidden" name="id" defaultValue={i?.id ?? ""} />
+
+        {blocked && (
+          <div className="border-b border-danger/30 bg-danger/10 px-4 py-3">
+            <p className="text-[11px] text-danger">
+              This material is still in use. Deleting it leaves an unresolved line
+              wherever it is dosed, and every figure drawn from it — cost, pyramid,
+              IFRA — changes without warning.
+            </p>
+            {blocked.formulas.length > 0 && (
+              <p className="mt-1 text-[10px] text-dim">
+                <span className="text-mute">Formulas:</span> {blocked.formulas.join(", ")}
+              </p>
+            )}
+            {blocked.accords.length > 0 && (
+              <p className="mt-0.5 text-[10px] text-dim">
+                <span className="text-mute">Accords:</span> {blocked.accords.join(", ")}
+              </p>
+            )}
+            <div className="mt-2 flex flex-wrap gap-2">
+              <Button type="button" variant="danger" disabled={deleting} onClick={() => remove(true)}>
+                Delete anyway
+              </Button>
+              <Button type="button" onClick={() => setBlocked(null)}>
+                Keep it
+              </Button>
+            </div>
+          </div>
+        )}
 
         {/* ------------------------------------------------- properties */}
         <div hidden={tab !== "properties"}>

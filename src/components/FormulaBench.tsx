@@ -6,6 +6,7 @@ import { analyseFormula, scaleToMass } from "@/lib/calc";
 import { branchFormula, saveFormula } from "@/app/actions";
 import { FormulaVisuals } from "./FormulaVisuals";
 import { Substitutes } from "./Substitutes";
+import { WeighMode, type WeighLine } from "./WeighMode";
 import {
   Button,
   Empty,
@@ -39,6 +40,13 @@ export function FormulaBench({
   const [batchSize, setBatchSize] = useState(10);
   const [picker, setPicker] = useState("");
   const [dirty, setDirty] = useState(false);
+  /**
+   * With this on, changing a line's dilution keeps the neat material constant
+   * by rescaling its parts: 1 part at 100% becomes 10 parts at 10%, which is
+   * the same aromatic dose in a larger volume of solution.
+   */
+  const [holdNeat, setHoldNeat] = useState(false);
+  const [weighing, setWeighing] = useState(false);
   const [saving, setSaving] = useState(false);
 
   const analysis = useMemo(
@@ -60,6 +68,64 @@ export function FormulaBench({
     setPicker("");
   };
 
+  /** Scales every line so the parts add up to `target`, keeping all ratios. */
+  const normaliseTo = (target: number) => {
+    const total = components.reduce((sum, c) => sum + (c.parts || 0), 0);
+    if (total <= 0) return;
+    const factor = target / total;
+    mutate((d) =>
+      d.map((c) => ({ ...c, parts: Number(((c.parts || 0) * factor).toFixed(3)) })),
+    );
+  };
+
+  /**
+   * Replaces an accord line with its members, scaled to the parts the accord
+   * held. The sheet reads the same in total, but every member is now yours to
+   * push around for this formula alone — the accord itself is untouched.
+   */
+  const explodeAccord = (idx: number) => {
+    const c = components[idx];
+    if (!c || c.kind !== "accord") return;
+    const accord = accords.find((a) => a.id === c.refId);
+    if (!accord) return;
+    const innerTotal = accord.components.reduce((sum, x) => sum + (x.parts || 0), 0);
+    if (innerTotal <= 0) return;
+    const factor = (c.parts || 0) / innerTotal;
+    const members = accord.components.map((m) => ({
+      ...m,
+      parts: Number(((m.parts || 0) * factor).toFixed(3)),
+      comment: m.comment ?? `from ${accord.name}`,
+    }));
+    mutate((d) => [...d.slice(0, idx), ...members, ...d.slice(idx + 1)]);
+  };
+
+  /**
+   * The largest parts this line may hold before it breaches its IFRA limit,
+   * at the formula's concentration. Solution parts, so a dilution is honoured.
+   */
+  const maxSafeParts = (ingredientId: string) => {
+    const entry = analysis.ifra.find((f) => f.ingredientId === ingredientId);
+    const idx = components.findIndex(
+      (c) => c.kind === "ingredient" && c.refId === ingredientId,
+    );
+    if (!entry || idx === -1 || entry.ratio <= 0) return null;
+    const c = components[idx];
+    const others = totalParts - (c.parts || 0);
+    // inProduct is proportional to this line's share of the whole, so solve
+    // the share that lands exactly on the limit and convert it back to parts.
+    const targetShare = ((c.parts || 0) / totalParts) / entry.ratio;
+    if (targetShare >= 1) return null;
+    return { idx, parts: Number(((targetShare * others) / (1 - targetShare)).toFixed(3)) };
+  };
+
+  /** Puts `replacementId` wherever `targetId` is dosed directly on the sheet. */
+  const swapMaterial = (targetId: string, replacementId: string) =>
+    mutate((d) =>
+      d.map((c) =>
+        c.kind === "ingredient" && c.refId === targetId ? { ...c, refId: replacementId } : c,
+      ),
+    );
+
   const nameOf = (c: Component) =>
     c.kind === "accord"
       ? accords.find((a) => a.id === c.refId)?.name ?? "· missing accord ·"
@@ -77,6 +143,19 @@ export function FormulaBench({
       needed: (g * line.dilution) / 100,
     }))
     .filter((s) => s.needed > s.line.ingredient.stockG);
+
+  /** What the sheet says to weigh, in sheet order, at the current batch size. */
+  const weighLines: WeighLine[] = components.map((c, idx) => {
+    const ing = c.kind === "ingredient" ? ingredients.find((i) => i.id === c.refId) : undefined;
+    return {
+      key: `${c.refId}-${idx}`,
+      name: nameOf(c),
+      note: ing?.note ?? null,
+      isAccord: c.kind === "accord",
+      dilution: c.kind === "ingredient" ? (c.dilution ?? ing?.dilution ?? 100) : null,
+      targetG: totalParts > 0 ? ((c.parts || 0) / totalParts) * batchSize : 0,
+    };
+  });
 
   async function persist(extra?: Record<string, string>) {
     setSaving(true);
@@ -169,6 +248,16 @@ export function FormulaBench({
         />
       </div>
 
+      <WeighMode
+        open={weighing}
+        onClose={() => setWeighing(false)}
+        lines={weighLines}
+        batchSize={batchSize}
+        formulaName={formula.name}
+        recordHref={`/production?formula=${formula.id}`}
+        onRescale={setBatchSize}
+      />
+
       <FormulaVisuals analysis={analysis} />
 
       <div className="grid gap-3 xl:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
@@ -177,7 +266,40 @@ export function FormulaBench({
           <Panel
             title="Formula sheet"
             right={
-              <div className="flex items-center gap-2">
+              <div className="flex flex-wrap items-center gap-2">
+                <select
+                  value=""
+                  aria-label="Normalise the parts"
+                  onChange={(e) => {
+                    if (e.target.value) normaliseTo(Number(e.target.value));
+                    e.currentTarget.value = "";
+                  }}
+                  disabled={totalParts === 0}
+                  className="w-32"
+                >
+                  <option value="">Normalise…</option>
+                  <option value="1000">to 1000 parts</option>
+                  <option value="100">to 100%</option>
+                </select>
+                <label className="mb-0 flex items-center gap-1 normal-case tracking-normal">
+                  <input
+                    type="checkbox"
+                    checked={holdNeat}
+                    onChange={(e) => setHoldNeat(e.target.checked)}
+                    className="h-3 w-3"
+                  />
+                  <span
+                    className="text-[10px] text-mute"
+                    title="Changing a dilution rescales the parts so the neat material dosed stays the same"
+                  >
+                    hold neat
+                  </span>
+                </label>
+                <Button onClick={() => setWeighing(true)} disabled={components.length === 0}>
+                  Weigh batch
+                </Button>
+                <Button onClick={() => window.print()}>Print sheet</Button>
+                <div className="mx-1 h-4 w-px bg-ink-700" />
                 <span className="text-[10px] uppercase tracking-wide text-mute">Batch</span>
                 <input
                   type="number"
@@ -215,24 +337,26 @@ export function FormulaBench({
                         ? ingredients.find((i) => i.id === c.refId)
                         : undefined;
                     const pct = totalParts > 0 ? ((c.parts || 0) / totalParts) * 100 : 0;
-                    // For an accord line, sum the scaled grams of its members.
-                    const g =
-                      scaled
-                        .filter((s) =>
-                          c.kind === "accord"
-                            ? s.line.via[0] ===
-                              accords.find((a) => a.id === c.refId)?.name
-                            : s.line.ingredient.id === c.refId && s.line.via.length === 0,
-                        )
-                        .reduce((sum, s) => sum + s.grams, 0) || 0;
-                    const cost =
-                      analysis.lines
-                        .filter((l) =>
-                          c.kind === "accord"
-                            ? l.via[0] === accords.find((a) => a.id === c.refId)?.name
-                            : l.ingredient.id === c.refId && l.via.length === 0,
-                        )
-                        .reduce((sum, l) => sum + l.cost, 0) || 0;
+                    /*
+                     * A row weighs its own share of the batch. Reading it back
+                     * out of the analysis double-counted: expand() merges
+                     * repeated doses of one material at one dilution into a
+                     * single line, so two rows of the same material each
+                     * matched that merged line and each claimed the total.
+                     */
+                    const g = totalParts > 0 ? ((c.parts || 0) / totalParts) * batchSize : 0;
+                    const matched =
+                      c.kind === "accord"
+                        ? analysis.lines.filter(
+                            (l) => l.via[0] === accords.find((a) => a.id === c.refId)?.name,
+                          )
+                        : analysis.lines.filter(
+                            (l) => l.ingredient.id === c.refId && l.via.length === 0,
+                          );
+                    // Cost is shared the same way, for the same reason.
+                    const matchedParts = matched.reduce((sum, l) => sum + l.parts, 0);
+                    const share = matchedParts > 0 ? (c.parts || 0) / matchedParts : 0;
+                    const cost = matched.reduce((sum, l) => sum + l.cost, 0) * share;
                     return (
                       <Tr key={`${c.refId}-${idx}`}>
                         <Td>
@@ -274,12 +398,18 @@ export function FormulaBench({
                               min="0"
                               max="100"
                               value={c.dilution ?? ing?.dilution ?? 100}
-                              onChange={(e) =>
+                              onChange={(e) => {
+                                const next = Number(e.target.value);
+                                const previous = c.dilution ?? ing?.dilution ?? 100;
                                 mutate((d) => {
-                                  d[idx] = { ...d[idx], dilution: Number(e.target.value) };
+                                  const parts =
+                                    holdNeat && next > 0 && previous > 0
+                                      ? Number((((d[idx].parts || 0) * previous) / next).toFixed(3))
+                                      : d[idx].parts;
+                                  d[idx] = { ...d[idx], dilution: next, parts };
                                   return d;
-                                })
-                              }
+                                });
+                              }}
                               className="num w-16 text-right"
                             />
                           ) : (
@@ -306,12 +436,22 @@ export function FormulaBench({
                           />
                         </Td>
                         <Td align="right">
-                          <Button
-                            variant="danger"
-                            onClick={() => mutate((d) => d.filter((_, k) => k !== idx))}
-                          >
-                            ×
-                          </Button>
+                          <div className="flex items-center justify-end gap-1.5">
+                            {c.kind === "accord" && (
+                              <Button
+                                onClick={() => explodeAccord(idx)}
+                                title="Replace this accord with its materials, scaled to these parts"
+                              >
+                                Explode
+                              </Button>
+                            )}
+                            <Button
+                              variant="danger"
+                              onClick={() => mutate((d) => d.filter((_, k) => k !== idx))}
+                            >
+                              ×
+                            </Button>
+                          </div>
                         </Td>
                       </Tr>
                     );
@@ -421,22 +561,49 @@ export function FormulaBench({
                   </tr>
                 </thead>
                 <tbody>
-                  {analysis.ifra.map((f) => (
-                    <Tr key={f.ingredientId}>
-                      <Td className="text-bright">{f.name}</Td>
-                      <Td align="right" mono>{n2(f.inProduct)}%</Td>
-                      <Td align="right" mono className="text-mute">{n2(f.limit)}%</Td>
-                      <Td
-                        align="right"
-                        mono
-                        className={
-                          f.ratio > 1 ? "text-danger" : f.ratio > 0.8 ? "text-warn" : "text-ok"
-                        }
-                      >
-                        {n1(f.ratio * 100)}%
-                      </Td>
-                    </Tr>
-                  ))}
+                  {analysis.ifra.map((f) => {
+                    const cap = f.ratio > 1 ? maxSafeParts(f.ingredientId) : null;
+                    return (
+                      <Tr key={f.ingredientId}>
+                        <Td className="text-bright">
+                          {f.name}
+                          {cap && (
+                            <div className="num mt-0.5 text-[10px] text-mute">
+                              legal at {n2(cap.parts)} parts
+                            </div>
+                          )}
+                        </Td>
+                        <Td align="right" mono>{n2(f.inProduct)}%</Td>
+                        <Td align="right" mono className="text-mute">{n2(f.limit)}%</Td>
+                        <Td
+                          align="right"
+                          mono
+                          className={
+                            f.ratio > 1 ? "text-danger" : f.ratio > 0.8 ? "text-warn" : "text-ok"
+                          }
+                        >
+                          <div className="flex items-center justify-end gap-2">
+                            {n1(f.ratio * 100)}%
+                            {/* Only a line dosed on this sheet can be capped
+                                here; through an accord it is the accord's. */}
+                            {cap && (
+                              <Button
+                                onClick={() =>
+                                  mutate((d) => {
+                                    d[cap.idx] = { ...d[cap.idx], parts: cap.parts };
+                                    return d;
+                                  })
+                                }
+                                title={`Reduce to ${n2(cap.parts)} parts, the most this formula may hold`}
+                              >
+                                Cap to limit
+                              </Button>
+                            )}
+                          </div>
+                        </Td>
+                      </Tr>
+                    );
+                  })}
                 </tbody>
               </TableWrap>
             )}
@@ -466,7 +633,20 @@ export function FormulaBench({
                           target={s.line.ingredient}
                           library={ingredients}
                           neededG={s.needed}
+                          /* A material reached through an accord is not on
+                             this sheet, so there is no line here to swap. */
+                          onSwap={
+                            s.line.via.length === 0
+                              ? (replacementId) =>
+                                  swapMaterial(s.line.ingredient.id, replacementId)
+                              : undefined
+                          }
                         />
+                        {s.line.via.length > 0 && (
+                          <p className="mt-1 text-[10px] text-mute">
+                            dosed through {s.line.via.join(" › ")} — swap it in the accord
+                          </p>
+                        )}
                       </Td>
                     </Tr>
                   ))}

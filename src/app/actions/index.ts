@@ -115,9 +115,34 @@ export async function saveIngredient(formData: FormData) {
   revalidateAll();
 }
 
+/**
+ * Deletes a material, refusing while anything still doses it.
+ *
+ * A formula that loses a material does not fail loudly: the line becomes an
+ * unresolved reference and every figure derived from it — cost, pyramid, IFRA
+ * — quietly changes. The caller has to acknowledge that by passing confirm,
+ * which the editor only sends once it has shown what will break.
+ */
 export async function deleteIngredient(formData: FormData) {
-  await getDb().delete(ingredients).where(eq(ingredients.id, str(formData.get("id"))));
+  const id = str(formData.get("id"));
+  if (!id) return { ok: false as const, blockedBy: null };
+
+  if (str(formData.get("confirm")) !== "1") {
+    const used = await whereUsedQuery(id);
+    if (used.formulas.length > 0 || used.accords.length > 0) {
+      return {
+        ok: false as const,
+        blockedBy: {
+          formulas: used.formulas.map((f) => `${f.name} v${f.version}`),
+          accords: used.accords.map((a) => a.name),
+        },
+      };
+    }
+  }
+
+  await getDb().delete(ingredients).where(eq(ingredients.id, id));
   revalidateAll();
+  return { ok: true as const, blockedBy: null };
 }
 
 /** Adjusts stock by a signed amount in grams — a delivery or a decant. */
@@ -243,6 +268,31 @@ export async function saveFormula(formData: FormData) {
   if (!existingId) redirect(`/formulas/${id}`);
 }
 
+/**
+ * Saves only the written part of a formula — its name, code, brief and notes.
+ *
+ * The brief panel sits beside a bench the user may have been editing. Posting
+ * the whole formula from that panel would carry the components and
+ * concentration of the page as it was first rendered, silently undoing every
+ * unsaved change made at the bench. This writes the four fields it owns.
+ */
+export async function saveFormulaMeta(formData: FormData) {
+  const id = str(formData.get("id"));
+  if (!id) return;
+  await getDb()
+    .update(formulas)
+    .set({
+      name: str(formData.get("name")),
+      code: nullable(formData.get("code")),
+      brief: nullable(formData.get("brief")),
+      notes: nullable(formData.get("notes")),
+      updatedAt: new Date(),
+    })
+    .where(eq(formulas.id, id));
+  revalidateAll();
+  revalidatePath(`/formulas/${id}`);
+}
+
 /** Branches a formula into the next version, preserving lineage. */
 export async function branchFormula(formData: FormData) {
   const sourceId = str(formData.get("id"));
@@ -265,7 +315,18 @@ export async function branchFormula(formData: FormData) {
 }
 
 export async function deleteFormula(formData: FormData) {
-  await getDb().delete(formulas).where(eq(formulas.id, str(formData.get("id"))));
+  const id = str(formData.get("id"));
+  const db = getDb();
+
+  /*
+   * Batches cascade at the database level, so their rows disappear with the
+   * formula and deleteBatch never runs. Credit what they drew back to stock
+   * first, or the materials they consumed are lost from inventory for good.
+   */
+  const produced = await db.select().from(batches).where(eq(batches.formulaId, id));
+  for (const b of produced) await applyStockMovements(b.deductions, 1);
+
+  await db.delete(formulas).where(eq(formulas.id, id));
   revalidateAll();
   redirect("/formulas");
 }

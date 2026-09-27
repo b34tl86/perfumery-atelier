@@ -108,3 +108,95 @@
     margin-bottom: 3px;
   }
 }
+
+/*
+ * A batch sheet goes to paper, and paper is white. The dark token set is a
+ * screen affordance: printed, it wastes ink and reads badly under bench
+ * lighting, so print gets black on white, no chrome, and the rules a compounder
+ * needs to follow a table by eye.
+ */
+@media print {
+  :root {
+    --color-bright: #000;
+    --color-dim: #1a1a1a;
+    --color-mute: #4a4a4a;
+    --color-gold: #000;
+    --color-gold-dim: #666;
+    --color-ink-950: #fff;
+    --color-ink-900: #fff;
+    --color-ink-850: #fff;
+    --color-ink-800: #fff;
+    --color-ink-700: #999;
+    --color-ink-600: #666;
+  }
+
+  html {
+    color-scheme: light;
+  }
+
+  body {
+    background: #fff !important;
+    color: #000 !important;
+  }
+
+  /* Navigation, controls and anything that cannot be acted on from paper. */
+  .no-print,
+  nav,
+  aside,
+  button,
+  select,
+  [role="dialog"] ~ *,
+  .backdrop {
+    display: none !important;
+  }
+
+  /* The sidebar offset is meaningless without the sidebar. */
+  body * {
+    padding-left: revert;
+  }
+
+  main {
+    max-width: none !important;
+    padding: 0 !important;
+  }
+
+  /* Cells must not be cropped: paper has no horizontal scrollbar. */
+  .overflow-x-auto,
+  .overflow-y-auto,
+  .max-h-\[70vh\] {
+    overflow: visible !important;
+    max-height: none !important;
+  }
+
+  table {
+    width: 100% !important;
+    min-width: 0 !important;
+    border-collapse: collapse;
+  }
+
+  th,
+  td {
+    border-bottom: 1px solid #999 !important;
+    color: #000 !important;
+  }
+
+  /* An input's value has to survive as text on the page. */
+  input,
+  textarea {
+    border: none !important;
+    background: transparent !important;
+    color: #000 !important;
+  }
+
+  section,
+  .rounded-md,
+  .rounded {
+    border-color: #999 !important;
+    box-shadow: none !important;
+    break-inside: avoid;
+  }
+
+  a[href]::after {
+    content: "";
+  }
+}
