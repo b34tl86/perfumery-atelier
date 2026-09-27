@@ -51,8 +51,8 @@ export interface ExtractResult extends ParsedDoc {
 }
 
 // Use Gemini for image parsing
-const MODEL = google("gemini-2.5-flash");
-const MODEL_NAME = "gemini-2.5-flash";
+const MODEL = google("gemini-3.8-flash");
+const MODEL_NAME = "gemini-3.8-flash";
 
 export async function extractFromDocument(
   formData: FormData
