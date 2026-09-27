@@ -3,6 +3,7 @@
 import { useMemo, useState } from "react";
 import type { Ingredient } from "@/db/schema";
 import { MaterialModal } from "./MaterialModal";
+import { MaterialImport } from "./MaterialImport";
 import { ExportMenu } from "./ExportMenu";
 import { Button, Empty, Meter, NoteTag, Panel, Tag, TableWrap, Td, Th, Tr } from "./ui";
 import { FAMILIES, NOTES, TYPES, grams, labelize, n1 } from "@/lib/format";
@@ -69,7 +70,10 @@ export function IngredientsClient({
   const [type, setType] = useState("");
   const [ownership, setOwnership] = useState(startOwnership);
   const [lowOnly, setLowOnly] = useState(false);
+  /** Ticking is for exporting a subset, so the column only exists then. */
+  const [selecting, setSelecting] = useState(false);
   const [selected, setSelected] = useState<Set<string>>(new Set());
+  const [importing, setImporting] = useState(false);
   const [sort, setSort] = useState<SortKey>("name");
   const [desc, setDesc] = useState(false);
 
@@ -150,7 +154,7 @@ export function IngredientsClient({
    * Only what is both ticked and currently shown. A material that a filter
    * has hidden cannot be exported by surprise.
    */
-  const picked = rows.filter((i) => selected.has(i.id));
+  const picked = selecting ? rows.filter((i) => selected.has(i.id)) : [];
   const allShown = rows.length > 0 && picked.length === rows.length;
 
   const toggleOne = (id: string) =>
@@ -178,18 +182,22 @@ export function IngredientsClient({
         title={`Materials — ${rows.length} of ${ingredients.length}`}
         right={
           <div className="flex items-center gap-2">
-            {picked.length > 0 && (
+            {selecting && (
               <span className="flex items-center gap-1.5 text-[10px] text-mute">
                 <span className="num text-gold">{picked.length}</span> selected
-                <button
-                  type="button"
-                  onClick={() => setSelected(new Set())}
-                  className="rounded border border-ink-600 bg-ink-800 px-1.5 py-0.5 text-[10px] text-mute transition-colors hover:text-bright"
-                >
-                  Clear
-                </button>
               </span>
             )}
+            <Button
+              onClick={() => {
+                // Leaving selection mode drops the ticks with it: a hidden
+                // selection would make the next export a surprise.
+                setSelecting((v) => !v);
+                setSelected(new Set());
+              }}
+            >
+              {selecting ? "Done selecting" : "Select"}
+            </Button>
+            <Button onClick={() => setImporting(true)}>Import</Button>
             <ExportMenu
               rows={picked.length > 0 ? picked : rows}
               columns={columns}
@@ -277,6 +285,7 @@ export function IngredientsClient({
           <TableWrap>
             <thead>
               <tr>
+                {selecting && (
                 <Th align="center" className="w-8">
                   <input
                     type="checkbox"
@@ -291,6 +300,7 @@ export function IngredientsClient({
                     className="h-3.5 w-3.5 align-middle"
                   />
                 </Th>
+                )}
                 <SortTh k="name" sort={sort} desc={desc} onSort={toggleSort}>Material</SortTh>
                 <SortTh k="family" sort={sort} desc={desc} onSort={toggleSort}>Family</SortTh>
                 <SortTh k="note" sort={sort} desc={desc} onSort={toggleSort}>Note</SortTh>
@@ -317,6 +327,7 @@ export function IngredientsClient({
                     }}
                   >
                     {/* Ticking a material must not also open it. */}
+                    {selecting && (
                     <Td align="center" onClick={(e) => e.stopPropagation()}>
                       <input
                         type="checkbox"
@@ -326,6 +337,7 @@ export function IngredientsClient({
                         className="h-3.5 w-3.5 align-middle"
                       />
                     </Td>
+                    )}
                     <Td>
                       <div className="flex items-center gap-1.5">
                         <span className={`font-medium ${i.owned ? "text-bright" : "text-mute"}`}>
@@ -407,6 +419,12 @@ export function IngredientsClient({
           <span>All figures in AED.</span>
         </div>
       </Panel>
+
+      <MaterialImport
+        library={ingredients}
+        open={importing}
+        onClose={() => setImporting(false)}
+      />
 
       <MaterialModal
         key={editing?.id ?? "new"}

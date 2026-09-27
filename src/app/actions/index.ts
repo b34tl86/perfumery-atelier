@@ -15,6 +15,7 @@ import {
   type SupplierOffer,
 } from "@/db/schema";
 import { getSettings, whereUsed as whereUsedQuery } from "@/db/queries";
+import type { ImportRow } from "@/lib/importMaterials";
 import {
   applyStockMovements,
   batchCompoundMass,
@@ -131,6 +132,69 @@ export async function adjustStock(formData: FormData) {
     .set({ stockG: Math.max(0, rows[0].stockG + delta), updatedAt: new Date() })
     .where(eq(ingredients.id, id));
   revalidateAll();
+}
+
+/**
+ * Writes an imported table into the library.
+ *
+ * An imported row either updates the material it matched or creates a new one.
+ * Only the fields a file actually carried are written to an existing material,
+ * so importing a price list cannot blank out the notes and stock figures that
+ * file knew nothing about.
+ */
+export async function importIngredients(rows: ImportRow[], fields: string[]) {
+  if (rows.length === 0) return { created: 0, updated: 0 };
+  const db = getDb();
+  let created = 0;
+  let updated = 0;
+
+  for (const r of rows) {
+    const base = {
+      name: r.name,
+      synonym: r.synonym,
+      cas: r.cas,
+      maker: r.maker,
+      origin: r.origin,
+      type: r.type,
+      family: r.family,
+      note: r.note,
+      impact: r.impact,
+      tenacity: r.tenacity,
+      dilution: r.dilution,
+      ifraLimit: r.ifraLimit,
+      pricePerG: r.pricePerG,
+      stockG: r.stockG,
+      reorderG: r.reorderG,
+      owned: r.owned,
+      supplier: r.supplier,
+      descriptors: r.descriptors,
+      tags: r.tags,
+      description: r.description,
+      notes: r.notes,
+      updatedAt: new Date(),
+    };
+
+    if (r.id) {
+      // Only the columns the file carried, so an import adds knowledge rather
+      // than replacing a material with the defaults of a narrow spreadsheet.
+      const patch: Record<string, unknown> = { updatedAt: new Date() };
+      for (const f of fields) {
+        if (f === "name") continue; // it is the key that matched, not an edit
+        patch[f] = (base as Record<string, unknown>)[f];
+      }
+      // Marking something a wishlist item means it has no stock, whether or
+      // not the file said so.
+      if (fields.includes("owned") && !r.owned) patch.stockG = 0;
+      await db.update(ingredients).set(patch).where(eq(ingredients.id, r.id));
+      updated++;
+    } else {
+      await db.insert(ingredients).values({ id: uid(), ...base });
+      created++;
+    }
+  }
+
+  revalidateAll();
+  return { created, updated };
 }
 
 /* ------------------------------------------------------------------ accords */
