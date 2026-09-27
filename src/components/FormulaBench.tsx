@@ -353,6 +353,7 @@ export function FormulaBench({
     fd.set("version", String(formula.version));
     fd.set("parentId", formula.parentId ?? "");
     fd.set("status", formula.status);
+    fd.set("classification", formula.classification ?? "Original");
     fd.set("brief", formula.brief ?? "");
     fd.set("notes", formula.notes ?? "");
     fd.set("concentration", String(concentration));
