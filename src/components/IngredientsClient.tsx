@@ -3,7 +3,6 @@
 import { useMemo, useState } from "react";
 import type { Ingredient } from "@/db/schema";
 import { MaterialModal } from "./MaterialModal";
-import { PyramidBadge } from "./PyramidPicker";
 import { ExportMenu } from "./ExportMenu";
 import { Button, Empty, Meter, NoteTag, Panel, Tag, TableWrap, Td, Th, Tr } from "./ui";
 import { FAMILIES, NOTES, TYPES, grams, labelize, n1 } from "@/lib/format";
@@ -226,7 +225,6 @@ export function IngredientsClient({
             <thead>
               <tr>
                 <SortTh k="name" sort={sort} desc={desc} onSort={toggleSort}>Material</SortTh>
-                <Th>Pyramid</Th>
                 <SortTh k="family" sort={sort} desc={desc} onSort={toggleSort}>Family</SortTh>
                 <SortTh k="note" sort={sort} desc={desc} onSort={toggleSort}>Note</SortTh>
                 <SortTh k="impact" sort={sort} desc={desc} onSort={toggleSort} align="right">Impact</SortTh>
@@ -284,9 +282,6 @@ export function IngredientsClient({
                           ))}
                         </div>
                       )}
-                    </Td>
-                    <Td>
-                      <PyramidBadge value={i.pyramidIcon} />
                     </Td>
                     <Td className="text-dim">{labelize(i.family)}</Td>
                     <Td>
