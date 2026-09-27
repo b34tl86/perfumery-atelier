@@ -286,7 +286,7 @@ function TemporalArcChart({ analysis }: { analysis: FormulaAnalysis }) {
 
 export function FormulaVisuals({ analysis }: { analysis: FormulaAnalysis }) {
   return (
-    <div className="grid gap-3 xl:grid-cols-3">
+    <div className="grid gap-3 lg:grid-cols-2 xl:grid-cols-4">
       <Panel title="Temporal arc" className="xl:col-span-2">
         <TemporalArcChart analysis={analysis} />
         <p className="border-t border-ink-700 px-3 py-2 text-[10px] text-mute">
@@ -296,7 +296,7 @@ export function FormulaVisuals({ analysis }: { analysis: FormulaAnalysis }) {
         </p>
       </Panel>
 
-      <Panel title="Pyramid balance">
+      <Panel title="Pyramid balance" className="xl:col-span-1">
         <div className="space-y-3 p-3">
           <BalanceBar label="By mass" values={analysis.pyramid} />
           <BalanceBar label="Impact weighted" values={analysis.perceivedPyramid} />
@@ -307,7 +307,7 @@ export function FormulaVisuals({ analysis }: { analysis: FormulaAnalysis }) {
         </div>
       </Panel>
 
-      <Panel title="Odour profile" className="xl:col-span-3">
+      <Panel title="Odour profile" className="lg:col-span-2 xl:col-span-1">
         <OdourProfile families={analysis.families} />
       </Panel>
     </div>

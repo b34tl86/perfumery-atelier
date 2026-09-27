@@ -246,7 +246,23 @@ export function FormulaBench({
 
       {/* ----------------------------------------------------------- stats */}
       <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-6">
-        <Stat label="Lines" value={analysis.lines.length} sub={`${components.length} dosed`} />
+        <Stat
+          label="Lines"
+          value={analysis.lines.length}
+          tone={analysis.unresolved.length > 0 ? "danger" : "default"}
+          sub={
+            analysis.unresolved.length > 0 ? (
+              <>
+                {components.length} dosed ·{" "}
+                <span className="text-danger">
+                  {analysis.unresolved.length} missing
+                </span>
+              </>
+            ) : (
+              `${components.length} dosed`
+            )
+          }
+        />
         <Stat label="Total parts" value={n1(analysis.totalParts)} sub="solution basis" />
         <Stat
           label="Neat material"
