@@ -35,13 +35,14 @@ const GROUPS: { title: string | null; items: Item[] }[] = [
     title: "Library",
     items: [
       { href: "/ingredients", label: "Materials", icon: "materials", count: "materials" },
-      { href: "/accords", label: "Accords", icon: "accords", count: "accords" },
+      { href: "/shopping", label: "Shopping", icon: "shopping", badge: "toBuy" },
     ],
   },
   {
     title: "Formulation",
     items: [
       { href: "/formulas", label: "Formulas", icon: "formulas", count: "formulas" },
+      { href: "/accords", label: "Accords", icon: "accords", count: "accords" },
       { href: "/formulas/compare", label: "Compare", icon: "compare" },
       { href: "/evaluations", label: "Evaluations", icon: "evaluations" },
     ],
@@ -50,7 +51,6 @@ const GROUPS: { title: string | null; items: Item[] }[] = [
     title: "Make",
     items: [
       { href: "/production", label: "Production", icon: "production" },
-      { href: "/shopping", label: "Shopping", icon: "shopping", badge: "toBuy" },
     ],
   },
   {

@@ -23,9 +23,11 @@ const MAX_BYTES = 4 * 1024 * 1024;
 export function ImportClient({
   ingredients,
   accords,
+  onClose,
 }: {
   ingredients: Ingredient[];
   accords: Accord[];
+  onClose?: () => void;
 }) {
   const router = useRouter();
   const [target, setTarget] = useState<Target>("formula");
@@ -139,7 +141,7 @@ export function ImportClient({
       } else {
         fd.set("family", "woody");
         await saveAccord(fd);
-        router.push("/accords");
+        if (onClose) onClose(); else router.push("/accords");
       }
     } catch (e) {
       setError(e instanceof Error ? e.message : "Could not save.");

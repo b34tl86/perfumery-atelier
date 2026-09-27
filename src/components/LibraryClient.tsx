@@ -3,6 +3,8 @@
 import { useState, useMemo } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
+import { Modal } from "./Modal";
+import { ImportClient } from "./ImportClient";
 import { exportRows, type ExportFormat } from "@/lib/export";
 import type { Accord, Component, Formula, Ingredient } from "@/db/schema";
 import { analyseFormula } from "@/lib/calc";
@@ -110,6 +112,7 @@ export function LibraryClient({
   const [family, setFamily] = useState("");
   const [status, setStatus] = useState("");
   const [availability, setAvailability] = useState("");
+  const [importing, setImporting] = useState(false);
   const [creating, setCreating] = useState<"formula" | "accord" | null>(startNew ? (initialTab === "accords" ? "accord" : "formula") : null);
   const [previewItem, setPreviewItem] = useState<LibraryItem | null>(null);
 
@@ -275,9 +278,9 @@ export function LibraryClient({
               
               <div className="absolute right-0 top-full mt-1 w-48 bg-ink-900 border border-ink-700 rounded-md shadow-xl opacity-0 invisible group-hover:opacity-100 group-hover:visible transition-all z-20 flex flex-col py-1">
                 <div className="px-3 py-1.5 text-[10px] uppercase text-mute font-semibold tracking-wider">Import</div>
-                <button onClick={() => router.push("/import")} className="text-left px-3 py-1.5 text-[12px] hover:bg-ink-800 text-ink-300 hover:text-bright">From CSV / TXT...</button>
-                <button onClick={() => router.push("/import")} className="text-left px-3 py-1.5 text-[12px] hover:bg-ink-800 text-ink-300 hover:text-bright">Import from image</button>
-                <button onClick={() => router.push("/import")} className="text-left px-3 py-1.5 text-[12px] hover:bg-ink-800 text-ink-300 hover:text-bright">Import from PDF</button>
+                                <button onClick={() => setImporting(true)} className="text-left px-3 py-1.5 text-[12px] hover:bg-ink-800 text-ink-300 hover:text-bright">From CSV / TXT...</button>
+                <button onClick={() => setImporting(true)} className="text-left px-3 py-1.5 text-[12px] hover:bg-ink-800 text-ink-300 hover:text-bright">Import from image</button>
+                <button onClick={() => setImporting(true)} className="text-left px-3 py-1.5 text-[12px] hover:bg-ink-800 text-ink-300 hover:text-bright">Import from PDF</button>
                 <div className="my-1 border-t border-ink-700"></div>
                 <div className="px-3 py-1.5 text-[10px] uppercase text-mute font-semibold tracking-wider">Export</div>
                 <button onClick={() => runExport("csv")} className="text-left px-3 py-1.5 text-[12px] hover:bg-ink-800 text-ink-300 hover:text-bright">To CSV</button>
@@ -452,6 +455,12 @@ export function LibraryClient({
       </Panel>
 
       {/* Preview Drawer */}
+      
+      {/* Import Modal */}
+      <Modal open={importing} onClose={() => setImporting(false)} title="Import" width="xl">
+        <ImportClient ingredients={ingredients} accords={accords} onClose={() => setImporting(false)} />
+      </Modal>
+
       {previewItem && (
         <div className="fixed inset-y-0 right-0 w-[400px] bg-ink-950 border-l border-ink-800 shadow-2xl flex flex-col z-50 animate-in slide-in-from-right-8 duration-200">
           <div className="px-5 py-4 border-b border-ink-800 flex items-center justify-between bg-ink-950">
