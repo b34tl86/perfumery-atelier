@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { Fragment, useMemo, useState } from "react";
 import type { Accord, Component, Formula, Ingredient } from "@/db/schema";
 import { analyseFormula, scaleToMass } from "@/lib/calc";
 import { addMaterialDilution, branchFormula, saveFormula } from "@/app/actions";
@@ -88,7 +88,7 @@ function DilutionPicker({
     >
       {offered.map((d) => (
         <option key={d} value={d}>
-          {d === 100 ? "neat" : `${d}%`}
+          {d === 100 ? "—" : `${d}%`}
         </option>
       ))}
       <option value="custom">custom…</option>
@@ -178,25 +178,15 @@ export function FormulaBench({
     );
   };
 
-  /**
-   * Replaces an accord line with its members, scaled to the parts the accord
-   * held. The sheet reads the same in total, but every member is now yours to
-   * push around for this formula alone — the accord itself is untouched.
-   */
-  const explodeAccord = (idx: number) => {
-    const c = components[idx];
-    if (!c || c.kind !== "accord") return;
-    const accord = accords.find((a) => a.id === c.refId);
-    if (!accord) return;
-    const innerTotal = accord.components.reduce((sum, x) => sum + (x.parts || 0), 0);
-    if (innerTotal <= 0) return;
-    const factor = (c.parts || 0) / innerTotal;
-    const members = accord.components.map((m) => ({
-      ...m,
-      parts: Number(((m.parts || 0) * factor).toFixed(3)),
-      comment: m.comment ?? `from ${accord.name}`,
-    }));
-    mutate((d) => [...d.slice(0, idx), ...members, ...d.slice(idx + 1)]);
+  const [expandedAccords, setExpandedAccords] = useState<Set<string>>(new Set());
+
+  const toggleAccordExpand = (refId: string) => {
+    setExpandedAccords((prev) => {
+      const next = new Set(prev);
+      if (next.has(refId)) next.delete(refId);
+      else next.add(refId);
+      return next;
+    });
   };
 
   /**
@@ -601,104 +591,143 @@ export function FormulaBench({
                     const share = matchedParts > 0 ? (c.parts || 0) / matchedParts : 0;
                     const cost = matched.reduce((sum, l) => sum + l.cost, 0) * share;
                     return (
-                      <Tr key={`${c.refId}-${idx}`}>
-                        <Td>
-                          <div className="flex items-center gap-1.5">
-                            {c.kind === "accord" && (
-                              <span className="rounded border border-gold-dim bg-gold/10 px-1 text-[9px] uppercase text-gold">
-                                acc
-                              </span>
-                            )}
-                            {ing ? (
-                              <MaterialHover material={ing}>
-                                <span className="font-medium text-bright underline decoration-ink-600 decoration-dotted underline-offset-2">
-                                  {nameOf(c)}
+                      <Fragment key={`frag-${c.refId}-${idx}`}>
+                        <Tr key={`${c.refId}-${idx}`}>
+                          <Td>
+                            <div className="flex items-center gap-1.5">
+                              {c.kind === "accord" && (
+                                <span className="rounded border border-gold-dim bg-gold/10 px-1 text-[9px] uppercase text-gold">
+                                  acc
                                 </span>
-                              </MaterialHover>
-                            ) : (
-                              <span className="font-medium text-bright">{nameOf(c)}</span>
-                            )}
-                            {ing && <NoteTag note={ing.note} />}
-                          </div>
-                          {ing && (
-                            <div className="text-[10px] text-mute">
-                              {labelize(ing.family)} · impact {ing.impact} · {ing.tenacity}h
+                              )}
+                              {ing ? (
+                                <MaterialHover material={ing}>
+                                  <span className="font-medium text-bright underline decoration-ink-600 decoration-dotted underline-offset-2">
+                                    {nameOf(c)}
+                                  </span>
+                                </MaterialHover>
+                              ) : (
+                                <span className="font-medium text-bright">{nameOf(c)}</span>
+                              )}
+                              {ing && <NoteTag note={ing.note} />}
                             </div>
-                          )}
-                        </Td>
-                        <Td align="right">
-                          <input
-                            type="number"
-                            step="0.01"
-                            min="0"
-                            value={c.parts}
-                            onChange={(e) =>
-                              mutate((d) => {
-                                d[idx] = { ...d[idx], parts: Number(e.target.value) };
-                                return d;
-                              })
-                            }
-                            className="num w-20 text-right"
-                          />
-                        </Td>
-                        <Td align="right">
-                          {c.kind === "ingredient" && ing ? (
-                            <DilutionPicker
-                              material={ing}
-                              value={c.dilution ?? ing.dilution ?? 100}
-                              onChange={(next, previous) =>
+                            {ing && (
+                              <div className="text-[10px] text-mute">
+                                {labelize(ing.family)} · impact {ing.impact} · {ing.tenacity}h
+                              </div>
+                            )}
+                          </Td>
+                          <Td align="right">
+                            <input
+                              type="number"
+                              step="0.01"
+                              min="0"
+                              value={c.parts}
+                              onChange={(e) =>
                                 mutate((d) => {
-                                  const parts =
-                                    holdNeat && next > 0 && previous > 0
-                                      ? Number((((d[idx].parts || 0) * previous) / next).toFixed(3))
-                                      : d[idx].parts;
-                                  d[idx] = { ...d[idx], dilution: next, parts };
+                                  d[idx] = { ...d[idx], parts: Number(e.target.value) };
                                   return d;
                                 })
                               }
+                              className="num w-20 text-right"
                             />
-                          ) : (
-                            <span className="text-mute">—</span>
-                          )}
-                        </Td>
-                        <Td align="right" mono>{n2(pct)}</Td>
-                        <Td className="w-24">
-                          <Meter value={pct} max={100} tone="gold" />
-                        </Td>
-                        <Td align="right" mono className="text-gold">{grams(g)}</Td>
-                        <Td align="right" mono className="text-dim">{money(cost)}</Td>
-                        <Td>
-                          <input
-                            value={c.comment ?? ""}
-                            onChange={(e) =>
-                              mutate((d) => {
-                                d[idx] = { ...d[idx], comment: e.target.value };
-                                return d;
-                              })
-                            }
-                            className="w-32"
-                            placeholder="—"
-                          />
-                        </Td>
-                        <Td align="right">
-                          <div className="flex items-center justify-end gap-1.5">
-                            {c.kind === "accord" && (
-                              <Button
-                                onClick={() => explodeAccord(idx)}
-                                title="Replace this accord with its materials, scaled to these parts"
-                              >
-                                Explode
-                              </Button>
+                          </Td>
+                          <Td align="right">
+                            {c.kind === "ingredient" && ing ? (
+                              <DilutionPicker
+                                material={ing}
+                                value={c.dilution ?? ing.dilution ?? 100}
+                                onChange={(next, previous) =>
+                                  mutate((d) => {
+                                    const parts =
+                                      holdNeat && next > 0 && previous > 0
+                                        ? Number((((d[idx].parts || 0) * previous) / next).toFixed(3))
+                                        : d[idx].parts;
+                                    d[idx] = { ...d[idx], dilution: next, parts };
+                                    return d;
+                                  })
+                                }
+                              />
+                            ) : (
+                              <span className="text-mute">—</span>
                             )}
-                            <Button
-                              variant="danger"
-                              onClick={() => mutate((d) => d.filter((_, k) => k !== idx))}
-                            >
-                              ×
-                            </Button>
-                          </div>
-                        </Td>
-                      </Tr>
+                          </Td>
+                          <Td align="right" mono>{n2(pct)}</Td>
+                          <Td className="w-24">
+                            <Meter value={pct} max={100} tone="gold" />
+                          </Td>
+                          <Td align="right" mono className="text-gold">{grams(g)}</Td>
+                          <Td align="right" mono className="text-dim">{money(cost)}</Td>
+                          <Td>
+                            <input
+                              value={c.comment ?? ""}
+                              onChange={(e) =>
+                                mutate((d) => {
+                                  d[idx] = { ...d[idx], comment: e.target.value };
+                                  return d;
+                                })
+                              }
+                              className="w-32"
+                              placeholder="—"
+                            />
+                          </Td>
+                          <Td align="right">
+                            <div className="flex items-center justify-end gap-1.5">
+                              {c.kind === "accord" && (
+                                <Button
+                                  type="button"
+                                  onClick={() => toggleAccordExpand(c.refId)}
+                                  title="Show or hide materials in this accord"
+                                >
+                                  {expandedAccords.has(c.refId) ? "Hide" : "Show"}
+                                </Button>
+                              )}
+                              <Button
+                                variant="danger"
+                                onClick={() => mutate((d) => d.filter((_, k) => k !== idx))}
+                              >
+                                ×
+                              </Button>
+                            </div>
+                          </Td>
+                        </Tr>
+                        {c.kind === "accord" && expandedAccords.has(c.refId) && (
+                          matched.length > 0 ? (
+                            matched.map((subLine, subK) => {
+                              const subG = totalParts > 0 ? ((subLine.parts * share) / totalParts) * batchSize : 0;
+                              return (
+                                <Tr key={`sub-${idx}-${subLine.ingredient.id}-${subK}`} className="bg-ink-900/50">
+                                  <Td className="pl-6 text-[11px]">
+                                    <div className="flex items-center gap-1.5 pl-3">
+                                      <span className="text-mute/60">↳</span>
+                                      <MaterialHover material={subLine.ingredient}>
+                                        <span className="font-medium text-dim hover:text-bright underline decoration-ink-600 decoration-dotted underline-offset-2">
+                                          {subLine.ingredient.name}
+                                        </span>
+                                      </MaterialHover>
+                                      <NoteTag note={subLine.ingredient.note} />
+                                    </div>
+                                  </Td>
+                                  <Td align="right" mono className="text-mute">{n2(subLine.parts * share)}</Td>
+                                  <Td align="right" mono className="text-mute">{subLine.dilution === 100 ? "—" : `${subLine.dilution}%`}</Td>
+                                  <Td align="right" mono className="text-mute">{n2(subLine.pct * share)}</Td>
+                                  <Td />
+                                  <Td align="right" mono className="text-mute">{grams(subG)}</Td>
+                                  <Td align="right" mono className="text-mute">{money(subLine.cost * share)}</Td>
+                                  <Td />
+                                  <Td />
+                                </Tr>
+                              );
+                            })
+                          ) : (
+                            <Tr className="bg-ink-900/30">
+                              <td colSpan={9} className="px-3 py-2 pl-10 text-[11px] text-mute italic">
+                                No ingredients found in this accord.
+                              </td>
+                            </Tr>
+                          )
+                        )}
+                      </Fragment>
                     );
                   })}
                   <tr className="bg-ink-850 font-semibold">
@@ -752,39 +781,52 @@ export function FormulaBench({
           </Panel>
 
           {/* ------------------------------------------- expanded materials */}
-          {analysis.lines.some((l) => l.via.length > 0) && (
-            <Panel title="Expanded material list — accords resolved">
-              <TableWrap>
-                <thead>
-                  <tr>
-                    <Th>Material</Th>
-                    <Th>Via</Th>
-                    <Th align="right">% of cpd</Th>
-                    <Th align="right">Neat %</Th>
-                    <Th align="right">Weigh</Th>
-                    <Th align="right">Cost</Th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {scaled.map(({ line, grams: g }, k) => (
-                    <Tr key={`${line.ingredient.id}-${k}`}>
-                      <Td>
-                        <span className="font-medium text-bright">{line.ingredient.name}</span>{" "}
-                        <NoteTag note={line.ingredient.note} />
-                      </Td>
-                      <Td className="text-[10px] text-mute">
-                        {line.via.length > 0 ? line.via.join(" › ") : "direct"}
-                      </Td>
-                      <Td align="right" mono>{n2(line.pct)}</Td>
-                      <Td align="right" mono className="text-dim">{n2(line.neatPct)}</Td>
-                      <Td align="right" mono className="text-gold">{grams(g)}</Td>
-                      <Td align="right" mono className="text-dim">{money(line.cost)}</Td>
-                    </Tr>
-                  ))}
-                </tbody>
-              </TableWrap>
-            </Panel>
-          )}
+          {(() => {
+            const expandedAccordNames = new Set(
+              [...expandedAccords]
+                .map((id) => accords.find((a) => a.id === id)?.name)
+                .filter(Boolean)
+            );
+            const bottomScaled = scaled.filter(
+              (s) => s.line.via.length > 0 && !expandedAccordNames.has(s.line.via[0])
+            );
+
+            if (bottomScaled.length === 0) return null;
+
+            return (
+              <Panel title="Expanded material list — accords resolved">
+                <TableWrap>
+                  <thead>
+                    <tr>
+                      <Th>Material</Th>
+                      <Th>Via</Th>
+                      <Th align="right">% of cpd</Th>
+                      <Th align="right">Neat %</Th>
+                      <Th align="right">Weigh</Th>
+                      <Th align="right">Cost</Th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {bottomScaled.map(({ line, grams: g }, k) => (
+                      <Tr key={`${line.ingredient.id}-${k}`}>
+                        <Td>
+                          <span className="font-medium text-bright">{line.ingredient.name}</span>{" "}
+                          <NoteTag note={line.ingredient.note} />
+                        </Td>
+                        <Td className="text-[10px] text-mute">
+                          {line.via.length > 0 ? line.via.join(" › ") : "direct"}
+                        </Td>
+                        <Td align="right" mono>{n2(line.pct)}</Td>
+                        <Td align="right" mono className="text-dim">{n2(line.neatPct)}</Td>
+                        <Td align="right" mono className="text-gold">{grams(g)}</Td>
+                        <Td align="right" mono className="text-dim">{money(line.cost)}</Td>
+                      </Tr>
+                    ))}
+                  </tbody>
+                </TableWrap>
+              </Panel>
+            );
+          })()}
         </div>
 
         {/* ------------------------------------------------------- analysis */}

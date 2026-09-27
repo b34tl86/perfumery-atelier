@@ -226,7 +226,7 @@ export function ComponentPicker({
           >
             {chosen.strengths.map((d) => (
               <option key={d} value={d}>
-                {d === 100 ? "neat" : `${d}%`}
+                {d === 100 ? "—" : `${d}%`}
               </option>
             ))}
             <option value="custom">custom…</option>

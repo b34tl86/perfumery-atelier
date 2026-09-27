@@ -97,40 +97,58 @@ export function FormulaMeta({
     >
       {!editing && (
         <div className="space-y-3 p-3">
-          {/* The picture just saved, not the one this page was rendered with:
-              revalidation lands after the panel returns to reading. */}
-          {image && (
-            <div className="overflow-hidden rounded border border-ink-700">
-              {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img
-                src={image}
-                alt="Reference image for this formula"
-                className="max-h-56 w-full bg-ink-950 object-contain"
-              />
+          {/* Two columns: Image on one side, details on the other */}
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 items-start">
+            {/* Column 1: Reference image */}
+            <div>
+              {image ? (
+                <div className="overflow-hidden rounded border border-ink-700 bg-ink-950">
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img
+                    src={image}
+                    alt="Reference image for this formula"
+                    className="max-h-56 w-full object-contain"
+                  />
+                </div>
+              ) : (
+                <div className="flex h-40 flex-col items-center justify-center rounded border border-dashed border-ink-700 bg-ink-900/30 text-center text-[11px] text-mute">
+                  No reference image
+                </div>
+              )}
             </div>
-          )}
-          <InfoGrid cols={2}>
-            <Info label="Name">
-              <span className="text-bright">{formula.name}</span>
-            </Info>
-            <Info label="Code" mono>
-              {formula.code ? formula.code : <Unset />}
-            </Info>
-            <Info label="Brief" span={2}>
-              {formula.brief ? (
-                <span className="whitespace-pre-wrap">{formula.brief}</span>
-              ) : (
-                <Unset />
-              )}
-            </Info>
-            <Info label="Bench notes" span={2}>
+
+            {/* Column 2: Formula details */}
+            <div className="space-y-2.5">
+              <InfoGrid cols={2}>
+                <Info label="Name">
+                  <span className="text-bright font-medium">{formula.name}</span>
+                </Info>
+                <Info label="Code" mono>
+                  {formula.code ? formula.code : <Unset />}
+                </Info>
+                <Info label="Brief" span={2}>
+                  {formula.brief ? (
+                    <span className="whitespace-pre-wrap">{formula.brief}</span>
+                  ) : (
+                    <Unset />
+                  )}
+                </Info>
+              </InfoGrid>
+            </div>
+          </div>
+
+          {/* Under it: BENCH notes */}
+          <div className="border-t border-ink-700/60 pt-3">
+            <Info label="Bench notes">
               {formula.notes ? (
-                <span className="whitespace-pre-wrap">{formula.notes}</span>
+                <div className="mt-1 whitespace-pre-wrap rounded border border-ink-700/70 bg-ink-900/40 p-2.5 text-[12px] text-bright/90">
+                  {formula.notes}
+                </div>
               ) : (
                 <Unset />
               )}
             </Info>
-          </InfoGrid>
+          </div>
         </div>
       )}
 
@@ -140,75 +158,84 @@ export function FormulaMeta({
         unsaved — the panel renders from the server's copy, not the bench's.
       */}
       {editing && (
-      <form key={session} action={saveFormulaMeta} className="space-y-2.5 p-3">
+      <form key={session} action={saveFormulaMeta} className="space-y-3 p-3">
         <input type="hidden" name="id" value={formula.id} />
-        <div className="grid grid-cols-2 gap-2.5">
+        
+        {/* Two columns: Image and Details */}
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 items-start">
+          {/* Column 1: Reference image */}
           <div>
-            <label>Name</label>
-            <input name="name" defaultValue={formula.name} required />
+            <label>Reference image</label>
+            <input type="hidden" name="imageUrl" value={image ?? ""} />
+            {image ? (
+              <div className="relative overflow-hidden rounded border border-ink-700 bg-ink-950">
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img
+                  src={image}
+                  alt="Reference image for this formula"
+                  className="max-h-48 w-full object-contain"
+                />
+                <div className="flex items-center gap-2 border-t border-ink-700 px-2 py-1.5">
+                  <Button type="button" onClick={() => fileRef.current?.click()}>
+                    Replace
+                  </Button>
+                  <Button type="button" variant="danger" onClick={() => setImage(null)}>
+                    Remove
+                  </Button>
+                  <span className="ml-auto text-[10px] text-mute">
+                    saved with brief
+                  </span>
+                </div>
+              </div>
+            ) : (
+              <button
+                type="button"
+                onClick={() => fileRef.current?.click()}
+                className="flex h-36 w-full flex-col items-center justify-center gap-1 rounded border border-dashed border-ink-600 bg-ink-850 text-[11px] text-mute transition-colors hover:border-gold-dim hover:text-dim"
+              >
+                <span className="text-lg leading-none">+</span>
+                Add a reference image
+              </button>
+            )}
+            <input
+              ref={fileRef}
+              type="file"
+              accept="image/*"
+              hidden
+              onChange={(e) => {
+                void chooseImage(e.target.files?.[0]);
+                e.target.value = "";
+              }}
+            />
+            {imageError && <p className="mt-1 text-[10px] text-danger">{imageError}</p>}
           </div>
-          <div>
-            <label>Code</label>
-            <input name="code" defaultValue={formula.code ?? ""} />
-          </div>
-        </div>
-        {/* The picture a brief is written against: a mood shot, a label
-            sketch, the bottle it is going into. */}
-        <div>
-          <label>Reference image</label>
-          <input type="hidden" name="imageUrl" value={image ?? ""} />
-          {image ? (
-            <div className="relative overflow-hidden rounded border border-ink-700">
-              {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img
-                src={image}
-                alt="Reference image for this formula"
-                className="max-h-56 w-full bg-ink-950 object-contain"
-              />
-              <div className="flex items-center gap-2 border-t border-ink-700 px-2 py-1.5">
-                <Button type="button" onClick={() => fileRef.current?.click()}>
-                  Replace
-                </Button>
-                <Button type="button" variant="danger" onClick={() => setImage(null)}>
-                  Remove
-                </Button>
-                <span className="ml-auto text-[10px] text-mute">
-                  saved with the brief
-                </span>
+
+          {/* Column 2: Details */}
+          <div className="space-y-2.5">
+            <div className="grid grid-cols-2 gap-2">
+              <div>
+                <label>Name</label>
+                <input name="name" defaultValue={formula.name} required />
+              </div>
+              <div>
+                <label>Code</label>
+                <input name="code" defaultValue={formula.code ?? ""} />
               </div>
             </div>
-          ) : (
-            <button
-              type="button"
-              onClick={() => fileRef.current?.click()}
-              className="flex h-28 w-full flex-col items-center justify-center gap-1 rounded border border-dashed border-ink-600 bg-ink-850 text-[11px] text-mute transition-colors hover:border-gold-dim hover:text-dim"
-            >
-              <span className="text-lg leading-none">+</span>
-              Add a reference image
-            </button>
-          )}
-          <input
-            ref={fileRef}
-            type="file"
-            accept="image/*"
-            hidden
-            onChange={(e) => {
-              void chooseImage(e.target.files?.[0]);
-              e.target.value = "";
-            }}
-          />
-          {imageError && <p className="mt-1 text-[10px] text-danger">{imageError}</p>}
+            <div>
+              <label>Brief</label>
+              <textarea name="brief" defaultValue={formula.brief ?? ""} rows={3} />
+            </div>
+          </div>
         </div>
 
-        <div>
-          <label>Brief</label>
-          <textarea name="brief" defaultValue={formula.brief ?? ""} rows={3} />
-        </div>
-        <div>
+        {/* Under it: BENCH notes */}
+        <div className="border-t border-ink-700/60 pt-2.5">
           <label>Bench notes</label>
           <textarea name="notes" defaultValue={formula.notes ?? ""} rows={3} />
         </div>
-        <div className="flex flex-wrap items-center gap-2">
+
+        <div className="flex flex-wrap items-center gap-2 pt-1">
           <Button type="submit" variant="primary" onClick={() => setEditing(false)}>
             Save brief
           </Button>
