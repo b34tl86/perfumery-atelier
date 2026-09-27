@@ -7,6 +7,7 @@ import { branchFormula, saveFormula } from "@/app/actions";
 import { FormulaVisuals } from "./FormulaVisuals";
 import { Substitutes } from "./Substitutes";
 import { WeighMode, type WeighLine } from "./WeighMode";
+import { Modal } from "./Modal";
 import {
   Button,
   Empty,
@@ -47,6 +48,8 @@ export function FormulaBench({
    */
   const [holdNeat, setHoldNeat] = useState(false);
   const [weighing, setWeighing] = useState(false);
+  /** Index of the row a normalisation should pivot around, and its new parts. */
+  const [anchor, setAnchor] = useState<{ idx: number; parts: number } | null>(null);
   const [saving, setSaving] = useState(false);
 
   const analysis = useMemo(
@@ -73,6 +76,21 @@ export function FormulaBench({
     const total = components.reduce((sum, c) => sum + (c.parts || 0), 0);
     if (total <= 0) return;
     const factor = target / total;
+    mutate((d) =>
+      d.map((c) => ({ ...c, parts: Number(((c.parts || 0) * factor).toFixed(3)) })),
+    );
+  };
+
+  /**
+   * Scales the formula so one chosen line lands on an exact figure, keeping
+   * every ratio. A perfumer reads a formula against its benchmark — Iso E
+   * Super at 100, the musk at 200 — and the rest follows from there, which is
+   * a different question from what the parts add up to.
+   */
+  const normaliseAround = (idx: number, targetParts: number) => {
+    const current = components[idx]?.parts || 0;
+    if (current <= 0 || targetParts <= 0) return;
+    const factor = targetParts / current;
     mutate((d) =>
       d.map((c) => ({ ...c, parts: Number(((c.parts || 0) * factor).toFixed(3)) })),
     );
@@ -248,6 +266,95 @@ export function FormulaBench({
         />
       </div>
 
+      {/* --------------------------------------- normalise around a line */}
+      <Modal
+        open={anchor !== null}
+        onClose={() => setAnchor(null)}
+        width="sm"
+        title="Normalise around a material"
+        subtitle="Everything scales with it, so the balance of the formula does not move"
+        footer={
+          <div key="anchor-actions" className="contents">
+            <Button
+              type="button"
+              variant="primary"
+              disabled={
+                !anchor || (components[anchor.idx]?.parts || 0) <= 0 || anchor.parts <= 0
+              }
+              onClick={() => {
+                if (!anchor) return;
+                normaliseAround(anchor.idx, anchor.parts);
+                setAnchor(null);
+              }}
+            >
+              Apply
+            </Button>
+            <Button type="button" onClick={() => setAnchor(null)}>
+              Cancel
+            </Button>
+          </div>
+        }
+      >
+        {anchor && (
+          <div className="space-y-3 p-4">
+            <div>
+              <label htmlFor="anchor-line">Material</label>
+              <select
+                id="anchor-line"
+                value={anchor.idx}
+                onChange={(e) => setAnchor({ ...anchor, idx: Number(e.target.value) })}
+              >
+                {components.map((c, k) => (
+                  <option key={`${c.refId}-${k}`} value={k}>
+                    {nameOf(c)} — {n2(c.parts || 0)} parts
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            <div>
+              <label htmlFor="anchor-parts">Set it to</label>
+              <div className="flex flex-wrap items-center gap-2">
+                <input
+                  id="anchor-parts"
+                  type="number"
+                  step="0.1"
+                  min="0"
+                  value={anchor.parts}
+                  onChange={(e) => setAnchor({ ...anchor, parts: Number(e.target.value) })}
+                  className="num w-24 text-right"
+                />
+                <span className="text-[10px] text-mute">parts</span>
+                {[10, 100, 200, 1000].map((v) => (
+                  <Button key={v} type="button" onClick={() => setAnchor({ ...anchor, parts: v })}>
+                    {v}
+                  </Button>
+                ))}
+              </div>
+            </div>
+
+            {(components[anchor.idx]?.parts || 0) <= 0 ? (
+              <p className="text-[11px] text-danger">
+                {nameOf(components[anchor.idx])} is dosed at nothing, so there is no ratio to
+                scale from. Give it some parts first, or pick another line.
+              </p>
+            ) : (
+              <p className="text-[11px] text-mute">
+                Every line multiplies by{" "}
+                <span className="num text-dim">
+                  {n2(anchor.parts / (components[anchor.idx]?.parts || 1))}×
+                </span>
+                . The sheet totals{" "}
+                <span className="num text-dim">
+                  {n2((totalParts * anchor.parts) / (components[anchor.idx]?.parts || 1))}
+                </span>{" "}
+                parts afterwards, and every percentage stays where it is.
+              </p>
+            )}
+          </div>
+        )}
+      </Modal>
+
       <WeighMode
         open={weighing}
         onClose={() => setWeighing(false)}
@@ -271,8 +378,20 @@ export function FormulaBench({
                   value=""
                   aria-label="Normalise the parts"
                   onChange={(e) => {
-                    if (e.target.value) normaliseTo(Number(e.target.value));
+                    const choice = e.target.value;
                     e.currentTarget.value = "";
+                    if (!choice) return;
+                    if (choice === "anchor") {
+                      // Default to the largest line: the benchmark is usually
+                      // the material the formula is built around.
+                      const biggest = components.reduce(
+                        (best, c, k) => ((c.parts || 0) > (components[best]?.parts || 0) ? k : best),
+                        0,
+                      );
+                      setAnchor({ idx: biggest, parts: 100 });
+                      return;
+                    }
+                    normaliseTo(Number(choice));
                   }}
                   disabled={totalParts === 0}
                   className="w-32"
@@ -280,6 +399,7 @@ export function FormulaBench({
                   <option value="">Normalise…</option>
                   <option value="1000">to 1000 parts</option>
                   <option value="100">to 100%</option>
+                  <option value="anchor">around a material…</option>
                 </select>
                 <label className="mb-0 flex items-center gap-1 normal-case tracking-normal">
                   <input
