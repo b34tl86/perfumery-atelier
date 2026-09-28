@@ -3,7 +3,8 @@
 import { useState } from "react";
 import { saveInspiredOil, deleteInspiredOil } from "@/app/actions";
 import { Button, Panel, TableWrap, Th, Tr, Td } from "./ui";
-import { SYMBOL, money } from "@/lib/currency";
+import { SYMBOL, money, amount } from "@/lib/currency";
+import { n2 } from "@/lib/format";
 import { Modal } from "./Modal";
 
 export function InspiredOilsClient({ oils, ingredients, settings }: any) {
@@ -147,12 +148,13 @@ function CostingDashboard({ oil, ingredients, alcoholPrice, onClose }: any) {
   let additiveLineCost = 0;
   const additiveRows = additives.map((a, i) => {
     const ing = ingredients.find((ing: any) => ing.id === a.ingredientId);
-    const weight = targetVolume * (a.percentage / 100);
-    const costPerG = ing?.pricePerG || 0; // Assuming costPerMl roughly equals costPerG for simplicity
+    const pct = Number(a.percentage) || 0;
+    const weight = targetVolume * (pct / 100);
+    const costPerG = ing?.pricePerG || 0;
     const lineCost = weight * costPerG;
-    totalAdditivePercent += a.percentage;
+    totalAdditivePercent += pct;
     additiveLineCost += lineCost;
-    return { ...a, ing, weight, costPerG, lineCost, index: i };
+    return { ...a, percentage: pct, ing, weight, costPerG, lineCost, index: i };
   });
 
   const alcoholPercent = Math.max(0, 100 - concentratePercent - totalAdditivePercent);
@@ -332,7 +334,7 @@ function CostingDashboard({ oil, ingredients, alcoholPrice, onClose }: any) {
               </div>
 
               <div className="text-[10px] text-mute uppercase tracking-wide">
-                Fixed additives: {money(totalAdditivePercent)}% • Alcohol: {money(alcoholPercent)}% • Ingredients shown: {2 + additives.length} • Estimated gross profit at target price: {SYMBOL} {money(targetSellPrice - totalBottleCost)}
+                Fixed additives: {money(totalAdditivePercent)}% • Alcohol: {n2(alcoholPercent)}% • Ingredients shown: {2 + additives.length} • Estimated gross profit at target price: {SYMBOL} {money(targetSellPrice - totalBottleCost)}
               </div>
 
               {/* Table */}
@@ -353,10 +355,10 @@ function CostingDashboard({ oil, ingredients, alcoholPrice, onClose }: any) {
                     <Td><span className="text-mute">—</span></Td>
                     <Td className="font-medium text-bright">Concentrated Oil ({oil.name})</Td>
                     <Td>Oil (Core)</Td>
-                    <Td align="right">{money(concentratePercent)}</Td>
-                    <Td align="right">{money(oilWeight)}</Td>
+                    <Td align="right">{n2(concentratePercent)}</Td>
+                    <Td align="right">{n2(oilWeight)}</Td>
                     <Td align="right" className="bg-ink-900">{money(oilCostPerMl)}</Td>
-                    <Td align="right" className="text-bright">{SYMBOL} {money(oilLineCost)}</Td>
+                    <Td align="right" className="text-bright">{money(oilLineCost)}</Td>
                   </Tr>
                   
                   {additiveRows.map((r) => (
@@ -366,10 +368,10 @@ function CostingDashboard({ oil, ingredients, alcoholPrice, onClose }: any) {
                       </Td>
                       <Td className="font-medium text-bright">{r.ing?.name || "Unknown Material"}</Td>
                       <Td>{r.ing?.family || "Additive"}</Td>
-                      <Td align="right">{money(r.percentage)}</Td>
-                      <Td align="right">{money(r.weight)}</Td>
+                      <Td align="right">{n2(r.percentage)}</Td>
+                      <Td align="right">{n2(r.weight)}</Td>
                       <Td align="right" className="bg-ink-900">{money(r.costPerG)}</Td>
-                      <Td align="right" className="text-bright">{SYMBOL} {money(r.lineCost)}</Td>
+                      <Td align="right" className="text-bright">{money(r.lineCost)}</Td>
                     </Tr>
                   ))}
 
@@ -377,10 +379,10 @@ function CostingDashboard({ oil, ingredients, alcoholPrice, onClose }: any) {
                     <Td><span className="text-mute">—</span></Td>
                     <Td className="font-medium text-bright">Perfumers Alcohol</Td>
                     <Td>Solvent</Td>
-                    <Td align="right">{money(alcoholPercent)}</Td>
-                    <Td align="right">{money(alcoholWeight)}</Td>
+                    <Td align="right">{n2(alcoholPercent)}</Td>
+                    <Td align="right">{n2(alcoholWeight)}</Td>
                     <Td align="right" className="bg-ink-900">{money(alcoholPrice)}</Td>
-                    <Td align="right" className="text-bright">{SYMBOL} {money(alcoholLineCost)}</Td>
+                    <Td align="right" className="text-bright">{money(alcoholLineCost)}</Td>
                   </Tr>
                 </tbody>
               </TableWrap>
