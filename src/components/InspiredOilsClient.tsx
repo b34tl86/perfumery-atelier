@@ -100,6 +100,7 @@ function CostingDashboard({ oil, ingredients, alcoholPrice, onClose }: any) {
   const [supplier, setSupplier] = useState(oil.supplier || "");
   const [quantity, setQuantity] = useState(oil.quantity);
   const [price, setPrice] = useState(oil.price);
+  const [isEditingBase, setIsEditingBase] = useState(false);
 
   const [concentratePercent, setConcentratePercent] = useState(oil.concentratePercent);
   const [bottleCost, setBottleCost] = useState(oil.bottleCost);
@@ -200,26 +201,54 @@ function CostingDashboard({ oil, ingredients, alcoholPrice, onClose }: any) {
 
         {/* LEFT PANEL */}
         <div className="space-y-6">
-          <Panel title="Base Oil Identity">
+          <Panel 
+            title="Base Oil Identity" 
+            right={<button onClick={() => setIsEditingBase(!isEditingBase)} className="text-[10px] uppercase font-semibold text-gold hover:text-bright transition-colors">{isEditingBase ? "Done" : "Edit"}</button>}
+          >
             <div className="space-y-4 p-1">
-              <div>
-                <label className="text-[10px] uppercase text-mute mb-1 block">Name</label>
-                <input value={name} onChange={e => setName(e.target.value)} className="w-full bg-ink-900 border border-ink-700 rounded p-2 text-bright text-sm" />
-              </div>
-              <div>
-                <label className="text-[10px] uppercase text-mute mb-1 block">Supplier</label>
-                <input value={supplier} onChange={e => setSupplier(e.target.value)} className="w-full bg-ink-900 border border-ink-700 rounded p-2 text-bright text-sm" />
-              </div>
-              <div className="grid grid-cols-2 gap-4">
-                <div>
-                  <label className="text-[10px] uppercase text-mute mb-1 block">Batch Vol (ML)</label>
-                  <input type="number" step="0.01" value={quantity} onChange={e => setQuantity(Number(e.target.value))} className="w-full bg-ink-900 border border-ink-700 rounded p-2 text-bright text-sm" />
+              {!isEditingBase ? (
+                <div className="space-y-3">
+                  <div>
+                    <label className="text-[10px] uppercase text-mute mb-1 block">Name</label>
+                    <div className="text-bright font-medium">{name}</div>
+                  </div>
+                  <div>
+                    <label className="text-[10px] uppercase text-mute mb-1 block">Supplier</label>
+                    <div className="text-bright">{supplier || <span className="text-dim">—</span>}</div>
+                  </div>
+                  <div className="grid grid-cols-2 gap-4">
+                    <div>
+                      <label className="text-[10px] uppercase text-mute mb-1 block">Batch Vol (ML)</label>
+                      <div className="text-bright">{n2(quantity)}</div>
+                    </div>
+                    <div>
+                      <label className="text-[10px] uppercase text-mute mb-1 block">Batch Cost</label>
+                      <div className="text-bright">{SYMBOL} {money(price)}</div>
+                    </div>
+                  </div>
                 </div>
-                <div>
-                  <label className="text-[10px] uppercase text-mute mb-1 block">Batch Cost</label>
-                  <input type="number" step="0.01" value={price} onChange={e => setPrice(Number(e.target.value))} className="w-full bg-ink-900 border border-ink-700 rounded p-2 text-bright text-sm" />
-                </div>
-              </div>
+              ) : (
+                <>
+                  <div>
+                    <label className="text-[10px] uppercase text-mute mb-1 block">Name</label>
+                    <input value={name} onChange={e => setName(e.target.value)} className="w-full bg-ink-900 border border-ink-700 rounded p-2 text-bright text-sm" />
+                  </div>
+                  <div>
+                    <label className="text-[10px] uppercase text-mute mb-1 block">Supplier</label>
+                    <input value={supplier} onChange={e => setSupplier(e.target.value)} className="w-full bg-ink-900 border border-ink-700 rounded p-2 text-bright text-sm" />
+                  </div>
+                  <div className="grid grid-cols-2 gap-4">
+                    <div>
+                      <label className="text-[10px] uppercase text-mute mb-1 block">Batch Vol (ML)</label>
+                      <input type="number" step="0.01" value={quantity} onChange={e => setQuantity(Number(e.target.value))} className="w-full bg-ink-900 border border-ink-700 rounded p-2 text-bright text-sm" />
+                    </div>
+                    <div>
+                      <label className="text-[10px] uppercase text-mute mb-1 block">Batch Cost ({SYMBOL})</label>
+                      <input type="number" step="0.01" value={price} onChange={e => setPrice(Number(e.target.value))} className="w-full bg-ink-900 border border-ink-700 rounded p-2 text-bright text-sm" />
+                    </div>
+                  </div>
+                </>
+              )}
             </div>
           </Panel>
 
