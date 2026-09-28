@@ -104,6 +104,7 @@ function CostingDashboard({ oil, ingredients, alcoholPrice, onClose }: any) {
   const [additives, setAdditives] = useState<any[]>(oil.additives || []);
   const [selectedAdditiveId, setSelectedAdditiveId] = useState("");
   const [additiveDose, setAdditiveDose] = useState("");
+  const [additiveSearch, setAdditiveSearch] = useState("");
 
   const handleAddAdditive = () => {
     if (!selectedAdditiveId || !additiveDose) return;
@@ -239,23 +240,76 @@ function CostingDashboard({ oil, ingredients, alcoholPrice, onClose }: any) {
                 Edit cost per ml for each neat material, dilution, or working stock used in production.
               </div>
 
+              
               {/* Additive Selector */}
-              <div className="flex gap-2 items-end border-b border-ink-800 pb-6">
-                <div className="flex-1">
-                  <label className="text-[10px] uppercase text-mute mb-1 block">Additive library:</label>
-                  <select value={selectedAdditiveId} onChange={e => setSelectedAdditiveId(e.target.value)} className="w-full bg-ink-900 border border-ink-700 rounded p-2 text-bright text-sm">
-                    <option value="">Select additive...</option>
-                    {ingredients.map((i: any) => (
-                      <option key={i.id} value={i.id}>{i.name} — {SYMBOL}{money(i.pricePerG)}/g</option>
-                    ))}
-                  </select>
+              <div className="space-y-3 border-b border-ink-800 pb-6">
+                <div className="flex gap-2 items-start">
+                  <div className="flex-1 relative">
+                    <label className="text-[10px] uppercase text-mute mb-1 block">Search Additive:</label>
+                    <input 
+                      type="text" 
+                      value={selectedAdditiveId ? (ingredients.find((i: any) => i.id === selectedAdditiveId)?.name || "") : additiveSearch}
+                      onChange={e => {
+                        setSelectedAdditiveId("");
+                        setAdditiveSearch(e.target.value);
+                      }}
+                      placeholder="Type material name..."
+                      className="w-full bg-ink-900 border border-ink-700 rounded p-2 text-bright text-sm"
+                    />
+                    
+                    {!selectedAdditiveId && additiveSearch && (
+                      <div className="absolute top-full left-0 right-0 mt-1 bg-ink-900 border border-ink-700 rounded shadow-xl z-20 max-h-48 overflow-y-auto">
+                        {ingredients.filter((i: any) => i.name.toLowerCase().includes(additiveSearch.toLowerCase())).slice(0, 10).map((i: any) => (
+                          <div 
+                            key={i.id} 
+                            onClick={() => { setSelectedAdditiveId(i.id); setAdditiveSearch(""); }}
+                            className="p-2 hover:bg-ink-800 cursor-pointer text-sm flex justify-between"
+                          >
+                            <span className="text-bright">{i.name}</span>
+                            <span className="text-mute">{SYMBOL}{money(i.pricePerG)}/g</span>
+                          </div>
+                        ))}
+                        {ingredients.filter((i: any) => i.name.toLowerCase().includes(additiveSearch.toLowerCase())).length === 0 && (
+                          <div className="p-2 text-sm text-dim">No materials found. Add to Library first.</div>
+                        )}
+                      </div>
+                    )}
+                  </div>
+                  
+                  <div className="w-24">
+                    <label className="text-[10px] uppercase text-mute mb-1 block">Dose (%)</label>
+                    <input type="number" step="0.01" value={additiveDose} onChange={e => setAdditiveDose(e.target.value)} className="w-full bg-ink-900 border border-ink-700 rounded p-2 text-bright text-sm" placeholder="1.50" />
+                  </div>
+                  <div className="pt-5">
+                    <Button variant="primary" onClick={handleAddAdditive}>Add</Button>
+                  </div>
                 </div>
-                <div className="w-24">
-                  <label className="text-[10px] uppercase text-mute mb-1 block">Dose (%)</label>
-                  <input type="number" step="0.01" value={additiveDose} onChange={e => setAdditiveDose(e.target.value)} className="w-full bg-ink-900 border border-ink-700 rounded p-2 text-bright text-sm" placeholder="1.50" />
+                
+                {/* Quick Add Fixatives */}
+                <div>
+                  <div className="text-[10px] uppercase text-mute mb-1.5 font-medium">Quick Select Fixatives:</div>
+                  <div className="flex flex-wrap gap-2">
+                    {["Iso E Super", "Ambroxan", "Ambrocenide", "Javanol", "Galaxolide", "Ethylene Brassylate", "Fixateur 505"].map(f => {
+                      // Check if it exists in their library
+                      const ing = ingredients.find((i: any) => i.name.toLowerCase() === f.toLowerCase() || i.name.toLowerCase().includes(f.toLowerCase()));
+                      if (!ing) return null;
+                      return (
+                        <button 
+                          key={f}
+                          onClick={() => {
+                            setSelectedAdditiveId(ing.id);
+                            setAdditiveSearch("");
+                          }}
+                          className="px-2 py-1 text-[11px] rounded border border-ink-700 bg-ink-900 hover:bg-ink-800 text-dim hover:text-bright transition-colors"
+                        >
+                          {ing.name}
+                        </button>
+                      );
+                    })}
+                  </div>
                 </div>
-                <Button variant="primary" onClick={handleAddAdditive}>Add Additive</Button>
               </div>
+
 
               {/* Summary Cards */}
               <div className="grid grid-cols-4 gap-4">
