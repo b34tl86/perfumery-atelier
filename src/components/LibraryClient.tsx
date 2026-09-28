@@ -576,8 +576,25 @@ export function LibraryClient({
             </div>
           </div>
         )}
-
       </Panel>
+
+      {undoToast && (
+        <div className="fixed bottom-6 right-6 bg-ink-900 border border-ink-700 shadow-xl rounded-lg p-4 flex items-center gap-4 z-50">
+          <span className="text-sm text-bright">{undoToast.message}</span>
+          <button onClick={handleUndo} className="text-sm font-semibold text-gold hover:text-bright">Undo</button>
+          <button onClick={() => setUndoToast(null)} className="text-sm text-mute hover:text-bright">✕</button>
+        </div>
+      )}
+
+      {selecting && selected.size > 0 && (
+        <div className="fixed bottom-6 left-1/2 -translate-x-1/2 bg-ink-900 border border-ink-700 shadow-xl rounded-full px-6 py-3 flex items-center gap-6 z-50">
+          <span className="text-sm font-medium text-bright">{selected.size} selected</span>
+          <div className="flex gap-2">
+            <Button variant="danger" onClick={handleBulkDelete}>Delete</Button>
+            <Button variant="default" onClick={() => setSelected(new Set())}>Clear</Button>
+          </div>
+        </div>
+      )}
 
       {/* Preview Drawer */}
       

@@ -15,7 +15,7 @@ export function BulkEditModal({
   ids: string[];
   open: boolean;
   onClose: () => void;
-  onComplete: () => void;
+  onComplete: (updates?: any) => void;
 }) {
   const [loading, setLoading] = useState(false);
   const [updates, setUpdates] = useState<any>({});
@@ -35,10 +35,15 @@ export function BulkEditModal({
     const finalUpdates = { ...updates };
     if (finalUpdates.owned === "1") finalUpdates.owned = true;
     if (finalUpdates.owned === "0") finalUpdates.owned = false;
+    if (finalUpdates.dilution !== undefined && finalUpdates.dilution !== "") {
+      finalUpdates.dilution = Number(finalUpdates.dilution);
+    }
 
-    await bulkEditIngredients(ids, finalUpdates);
+    if (ids.length > 0) {
+      await bulkEditIngredients(ids, finalUpdates);
+    }
     setLoading(false);
-    onComplete();
+    onComplete(finalUpdates);
   };
 
   return (
@@ -87,6 +92,20 @@ export function BulkEditModal({
             <option value="">— Keep existing —</option>
             {STATUSES.map(s => <option key={s} value={s}>{labelize(s)}</option>)}
           </select>
+        </div>
+
+        <div className="flex flex-col gap-1">
+          <label className="text-[10px] font-semibold text-dim uppercase">Dilution %</label>
+          <input
+            type="number"
+            step="0.1"
+            min="0.01"
+            max="100"
+            placeholder="— Keep existing —"
+            value={updates.dilution ?? ""}
+            onChange={(e) => handleUpdate("dilution", e.target.value)}
+            className="rounded border border-ink-700 bg-ink-800 px-2.5 py-1 text-xs text-bright outline-none"
+          />
         </div>
 
         <div className="flex flex-col gap-1 col-span-2">

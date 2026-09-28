@@ -3,12 +3,13 @@
 import { Fragment, useEffect, useMemo, useState } from "react";
 import type { Accord, Component, Ingredient } from "@/db/schema";
 import { analyseFormula, scaleToMass } from "@/lib/calc";
-import { addMaterialDilution, saveAccord, branchAccord } from "@/app/actions";
+import { addMaterialDilution, saveAccord, branchAccord, bulkEnrichIngredient } from "@/app/actions";
 import { FormulaVisuals } from "./FormulaVisuals";
 import { Substitutes } from "./Substitutes";
 import { WeighMode, type WeighLine } from "./WeighMode";
 import { MaterialHover } from "./MaterialHover";
 import { ComponentPicker } from "./ComponentPicker";
+import { BulkEditModal } from "./BulkEditModal";
 import { Modal } from "./Modal";
 import {
   Button,
@@ -170,6 +171,50 @@ export function AccordBench({
   const mutate = (fn: (draft: Component[]) => Component[]) => {
     setComponents((c) => fn([...c]));
     setDirty(true);
+  };
+
+  const [selecting, setSelecting] = useState(false);
+  const [selected, setSelected] = useState<Set<number>>(new Set());
+  const [bulkEditOpen, setBulkEditOpen] = useState(false);
+  const [enrichingProgress, setEnrichingProgress] = useState<{ current: number; total: number } | null>(null);
+
+  const selectedIngredientIds = useMemo(() => {
+    const ids: string[] = [];
+    for (const idx of selected) {
+      const c = components[idx];
+      if (c && c.kind === "ingredient") {
+        ids.push(c.refId);
+      }
+    }
+    return Array.from(new Set(ids));
+  }, [selected, components]);
+
+  const handleBulkEnrich = async () => {
+    if (selectedIngredientIds.length === 0) {
+      alert("Auto-fill AI applies to raw materials. No raw materials selected.");
+      return;
+    }
+    if (!confirm(`Auto-fill ${selectedIngredientIds.length} items from the web? This may take a moment.`)) return;
+
+    setEnrichingProgress({ current: 0, total: selectedIngredientIds.length });
+    for (let i = 0; i < selectedIngredientIds.length; i++) {
+      await bulkEnrichIngredient(selectedIngredientIds[i]);
+      setEnrichingProgress({ current: i + 1, total: selectedIngredientIds.length });
+    }
+
+    setTimeout(() => {
+      setEnrichingProgress(null);
+      setSelected(new Set());
+      setSelecting(false);
+    }, 1500);
+  };
+
+  const handleBulkDelete = () => {
+    if (selected.size === 0) return;
+    if (!confirm(`Remove ${selected.size} selected items from this accord?`)) return;
+    mutate((d) => d.filter((_, idx) => !selected.has(idx)));
+    setSelected(new Set());
+    setSelecting(false);
   };
 
   /** Scales every line so the parts add up to `target`, keeping all ratios. */
@@ -668,6 +713,16 @@ export function AccordBench({
                   Weigh batch
                 </Button>
                 <Button onClick={() => window.print()}>Print sheet</Button>
+                <Button
+                  variant={selecting ? "primary" : "default"}
+                  onClick={() => {
+                    setSelecting((v) => !v);
+                    setSelected(new Set());
+                  }}
+                  disabled={components.length === 0}
+                >
+                  {selecting ? "Done selecting" : "Select"}
+                </Button>
                 <div className="mx-1 h-4 w-px bg-ink-700" />
                 <span className="text-[10px] uppercase tracking-wide text-mute">Batch</span>
                 {BATCH_PRESETS.map((size) => (
@@ -713,6 +768,26 @@ export function AccordBench({
               <TableWrap>
                 <thead>
                   <tr>
+                    {selecting && (
+                      <Th align="center" className="w-8">
+                        <input
+                          type="checkbox"
+                          checked={components.length > 0 && selected.size === components.length}
+                          ref={(el) => {
+                            if (el) el.indeterminate = selected.size > 0 && selected.size < components.length;
+                          }}
+                          onChange={() => {
+                            if (selected.size === components.length) {
+                              setSelected(new Set());
+                            } else {
+                              setSelected(new Set(components.map((_, i) => i)));
+                            }
+                          }}
+                          aria-label="Select all lines"
+                          className="h-3.5 w-3.5 align-middle"
+                        />
+                      </Th>
+                    )}
                     <Th>Component</Th>
                     <Th align="right">Parts</Th>
                     <Th align="right">Dil %</Th>
@@ -755,6 +830,24 @@ export function AccordBench({
                     return (
                       <Fragment key={`frag-${c.refId}-${idx}`}>
                         <Tr key={`${c.refId}-${idx}`}>
+                          {selecting && (
+                            <Td align="center" onClick={(e) => e.stopPropagation()}>
+                              <input
+                                type="checkbox"
+                                checked={selected.has(idx)}
+                                onChange={() => {
+                                  setSelected((prev) => {
+                                    const next = new Set(prev);
+                                    if (next.has(idx)) next.delete(idx);
+                                    else next.add(idx);
+                                    return next;
+                                  });
+                                }}
+                                aria-label={`Select ${nameOf(c)}`}
+                                className="h-3.5 w-3.5 align-middle"
+                              />
+                            </Td>
+                          )}
                           <Td>
                             <div className="flex items-center gap-1.5">
                               {c.kind === "accord" && (
@@ -859,6 +952,7 @@ export function AccordBench({
                               const subG = totalParts > 0 ? ((subLine.parts * share) / totalParts) * batchSize : 0;
                               return (
                                 <Tr key={`sub-${idx}-${subLine.ingredient.id}-${subK}`} className="bg-ink-900/50">
+                                  {selecting && <Td />}
                                   <Td className="pl-6 text-[11px]">
                                     <div className="flex items-center gap-1.5 pl-3">
                                       <span className="text-mute/60">↳</span>
@@ -883,7 +977,7 @@ export function AccordBench({
                             })
                           ) : (
                             <Tr className="bg-ink-900/30">
-                              <td colSpan={9} className="px-3 py-2 pl-10 text-[11px] text-mute italic">
+                              <td colSpan={selecting ? 10 : 9} className="px-3 py-2 pl-10 text-[11px] text-mute italic">
                                 No ingredients found in this accord.
                               </td>
                             </Tr>
@@ -893,6 +987,7 @@ export function AccordBench({
                     );
                   })}
                   <tr className="bg-ink-850 font-semibold">
+                    {selecting && <Td />}
                     <Td>Total</Td>
                     <Td align="right" mono>{n2(totalParts)}</Td>
                     <Td />
@@ -1110,6 +1205,62 @@ export function AccordBench({
           )}
         </div>
       </div>
+
+      {/* ------------------------------------------- bulk actions floating bar */}
+      {selecting && selected.size > 0 && (
+        <div className="fixed bottom-6 left-1/2 -translate-x-1/2 bg-ink-900 border border-ink-700 shadow-xl rounded-full px-6 py-3 flex items-center gap-6 z-50 animate-in fade-in slide-in-from-bottom-4 duration-150">
+          <span className="text-sm font-medium text-bright">{selected.size} selected</span>
+          <div className="flex gap-2">
+            <Button variant="default" onClick={() => setBulkEditOpen(true)}>Edit</Button>
+            <Button variant="default" onClick={handleBulkEnrich}>Auto-fill AI</Button>
+            <Button variant="danger" onClick={handleBulkDelete}>Delete</Button>
+            <Button variant="default" onClick={() => setSelected(new Set())}>Clear</Button>
+          </div>
+        </div>
+      )}
+
+      {enrichingProgress && (
+        <div className="fixed inset-0 bg-ink-950/80 backdrop-blur-sm z-50 flex items-center justify-center p-4">
+          <div className="bg-ink-900 border border-ink-700 rounded-lg p-6 max-w-sm w-full space-y-4 shadow-2xl">
+            <h3 className="font-semibold text-bright">Enriching Materials</h3>
+            <p className="text-xs text-mute">
+              Calling AI API... ({enrichingProgress.current} / {enrichingProgress.total})
+            </p>
+            <div className="w-full bg-ink-800 h-1.5 rounded-full overflow-hidden">
+              <div 
+                className="bg-gold h-full transition-all duration-300"
+                style={{ width: `${(enrichingProgress.current / enrichingProgress.total) * 100}%` }}
+              />
+            </div>
+          </div>
+        </div>
+      )}
+
+      {bulkEditOpen && (
+        <BulkEditModal
+          ids={selectedIngredientIds}
+          open={bulkEditOpen}
+          onClose={() => setBulkEditOpen(false)}
+          onComplete={(updates) => {
+            if (updates?.dilution !== undefined) {
+              const newDil = Number(updates.dilution);
+              if (!isNaN(newDil) && newDil > 0) {
+                mutate((d) =>
+                  d.map((c, i) => {
+                    if (selected.has(i) && c.kind === "ingredient") {
+                      return { ...c, dilution: newDil };
+                    }
+                    return c;
+                  })
+                );
+              }
+            }
+            setBulkEditOpen(false);
+            setSelected(new Set());
+            setSelecting(false);
+          }}
+        />
+      )}
     </div>
   );
 }
