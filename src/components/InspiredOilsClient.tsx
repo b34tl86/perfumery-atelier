@@ -269,7 +269,7 @@ function CostingDashboard({ oil, ingredients, alcoholPrice, onClose, settings }:
             title="Base Oil Identity" 
             right={<button onClick={() => setIsEditingBase(!isEditingBase)} className="text-[10px] uppercase font-semibold text-gold hover:text-bright transition-colors">{isEditingBase ? "Done" : "Edit"}</button>}
           >
-            <div className="space-y-4 p-1">
+            <div className="space-y-4 p-4">
               {!isEditingBase ? (
                 <div className="space-y-3">
                   <div>
@@ -326,7 +326,7 @@ function CostingDashboard({ oil, ingredients, alcoholPrice, onClose, settings }:
 
           <Panel title="Bottling Production Formula">
 
-            <div className="space-y-4 p-1">
+            <div className="space-y-4 p-4">
               <div className="text-xs text-mute leading-relaxed mb-4">
                 Costing dashboard for perfumers: batch size, concentrate load, ingredient costs, packaging, overhead, and target margin.
               </div>
@@ -371,7 +371,7 @@ function CostingDashboard({ oil, ingredients, alcoholPrice, onClose, settings }:
         {/* RIGHT PANEL */}
         <div className="space-y-6">
           <Panel title="Material Cost Table">
-            <div className="space-y-6 p-1">
+            <div className="space-y-6 p-4">
               <div className="text-sm text-mute">
                 Edit cost per ml for each neat material, dilution, or working stock used in production.
               </div>
