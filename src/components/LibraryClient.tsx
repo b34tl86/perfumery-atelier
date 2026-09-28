@@ -9,7 +9,7 @@ import { ImportClient } from "./ImportClient";
 import { exportRows, type ExportFormat } from "@/lib/export";
 import type { Accord, Component, Formula, Ingredient } from "@/db/schema";
 import { analyseFormula } from "@/lib/calc";
-import { deleteFormula, deleteAccord, saveFormula, saveAccord } from "@/app/actions";
+import { deleteFormula, deleteAccord, saveFormula, saveAccord, bulkDelete, restoreItems } from "@/app/actions";
 import {
   Button,
   Empty,
@@ -116,6 +116,9 @@ export function LibraryClient({
   const [importing, setImporting] = useState(false);
   const [creating, setCreating] = useState<"formula" | "accord" | null>(startNew ? (initialTab === "accords" ? "accord" : "formula") : null);
   const [previewItem, setPreviewItem] = useState<LibraryItem | null>(null);
+  const [selecting, setSelecting] = useState(false);
+  const [selected, setSelected] = useState<Set<string>>(new Set());
+  const [undoToast, setUndoToast] = useState<{ ids: string[], type: string, message: string } | null>(null);
 
   const items: LibraryItem[] = useMemo(() => {
     const f: LibraryItem[] = formulas.map((f) => ({
@@ -363,6 +366,7 @@ export function LibraryClient({
           <TableWrap>
             <thead>
               <tr>
+                {selecting && <Th align="center" >Tick</Th>}
                 <Th>{tab === "accords" ? "ACCORD" : tab === "formulas" ? "FORMULA" : "ITEM"}</Th>
                 <Th>STATUS</Th>
                 <Th align="right">VER</Th>

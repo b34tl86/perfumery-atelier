@@ -49,6 +49,7 @@ export const ingredients = pgTable(
   "ingredients",
   {
     id: text("id").primaryKey(),
+    deletedAt: timestamp("deleted_at", { withTimezone: true }),
     name: text("name").notNull(),
     synonym: text("synonym"),
     cas: text("cas"),
@@ -150,7 +151,8 @@ export const ingredients = pgTable(
 
 export const accords = pgTable("accords", {
   id: text("id").primaryKey(),
-  name: text("name").notNull(),
+  deletedAt: timestamp("deleted_at", { withTimezone: true }),
+    name: text("name").notNull(),
   family: text("family").notNull().default("woody"),
   classification: text("classification").default("Original"),
   status: text("status").notNull().default("concept"),
@@ -166,6 +168,7 @@ export const formulas = pgTable(
   "formulas",
   {
     id: text("id").primaryKey(),
+    deletedAt: timestamp("deleted_at", { withTimezone: true }),
     name: text("name").notNull(),
     code: text("code"),
     version: integer("version").notNull().default(1),

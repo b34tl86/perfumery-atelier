@@ -161,7 +161,7 @@ export async function deleteIngredient(formData: FormData) {
     }
   }
 
-  await getDb().delete(ingredients).where(eq(ingredients.id, id));
+  await getDb().update(ingredients).set({ deletedAt: new Date() }).where(eq(ingredients.id, id));
   revalidateAll();
   return { ok: true as const, blockedBy: null };
 }
@@ -334,7 +334,7 @@ export async function branchAccord(formData: FormData) {
 }
 
 export async function deleteAccord(formData: FormData) {
-  await getDb().delete(accords).where(eq(accords.id, str(formData.get("id"))));
+  await getDb().update(accords).set({ deletedAt: new Date() }).where(eq(accords.id, str(formData.get("id"))));
   revalidateAll();
 }
 
@@ -424,7 +424,7 @@ export async function deleteFormula(formData: FormData) {
   const produced = await db.select().from(batches).where(eq(batches.formulaId, id));
   for (const b of produced) await applyStockMovements(b.deductions, 1);
 
-  await db.delete(formulas).where(eq(formulas.id, id));
+  await db.update(formulas).set({ deletedAt: new Date() }).where(eq(formulas.id, id));
   revalidateAll();
   redirect("/formulas");
 }
@@ -581,4 +581,29 @@ export async function saveSettings(formData: FormData) {
   await getDb().insert(settings).values(row).onConflictDoUpdate({ target: settings.id, set: row });
   revalidateAll();
   revalidatePath("/settings");
+}
+
+export async function bulkDelete(type: "ingredients" | "formulas" | "accords", ids: string[]) {
+  const db = getDb();
+  if (type === "ingredients") {
+    for (const id of ids) await db.update(ingredients).set({ deletedAt: new Date() }).where(eq(ingredients.id, id));
+  } else if (type === "formulas") {
+    // Note: We bypass stock reversion for bulk soft deletes to allow safe undo
+    for (const id of ids) await db.update(formulas).set({ deletedAt: new Date() }).where(eq(formulas.id, id));
+  } else if (type === "accords") {
+    for (const id of ids) await db.update(accords).set({ deletedAt: new Date() }).where(eq(accords.id, id));
+  }
+  revalidateAll();
+}
+
+export async function restoreItems(type: "ingredients" | "formulas" | "accords", ids: string[]) {
+  const db = getDb();
+  if (type === "ingredients") {
+    for (const id of ids) await db.update(ingredients).set({ deletedAt: null }).where(eq(ingredients.id, id));
+  } else if (type === "formulas") {
+    for (const id of ids) await db.update(formulas).set({ deletedAt: null }).where(eq(formulas.id, id));
+  } else if (type === "accords") {
+    for (const id of ids) await db.update(accords).set({ deletedAt: null }).where(eq(accords.id, id));
+  }
+  revalidateAll();
 }

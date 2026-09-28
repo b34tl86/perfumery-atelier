@@ -5,7 +5,7 @@ import type { Ingredient } from "@/db/schema";
 import { MaterialModal } from "./MaterialModal";
 import { MaterialImport } from "./MaterialImport";
 import { DilutionCalculator } from "./DilutionCalculator";
-import { adjustStock } from "@/app/actions";
+import { adjustStock, bulkDelete, restoreItems } from "@/app/actions";
 import { ExportMenu } from "./ExportMenu";
 import { Button, Empty, Meter, NoteTag, Panel, Tag, TableWrap, Td, Th, Tr } from "./ui";
 import { FAMILIES, NOTES, TYPES, grams, labelize, n1 } from "@/lib/format";
@@ -170,6 +170,7 @@ export function IngredientsClient({
   const [diluting, setDiluting] = useState(false);
   const [sort, setSort] = useState<SortKey>("name");
   const [desc, setDesc] = useState(false);
+  const [undoToast, setUndoToast] = useState<{ ids: string[], message: string } | null>(null);
 
   const [editing, setEditing] = useState<Ingredient | null>(
     () => ingredients.find((i) => i.id === openId) ?? null,

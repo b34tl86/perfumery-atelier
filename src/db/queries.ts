@@ -1,5 +1,5 @@
 import "server-only";
-import { asc, desc, eq, sql } from "drizzle-orm";
+import { asc, desc, eq, sql, isNull, and } from "drizzle-orm";
 import { getDb } from "./index";
 import {
   accords,
@@ -33,15 +33,15 @@ export async function getSettings(): Promise<Settings> {
 }
 
 export async function listIngredients() {
-  return getDb().select().from(ingredients).orderBy(asc(ingredients.name));
+  return getDb().select().from(ingredients).where(isNull(ingredients.deletedAt)).orderBy(asc(ingredients.name));
 }
 
 export async function listAccords() {
-  return getDb().select().from(accords).orderBy(asc(accords.name));
+  return getDb().select().from(accords).where(isNull(accords.deletedAt)).orderBy(asc(accords.name));
 }
 
 export async function listFormulas() {
-  return getDb().select().from(formulas).orderBy(desc(formulas.updatedAt));
+  return getDb().select().from(formulas).where(isNull(formulas.deletedAt)).orderBy(desc(formulas.updatedAt));
 }
 
 export async function getFormula(id: string) {
@@ -83,11 +83,11 @@ export async function whereUsed(ingredientId: string): Promise<WhereUsed> {
     db
       .select({ id: formulas.id, name: formulas.name, version: formulas.version })
       .from(formulas)
-      .where(sql`${formulas.components} @> ${match}::jsonb`),
+      .where(and(sql`${formulas.components} @> ${match}::jsonb`, isNull(formulas.deletedAt))),
     db
       .select({ id: accords.id, name: accords.name })
       .from(accords)
-      .where(sql`${accords.components} @> ${match}::jsonb`),
+      .where(and(sql`${accords.components} @> ${match}::jsonb`, isNull(accords.deletedAt))),
   ]);
 
   // Formulas that reach the material through one of those accords.
@@ -97,7 +97,7 @@ export async function whereUsed(ingredientId: string): Promise<WhereUsed> {
       rows: await db
         .select({ id: formulas.id, name: formulas.name, version: formulas.version })
         .from(formulas)
-        .where(sql`${formulas.components} @> ${JSON.stringify([{ refId: a.id }])}::jsonb`),
+        .where(and(sql`${formulas.components} @> ${JSON.stringify([{ refId: a.id }])}::jsonb`, isNull(formulas.deletedAt))),
     })),
   );
 
@@ -201,9 +201,9 @@ export async function getNavCounts() {
         reorderG: ingredients.reorderG,
         owned: ingredients.owned,
       })
-      .from(ingredients),
-    db.select({ id: accords.id }).from(accords),
-    db.select({ id: formulas.id }).from(formulas),
+      .from(ingredients).where(isNull(ingredients.deletedAt)),
+    db.select({ id: accords.id }).from(accords).where(isNull(accords.deletedAt)),
+    db.select({ id: formulas.id }).from(formulas).where(isNull(formulas.deletedAt)),
   ]);
   return {
     materials: mats.filter((m) => m.owned).length,
