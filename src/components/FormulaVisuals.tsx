@@ -345,10 +345,10 @@ export function TemporalArcCard({ analysis }: { analysis: FormulaAnalysis }) {
   const [hoverPoint, setHoverPoint] = useState<TemporalHoverState | null>(null);
   const [hoverLegendFam, setHoverLegendFam] = useState<string | null>(null);
 
-  // Expansive canvas dimensions for high vertical visibility
+  // Scaled to 70% height
   const W = 640;
-  const H = 260;
-  const PAD = { l: 24, r: 24, t: 20, b: 38 };
+  const H = 182;
+  const PAD = { l: 24, r: 24, t: 16, b: 32 };
   const plotW = W - PAD.l - PAD.r;
   const plotH = H - PAD.t - PAD.b;
   const baselineY = PAD.t + plotH;
@@ -514,10 +514,10 @@ export function TemporalArcCard({ analysis }: { analysis: FormulaAnalysis }) {
             No materials dosed yet. Add materials to see the temporal arc.
           </div>
         ) : (
-          <div className="flex flex-col md:flex-row min-h-[300px]">
-            {/* Left: Taller Wave Chart Canvas + Single-line Legend */}
+          <div className="flex flex-col md:flex-row min-h-[210px]">
+            {/* Left: Wave Chart Canvas + Single-line Legend */}
             <div className="flex flex-1 flex-col min-w-0">
-              <div className="relative min-h-[260px] w-full flex-1 p-2">
+              <div className="relative min-h-[182px] w-full flex-1 p-1.5">
                 <svg
                   viewBox={`0 0 ${W} ${H}`}
                   preserveAspectRatio="none"
@@ -588,9 +588,9 @@ export function TemporalArcCard({ analysis }: { analysis: FormulaAnalysis }) {
                         />
                         <text
                           x={sx}
-                          y={H - 12}
+                          y={H - 10}
                           textAnchor="middle"
-                          className="fill-zinc-400 font-sans text-[12px] font-medium select-none"
+                          className="fill-zinc-400 font-sans text-[11px] font-medium select-none"
                         >
                           {s.label}
                         </text>
@@ -720,10 +720,10 @@ export function TemporalArcCard({ analysis }: { analysis: FormulaAnalysis }) {
             </div>
 
             {/* Right: Vertically Stacked Perfumery Milestones */}
-            <div className="w-full md:w-56 shrink-0 flex flex-col justify-between border-t md:border-t-0 md:border-l border-ink-800 bg-ink-950/40 p-4 gap-4">
+            <div className="w-full md:w-52 shrink-0 flex flex-col justify-between border-t md:border-t-0 md:border-l border-ink-800 bg-ink-950/40 p-3 gap-2.5">
               {/* 1. Opening Dominant */}
-              <div className="space-y-1">
-                <div className="text-[10px] font-semibold uppercase tracking-[0.14em] text-mute">
+              <div className="space-y-0.5">
+                <div className="text-[9.5px] font-semibold uppercase tracking-[0.14em] text-mute">
                   Opening Dominant
                 </div>
                 {openingLeader ? (
@@ -736,7 +736,7 @@ export function TemporalArcCard({ analysis }: { analysis: FormulaAnalysis }) {
                       <div className="text-sm font-semibold text-bright capitalize truncate">
                         {labelize(openingLeader.fam)}
                       </div>
-                      <div className="text-[11px] font-mono text-zinc-400">
+                      <div className="text-[10.5px] font-mono text-zinc-400">
                         {n1(openingLeader.share)}% opening share
                       </div>
                     </div>
@@ -744,14 +744,14 @@ export function TemporalArcCard({ analysis }: { analysis: FormulaAnalysis }) {
                 ) : (
                   <span className="text-sm text-mute">—</span>
                 )}
-                <div className="text-[10px] text-zinc-500 pt-0.5">
+                <div className="text-[9.5px] text-zinc-500 pt-0.5">
                   Loudest note at 0–15m
                 </div>
               </div>
 
               {/* 2. Tenacity Horizon */}
-              <div className="border-t border-ink-800/80 pt-3 space-y-1">
-                <div className="text-[10px] font-semibold uppercase tracking-[0.14em] text-mute">
+              <div className="border-t border-ink-800/80 pt-2 space-y-0.5">
+                <div className="text-[9.5px] font-semibold uppercase tracking-[0.14em] text-mute">
                   Tenacity Horizon
                 </div>
                 <div className="flex items-baseline gap-1.5 pt-0.5">
@@ -762,14 +762,14 @@ export function TemporalArcCard({ analysis }: { analysis: FormulaAnalysis }) {
                     {arc.horizon >= 24 ? `days (${n1(arc.horizon)}h)` : "hours"}
                   </span>
                 </div>
-                <div className="text-[10px] text-zinc-500">
+                <div className="text-[9.5px] text-zinc-500">
                   Substantivity limit of formula
                 </div>
               </div>
 
               {/* 3. 10% Fade Threshold */}
-              <div className="border-t border-ink-800/80 pt-3 space-y-1">
-                <div className="text-[10px] font-semibold uppercase tracking-[0.14em] text-mute">
+              <div className="border-t border-ink-800/80 pt-2 space-y-0.5">
+                <div className="text-[9.5px] font-semibold uppercase tracking-[0.14em] text-mute">
                   10% Fade Threshold
                 </div>
                 <div className="flex items-baseline gap-1.5 pt-0.5">
@@ -780,7 +780,7 @@ export function TemporalArcCard({ analysis }: { analysis: FormulaAnalysis }) {
                     {arc.fadeHour >= 24 ? `days (${n1(arc.fadeHour)}h)` : "hours"}
                   </span>
                 </div>
-                <div className="text-[10px] text-zinc-500">
+                <div className="text-[9.5px] text-zinc-500">
                   Projection life on skin/blotter
                 </div>
               </div>
