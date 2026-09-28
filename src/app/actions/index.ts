@@ -64,7 +64,9 @@ export async function saveIngredient(formData: FormData) {
       const cur = (o.sourceCurrency ?? "AED").toUpperCase();
       const raw = o.sourceAmount ?? o.pricePerG;
       const c = convertToAed(raw, cur, rates);
-      return { ...o, pricePerG: c.aed, sourceCurrency: cur, sourceAmount: raw };
+      // Calculate per-gram price using packSizeG if available
+      const pricePerG = (o.packSizeG && o.packSizeG > 0) ? (c.aed / o.packSizeG) : c.aed;
+      return { ...o, pricePerG, sourceCurrency: cur, sourceAmount: raw };
     },
   );
   const preferred = suppliers.find((o) => o.preferred) ?? suppliers[0];
@@ -72,6 +74,17 @@ export async function saveIngredient(formData: FormData) {
   // A material you have never bought cannot have stock; keeping a figure here
   // would put it in the reorder maths and disagree with the wishlist count.
   const owned = str(formData.get("owned")) !== "0";
+
+  
+  const db = getDb();
+  let lotNum = nullable(formData.get("lotNumber"));
+  if (!lotNum) {
+    const s = await db.select().from(settings).limit(1).then((res) => res[0]);
+    if (s) {
+      lotNum = `${s.lotPrefix || ""}${s.lotNextNumber}`;
+      await db.update(settings).set({ lotNextNumber: s.lotNextNumber + 1 }).where(eq(settings.id, "settings"));
+    }
+  }
 
   const row = {
     id,
@@ -90,7 +103,7 @@ export async function saveIngredient(formData: FormData) {
       .filter((d) => Number.isFinite(d) && d > 0 && d <= 100)
       .sort((a, b) => b - a),
     solvent: nullable(formData.get("solvent")),
-    ifraLimit: ifraRaw === "" ? null : num(formData.get("ifraLimit")),
+    description: nullable(formData.get("description")),
     supplier: preferred?.name ?? nullable(formData.get("supplier")),
     suppliers,
     pricePerG: preferred ? preferred.pricePerG : converted.aed,
@@ -100,10 +113,10 @@ export async function saveIngredient(formData: FormData) {
     reorderG: num(formData.get("reorderG")),
     descriptors: list("descriptors"),
     tags: list("tags"),
-    description: nullable(formData.get("description")),
+    ifraLimit: num(formData.get("ifraLimit")),
     origin: nullable(formData.get("origin")),
     organLocation: nullable(formData.get("organLocation")),
-    lotNumber: nullable(formData.get("lotNumber")),
+    lotNumber: lotNum,
     expiryDate: nullable(formData.get("expiryDate")),
     maker: nullable(formData.get("maker")),
     colour: nullable(formData.get("colour")),
@@ -549,10 +562,21 @@ export async function clearRateOverride(formData: FormData) {
 /* ----------------------------------------------------------------- settings */
 
 export async function saveSettings(formData: FormData) {
+  const db = getDb();
+  const current = await db.select().from(settings).limit(1).then(r => r[0] || {});
+  
   const row = {
     id: "settings",
-    alcoholPricePerG: num(formData.get("alcoholPricePerG"), 0.012),
-    macerationDays: num(formData.get("macerationDays"), 28),
+    alcoholPricePerG: formData.has("alcoholPricePerG") ? num(formData.get("alcoholPricePerG"), 0.012) : current.alcoholPricePerG,
+    macerationDays: formData.has("macerationDays") ? num(formData.get("macerationDays"), 28) : current.macerationDays,
+    lotPrefix: formData.has("lotPrefix") ? formData.get("lotPrefix")?.toString() : current.lotPrefix,
+    lotNextNumber: formData.has("lotNextNumber") ? num(formData.get("lotNextNumber"), 1000) : current.lotNextNumber,
+    profileName: formData.has("profileName") ? formData.get("profileName")?.toString() : current.profileName,
+    profileEmail: formData.has("profileEmail") ? formData.get("profileEmail")?.toString() : current.profileEmail,
+    profilePhone: formData.has("profilePhone") ? formData.get("profilePhone")?.toString() : current.profilePhone,
+    profileAvatar: formData.has("profileAvatar") ? formData.get("profileAvatar")?.toString() : current.profileAvatar,
+    profileLanguage: formData.has("profileLanguage") ? formData.get("profileLanguage")?.toString() : current.profileLanguage,
+    profileTimezone: formData.has("profileTimezone") ? formData.get("profileTimezone")?.toString() : current.profileTimezone,
   };
   await getDb().insert(settings).values(row).onConflictDoUpdate({ target: settings.id, set: row });
   revalidateAll();

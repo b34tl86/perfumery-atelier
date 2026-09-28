@@ -17,6 +17,14 @@ export const DEFAULT_SETTINGS: Settings = {
   id: "settings",
   alcoholPricePerG: 0.012,
   macerationDays: 28,
+  lotPrefix: "LOT-",
+  lotNextNumber: 1000,
+  profileName: "",
+  profileEmail: "",
+  profilePhone: "",
+  profileAvatar: "",
+  profileLanguage: "en",
+  profileTimezone: "Asia/Dubai",
 };
 
 export async function getSettings(): Promise<Settings> {

@@ -4,6 +4,7 @@ import { useState, useMemo } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Modal } from "./Modal";
+import { OdourProfile } from "./FormulaVisuals";
 import { ImportClient } from "./ImportClient";
 import { exportRows, type ExportFormat } from "@/lib/export";
 import type { Accord, Component, Formula, Ingredient } from "@/db/schema";
@@ -510,6 +511,11 @@ export function LibraryClient({
                   <span>Heart: {n1(previewItem.analysis.pyramid.heart)}%</span>
                   <span>Base: {n1(previewItem.analysis.pyramid.base)}%</span>
                 </div>
+              </div>
+
+              <span className="block text-[10px] uppercase text-mute tracking-wider mb-3 mt-6">Odour Profile</span>
+              <div className="mb-4 bg-ink-900 border border-ink-800 rounded">
+                <OdourProfile families={previewItem.analysis.families} />
               </div>
               <div className="grid grid-cols-2 gap-4">
                 <div>

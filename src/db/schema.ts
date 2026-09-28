@@ -301,10 +301,18 @@ export const fxRates = pgTable("fx_rates", {
 
 export const settings = pgTable("settings", {
   id: text("id").primaryKey().default("settings"),
-  /** Ethanol cost per kg, used in finished-product costing. */
   alcoholPricePerG: doublePrecision("alcohol_price_per_g").notNull().default(0.012),
-  /** Default maceration time, days. */
   macerationDays: integer("maceration_days").notNull().default(28),
+  lotPrefix: text("lot_prefix").notNull().default("LOT-"),
+  lotNextNumber: integer("lot_next_number").notNull().default(1000),
+  
+  /* Profile & Account */
+  profileName: text("profile_name").notNull().default(""),
+  profileEmail: text("profile_email").notNull().default(""),
+  profilePhone: text("profile_phone").notNull().default(""),
+  profileAvatar: text("profile_avatar").notNull().default(""),
+  profileLanguage: text("profile_language").notNull().default("en"),
+  profileTimezone: text("profile_timezone").notNull().default("Asia/Dubai"),
 });
 
 export type Ingredient = typeof ingredients.$inferSelect;

@@ -25,19 +25,21 @@ function Field({
   span?: 1 | 2 | 3 | 4;
   children: React.ReactNode;
 }) {
-  const cls = { 1: "", 2: "sm:col-span-2", 3: "sm:col-span-3", 4: "sm:col-span-4" }[span];
+  const cls = { 1: "", 2: "col-span-2", 3: "col-span-3", 4: "col-span-4" }[span];
   return (
-    <div className={cls}>
-      <label>{label}</label>
+    <div className={`flex flex-col gap-1 ${cls}`}>
+      <div className="flex items-center justify-between gap-2">
+        <label className="mb-0 text-[10px] font-semibold tracking-wide text-dim uppercase">{label}</label>
+        {help && <span className="text-[9px] text-mute truncate" title={help}>{help}</span>}
+      </div>
       {children}
-      {help && <p className="mt-0.5 text-[10px] leading-snug text-mute">{help}</p>}
     </div>
   );
 }
 
 function Section({ title, children }: { title: string; children: React.ReactNode }) {
   return (
-    <section className="border-t border-ink-700 px-4 py-3 first:border-t-0">
+    <section className="border-t border-ink-700 px-3 py-2 first:border-t-0">
       <h3 className="mb-2 text-[9px] font-semibold uppercase tracking-[0.14em] text-mute">
         {title}
       </h3>
@@ -438,7 +440,13 @@ export function MaterialModal({
     setSuppliers((d) => d.map((o, k) => (k === idx ? { ...o, ...next } : o)));
   const prefer = (idx: number) =>
     setSuppliers((d) => d.map((o, k) => ({ ...o, preferred: k === idx })));
-  const preferred = suppliers.find((o) => o.preferred) ?? suppliers[0];
+  const preferredRaw = suppliers.find((o) => o.preferred) ?? suppliers[0];
+  const preferred = preferredRaw ? {
+    ...preferredRaw,
+    pricePerG: (preferredRaw.sourceAmount && preferredRaw.packSizeG && preferredRaw.packSizeG > 0)
+      ? (preferredRaw.sourceAmount / preferredRaw.packSizeG)
+      : (preferredRaw.sourceAmount ?? preferredRaw.pricePerG)
+  } : undefined;
 
   /** Value shown in a field: an accepted suggestion wins over the stored value. */
   const val = (key: string, stored?: string | number | null) =>
@@ -631,7 +639,7 @@ export function MaterialModal({
         {/* ------------------------------------------------- properties */}
         <div hidden={tab !== "properties"}>
           <Section title="Identity">
-            <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+            <div className="grid grid-cols-2 gap-x-2 gap-y-2 sm:grid-cols-4">
               <Field label="Material name" span={2} help="As you refer to it at the bench.">
                 <input
                   ref={nameRef}
@@ -677,14 +685,14 @@ export function MaterialModal({
               </Field>
             </div>
 
-            <div className="mt-3">
+            <div className="mt-2">
               <label>Fragrance pyramid</label>
               <PyramidPicker value={pyramid} onChange={setPyramid} />
             </div>
           </Section>
 
           <Section title="Behaviour">
-            <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+            <div className="grid grid-cols-2 gap-x-2 gap-y-2 sm:grid-cols-4">
               <Field label="Note position" help="Drives the pyramid and the temporal arc.">
                 <select name="note" defaultValue={(val("note", i?.note) as string) || "heart"}>
                   {NOTES.map((n) => (
@@ -879,10 +887,20 @@ export function MaterialModal({
                   <Button
                     type="button"
                     onClick={() =>
-                      setAccepted((a) => ({
-                        ...a,
-                        ...Object.fromEntries(offered.map((f) => [f.key, String(f.value)])),
-                      }))
+                      (() => {
+                        const form = document.getElementById("material-form") as HTMLFormElement;
+                        if (form) {
+                          offered.forEach((f) => {
+                            const el = form.elements.namedItem(f.key) as HTMLInputElement | HTMLSelectElement;
+                            if (el) el.value = String(f.value);
+                            if (f.key === "note") setPyramid(String(f.value));
+                          });
+                        }
+                        setAccepted((a) => ({
+                          ...a,
+                          ...Object.fromEntries(offered.map((f) => [f.key, String(f.value)])),
+                        }));
+                      })()
                     }
                   >
                     Accept all
@@ -906,11 +924,19 @@ export function MaterialModal({
                           type="button"
                           variant={isAccepted ? "primary" : "default"}
                           onClick={() =>
-                            setAccepted((a) =>
-                              isAccepted
-                                ? Object.fromEntries(Object.entries(a).filter(([k]) => k !== f.key))
-                                : { ...a, [f.key]: String(f.value) },
-                            )
+                            (() => {
+                              const form = document.getElementById("material-form") as HTMLFormElement;
+                              if (form && !isAccepted) {
+                                const el = form.elements.namedItem(f.key) as HTMLInputElement | HTMLSelectElement;
+                                if (el) el.value = String(f.value);
+                                if (f.key === "note") setPyramid(String(f.value));
+                              }
+                              setAccepted((a) =>
+                                isAccepted
+                                  ? Object.fromEntries(Object.entries(a).filter(([k]) => k !== f.key))
+                                  : { ...a, [f.key]: String(f.value) }
+                              );
+                            })()
                           }
                         >
                           {isAccepted ? "Accepted" : "Use"}
@@ -946,7 +972,7 @@ export function MaterialModal({
         {/* ------------------------------------------------- purchasing */}
         <div hidden={tab !== "purchasing"}>
           <Section title="Stock">
-            <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+            <div className="grid grid-cols-2 gap-x-2 gap-y-2 sm:grid-cols-4">
               <Field label="Status" help="Wishlist clears stock to zero.">
                 <select name="owned" defaultValue={i ? (i.owned ? "1" : "0") : "1"}>
                   <option value="1">Owned</option>
@@ -1014,9 +1040,9 @@ export function MaterialModal({
                     <tr>
                       <Th>Use</Th>
                       <Th>Supplier</Th>
-                      <Th align="right">Price / g</Th>
+                      <Th align="right">Pack Price</Th>
                       <Th>Currency</Th>
-                      <Th align="right">In AED</Th>
+                      <Th align="right">Per Gram</Th>
                       <Th align="right">Pack (g)</Th>
                       <Th>SKU</Th>
                       <Th align="right">Lead (d)</Th>
@@ -1055,7 +1081,7 @@ export function MaterialModal({
                             value={o.sourceAmount ?? o.pricePerG}
                             onChange={(e) => patch(idx, { sourceAmount: Number(e.target.value) })}
                             className="num w-24 text-right"
-                            aria-label="Price per gram as entered"
+                            aria-label="Pack Price"
                           />
                         </Td>
                         <Td>
@@ -1072,8 +1098,10 @@ export function MaterialModal({
                             ))}
                           </select>
                         </Td>
-                        <Td align="right" mono className="text-mute">
-                          {(o.sourceCurrency ?? "AED") === "AED" ? "—" : "on save"}
+                        <Td align="right" mono className="text-mute text-[10px]">
+                          {(o.sourceAmount && o.packSizeG && o.packSizeG > 0)
+                            ? `${(o.sourceAmount / o.packSizeG).toFixed(2)} /g`
+                            : ((o.sourceCurrency ?? "AED") === "AED" ? "—" : "on save")}
                         </Td>
                         <Td align="right">
                           <input

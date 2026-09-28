@@ -44,7 +44,7 @@ function Legend({ active }: { active?: Position | null }) {
 /* ------------------------------------------------------------ pyramid balance */
 
 
-function BalanceBar({
+export function BalanceBar({
   label,
   values,
 }: {
@@ -121,7 +121,7 @@ const OTHER_COLOUR = "var(--color-ink-600)";
 const TOP_SLICES = 6;
 
 
-function OdourProfile({ families }: { families: { family: string; pct: number }[] }) {
+export function OdourProfile({ families }: { families: { family: string; pct: number }[] }) {
   if (families.length === 0)
     return <div className="px-3 py-8 text-center text-xs text-mute">No materials dosed.</div>;
 
