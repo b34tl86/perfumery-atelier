@@ -4,8 +4,8 @@ import { useMemo, useState } from "react";
 import type { FormulaAnalysis } from "@/lib/calc";
 import { temporalArc } from "@/lib/calc";
 import { Panel } from "./ui";
-import { Donut } from "./Donut";
-import { PieChart, Pie, Cell, ResponsiveContainer, BarChart, Bar, XAxis, YAxis, Tooltip as RechartsTooltip, Legend as RechartsLegend } from 'recharts';
+import { WaveChart } from "./WaveChart";
+import { ResponsiveContainer, BarChart, Bar, XAxis, YAxis, Tooltip as RechartsTooltip } from 'recharts';
 import { Tooltip } from "./Tooltip";
 import { labelize, n1 } from "@/lib/format";
 
@@ -130,57 +130,19 @@ export function OdourProfile({ families }: { families: { family: string; pct: nu
   const tail = ranked.slice(TOP_SLICES);
   const tailPct = tail.reduce((sum, f) => sum + f.pct, 0);
 
-  const data = [
+  const slices = [
     ...head.map((f, i) => ({
-      name: labelize(f.family),
+      key: f.family,
+      label: labelize(f.family),
       value: f.pct,
       color: SLICE_COLOURS[i % SLICE_COLOURS.length],
     })),
     ...(tailPct > 0
-      ? [{ name: `${tail.length} more`, value: tailPct, color: OTHER_COLOUR }]
+      ? [{ key: "_other", label: `${tail.length} more`, value: tailPct, color: OTHER_COLOUR }]
       : []),
   ];
 
-  return (
-    <div className="flex items-center h-[160px] p-2">
-      <div className="w-1/2 h-full relative">
-        <ResponsiveContainer width="100%" height="100%">
-          <PieChart>
-            <Pie
-              data={data}
-              innerRadius="65%"
-              outerRadius="90%"
-              paddingAngle={2}
-              dataKey="value"
-              stroke="none"
-            >
-              {data.map((entry, index) => (
-                <Cell key={`cell-${index}`} fill={entry.color} />
-              ))}
-            </Pie>
-            <RechartsTooltip 
-              contentStyle={{ backgroundColor: 'var(--color-ink-900)', border: '1px solid var(--color-ink-700)', borderRadius: '4px', fontSize: '11px', color: 'var(--color-bright)' }}
-              itemStyle={{ color: 'var(--color-bright)' }}
-              formatter={(value: any) => [`${n1(value)}%`, 'Share']}
-            />
-          </PieChart>
-        </ResponsiveContainer>
-        <div className="absolute inset-0 flex flex-col items-center justify-center pointer-events-none text-center">
-           <span className="text-[12px] font-medium text-bright">{data[0].name}</span>
-           <span className="text-[10px] font-mono text-mute">{n1(data[0].value)}%</span>
-        </div>
-      </div>
-      <div className="w-1/2 flex flex-col justify-center gap-1.5 pl-2 overflow-y-auto">
-        {data.map((entry, i) => (
-          <div key={entry.name} className="flex items-center gap-2 text-[10px]">
-             <span className="w-2 h-2 rounded-sm" style={{ background: entry.color }} />
-             <span className="text-bright truncate flex-1">{entry.name}</span>
-             <span className="text-mute font-mono">{n1(entry.value)}%</span>
-          </div>
-        ))}
-      </div>
-    </div>
-  );
+  return <WaveChart slices={slices} height={160} />;
 }
 
 

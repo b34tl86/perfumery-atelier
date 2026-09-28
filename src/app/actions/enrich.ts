@@ -1,7 +1,7 @@
 "use server";
 
 import { generateText, Output } from "ai";
-import { google } from "@ai-sdk/google";
+import { getAIAgent } from "@/lib/aiWrapper";
 import { z } from "zod";
 import { FAMILIES, NOTES, TYPES } from "@/lib/format";
 
@@ -59,7 +59,7 @@ export async function enrichMaterial(name: string, hint?: string): Promise<Enric
 
   try {
     const { output } = await generateText({
-      model: google("gemini-3.8-flash"),
+      model: getAIAgent("gemini-3.8-flash"),
       system: SYSTEM,
       output: Output.object({ schema: Suggested }),
       prompt: `Perfumery raw material: "${subject}".${

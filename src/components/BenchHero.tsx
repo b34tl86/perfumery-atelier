@@ -1,6 +1,6 @@
 import Link from "next/link";
 import type { Accord, Formula, Ingredient } from "@/db/schema";
-import { Donut } from "./Donut";
+import { WaveChartCompact } from "./WaveChart";
 import { Panel } from "./ui";
 import { money } from "@/lib/currency";
 
@@ -52,17 +52,16 @@ export function BenchHero({
   return (
     <Panel title="Material / fragrance bench">
       <div className="space-y-3 p-3">
-        <Donut
+        <WaveChartCompact
           slices={POSITIONS.map((p) => ({
             key: p,
             label: p[0].toUpperCase() + p.slice(1),
             value: counts.find((c) => c.position === p)!.count,
             color: MARK[p],
           }))}
-          size={132}
-          thickness={16}
           centreLabel="materials"
           centreValue={String(owned.length)}
+          height={100}
         />
 
         {/* The same split as a bar, which reads proportion better than arcs. */}
