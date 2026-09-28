@@ -4,7 +4,6 @@ import { useMemo, useState, useId } from "react";
 import type { FormulaAnalysis } from "@/lib/calc";
 import { temporalArc } from "@/lib/calc";
 import { Panel } from "./ui";
-import { WaveChart } from "./WaveChart";
 import {
   ResponsiveContainer,
   BarChart,
@@ -180,8 +179,6 @@ export function OdourProfile({
 }: {
   families: { family: string; pct: number }[];
 }) {
-  const [viewMode, setViewMode] = useState<"donut" | "wave">("donut");
-
   if (families.length === 0)
     return <div className="px-3 py-8 text-center text-xs text-mute">No materials dosed.</div>;
 
@@ -215,93 +212,59 @@ export function OdourProfile({
   ];
 
   return (
-    <div className="flex h-full flex-col p-2">
-      {/* View Switcher Header */}
-      <div className="mb-1 flex items-center justify-end px-1">
-        <div className="inline-flex rounded-md border border-ink-800 bg-ink-900/60 p-0.5 text-[9px]">
-          <button
-            type="button"
-            onClick={() => setViewMode("donut")}
-            className={`rounded px-1.5 py-0.5 transition-colors ${
-              viewMode === "donut"
-                ? "bg-ink-700 font-medium text-bright"
-                : "text-mute hover:text-dim"
-            }`}
-          >
-            Donut
-          </button>
-          <button
-            type="button"
-            onClick={() => setViewMode("wave")}
-            className={`rounded px-1.5 py-0.5 transition-colors ${
-              viewMode === "wave"
-                ? "bg-ink-700 font-medium text-bright"
-                : "text-mute hover:text-dim"
-            }`}
-          >
-            Wave
-          </button>
-        </div>
+    <div className="flex h-full items-center gap-2 p-2">
+      {/* Donut Ring with Entry Animations */}
+      <div className="relative h-[160px] w-1/2">
+        <ResponsiveContainer width="100%" height="100%">
+          <PieChart>
+            <Pie
+              data={data}
+              innerRadius="65%"
+              outerRadius="90%"
+              paddingAngle={2}
+              dataKey="value"
+              stroke="none"
+              isAnimationActive={true}
+              animationDuration={800}
+            >
+              {data.map((entry, index) => (
+                <Cell key={`cell-${index}`} fill={entry.color} />
+              ))}
+            </Pie>
+            <RechartsTooltip
+              contentStyle={{
+                backgroundColor: "var(--color-ink-900)",
+                border: "1px solid var(--color-ink-700)",
+                borderRadius: "4px",
+                fontSize: "11px",
+                color: "var(--color-bright)",
+              }}
+              itemStyle={{ color: "var(--color-bright)" }}
+              formatter={(value: any) => [`${n1(value)}%`, "Share"]}
+            />
+          </PieChart>
+        </ResponsiveContainer>
+        {data[0] && (
+          <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center text-center">
+            <span className="text-[12px] font-medium text-bright">{data[0].name}</span>
+            <span className="num font-mono text-[10px] text-mute">{n1(data[0].value)}%</span>
+          </div>
+        )}
       </div>
 
-      {viewMode === "wave" ? (
-        <WaveChart slices={data} height={140} />
-      ) : (
-        <div className="flex flex-1 items-center gap-2">
-          {/* Donut Ring with Entry Animations */}
-          <div className="relative h-[140px] w-1/2">
-            <ResponsiveContainer width="100%" height="100%">
-              <PieChart>
-                <Pie
-                  data={data}
-                  innerRadius="65%"
-                  outerRadius="90%"
-                  paddingAngle={2}
-                  dataKey="value"
-                  stroke="none"
-                  isAnimationActive={true}
-                  animationDuration={800}
-                >
-                  {data.map((entry, index) => (
-                    <Cell key={`cell-${index}`} fill={entry.color} />
-                  ))}
-                </Pie>
-                <RechartsTooltip
-                  contentStyle={{
-                    backgroundColor: "var(--color-ink-900)",
-                    border: "1px solid var(--color-ink-700)",
-                    borderRadius: "4px",
-                    fontSize: "11px",
-                    color: "var(--color-bright)",
-                  }}
-                  itemStyle={{ color: "var(--color-bright)" }}
-                  formatter={(value: any) => [`${n1(value)}%`, "Share"]}
-                />
-              </PieChart>
-            </ResponsiveContainer>
-            {data[0] && (
-              <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center text-center">
-                <span className="text-[11px] font-medium text-bright">{data[0].name}</span>
-                <span className="num font-mono text-[9px] text-mute">{n1(data[0].value)}%</span>
-              </div>
-            )}
+      {/* Slices legend */}
+      <div className="flex w-1/2 flex-col justify-center gap-1.5 overflow-y-auto pl-1">
+        {data.map((entry) => (
+          <div key={entry.name} className="flex items-center gap-1.5 text-[10px]">
+            <span
+              className="h-2 w-2 shrink-0 rounded-full"
+              style={{ background: entry.color }}
+            />
+            <span className="truncate flex-1 text-dim hover:text-bright">{entry.name}</span>
+            <span className="num font-mono text-mute">{n1(entry.value)}%</span>
           </div>
-
-          {/* Slices legend */}
-          <div className="flex w-1/2 flex-col justify-center gap-1.5 overflow-y-auto pl-1">
-            {data.map((entry) => (
-              <div key={entry.name} className="flex items-center gap-1.5 text-[10px]">
-                <span
-                  className="h-2 w-2 shrink-0 rounded-full"
-                  style={{ background: entry.color }}
-                />
-                <span className="truncate flex-1 text-dim hover:text-bright">{entry.name}</span>
-                <span className="num font-mono text-mute">{n1(entry.value)}%</span>
-              </div>
-            ))}
-          </div>
-        </div>
-      )}
+        ))}
+      </div>
     </div>
   );
 }
