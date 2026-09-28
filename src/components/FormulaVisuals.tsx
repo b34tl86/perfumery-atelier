@@ -4,6 +4,7 @@ import { useMemo, useState, useId } from "react";
 import type { FormulaAnalysis } from "@/lib/calc";
 import { temporalArc } from "@/lib/calc";
 import { Panel } from "./ui";
+import { WaveChart } from "./WaveChart";
 import {
   ResponsiveContainer,
   BarChart,
@@ -31,26 +32,27 @@ type Position = (typeof POSITIONS)[number];
 /* ─────────── fragrance family color palette ─────────── */
 
 export const FRAGRANCE_FAMILY_PALETTE: Record<string, { stroke: string; fill: string }> = {
-  amber: { stroke: "#f59e0b", fill: "#f59e0b" }, // bright golden amber
-  musk: { stroke: "#78716c", fill: "#78716c" }, // warm taupe / stone grey
-  woody: { stroke: "#c2410c", fill: "#c2410c" }, // rich warm terracotta cedar
-  balsamic: { stroke: "#ea580c", fill: "#ea580c" }, // rich warm burnt orange
-  floral: { stroke: "#f472b6", fill: "#f472b6" }, // rose damascena pink
-  mossy: { stroke: "#16a34a", fill: "#16a34a" }, // deep oakmoss green
-  aquatic: { stroke: "#22d3ee", fill: "#22d3ee" }, // clear bright turquoise cyan
-  marine: { stroke: "#22d3ee", fill: "#22d3ee" },
-  fruity: { stroke: "#fba863", fill: "#fba863" }, // soft peach / apricot orange
-  citrus: { stroke: "#fbbf24", fill: "#fbbf24" }, // bright citron
-  green: { stroke: "#22c55e", fill: "#22c55e" }, // fresh galbanum
+  citrus: { stroke: "#f59e0b", fill: "#f59e0b" }, // bright warm amber-citron
+  floral: { stroke: "#fb7185", fill: "#fb7185" }, // rose damascena
+  woody: { stroke: "#d97706", fill: "#d97706" }, // warm cedar / sandalwood
+  amber: { stroke: "#e0a96d", fill: "#e0a96d" }, // golden labdanum resin
+  oriental: { stroke: "#e0a96d", fill: "#e0a96d" },
   aromatic: { stroke: "#14b8a6", fill: "#14b8a6" }, // fresh sage / tea
   herbal: { stroke: "#10b981", fill: "#10b981" }, // mint / rosemary
-  spicy: { stroke: "#f97316", fill: "#f97316" }, // warm clove / pink pepper
-  gourmand: { stroke: "#e879f9", fill: "#e879f9" }, // vanilla / praline
-  leather: { stroke: "#92400e", fill: "#92400e" }, // aged leather
-  animalic: { stroke: "#a855f7", fill: "#a855f7" }, // civet / costus
+  green: { stroke: "#22c55e", fill: "#22c55e" }, // violet leaf / galbanum
+  fruity: { stroke: "#f43f5e", fill: "#f43f5e" }, // cassis / peach / plum
+  musk: { stroke: "#a855f7", fill: "#a855f7" }, // soft violet cashmeran
+  animalic: { stroke: "#9333ea", fill: "#9333ea" }, // civet / costus
+  marine: { stroke: "#06b6d4", fill: "#06b6d4" }, // calone / aquatic
+  aquatic: { stroke: "#06b6d4", fill: "#06b6d4" },
   ozonic: { stroke: "#38bdf8", fill: "#38bdf8" }, // airy fresh breeze
+  spicy: { stroke: "#ea580c", fill: "#ea580c" }, // clove / pink pepper / nutmeg
+  gourmand: { stroke: "#d946ef", fill: "#d946ef" }, // vanilla / praline / roasted bean
+  leather: { stroke: "#b45309", fill: "#b45309" }, // birch tar / aged leather
+  balsamic: { stroke: "#c2410c", fill: "#c2410c" }, // peru balsam / opoponax
+  mossy: { stroke: "#84cc16", fill: "#84cc16" }, // evernyl / oakmoss
+  earthy: { stroke: "#78716c", fill: "#78716c" }, // patchouli / vetiver roots
   aldehyde: { stroke: "#67e8f9", fill: "#67e8f9" }, // sparkling champagne fizz
-  earthy: { stroke: "#57534e", fill: "#57534e" }, // patchouli / vetiver roots
   other: { stroke: "#94a3b8", fill: "#94a3b8" }, // neutral slate
 };
 
@@ -178,6 +180,8 @@ export function OdourProfile({
 }: {
   families: { family: string; pct: number }[];
 }) {
+  const [viewMode, setViewMode] = useState<"donut" | "wave">("donut");
+
   if (families.length === 0)
     return <div className="px-3 py-8 text-center text-xs text-mute">No materials dosed.</div>;
 
@@ -211,59 +215,93 @@ export function OdourProfile({
   ];
 
   return (
-    <div className="flex h-full items-center gap-2 p-2">
-      {/* Donut Ring with Entry Animations */}
-      <div className="relative h-[160px] w-1/2">
-        <ResponsiveContainer width="100%" height="100%">
-          <PieChart>
-            <Pie
-              data={data}
-              innerRadius="65%"
-              outerRadius="90%"
-              paddingAngle={2}
-              dataKey="value"
-              stroke="none"
-              isAnimationActive={true}
-              animationDuration={800}
-            >
-              {data.map((entry, index) => (
-                <Cell key={`cell-${index}`} fill={entry.color} />
-              ))}
-            </Pie>
-            <RechartsTooltip
-              contentStyle={{
-                backgroundColor: "var(--color-ink-900)",
-                border: "1px solid var(--color-ink-700)",
-                borderRadius: "4px",
-                fontSize: "11px",
-                color: "var(--color-bright)",
-              }}
-              itemStyle={{ color: "var(--color-bright)" }}
-              formatter={(value: any) => [`${n1(value)}%`, "Share"]}
-            />
-          </PieChart>
-        </ResponsiveContainer>
-        {data[0] && (
-          <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center text-center">
-            <span className="text-[12px] font-medium text-bright">{data[0].name}</span>
-            <span className="num font-mono text-[10px] text-mute">{n1(data[0].value)}%</span>
-          </div>
-        )}
+    <div className="flex h-full flex-col p-2">
+      {/* View Switcher Header */}
+      <div className="mb-1 flex items-center justify-end px-1">
+        <div className="inline-flex rounded-md border border-ink-800 bg-ink-900/60 p-0.5 text-[9px]">
+          <button
+            type="button"
+            onClick={() => setViewMode("donut")}
+            className={`rounded px-1.5 py-0.5 transition-colors ${
+              viewMode === "donut"
+                ? "bg-ink-700 font-medium text-bright"
+                : "text-mute hover:text-dim"
+            }`}
+          >
+            Donut
+          </button>
+          <button
+            type="button"
+            onClick={() => setViewMode("wave")}
+            className={`rounded px-1.5 py-0.5 transition-colors ${
+              viewMode === "wave"
+                ? "bg-ink-700 font-medium text-bright"
+                : "text-mute hover:text-dim"
+            }`}
+          >
+            Wave
+          </button>
+        </div>
       </div>
 
-      {/* Slices legend */}
-      <div className="flex w-1/2 flex-col justify-center gap-1.5 overflow-y-auto pl-1">
-        {data.map((entry) => (
-          <div key={entry.name} className="flex items-center gap-1.5 text-[10px]">
-            <span
-              className="h-2 w-2 shrink-0 rounded-full"
-              style={{ background: entry.color }}
-            />
-            <span className="truncate flex-1 text-dim hover:text-bright">{entry.name}</span>
-            <span className="num font-mono text-mute">{n1(entry.value)}%</span>
+      {viewMode === "wave" ? (
+        <WaveChart slices={data} height={140} />
+      ) : (
+        <div className="flex flex-1 items-center gap-2">
+          {/* Donut Ring with Entry Animations */}
+          <div className="relative h-[140px] w-1/2">
+            <ResponsiveContainer width="100%" height="100%">
+              <PieChart>
+                <Pie
+                  data={data}
+                  innerRadius="65%"
+                  outerRadius="90%"
+                  paddingAngle={2}
+                  dataKey="value"
+                  stroke="none"
+                  isAnimationActive={true}
+                  animationDuration={800}
+                >
+                  {data.map((entry, index) => (
+                    <Cell key={`cell-${index}`} fill={entry.color} />
+                  ))}
+                </Pie>
+                <RechartsTooltip
+                  contentStyle={{
+                    backgroundColor: "var(--color-ink-900)",
+                    border: "1px solid var(--color-ink-700)",
+                    borderRadius: "4px",
+                    fontSize: "11px",
+                    color: "var(--color-bright)",
+                  }}
+                  itemStyle={{ color: "var(--color-bright)" }}
+                  formatter={(value: any) => [`${n1(value)}%`, "Share"]}
+                />
+              </PieChart>
+            </ResponsiveContainer>
+            {data[0] && (
+              <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center text-center">
+                <span className="text-[11px] font-medium text-bright">{data[0].name}</span>
+                <span className="num font-mono text-[9px] text-mute">{n1(data[0].value)}%</span>
+              </div>
+            )}
           </div>
-        ))}
-      </div>
+
+          {/* Slices legend */}
+          <div className="flex w-1/2 flex-col justify-center gap-1.5 overflow-y-auto pl-1">
+            {data.map((entry) => (
+              <div key={entry.name} className="flex items-center gap-1.5 text-[10px]">
+                <span
+                  className="h-2 w-2 shrink-0 rounded-full"
+                  style={{ background: entry.color }}
+                />
+                <span className="truncate flex-1 text-dim hover:text-bright">{entry.name}</span>
+                <span className="num font-mono text-mute">{n1(entry.value)}%</span>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
     </div>
   );
 }
@@ -307,16 +345,20 @@ export function TemporalArcCard({ analysis }: { analysis: FormulaAnalysis }) {
   const [hoverPoint, setHoverPoint] = useState<TemporalHoverState | null>(null);
   const [hoverLegendFam, setHoverLegendFam] = useState<string | null>(null);
 
-  const W = 600;
-  const H = 200;
-  const PAD = { l: 24, r: 24, t: 18, b: 36 };
+  // Expansive canvas dimensions for high vertical visibility
+  const W = 640;
+  const H = 260;
+  const PAD = { l: 24, r: 24, t: 20, b: 38 };
   const plotW = W - PAD.l - PAD.r;
   const plotH = H - PAD.t - PAD.b;
   const baselineY = PAD.t + plotH;
 
-  const topFamilies = arc.topFamilies ?? [];
+  // Strict Top 5 family limit so legend stays strictly on a single line
+  const topFamilies = useMemo(() => {
+    return (arc.topFamilies ?? []).slice(0, 5);
+  }, [arc.topFamilies]);
 
-  // Compute smooth paths and areas for each family
+  // Compute smooth paths and areas for the top 5 families
   const familyCurves = useMemo(() => {
     const curves = topFamilies.map((fam, idx) => {
       const color = getFamilyColor(fam, idx);
@@ -351,7 +393,7 @@ export function TemporalArcCard({ analysis }: { analysis: FormulaAnalysis }) {
     });
 
     // Render highest curves in background (first) and smaller curves in foreground (later)
-    // so strokes and fills of all lower curves remain crisp and visible on top!
+    // so strokes and fills of all lower curves remain crisp and visible
     return curves.sort((a, b) => b.maxIntensity - a.maxIntensity);
   }, [topFamilies, arc.points, plotW, plotH, baselineY]);
 
@@ -392,7 +434,7 @@ export function TemporalArcCard({ analysis }: { analysis: FormulaAnalysis }) {
       }
     }
 
-    if (bestFam && bestDist < 60) {
+    if (bestFam && bestDist < 70) {
       const famColor = getFamilyColor(bestFam, topFamilies.indexOf(bestFam));
       setHoverPoint({
         fam: bestFam,
@@ -413,10 +455,22 @@ export function TemporalArcCard({ analysis }: { analysis: FormulaAnalysis }) {
     setHoverPoint(null);
   };
 
+  // Find opening dominant family (hour = 0.05 / first sampled point)
+  const openingPoint = arc.points[0];
+  const openingLeader = topFamilies.reduce<{ fam: string; share: number; val: number } | null>(
+    (best, fam) => {
+      const val = openingPoint?.families[fam] ?? 0;
+      const share = openingPoint?.familyShare?.[fam] ?? 0;
+      if (!best || val > best.val) return { fam, share, val };
+      return best;
+    },
+    null,
+  );
+
   return (
-    <section className="min-w-0 rounded-md border border-ink-700 bg-ink-900 shadow-sm flex flex-col">
-      {/* Header: ⌵ TEMPORAL ARC ⓘ matching screenshot */}
-      <header className="flex items-center justify-between border-b border-ink-800 px-3.5 py-2.5">
+    <section className="min-w-0 rounded-md border border-ink-700 bg-ink-900 shadow-sm flex flex-col overflow-hidden">
+      {/* Header: ⌵ TEMPORAL ARC ⓘ with collapsible toggle */}
+      <header className="flex items-center justify-between border-b border-ink-800 px-4 py-2.5 bg-ink-850/50">
         <button
           type="button"
           onClick={() => setCollapsed((v) => !v)}
@@ -447,27 +501,29 @@ export function TemporalArcCard({ analysis }: { analysis: FormulaAnalysis }) {
         </button>
 
         <div className="flex items-center gap-2 text-[10px] text-mute font-mono">
-          <span>{topFamilies.length} families dosed</span>
+          <span>Top {topFamilies.length} families</span>
+          <span className="text-ink-600">·</span>
+          <span>{analysis.lines.length} materials</span>
         </div>
       </header>
 
-      {/* Main Plot Area (collapsible) */}
+      {/* Main Container: Chart & Vertical Milestones */}
       {!collapsed && (
-        <div className="flex flex-col">
-          {analysis.lines.length === 0 ? (
-            <div className="px-4 py-12 text-center text-xs text-mute">
-              No materials dosed yet. Add materials to see the temporal arc.
-            </div>
-          ) : (
-            <>
-              {/* SVG Chart with subtle gridlines, stage labels and smooth family curves */}
-              <div className="relative min-h-[190px] w-full">
+        analysis.lines.length === 0 ? (
+          <div className="px-4 py-16 text-center text-xs text-mute">
+            No materials dosed yet. Add materials to see the temporal arc.
+          </div>
+        ) : (
+          <div className="flex flex-col md:flex-row min-h-[300px]">
+            {/* Left: Taller Wave Chart Canvas + Single-line Legend */}
+            <div className="flex flex-1 flex-col min-w-0">
+              <div className="relative min-h-[260px] w-full flex-1 p-2">
                 <svg
                   viewBox={`0 0 ${W} ${H}`}
                   preserveAspectRatio="none"
                   className="h-full w-full cursor-crosshair overflow-visible"
                   role="img"
-                  aria-label="Temporal arc wave chart of material families across Top, Heart, Base, and Dry-down stages"
+                  aria-label="Temporal arc wave chart of top 5 material families across Top, Heart, Base, and Dry-down stages"
                   onMouseMove={handleMouseMove}
                   onMouseLeave={handleMouseLeave}
                 >
@@ -481,13 +537,13 @@ export function TemporalArcCard({ analysis }: { analysis: FormulaAnalysis }) {
                         x2="0"
                         y2="1"
                       >
-                        <stop offset="0%" stopColor={c.color.fill} stopOpacity={0.45} />
+                        <stop offset="0%" stopColor={c.color.fill} stopOpacity={0.48} />
                         <stop offset="100%" stopColor={c.color.fill} stopOpacity={0.03} />
                       </linearGradient>
                     ))}
                   </defs>
 
-                  {/* 3 subtle horizontal gridlines across the plot + baseline */}
+                  {/* 3 subtle horizontal gridlines across the plot */}
                   {[0.25, 0.5, 0.75].map((frac) => (
                     <line
                       key={frac}
@@ -510,25 +566,39 @@ export function TemporalArcCard({ analysis }: { analysis: FormulaAnalysis }) {
                     strokeWidth="1.2"
                   />
 
-                  {/* X-axis stage labels matching screenshot: Top, Heart, Base, Dry-down */}
+                  {/* Vertical subtle stage guidelines */}
                   {[
                     { label: "Top", u: 0.13 },
                     { label: "Heart", u: 0.3 },
                     { label: "Base", u: 0.58 },
                     { label: "Dry-down", u: 0.88 },
-                  ].map((s) => (
-                    <text
-                      key={s.label}
-                      x={PAD.l + plotW * s.u}
-                      y={H - 12}
-                      textAnchor="middle"
-                      className="fill-zinc-400 font-sans text-[12px] font-medium select-none"
-                    >
-                      {s.label}
-                    </text>
-                  ))}
+                  ].map((s) => {
+                    const sx = PAD.l + plotW * s.u;
+                    return (
+                      <g key={s.label}>
+                        <line
+                          x1={sx}
+                          x2={sx}
+                          y1={PAD.t}
+                          y2={baselineY}
+                          stroke="var(--color-ink-800)"
+                          strokeDasharray="2 3"
+                          strokeWidth="1"
+                          opacity={0.5}
+                        />
+                        <text
+                          x={sx}
+                          y={H - 12}
+                          textAnchor="middle"
+                          className="fill-zinc-400 font-sans text-[12px] font-medium select-none"
+                        >
+                          {s.label}
+                        </text>
+                      </g>
+                    );
+                  })}
 
-                  {/* Translucent Wave Gradient Area Fills */}
+                  {/* Translucent Area Fills */}
                   {familyCurves.map((c) => {
                     const isActive = activeFam === c.fam;
                     return (
@@ -536,7 +606,7 @@ export function TemporalArcCard({ analysis }: { analysis: FormulaAnalysis }) {
                         key={`area-${c.fam}`}
                         d={c.areaPath}
                         fill={`url(#${uid}-grad-${c.fam})`}
-                        opacity={activeFam ? (isActive ? 0.75 : 0.08) : 0.45}
+                        opacity={activeFam ? (isActive ? 0.78 : 0.08) : 0.44}
                         className="transition-opacity duration-150 pointer-events-none"
                       />
                     );
@@ -551,7 +621,7 @@ export function TemporalArcCard({ analysis }: { analysis: FormulaAnalysis }) {
                         d={c.linePath}
                         fill="none"
                         stroke={c.color.stroke}
-                        strokeWidth={isActive ? 2.8 : activeFam ? 1.0 : 1.9}
+                        strokeWidth={isActive ? 3.0 : activeFam ? 1.0 : 2.0}
                         opacity={activeFam ? (isActive ? 1 : 0.22) : 0.88}
                         strokeLinecap="round"
                         className="transition-all duration-150"
@@ -574,7 +644,7 @@ export function TemporalArcCard({ analysis }: { analysis: FormulaAnalysis }) {
                       <circle
                         cx={hoverPoint.x}
                         cy={hoverPoint.y}
-                        r={4.5}
+                        r={5}
                         fill={hoverPoint.color}
                         stroke="var(--color-ink-950)"
                         strokeWidth={2}
@@ -609,18 +679,19 @@ export function TemporalArcCard({ analysis }: { analysis: FormulaAnalysis }) {
                 )}
               </div>
 
-              {/* Centered Legend matching screenshot */}
-              <div className="flex flex-wrap items-center justify-center gap-x-5 gap-y-2 border-t border-ink-800/80 px-4 py-3">
+              {/* Single-line Centered Legend for Top 5 Families (never wraps to 2 lines) */}
+              <div className="flex items-center justify-center gap-4 sm:gap-6 border-t border-ink-800/80 px-4 py-2.5 flex-nowrap overflow-x-auto no-scrollbar">
                 {topFamilies.map((fam, idx) => {
                   const color = getFamilyColor(fam, idx);
                   const isFamActive = activeFam === fam;
+                  const initShare = arc.points[0]?.familyShare?.[fam] ?? 0;
                   return (
                     <button
                       key={fam}
                       type="button"
                       onMouseEnter={() => setHoverLegendFam(fam)}
                       onMouseLeave={() => setHoverLegendFam(null)}
-                      className={`flex items-center gap-2 text-xs transition-all cursor-pointer ${
+                      className={`flex items-center gap-1.5 text-xs whitespace-nowrap transition-all cursor-pointer ${
                         activeFam && !isFamActive ? "opacity-30" : "opacity-100"
                       }`}
                     >
@@ -631,19 +702,91 @@ export function TemporalArcCard({ analysis }: { analysis: FormulaAnalysis }) {
                       <span
                         className={`capitalize select-none ${
                           isFamActive
-                            ? "text-bright font-medium"
+                            ? "text-bright font-semibold"
                             : "text-zinc-300 hover:text-white"
                         }`}
                       >
                         {labelize(fam)}
                       </span>
+                      {initShare > 0 && (
+                        <span className="text-[10px] font-mono text-mute">
+                          {n1(initShare)}%
+                        </span>
+                      )}
                     </button>
                   );
                 })}
               </div>
-            </>
-          )}
-        </div>
+            </div>
+
+            {/* Right: Vertically Stacked Perfumery Milestones */}
+            <div className="w-full md:w-56 shrink-0 flex flex-col justify-between border-t md:border-t-0 md:border-l border-ink-800 bg-ink-950/40 p-4 gap-4">
+              {/* 1. Opening Dominant */}
+              <div className="space-y-1">
+                <div className="text-[10px] font-semibold uppercase tracking-[0.14em] text-mute">
+                  Opening Dominant
+                </div>
+                {openingLeader ? (
+                  <div className="flex items-center gap-2 pt-0.5">
+                    <span
+                      className="h-2.5 w-2.5 rounded-sm shrink-0 shadow-sm"
+                      style={{ backgroundColor: getFamilyColor(openingLeader.fam).stroke }}
+                    />
+                    <div className="min-w-0">
+                      <div className="text-sm font-semibold text-bright capitalize truncate">
+                        {labelize(openingLeader.fam)}
+                      </div>
+                      <div className="text-[11px] font-mono text-zinc-400">
+                        {n1(openingLeader.share)}% opening share
+                      </div>
+                    </div>
+                  </div>
+                ) : (
+                  <span className="text-sm text-mute">—</span>
+                )}
+                <div className="text-[10px] text-zinc-500 pt-0.5">
+                  Loudest note at 0–15m
+                </div>
+              </div>
+
+              {/* 2. Tenacity Horizon */}
+              <div className="border-t border-ink-800/80 pt-3 space-y-1">
+                <div className="text-[10px] font-semibold uppercase tracking-[0.14em] text-mute">
+                  Tenacity Horizon
+                </div>
+                <div className="flex items-baseline gap-1.5 pt-0.5">
+                  <span className="text-base font-bold text-bright font-mono">
+                    {arc.horizon >= 24 ? `${n1(arc.horizon / 24)}` : `${n1(arc.horizon)}`}
+                  </span>
+                  <span className="text-xs text-mute font-mono">
+                    {arc.horizon >= 24 ? `days (${n1(arc.horizon)}h)` : "hours"}
+                  </span>
+                </div>
+                <div className="text-[10px] text-zinc-500">
+                  Substantivity limit of formula
+                </div>
+              </div>
+
+              {/* 3. 10% Fade Threshold */}
+              <div className="border-t border-ink-800/80 pt-3 space-y-1">
+                <div className="text-[10px] font-semibold uppercase tracking-[0.14em] text-mute">
+                  10% Fade Threshold
+                </div>
+                <div className="flex items-baseline gap-1.5 pt-0.5">
+                  <span className="text-base font-bold text-gold font-mono">
+                    {arc.fadeHour >= 24 ? `${n1(arc.fadeHour / 24)}` : `${n1(arc.fadeHour)}`}
+                  </span>
+                  <span className="text-xs text-mute font-mono">
+                    {arc.fadeHour >= 24 ? `days (${n1(arc.fadeHour)}h)` : "hours"}
+                  </span>
+                </div>
+                <div className="text-[10px] text-zinc-500">
+                  Projection life on skin/blotter
+                </div>
+              </div>
+            </div>
+          </div>
+        )
       )}
     </section>
   );
@@ -653,27 +796,30 @@ export function TemporalArcCard({ analysis }: { analysis: FormulaAnalysis }) {
 
 export function FormulaVisuals({ analysis }: { analysis: FormulaAnalysis }) {
   return (
-    <div className="grid gap-3 lg:grid-cols-2 xl:grid-cols-4">
+    <div className="grid gap-3.5 lg:grid-cols-2 xl:grid-cols-4">
       <div className="xl:col-span-2">
         <TemporalArcCard analysis={analysis} />
       </div>
 
       <Panel title="Pyramid balance" className="xl:col-span-1">
-        <div className="space-y-2.5 p-3">
-          <BalanceBar label="By mass" values={analysis.pyramid} />
-          <BalanceBar label="Impact weighted" values={analysis.perceivedPyramid} />
-          <Legend />
-          <p className="border-t border-ink-700 pt-2 text-[11px] text-dim">
+        <div className="flex flex-col justify-between h-full space-y-3 p-3.5">
+          <div className="space-y-3">
+            <BalanceBar label="By mass" values={analysis.pyramid} />
+            <BalanceBar label="Impact weighted" values={analysis.perceivedPyramid} />
+            <Legend />
+          </div>
+          <p className="border-t border-ink-700 pt-2.5 text-[11px] text-dim leading-relaxed">
             {verdict(analysis.pyramid)}
           </p>
         </div>
       </Panel>
 
       <Panel title="Odour profile" className="lg:col-span-2 xl:col-span-1">
-        <div className="h-full">
+        <div className="h-full min-h-[220px]">
           <OdourProfile families={analysis.families} />
         </div>
       </Panel>
     </div>
   );
 }
+
