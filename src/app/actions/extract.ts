@@ -3,7 +3,12 @@
 import { generateText, Output } from "ai";
 import { google } from "@ai-sdk/google";
 import { z } from "zod";
-import type { ParsedDoc } from "@/lib/parseFormula";
+import {
+  type ParsedDoc,
+  extractInlineCas,
+  extractDilution,
+  normalizeCas,
+} from "@/lib/parseFormula";
 
 /**
  * Reads a formula out of a photograph or a PDF.
@@ -18,7 +23,11 @@ const Extracted = z.object({
   lines: z
     .array(
       z.object({
-        name: z.string().describe("Material name exactly as written"),
+        name: z
+          .string()
+          .describe(
+            "Clean material name without dilution prefixes or CAS (e.g. 'Bergamot' not '10% Bergamot')",
+          ),
         parts: z.number().describe("Numeric quantity for this line"),
         dilution: z
           .number()
@@ -43,7 +52,8 @@ Rules:
 - Transcribe only what is written. Never invent a material, a number, or a name.
 - One entry per material line. Skip totals, subtotals, headers and page furniture.
 - Quantities may be labelled parts, pts, g, grams or drops — record the number as written.
-- A dilution such as "10%" belongs in the dilution field, not in the material name.
+- A dilution such as "10%" belongs in the dilution field (numeric, e.g. 10), not in the material name. Dilutions are frequently written in front of the material name (e.g. "10% Bergamot", "1% in DPG Oakmoss", "0.1% Civet"). Always extract the percentage number into the dilution field, any carrier (e.g. "in DPG") into comment, and keep ONLY the clean material name in the name field.
+- If a CAS number is present on the line (e.g. "24851-98-7"), record it in the cas field.
 - If a line is smudged, cropped or ambiguous, put the raw text in the unreadable
   list rather than guessing at it.
 - If the page contains no formula at all, return empty lines.`;
@@ -102,13 +112,30 @@ export async function extractFromDocument(
 
   return {
     name: output.name ?? undefined,
-    lines: output.lines.map((l) => ({
-      name: l.name,
-      parts: l.parts,
-      dilution: l.dilution ?? undefined,
-      comment: l.comment ?? undefined,
-      cas: l.cas ?? undefined,
-    })),
+    lines: output.lines.map((l) => {
+      let rawName = l.name.trim();
+      const casExtract = extractInlineCas(rawName);
+      rawName = casExtract.cleanText;
+      const dilExtract = extractDilution(rawName);
+      rawName = dilExtract.cleanText;
+
+      const finalCas = normalizeCas(l.cas || casExtract.cas) ?? undefined;
+      const finalDilution = l.dilution ?? dilExtract.dilution ?? undefined;
+      const carrier = dilExtract.carrier;
+      const comment = carrier
+        ? l.comment && l.comment !== carrier
+          ? `${carrier} · ${l.comment}`
+          : carrier
+        : l.comment ?? undefined;
+
+      return {
+        name: rawName || l.name,
+        parts: l.parts,
+        dilution: finalDilution,
+        comment,
+        cas: finalCas,
+      };
+    }),
     skipped: [],
     unreadable: output.unreadable ?? [],
     model: MODEL_NAME,
