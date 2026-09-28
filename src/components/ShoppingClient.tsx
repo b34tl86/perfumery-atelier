@@ -228,12 +228,12 @@ export function ShoppingClient({
             <select 
               className="bg-ink-950 border border-ink-700 rounded px-3 py-1.5 text-[11px] text-dim w-64"
               onChange={(e) => {
-                if (e.target.value) {
-                  setPlan(p => ({ ...p, [e.target.value]: 100 }));
-                  e.target.value = "";
+                const val = e.target.value;
+                if (val) {
+                  setPlan(p => ({ ...p, [val]: 100 }));
                 }
               }}
-              defaultValue=""
+              value=""
             >
               <option value="" disabled>+ Add formula to plan...</option>
               {unselectedFormulas.map(f => (
