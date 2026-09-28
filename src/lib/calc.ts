@@ -317,6 +317,7 @@ export interface ArcPoint {
   base: number;
   total: number;
   families: Record<string, number>;
+  familyShare: Record<string, number>;
 }
 
 export interface TemporalArc {
@@ -343,18 +344,19 @@ export function temporalArc(analysis: FormulaAnalysis, steps = 80): TemporalArc 
   const tMin = 0.05;
 
   // Extract top families from this formula
-  const topFamilies = (analysis.families || [])
+  const activeFamilies = (analysis.families || [])
     .filter((f) => f.pct > 0)
-    .slice(0, 6)
-    .map((f) => f.family);
+    .sort((a, b) => b.pct - a.pct);
+  const topFamilies = activeFamilies.slice(0, 6).map((f) => f.family);
+  const hasOther = activeFamilies.length > 6;
+  const allFamilies = hasOther ? [...topFamilies, "other"] : topFamilies;
 
   const points: ArcPoint[] = [];
   for (let s = 0; s <= steps; s++) {
     const hour = tMin * Math.pow(horizon / tMin, s / steps);
     const acc = { top: 0, heart: 0, base: 0 };
     const famAcc: Record<string, number> = {};
-    for (const f of topFamilies) famAcc[f] = 0;
-    famAcc["other"] = 0;
+    for (const f of allFamilies) famAcc[f] = 0;
 
     for (const l of lines) {
       const share = analysis.totalNeatParts > 0 ? l.neatParts / analysis.totalNeatParts : 0;
@@ -368,7 +370,7 @@ export function temporalArc(analysis: FormulaAnalysis, steps = 80): TemporalArc 
       const fam = l.ingredient.family;
       if (topFamilies.includes(fam)) {
         famAcc[fam] = (famAcc[fam] || 0) + v;
-      } else {
+      } else if (hasOther) {
         famAcc["other"] = (famAcc["other"] || 0) + v;
       }
     }
@@ -377,6 +379,7 @@ export function temporalArc(analysis: FormulaAnalysis, steps = 80): TemporalArc 
       ...acc,
       total: acc.top + acc.heart + acc.base,
       families: famAcc,
+      familyShare: {},
     });
   }
 
@@ -387,8 +390,12 @@ export function temporalArc(analysis: FormulaAnalysis, steps = 80): TemporalArc 
     p.heart = (p.heart / peak) * 100;
     p.base = (p.base / peak) * 100;
     p.total = (p.total / peak) * 100;
+    const hourTotal = Object.values(p.families).reduce((sum, v) => sum + v, 0);
+    p.familyShare = {};
     for (const f of Object.keys(p.families)) {
-      p.families[f] = (p.families[f] / peak) * 100;
+      const raw = p.families[f];
+      p.families[f] = (raw / peak) * 100;
+      p.familyShare[f] = hourTotal > 0 ? (raw / hourTotal) * 100 : 0;
     }
   }
 
@@ -400,7 +407,7 @@ export function temporalArc(analysis: FormulaAnalysis, steps = 80): TemporalArc 
 
   return {
     points,
-    topFamilies,
+    topFamilies: allFamilies,
     horizon,
     tMin,
     peak,

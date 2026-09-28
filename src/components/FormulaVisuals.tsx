@@ -1,10 +1,21 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useMemo, useState, useId } from "react";
 import type { FormulaAnalysis } from "@/lib/calc";
 import { temporalArc } from "@/lib/calc";
 import { Panel } from "./ui";
-import { PieChart, Pie, Cell, ResponsiveContainer, BarChart, Bar, XAxis, YAxis, Tooltip as RechartsTooltip } from 'recharts';
+import { WaveChart } from "./WaveChart";
+import {
+  ResponsiveContainer,
+  BarChart,
+  Bar,
+  XAxis,
+  YAxis,
+  Tooltip as RechartsTooltip,
+  PieChart,
+  Pie,
+  Cell,
+} from "recharts";
 import { Tooltip } from "./Tooltip";
 import { labelize, n1 } from "@/lib/format";
 
@@ -17,6 +28,50 @@ const MARK = {
 
 const POSITIONS = ["top", "heart", "base"] as const;
 type Position = (typeof POSITIONS)[number];
+
+/* ─────────── fragrance family color palette ─────────── */
+
+export const FRAGRANCE_FAMILY_PALETTE: Record<string, { stroke: string; fill: string }> = {
+  citrus: { stroke: "#f59e0b", fill: "#f59e0b" }, // bright warm amber-citron
+  floral: { stroke: "#fb7185", fill: "#fb7185" }, // rose damascena
+  woody: { stroke: "#d97706", fill: "#d97706" }, // warm cedar / sandalwood
+  amber: { stroke: "#e0a96d", fill: "#e0a96d" }, // golden labdanum resin
+  oriental: { stroke: "#e0a96d", fill: "#e0a96d" },
+  aromatic: { stroke: "#14b8a6", fill: "#14b8a6" }, // fresh sage / tea
+  herbal: { stroke: "#10b981", fill: "#10b981" }, // mint / rosemary
+  green: { stroke: "#22c55e", fill: "#22c55e" }, // violet leaf / galbanum
+  fruity: { stroke: "#f43f5e", fill: "#f43f5e" }, // cassis / peach / plum
+  musk: { stroke: "#a855f7", fill: "#a855f7" }, // soft violet cashmeran
+  animalic: { stroke: "#9333ea", fill: "#9333ea" }, // civet / costus
+  marine: { stroke: "#06b6d4", fill: "#06b6d4" }, // calone / aquatic
+  aquatic: { stroke: "#06b6d4", fill: "#06b6d4" },
+  ozonic: { stroke: "#38bdf8", fill: "#38bdf8" }, // airy fresh breeze
+  spicy: { stroke: "#ea580c", fill: "#ea580c" }, // clove / pink pepper / nutmeg
+  gourmand: { stroke: "#d946ef", fill: "#d946ef" }, // vanilla / praline / roasted bean
+  leather: { stroke: "#b45309", fill: "#b45309" }, // birch tar / aged leather
+  balsamic: { stroke: "#c2410c", fill: "#c2410c" }, // peru balsam / opoponax
+  mossy: { stroke: "#84cc16", fill: "#84cc16" }, // evernyl / oakmoss
+  earthy: { stroke: "#78716c", fill: "#78716c" }, // patchouli / vetiver roots
+  aldehyde: { stroke: "#67e8f9", fill: "#67e8f9" }, // sparkling champagne fizz
+  other: { stroke: "#94a3b8", fill: "#94a3b8" }, // neutral slate
+};
+
+const DEFAULT_CYCLE_COLORS = [
+  { stroke: "#f59e0b", fill: "#f59e0b" },
+  { stroke: "#fb7185", fill: "#fb7185" },
+  { stroke: "#38bdf8", fill: "#38bdf8" },
+  { stroke: "#10b981", fill: "#10b981" },
+  { stroke: "#a855f7", fill: "#a855f7" },
+  { stroke: "#f97316", fill: "#f97316" },
+  { stroke: "#06b6d4", fill: "#06b6d4" },
+  { stroke: "#d946ef", fill: "#d946ef" },
+];
+
+export function getFamilyColor(family: string, index: number = 0) {
+  const norm = family.toLowerCase().trim();
+  if (FRAGRANCE_FAMILY_PALETTE[norm]) return FRAGRANCE_FAMILY_PALETTE[norm];
+  return DEFAULT_CYCLE_COLORS[index % DEFAULT_CYCLE_COLORS.length];
+}
 
 function Legend({ active }: { active?: Position | null }) {
   return (
@@ -42,7 +97,6 @@ function Legend({ active }: { active?: Position | null }) {
 
 /* ------------------------------------------------------------ pyramid balance */
 
-
 export function BalanceBar({
   label,
   values,
@@ -50,12 +104,14 @@ export function BalanceBar({
   label: string;
   values: Record<Position, number>;
 }) {
-  const data = [{
-    name: 'Balance',
-    top: values.top,
-    heart: values.heart,
-    base: values.base,
-  }];
+  const data = [
+    {
+      name: "Balance",
+      top: values.top,
+      heart: values.heart,
+      base: values.base,
+    },
+  ];
 
   return (
     <div className="mb-2">
@@ -75,10 +131,17 @@ export function BalanceBar({
           >
             <XAxis type="number" hide />
             <YAxis type="category" dataKey="name" hide />
-            <RechartsTooltip 
-              cursor={{fill: 'transparent'}}
-              contentStyle={{ backgroundColor: 'var(--color-ink-900)', border: '1px solid var(--color-ink-700)', borderRadius: '4px', fontSize: '11px', color: 'var(--color-bright)', padding: '4px 8px' }}
-              itemStyle={{ color: 'var(--color-bright)', padding: 0 }}
+            <RechartsTooltip
+              cursor={{ fill: "transparent" }}
+              contentStyle={{
+                backgroundColor: "var(--color-ink-900)",
+                border: "1px solid var(--color-ink-700)",
+                borderRadius: "4px",
+                fontSize: "11px",
+                color: "var(--color-bright)",
+                padding: "4px 8px",
+              }}
+              itemStyle={{ color: "var(--color-bright)", padding: 0 }}
               formatter={(value: any, name: any) => [`${n1(value)}%`, labelize(name)]}
             />
             {POSITIONS.map((p) => (
@@ -101,13 +164,6 @@ function verdict(mass: Record<Position, number>) {
 
 /* -------------------------------------------------------------- odour profile */
 
-/**
- * Families as a ring.
- *
- * A donut wants few slices, and a formula can touch a dozen families, so the
- * tail is gathered into one "other" slice and the legend carries the figures.
- * The ring answers "what is this built from"; the legend answers "how much".
- */
 const SLICE_COLOURS = [
   "var(--color-mark-heart)",
   "var(--color-mark-top)",
@@ -119,8 +175,13 @@ const SLICE_COLOURS = [
 const OTHER_COLOUR = "var(--color-ink-600)";
 const TOP_SLICES = 6;
 
+export function OdourProfile({
+  families,
+}: {
+  families: { family: string; pct: number }[];
+}) {
+  const [viewMode, setViewMode] = useState<"donut" | "wave">("donut");
 
-export function OdourProfile({ families }: { families: { family: string; pct: number }[] }) {
   if (families.length === 0)
     return <div className="px-3 py-8 text-center text-xs text-mute">No materials dosed.</div>;
 
@@ -130,122 +191,211 @@ export function OdourProfile({ families }: { families: { family: string; pct: nu
   const tailPct = tail.reduce((sum, f) => sum + f.pct, 0);
 
   const data = [
-    ...head.map((f, i) => ({
-      name: labelize(f.family),
-      value: f.pct,
-      color: SLICE_COLOURS[i % SLICE_COLOURS.length],
-    })),
+    ...head.map((f, i) => {
+      const col = getFamilyColor(f.family, i);
+      return {
+        key: f.family,
+        name: labelize(f.family),
+        label: labelize(f.family),
+        value: f.pct,
+        color: col.stroke,
+      };
+    }),
     ...(tailPct > 0
-      ? [{ name: `${tail.length} more`, value: tailPct, color: OTHER_COLOUR }]
+      ? [
+          {
+            key: "_other",
+            name: `${tail.length} more`,
+            label: `${tail.length} more`,
+            value: tailPct,
+            color: OTHER_COLOUR,
+          },
+        ]
       : []),
   ];
 
   return (
-    <div className="flex items-center h-[160px] p-2">
-      <div className="w-1/2 h-full relative">
-        <ResponsiveContainer width="100%" height="100%">
-          <PieChart>
-            <Pie
-              data={data}
-              innerRadius="65%"
-              outerRadius="90%"
-              paddingAngle={2}
-              dataKey="value"
-              stroke="none"
-              isAnimationActive={true}
-              animationDuration={800}
-              animationEasing="ease-out"
-            >
-              {data.map((entry, index) => (
-                <Cell key={`cell-${index}`} fill={entry.color} />
-              ))}
-            </Pie>
-            <RechartsTooltip 
-              contentStyle={{ backgroundColor: 'var(--color-ink-900)', border: '1px solid var(--color-ink-700)', borderRadius: '4px', fontSize: '11px', color: 'var(--color-bright)' }}
-              itemStyle={{ color: 'var(--color-bright)' }}
-              formatter={(value: any) => [`${n1(value)}%`, 'Share']}
-            />
-          </PieChart>
-        </ResponsiveContainer>
-        <div className="absolute inset-0 flex flex-col items-center justify-center pointer-events-none text-center">
-           <span className="text-[12px] font-medium text-bright">{data[0]?.name}</span>
-           <span className="text-[10px] font-mono text-mute">{n1(data[0]?.value)}%</span>
+    <div className="flex h-full flex-col p-2">
+      {/* View Switcher Header */}
+      <div className="mb-1 flex items-center justify-end px-1">
+        <div className="inline-flex rounded-md border border-ink-800 bg-ink-900/60 p-0.5 text-[9px]">
+          <button
+            type="button"
+            onClick={() => setViewMode("donut")}
+            className={`rounded px-1.5 py-0.5 transition-colors ${
+              viewMode === "donut"
+                ? "bg-ink-700 font-medium text-bright"
+                : "text-mute hover:text-dim"
+            }`}
+          >
+            Donut
+          </button>
+          <button
+            type="button"
+            onClick={() => setViewMode("wave")}
+            className={`rounded px-1.5 py-0.5 transition-colors ${
+              viewMode === "wave"
+                ? "bg-ink-700 font-medium text-bright"
+                : "text-mute hover:text-dim"
+            }`}
+          >
+            Wave
+          </button>
         </div>
       </div>
-      <div className="w-1/2 flex flex-col justify-center gap-1.5 pl-2 overflow-y-auto">
-        {data.map((entry, i) => (
-          <div key={entry.name} className="flex items-center gap-2 text-[10px]">
-             <span className="w-2 h-2 rounded-sm shrink-0" style={{ background: entry.color }} />
-             <span className="text-bright truncate flex-1">{entry.name}</span>
-             <span className="text-mute font-mono">{n1(entry.value)}%</span>
+
+      {viewMode === "wave" ? (
+        <WaveChart slices={data} height={140} />
+      ) : (
+        <div className="flex flex-1 items-center gap-2">
+          {/* Donut Ring with Entry Animations */}
+          <div className="relative h-[140px] w-1/2">
+            <ResponsiveContainer width="100%" height="100%">
+              <PieChart>
+                <Pie
+                  data={data}
+                  innerRadius="65%"
+                  outerRadius="90%"
+                  paddingAngle={2}
+                  dataKey="value"
+                  stroke="none"
+                  isAnimationActive={true}
+                  animationDuration={800}
+                >
+                  {data.map((entry, index) => (
+                    <Cell key={`cell-${index}`} fill={entry.color} />
+                  ))}
+                </Pie>
+                <RechartsTooltip
+                  contentStyle={{
+                    backgroundColor: "var(--color-ink-900)",
+                    border: "1px solid var(--color-ink-700)",
+                    borderRadius: "4px",
+                    fontSize: "11px",
+                    color: "var(--color-bright)",
+                  }}
+                  itemStyle={{ color: "var(--color-bright)" }}
+                  formatter={(value: any) => [`${n1(value)}%`, "Share"]}
+                />
+              </PieChart>
+            </ResponsiveContainer>
+            {data[0] && (
+              <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center text-center">
+                <span className="text-[11px] font-medium text-bright">{data[0].name}</span>
+                <span className="num font-mono text-[9px] text-mute">{n1(data[0].value)}%</span>
+              </div>
+            )}
           </div>
-        ))}
-      </div>
+
+          {/* Slices legend */}
+          <div className="flex w-1/2 flex-col justify-center gap-1.5 overflow-y-auto pl-1">
+            {data.map((entry) => (
+              <div key={entry.name} className="flex items-center gap-1.5 text-[10px]">
+                <span
+                  className="h-2 w-2 shrink-0 rounded-full"
+                  style={{ background: entry.color }}
+                />
+                <span className="truncate flex-1 text-dim hover:text-bright">{entry.name}</span>
+                <span className="num font-mono text-mute">{n1(entry.value)}%</span>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
     </div>
   );
 }
 
-
 /* ---------------------------------------------------------------- temporal arc */
 
-const FAMILY_COLORS: Record<string, string> = {
-  citrus: "#facc15",
-  floral: "#f43f5e",
-  green: "#22c55e",
-  herbal: "#10b981",
-  spicy: "#f97316",
-  woody: "#bb8639",
-  resinous: "#b45309",
-  balsamic: "#d97706",
-  amber: "#eab308",
-  musk: "#a855f7",
-  animalic: "#78350f",
-  gourmand: "#fb923c",
-  aldehydic: "#38bdf8",
-  marine: "#06b6d4",
-  earthy: "#854d0e",
-  fruity: "#ec4899",
-  leather: "#92400e",
-  tobacco: "#ca8a04",
-  other: "#64748b",
-};
+function getSmoothPath(pts: { x: number; y: number }[]) {
+  if (pts.length === 0) return "";
+  let d = `M ${pts[0].x.toFixed(1)},${pts[0].y.toFixed(1)}`;
+  for (let i = 0; i < pts.length - 1; i++) {
+    const p0 = pts[Math.max(0, i - 1)];
+    const p1 = pts[i];
+    const p2 = pts[i + 1];
+    const p3 = pts[Math.min(pts.length - 1, i + 2)];
 
-const FAMILY_PALETTE = [
-  "#38bdf8", "#f43f5e", "#bb8639", "#22c55e", "#a855f7", "#f97316", "#facc15", "#06b6d4"
-];
+    const cp1x = p1.x + (p2.x - p0.x) / 6;
+    const cp1y = p1.y + (p2.y - p0.y) / 6;
+    const cp2x = p2.x - (p3.x - p1.x) / 6;
+    const cp2y = p2.y - (p3.y - p1.y) / 6;
+
+    d += ` C ${cp1x.toFixed(1)},${cp1y.toFixed(1)} ${cp2x.toFixed(1)},${cp2y.toFixed(1)} ${p2.x.toFixed(1)},${p2.y.toFixed(1)}`;
+  }
+  return d;
+}
+
+interface TemporalHoverState {
+  fam: string;
+  hour: number;
+  x: number;
+  y: number;
+  intensity: number;
+  share: number;
+  color: string;
+}
 
 function TemporalArcChart({ analysis }: { analysis: FormulaAnalysis }) {
+  const uid = useId();
   const arc = useMemo(() => temporalArc(analysis), [analysis]);
-  const [hover, setHover] = useState<number | null>(null);
-  const [hoverFamily, setHoverFamily] = useState<string | null>(null);
+  const [hoverPoint, setHoverPoint] = useState<TemporalHoverState | null>(null);
+  const [hoverLegendFam, setHoverLegendFam] = useState<string | null>(null);
 
   const W = 560;
   const H = 190;
-  const PAD = { l: 30, r: 12, t: 10, b: 24 };
+  const PAD = { l: 30, r: 16, t: 14, b: 24 };
   const plotW = W - PAD.l - PAD.r;
   const plotH = H - PAD.t - PAD.b;
+  const bottomY = PAD.t + plotH;
+
+  const topFamilies = arc.topFamilies ?? [];
+
+  // Log time scale: from 3min (0.05h) up to horizon
+  const lo = Math.log(arc.tMin);
+  const span = Math.max(0.001, Math.log(arc.horizon) - lo);
+  const x = (h: number) => PAD.l + ((Math.log(Math.max(h, arc.tMin)) - lo) / span) * plotW;
+  const y = (v: number) => PAD.t + plotH - (Math.min(100, Math.max(0, v)) / 100) * plotH;
+
+  // Precompute smooth paths and areas for each family
+  const familyCurves = useMemo(() => {
+    return topFamilies.map((fam, idx) => {
+      const color = getFamilyColor(fam, idx);
+      const pts = arc.points.map((p) => {
+        const val = p.families[fam] ?? 0;
+        return {
+          x: x(p.hour),
+          y: y(val),
+          hour: p.hour,
+          intensity: val,
+          share: p.familyShare?.[fam] ?? 0,
+        };
+      });
+      const linePath = getSmoothPath(pts);
+      const areaPath =
+        pts.length > 0
+          ? `${linePath} L ${pts[pts.length - 1].x.toFixed(1)},${bottomY.toFixed(1)} L ${pts[0].x.toFixed(1)},${bottomY.toFixed(1)} Z`
+          : "";
+
+      return {
+        fam,
+        color,
+        pts,
+        linePath,
+        areaPath,
+      };
+    });
+  }, [topFamilies, arc.points, lo, span, plotW, plotH, bottomY]);
+
+  // Overall formula total decay curve
+  const totalCurve = useMemo(() => {
+    const pts = arc.points.map((p) => ({ x: x(p.hour), y: y(p.total) }));
+    return getSmoothPath(pts);
+  }, [arc.points, lo, span, plotW, plotH]);
 
   if (arc.points.length === 0 || analysis.lines.length === 0)
     return <div className="px-3 py-8 text-center text-xs text-mute">No materials dosed.</div>;
-
-  const lo = Math.log(arc.tMin);
-  const span = Math.log(arc.horizon) - lo;
-  const x = (h: number) => PAD.l + ((Math.log(Math.max(h, arc.tMin)) - lo) / span) * plotW;
-  const y = (v: number) => PAD.t + plotH - (v / 100) * plotH;
-
-  const families = arc.topFamilies && arc.topFamilies.length > 0 ? arc.topFamilies : [];
-
-  const familyPath = (fam: string) =>
-    arc.points
-      .map((p, i) => {
-        const v = p.families?.[fam] ?? 0;
-        return `${i === 0 ? "M" : "L"}${x(p.hour).toFixed(1)},${y(v).toFixed(1)}`;
-      })
-      .join(" ");
-
-  const totalPath = arc.points
-    .map((p, i) => `${i === 0 ? "M" : "L"}${x(p.hour).toFixed(1)},${y(p.total).toFixed(1)}`)
-    .join(" ");
 
   const TICKS: { h: number; label: string }[] = [
     { h: 0.25, label: "15m" },
@@ -259,176 +409,312 @@ function TemporalArcChart({ analysis }: { analysis: FormulaAnalysis }) {
   ];
   const ticks = TICKS.filter((t) => t.h >= arc.tMin && t.h <= arc.horizon);
 
-  const active = hover != null ? arc.points[hover] : null;
+  const activeFam = hoverPoint?.fam ?? hoverLegendFam;
+
+  const handleMouseMove = (e: React.MouseEvent<SVGSVGElement>) => {
+    const r = e.currentTarget.getBoundingClientRect();
+    const mx = ((e.clientX - r.left) / r.width) * W;
+    const my = ((e.clientY - r.top) / r.height) * H;
+
+    if (mx < PAD.l || mx > W - PAD.r) {
+      setHoverPoint(null);
+      return;
+    }
+
+    const frac = Math.max(0, Math.min(1, (mx - PAD.l) / plotW));
+    const pIdx = Math.round(frac * (arc.points.length - 1));
+    const p = arc.points[pIdx];
+    if (!p) return;
+
+    let bestFam: string | null = null;
+    let bestDist = Infinity;
+    let bestY = 0;
+    let bestIntensity = 0;
+    let bestShare = 0;
+
+    for (let i = 0; i < topFamilies.length; i++) {
+      const fam = topFamilies[i];
+      const val = p.families[fam] ?? 0;
+      const curveY = y(val);
+      const dist = Math.abs(my - curveY);
+      if (dist < bestDist) {
+        bestDist = dist;
+        bestFam = fam;
+        bestY = curveY;
+        bestIntensity = val;
+        bestShare = p.familyShare?.[fam] ?? 0;
+      }
+    }
+
+    if (bestFam && bestDist < 55) {
+      const famColor = getFamilyColor(bestFam, topFamilies.indexOf(bestFam));
+      setHoverPoint({
+        fam: bestFam,
+        hour: p.hour,
+        x: x(p.hour),
+        y: bestY,
+        intensity: bestIntensity,
+        share: bestShare,
+        color: famColor.stroke,
+      });
+    } else {
+      setHoverPoint(null);
+    }
+  };
+
+  const handleMouseLeave = () => {
+    setHoverPoint(null);
+  };
+
+  // Find opening dominant family (hour = 0.05)
+  const openingPoint = arc.points[0];
+  const openingLeader = topFamilies.reduce<{ fam: string; share: number; val: number } | null>(
+    (best, fam) => {
+      const val = openingPoint?.families[fam] ?? 0;
+      const share = openingPoint?.familyShare?.[fam] ?? 0;
+      if (!best || val > best.val) return { fam, share, val };
+      return best;
+    },
+    null,
+  );
 
   return (
     <div className="flex h-full flex-col px-3 py-2">
-      <svg
-        viewBox={`0 0 ${W} ${H}`}
-        preserveAspectRatio="none"
-        className="min-h-0 w-full flex-1 cursor-crosshair"
-        role="img"
-        aria-label="Perceived intensity of each material family over time"
-        onMouseLeave={() => setHover(null)}
-        onMouseMove={(e) => {
-          const r = e.currentTarget.getBoundingClientRect();
-          const px = ((e.clientX - r.left) / r.width) * W;
-          const frac = Math.min(1, Math.max(0, (px - PAD.l) / plotW));
-          setHover(Math.round(frac * (arc.points.length - 1)));
-        }}
-      >
-        {[0, 25, 50, 75, 100].map((v) => (
-          <line
-            key={v}
-            x1={PAD.l}
-            x2={W - PAD.r}
-            y1={y(v)}
-            y2={y(v)}
-            stroke="var(--color-ink-800)"
-            strokeWidth="1"
-          />
-        ))}
-        {ticks.map((t) => (
-          <g key={t.h}>
-            <line
-              x1={x(t.h)}
-              x2={x(t.h)}
-              y1={PAD.t}
-              y2={PAD.t + plotH}
-              stroke="var(--color-ink-800)"
-              strokeWidth="1"
-            />
-            <text
-              x={x(t.h)}
-              y={H - 8}
-              textAnchor="middle"
-              className="fill-[var(--color-mute)] text-[9px] font-mono"
-            >
-              {t.label}
-            </text>
-          </g>
-        ))}
-        <text x={2} y={y(100) + 3} className="fill-[var(--color-mute)] text-[9px] font-mono">
-          100
-        </text>
-        <text x={8} y={y(0) + 3} className="fill-[var(--color-mute)] text-[9px] font-mono">
-          0
-        </text>
-
-        {/* Total context curve */}
-        <path d={totalPath} fill="none" stroke="var(--color-ink-600)" strokeWidth="1.5" strokeDasharray="3 3" />
-
-        {/* Family curves */}
-        {families.map((fam, idx) => {
-          const color = FAMILY_COLORS[fam.toLowerCase()] ?? FAMILY_PALETTE[idx % FAMILY_PALETTE.length];
-          const isFamActive = hoverFamily === fam;
-          return (
-            <path
-              key={fam}
-              d={familyPath(fam)}
-              fill="none"
-              stroke={color}
-              strokeWidth={isFamActive ? 3 : hoverFamily ? 1.2 : 2}
-              opacity={hoverFamily ? (isFamActive ? 1 : 0.2) : 0.88}
-              className="transition-all duration-150"
-            />
-          );
-        })}
-
-        {active && (
-          <>
-            <line
-              x1={x(active.hour)}
-              x2={x(active.hour)}
-              y1={PAD.t}
-              y2={PAD.t + plotH}
-              stroke="var(--color-ink-500)"
-              strokeWidth="1"
-              strokeDasharray="2 2"
-            />
-            {families.map((fam, idx) => {
-              const val = active.families?.[fam] ?? 0;
-              if (val < 0.5) return null;
-              const color = FAMILY_COLORS[fam.toLowerCase()] ?? FAMILY_PALETTE[idx % FAMILY_PALETTE.length];
-              const isFamActive = hoverFamily === fam;
-              return (
-                <circle
-                  key={fam}
-                  cx={x(active.hour)}
-                  cy={y(val)}
-                  r={isFamActive ? 4.5 : 3}
-                  fill={color}
-                  stroke="var(--color-ink-900)"
-                  strokeWidth={2}
-                />
-              );
-            })}
-          </>
-        )}
-      </svg>
-
-      {/* Legend & Hover readout */}
-      <div className="mt-1 flex flex-wrap items-center justify-between gap-2 border-t border-ink-800 pt-1.5">
-        <div className="flex flex-wrap items-center gap-2">
-          {families.map((fam, idx) => {
-            const color = FAMILY_COLORS[fam.toLowerCase()] ?? FAMILY_PALETTE[idx % FAMILY_PALETTE.length];
-            const isFamActive = hoverFamily === fam;
-            return (
-              <span
-                key={fam}
-                onMouseEnter={() => setHoverFamily(fam)}
-                onMouseLeave={() => setHoverFamily(null)}
-                className={`flex items-center gap-1 text-[10px] uppercase tracking-wide cursor-pointer transition-opacity ${
-                  hoverFamily && !isFamActive ? "opacity-30" : "opacity-100"
-                } text-dim hover:text-bright`}
+      {/* Chart container with absolute overlay tooltip */}
+      <div className="relative min-h-0 w-full flex-1">
+        <svg
+          viewBox={`0 0 ${W} ${H}`}
+          preserveAspectRatio="none"
+          className="h-full w-full cursor-crosshair overflow-visible"
+          role="img"
+          aria-label="Temporal arc wave chart of material families over time"
+          onMouseMove={handleMouseMove}
+          onMouseLeave={handleMouseLeave}
+        >
+          <defs>
+            {familyCurves.map((c) => (
+              <linearGradient
+                key={c.fam}
+                id={`${uid}-grad-${c.fam}`}
+                x1="0"
+                y1="0"
+                x2="0"
+                y2="1"
               >
-                <span className="inline-block h-2 w-2 rounded-full" style={{ background: color }} />
-                {labelize(fam)}
+                <stop offset="0%" stopColor={c.color.fill} stopOpacity={0.5} />
+                <stop offset="100%" stopColor={c.color.fill} stopOpacity={0.02} />
+              </linearGradient>
+            ))}
+          </defs>
+
+          {/* Horizontal gridlines */}
+          {[25, 50, 75, 100].map((v) => (
+            <line
+              key={v}
+              x1={PAD.l}
+              x2={W - PAD.r}
+              y1={y(v)}
+              y2={y(v)}
+              stroke="var(--color-ink-800)"
+              strokeDasharray="4 4"
+              strokeWidth="1"
+            />
+          ))}
+
+          {/* Time axis vertical gridlines & ticks */}
+          {ticks.map((t) => (
+            <g key={t.h}>
+              <line
+                x1={x(t.h)}
+                x2={x(t.h)}
+                y1={PAD.t}
+                y2={bottomY}
+                stroke="var(--color-ink-800)"
+                strokeDasharray="4 4"
+                strokeWidth="1"
+              />
+              <text
+                x={x(t.h)}
+                y={H - 8}
+                textAnchor="middle"
+                className="fill-[var(--color-mute)] text-[9px] font-mono select-none"
+              >
+                {t.label}
+              </text>
+            </g>
+          ))}
+
+          {/* Y-axis indicators */}
+          <text x={2} y={y(100) + 3} className="fill-[var(--color-mute)] text-[9px] font-mono">
+            100
+          </text>
+          <text x={8} y={y(0) + 3} className="fill-[var(--color-mute)] text-[9px] font-mono">
+            0
+          </text>
+
+          {/* Overall total curve (faint dotted reference) */}
+          <path
+            d={totalCurve}
+            fill="none"
+            stroke="var(--color-ink-600)"
+            strokeWidth="1.2"
+            strokeDasharray="3 3"
+            opacity={activeFam ? 0.2 : 0.45}
+          />
+
+          {/* Translucent Wave Gradient Area Fills */}
+          {familyCurves.map((c) => {
+            const isActive = activeFam === c.fam;
+            return (
+              <path
+                key={`area-${c.fam}`}
+                d={c.areaPath}
+                fill={`url(#${uid}-grad-${c.fam})`}
+                opacity={activeFam ? (isActive ? 0.8 : 0.08) : 0.4}
+                className="transition-opacity duration-150 pointer-events-none"
+              />
+            );
+          })}
+
+          {/* Flowing Wave Stroke Curves */}
+          {familyCurves.map((c) => {
+            const isActive = activeFam === c.fam;
+            return (
+              <path
+                key={`line-${c.fam}`}
+                d={c.linePath}
+                fill="none"
+                stroke={c.color.stroke}
+                strokeWidth={isActive ? 2.8 : activeFam ? 0.9 : 1.7}
+                opacity={activeFam ? (isActive ? 1 : 0.22) : 0.85}
+                strokeLinecap="round"
+                className="transition-all duration-150"
+              />
+            );
+          })}
+
+          {/* Vertical timeline guide line & active family glowing indicator */}
+          {hoverPoint && (
+            <>
+              <line
+                x1={hoverPoint.x}
+                x2={hoverPoint.x}
+                y1={PAD.t}
+                y2={bottomY}
+                stroke="var(--color-ink-500)"
+                strokeDasharray="2 2"
+                strokeWidth="1"
+              />
+              <circle
+                cx={hoverPoint.x}
+                cy={hoverPoint.y}
+                r={4.5}
+                fill={hoverPoint.color}
+                stroke="var(--color-ink-950)"
+                strokeWidth={2}
+              />
+            </>
+          )}
+        </svg>
+
+        {/* Single hover tooltip badge tracking the active curve */}
+        {hoverPoint && (
+          <div
+            className="pointer-events-none absolute z-30 -translate-x-1/2 -translate-y-full transform rounded-md border border-ink-600 bg-ink-900/95 px-2.5 py-1 text-xs shadow-xl backdrop-blur-sm transition-all duration-75"
+            style={{
+              left: `${Math.max(12, Math.min(88, (hoverPoint.x / W) * 100))}%`,
+              top: `${(hoverPoint.y / H) * 100}%`,
+              marginTop: "-10px",
+            }}
+          >
+            <div className="flex items-center gap-1.5 whitespace-nowrap text-[11px]">
+              <span
+                className="h-2 w-2 shrink-0 rounded-full"
+                style={{ background: hoverPoint.color }}
+              />
+              <span className="font-medium text-bright">{labelize(hoverPoint.fam)}</span>
+              <span className="num font-mono text-mute">
+                {n1(hoverPoint.share)}% share
+                <span className="text-dim"> · {n1(hoverPoint.intensity)} rel</span>
+                <span className="text-ink-400">
+                  {" "}
+                  @ {hoverPoint.hour < 1
+                    ? `${Math.round(hoverPoint.hour * 60)}m`
+                    : `${n1(hoverPoint.hour)}h`}
+                </span>
               </span>
+            </div>
+          </div>
+        )}
+      </div>
+
+      {/* Interactive Family Legend */}
+      <div className="mt-1 flex flex-wrap items-center justify-between gap-2 border-t border-ink-800 pt-1.5">
+        <div className="flex flex-wrap items-center gap-1.5">
+          {topFamilies.map((fam, idx) => {
+            const color = getFamilyColor(fam, idx);
+            const isFamActive = activeFam === fam;
+            const initShare = arc.points[0]?.familyShare?.[fam] ?? 0;
+            return (
+              <button
+                key={fam}
+                type="button"
+                onMouseEnter={() => setHoverLegendFam(fam)}
+                onMouseLeave={() => setHoverLegendFam(null)}
+                className={`flex items-center gap-1 rounded px-1.5 py-0.5 text-[10px] uppercase tracking-wide cursor-pointer transition-all ${
+                  activeFam && !isFamActive ? "opacity-35" : "opacity-100"
+                } ${
+                  isFamActive
+                    ? "bg-ink-800 text-bright font-medium shadow-sm"
+                    : "text-dim hover:text-bright"
+                }`}
+              >
+                <span
+                  className="inline-block h-2 w-2 rounded-full"
+                  style={{ background: color.stroke }}
+                />
+                <span>{labelize(fam)}</span>
+                <span className="num font-mono text-mute">{n1(initShare)}%</span>
+              </button>
             );
           })}
         </div>
 
-        <div className="num text-[10px] text-mute flex items-center gap-2 flex-wrap font-mono">
-          {active ? (
-            <>
-              <span className="font-semibold text-bright">
-                {active.hour < 1 ? `${Math.round(active.hour * 60)}m` : `${n1(active.hour)}h`}:
-              </span>
-              {families.map((fam) => {
-                const val = active.families?.[fam] ?? 0;
-                if (val < 0.5) return null;
-                const color = FAMILY_COLORS[fam.toLowerCase()] ?? FAMILY_PALETTE[families.indexOf(fam) % FAMILY_PALETTE.length];
-                return (
-                  <span key={fam} className="flex items-center gap-1 text-dim">
-                    <span className="inline-block h-1.5 w-1.5 rounded-full" style={{ background: color }} />
-                    {labelize(fam)} <span className="text-bright">{n1(val)}</span>
-                  </span>
-                );
-              })}
-            </>
+        <div className="num text-[10px] text-mute flex items-center gap-2 font-mono">
+          {hoverPoint ? (
+            <span className="text-dim">
+              <strong className="text-bright font-medium">{labelize(hoverPoint.fam)}</strong>
+              {" "}@ {hoverPoint.hour < 1 ? `${Math.round(hoverPoint.hour * 60)}m` : `${n1(hoverPoint.hour)}h`}
+            </span>
           ) : (
-            <span>hover timeline to inspect</span>
+            <span>hover curve to inspect</span>
           )}
         </div>
       </div>
 
+      {/* Perfumery Milestones */}
       <dl className="mt-1.5 grid shrink-0 grid-cols-3 gap-2 border-t border-ink-800 pt-1.5 text-[10px]">
         <div>
-          <dt className="uppercase tracking-wide text-mute">Opening leader</dt>
+          <dt className="uppercase tracking-wide text-mute">Opening dominant</dt>
           <dd className="num text-dim font-medium">
-            {families[0] ? labelize(families[0]) : "—"}
+            {openingLeader ? `${labelize(openingLeader.fam)} (${n1(openingLeader.share)}%)` : "—"}
           </dd>
         </div>
         <div>
           <dt className="uppercase tracking-wide text-mute">Tenacity horizon</dt>
           <dd className="num text-dim font-medium">
-            {n1(arc.horizon)} h
+            {arc.horizon >= 24
+              ? `${n1(arc.horizon / 24)} d (${n1(arc.horizon)} h)`
+              : `${n1(arc.horizon)} h`}
           </dd>
         </div>
         <div>
-          <dt className="uppercase tracking-wide text-mute">Down to 10%</dt>
-          <dd className="num text-dim font-medium">{n1(arc.fadeHour)} h</dd>
+          <dt className="uppercase tracking-wide text-mute">10% fade threshold</dt>
+          <dd className="num text-dim font-medium">
+            {arc.fadeHour >= 24
+              ? `${n1(arc.fadeHour / 24)} d (${n1(arc.fadeHour)} h)`
+              : `${n1(arc.fadeHour)} h`}
+          </dd>
         </div>
       </dl>
     </div>
@@ -438,11 +724,9 @@ function TemporalArcChart({ analysis }: { analysis: FormulaAnalysis }) {
 /* --------------------------------------------------------------------- export */
 
 /**
- * One height for the three. They are read against each other, and panels of
- * different heights make the row look like a list of unrelated things.
+ * One height for the three panels so the analytical bench displays as a coherent unit.
  */
 const BODY = "h-[192px] overflow-y-auto";
-/** The arc fills its box; the others sit inside it. */
 const CHART_BODY = "h-[192px]";
 
 export function FormulaVisuals({ analysis }: { analysis: FormulaAnalysis }) {
@@ -452,7 +736,7 @@ export function FormulaVisuals({ analysis }: { analysis: FormulaAnalysis }) {
         title="Temporal arc"
         className="xl:col-span-2"
         right={
-          <Tooltip label="Each material decays exponentially to 5% of its strength at its recorded tenacity, weighted by odour impact and dose. Good for comparing two drafts of one formula, not for predicting wear time.">
+          <Tooltip label="Each material family decays exponentially to 5% of its strength at its recorded tenacity, weighted by odour impact and neat dose. Good for comparing drafts of a formula, tracking family handovers, and evaluating longevity.">
             <span className="cursor-help text-[10px] text-mute underline decoration-dotted underline-offset-2">
               how this is modelled
             </span>
