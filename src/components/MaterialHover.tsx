@@ -1,9 +1,9 @@
 "use client";
 
-import Link from "next/link";
 import { useState } from "react";
 import type { Ingredient } from "@/db/schema";
 import { labelize } from "@/lib/format";
+import { MaterialModal } from "./MaterialModal";
 
 /**
  * What a material is, without leaving the sheet.
@@ -13,17 +13,21 @@ import { labelize } from "@/lib/format";
  * currently costs a trip to the library and the loss of your place in the
  * formula. This answers it in place, on hover, focus or tap.
  *
- * The name stays a link: the card answers the quick question, and the library
- * is still one click away for the rest of it.
+ * Clicking the name opens the full material modal as a popup so the user
+ * stays on the current page. The hover card still appears for a quick glance.
  */
 export function MaterialHover({
   material,
+  library,
   children,
 }: {
   material: Ingredient;
+  /** Full library needed by MaterialModal for "where used" and substitutes. */
+  library?: Ingredient[];
   children: React.ReactNode;
 }) {
   const [shown, setShown] = useState(false);
+  const [modalOpen, setModalOpen] = useState(false);
 
   const rows: { label: string; value: React.ReactNode }[] = [
     material.synonym ? { label: "Also", value: material.synonym } : null,
@@ -41,47 +45,60 @@ export function MaterialHover({
   ].filter(Boolean) as { label: string; value: React.ReactNode }[];
 
   return (
-    <span
-      className="relative inline-flex"
-      onMouseEnter={() => setShown(true)}
-      onMouseLeave={() => setShown(false)}
-      onFocus={() => setShown(true)}
-      onBlur={() => setShown(false)}
-      onTouchStart={() => setShown((v) => !v)}
-    >
-      <Link
-        href={`/ingredients?open=${material.id}`}
-        className="cursor-help outline-none hover:text-gold focus-visible:text-gold"
-        title={`Open ${material.name} in the library`}
+    <>
+      <span
+        className="relative inline-flex"
+        onMouseEnter={() => setShown(true)}
+        onMouseLeave={() => setShown(false)}
+        onFocus={() => setShown(true)}
+        onBlur={() => setShown(false)}
+        onTouchStart={() => setShown((v) => !v)}
       >
-        {children}
-      </Link>
-      {shown && (
-        <span
-          role="tooltip"
-          className="pointer-events-none absolute left-0 top-full z-50 mt-1 w-72 whitespace-normal rounded-md border border-ink-600 bg-ink-850 p-2.5 text-left shadow-2xl"
+        <button
+          type="button"
+          onClick={(e) => {
+            e.preventDefault();
+            e.stopPropagation();
+            setShown(false);
+            setModalOpen(true);
+          }}
+          className="cursor-pointer outline-none hover:text-gold focus-visible:text-gold text-left"
+          title={`Open ${material.name} details`}
         >
-          <span className="block text-[12px] font-medium text-bright">{material.name}</span>
-          <span className="mt-0.5 block text-[10px] uppercase tracking-wide text-mute">
-            {labelize(material.type)} · {labelize(material.note)} · impact {material.impact}
-          </span>
-          <span className="mt-1.5 block space-y-1">
-            {/* Says the name is a link, since the card explains why you might
-                not need to follow it. */}
-            {rows.map((r) => (
-              <span key={r.label} className="flex gap-2 text-[11px] leading-snug">
-                <span className="w-12 shrink-0 text-[9px] uppercase tracking-wide text-mute">
-                  {r.label}
+          {children}
+        </button>
+        {shown && !modalOpen && (
+          <span
+            role="tooltip"
+            className="pointer-events-none absolute left-0 top-full z-50 mt-1 w-72 whitespace-normal rounded-md border border-ink-600 bg-ink-850 p-2.5 text-left shadow-2xl"
+          >
+            <span className="block text-[12px] font-medium text-bright">{material.name}</span>
+            <span className="mt-0.5 block text-[10px] uppercase tracking-wide text-mute">
+              {labelize(material.type)} · {labelize(material.note)} · impact {material.impact}
+            </span>
+            <span className="mt-1.5 block space-y-1">
+              {rows.map((r) => (
+                <span key={r.label} className="flex gap-2 text-[11px] leading-snug">
+                  <span className="w-12 shrink-0 text-[9px] uppercase tracking-wide text-mute">
+                    {r.label}
+                  </span>
+                  <span className="min-w-0 flex-1 text-dim">{r.value}</span>
                 </span>
-                <span className="min-w-0 flex-1 text-dim">{r.value}</span>
-              </span>
-            ))}
+              ))}
+            </span>
+            <span className="mt-2 block border-t border-ink-700 pt-1.5 text-[10px] text-mute">
+              Click to open full details
+            </span>
           </span>
-          <span className="mt-2 block border-t border-ink-700 pt-1.5 text-[10px] text-mute">
-            Click the name to open it in the library
-          </span>
-        </span>
-      )}
-    </span>
+        )}
+      </span>
+
+      <MaterialModal
+        material={material}
+        library={library ?? []}
+        open={modalOpen}
+        onClose={() => setModalOpen(false)}
+      />
+    </>
   );
 }

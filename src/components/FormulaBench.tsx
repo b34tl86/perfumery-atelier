@@ -739,7 +739,7 @@ export function FormulaBench({
                                 </span>
                               )}
                               {ing ? (
-                                <MaterialHover material={ing}>
+                                <MaterialHover material={ing} library={ingredients}>
                                   <span className="font-medium text-bright underline decoration-ink-600 decoration-dotted underline-offset-2">
                                     {nameOf(c)}
                                   </span>
@@ -838,7 +838,7 @@ export function FormulaBench({
                                   <Td className="pl-6 text-[11px]">
                                     <div className="flex items-center gap-1.5 pl-3">
                                       <span className="text-mute/60">↳</span>
-                                      <MaterialHover material={subLine.ingredient}>
+                                      <MaterialHover material={subLine.ingredient} library={ingredients}>
                                         <span className="font-medium text-dim hover:text-bright underline decoration-ink-600 decoration-dotted underline-offset-2">
                                           {subLine.ingredient.name}
                                         </span>
