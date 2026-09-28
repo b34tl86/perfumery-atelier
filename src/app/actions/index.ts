@@ -556,12 +556,31 @@ export async function deleteBatch(formData: FormData) {
  * a placeholder the user is expected to correct — the alternative is losing the
  * line entirely, which is worse.
  */
-export async function createQuickIngredient(name: string): Promise<string> {
+export async function createQuickIngredient(
+  input:
+    | string
+    | {
+        name: string;
+        cas?: string | null;
+        dilution?: number | null;
+        comment?: string | null;
+      },
+): Promise<string> {
+  const data = typeof input === "string" ? { name: input } : input;
   const id = uid();
   await getDb().insert(ingredients).values({
     id,
-    name: name.trim() || "Untitled material",
-    notes: "Created by an import — check note, family, dilution and price.",
+    name: data.name.trim() || "Untitled material",
+    cas: data.cas?.trim() || null,
+    owned: false, // Wishlist: imported missing material is not owned yet
+    stockG: 0,
+    dilution:
+      data.dilution && Number.isFinite(data.dilution) && data.dilution > 0 && data.dilution <= 100
+        ? data.dilution
+        : 10,
+    notes:
+      "Created by an import as wishlist — check note, family, dilution and price." +
+      (data.comment ? ` (${data.comment})` : ""),
   });
   revalidateAll();
   return id;

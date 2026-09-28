@@ -25,6 +25,10 @@ const Extracted = z.object({
           .nullable()
           .describe("Dilution percent if stated on the line, else null"),
         comment: z.string().nullable().describe("Any remark on the line, else null"),
+        cas: z
+          .string()
+          .nullable()
+          .describe("CAS registry number if present on the document, e.g. 24851-98-7, else null"),
       }),
     )
     .describe("One entry per material. Omit totals and header rows."),
@@ -103,6 +107,7 @@ export async function extractFromDocument(
       parts: l.parts,
       dilution: l.dilution ?? undefined,
       comment: l.comment ?? undefined,
+      cas: l.cas ?? undefined,
     })),
     skipped: [],
     unreadable: output.unreadable ?? [],
