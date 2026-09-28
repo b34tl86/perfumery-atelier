@@ -128,7 +128,20 @@ export function AccordBench({
    * by rescaling its parts: 1 part at 100% becomes 10 parts at 10%, which is
    * the same aromatic dose in a larger volume of solution.
    */
-  const [holdNeat, setHoldNeat] = useState(false);
+  const [holdNeat, setHoldNeat] = useState(() => {
+    if (typeof window !== "undefined") {
+      const saved = localStorage.getItem("perfumery_hold_neat");
+      if (saved !== null) return saved === "true";
+    }
+    return false;
+  });
+
+  const handleSetHoldNeat = (val: boolean) => {
+    setHoldNeat(val);
+    if (typeof window !== "undefined") {
+      localStorage.setItem("perfumery_hold_neat", String(val));
+    }
+  };
   const [weighing, setWeighing] = useState(false);
   /** Index of the row a normalisation should pivot around, and its new parts. */
   const [anchor, setAnchor] = useState<{ idx: number; parts: number } | null>(null);
@@ -621,20 +634,36 @@ export function AccordBench({
                   <option value="100">to 100%</option>
                   <option value="anchor">around a material…</option>
                 </select>
-                <label className="mb-0 flex items-center gap-1 normal-case tracking-normal">
-                  <input
-                    type="checkbox"
-                    checked={holdNeat}
-                    onChange={(e) => setHoldNeat(e.target.checked)}
-                    className="h-3 w-3"
-                  />
-                  <span
-                    className="text-[10px] text-mute"
-                    title="Changing a dilution rescales the parts so the neat material dosed stays the same"
+                <div className="flex items-center rounded border border-ink-700 bg-ink-900/90 p-0.5 text-xs shadow-inner">
+                  <button
+                    type="button"
+                    onClick={() => handleSetHoldNeat(true)}
+                    className={`flex items-center gap-1.5 rounded px-2.5 py-1 text-[11px] font-medium transition-all cursor-pointer ${
+                      holdNeat
+                        ? "bg-gold/20 text-gold shadow-sm border border-gold/40"
+                        : "text-mute hover:text-bright border border-transparent"
+                    }`}
+                    title="Keep relative% (weight adjusted · share held): Changing dilution adjusts solution weight so neat active share is held constant"
                   >
-                    hold neat
-                  </span>
-                </label>
+                    <span className={`inline-block h-1.5 w-1.5 rounded-full ${holdNeat ? "bg-gold" : "bg-ink-600"}`} />
+                    <span>Keep relative%</span>
+                    <span className="text-[10px] opacity-75 font-normal hidden xl:inline">(weight adjusted · share held)</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => handleSetHoldNeat(false)}
+                    className={`flex items-center gap-1.5 rounded px-2.5 py-1 text-[11px] font-medium transition-all cursor-pointer ${
+                      !holdNeat
+                        ? "bg-ink-800 text-bright shadow-sm border border-ink-600"
+                        : "text-mute hover:text-bright border border-transparent"
+                    }`}
+                    title="Keep weight (weigh stays · share shifts): Changing dilution keeps solution weight constant and lets neat active share shift"
+                  >
+                    <span className={`inline-block h-1.5 w-1.5 rounded-full ${!holdNeat ? "bg-cyan-400" : "bg-ink-600"}`} />
+                    <span>Keep weight</span>
+                    <span className="text-[10px] opacity-75 font-normal hidden xl:inline">(weigh stays · share shifts)</span>
+                  </button>
+                </div>
                 <Button onClick={() => setWeighing(true)} disabled={components.length === 0}>
                   Weigh batch
                 </Button>

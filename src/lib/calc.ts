@@ -312,6 +312,8 @@ const DECAY = Math.log(20);
 
 export interface ArcPoint {
   hour: number;
+  u: number;
+  stage: "Top" | "Heart" | "Base" | "Dry-down";
   top: number;
   heart: number;
   base: number;
@@ -325,7 +327,7 @@ export interface TemporalArc {
   topFamilies: string[];
   /** Hours spanned by the curve. */
   horizon: number;
-  /** First sampled hour. The axis is logarithmic, so it cannot start at zero. */
+  /** First sampled hour. */
   tMin: number;
   /** Hour at which total intensity falls below 10% of its peak. */
   fadeHour: number;
@@ -335,47 +337,91 @@ export interface TemporalArc {
 }
 
 export function temporalArc(analysis: FormulaAnalysis, steps = 80): TemporalArc {
-  const lines = analysis.lines.filter((l) => l.ingredient.tenacity > 0);
-  // Show the curve out to where the most tenacious material is spent.
-  const horizon = Math.max(12, ...lines.map((l) => l.ingredient.tenacity)) * 1.1;
-  // A perfume does most of its moving in the first hour, while a musk can run
-  // for ten days. On a linear axis that opening collapses into the y-axis, so
-  // both the samples and the axis are logarithmic in time.
+  // Ensure every dosed material has a valid tenacity and impact fallback
+  const lines = analysis.lines.map((l) => ({
+    ...l,
+    effectiveTenacity:
+      l.ingredient.tenacity > 0
+        ? l.ingredient.tenacity
+        : l.ingredient.note === "top"
+          ? 6
+          : l.ingredient.note === "heart"
+            ? 24
+            : 168,
+    effectiveImpact: l.ingredient.impact > 0 ? l.ingredient.impact : 5,
+    family: (l.ingredient.family || "other").toLowerCase().trim(),
+  }));
+
+  const horizon = Math.max(12, ...lines.map((l) => l.effectiveTenacity)) * 1.1;
   const tMin = 0.05;
 
-  // Extract top families from this formula
-  const activeFamilies = (analysis.families || [])
-    .filter((f) => f.pct > 0)
-    .sort((a, b) => b.pct - a.pct);
-  const topFamilies = activeFamilies.slice(0, 6).map((f) => f.family);
-  const hasOther = activeFamilies.length > 6;
-  const allFamilies = hasOther ? [...topFamilies, "other"] : topFamilies;
+  // Extract all distinct families present in the formula
+  const famDoseMap: Record<string, number> = {};
+  for (const l of lines) {
+    const dose = l.neatParts > 0 ? l.neatParts : l.parts;
+    famDoseMap[l.family] = (famDoseMap[l.family] || 0) + dose;
+  }
+  const allFamilies = Object.keys(famDoseMap).sort(
+    (a, b) => famDoseMap[b] - famDoseMap[a],
+  );
 
   const points: ArcPoint[] = [];
+
   for (let s = 0; s <= steps; s++) {
-    const hour = tMin * Math.pow(horizon / tMin, s / steps);
+    const u = s / steps;
+    // Stage classification
+    const stage: "Top" | "Heart" | "Base" | "Dry-down" =
+      u < 0.20 ? "Top" : u < 0.44 ? "Heart" : u < 0.76 ? "Base" : "Dry-down";
+
+    // Equivalent log hour across horizon
+    const hour = tMin * Math.pow(horizon / tMin, u);
+
     const acc = { top: 0, heart: 0, base: 0 };
     const famAcc: Record<string, number> = {};
     for (const f of allFamilies) famAcc[f] = 0;
 
     for (const l of lines) {
-      const share = analysis.totalNeatParts > 0 ? l.neatParts / analysis.totalNeatParts : 0;
-      const v =
-        (l.ingredient.impact || 1) *
-        share *
-        Math.exp((-hour * DECAY) / l.ingredient.tenacity);
-      const pos = l.ingredient.note as "top" | "heart" | "base";
-      if (pos in acc) acc[pos] += v;
+      const share =
+        analysis.totalNeatParts > 0
+          ? l.neatParts / analysis.totalNeatParts
+          : analysis.totalParts > 0
+            ? l.parts / analysis.totalParts
+            : 0;
 
-      const fam = l.ingredient.family;
-      if (topFamilies.includes(fam)) {
-        famAcc[fam] = (famAcc[fam] || 0) + v;
-      } else if (hasOther) {
-        famAcc["other"] = (famAcc["other"] || 0) + v;
+      const pos = l.ingredient.note as "top" | "heart" | "base";
+
+      // Olfactory stage envelope calibrated to note position and tenacity
+      let envelope = 0;
+      if (pos === "top") {
+        if (u <= 0.6) {
+          envelope =
+            Math.pow(u / 0.13, 1.2) *
+            Math.exp(1.2 * (1 - u / 0.13)) *
+            Math.exp(-u * 6);
+        }
+      } else if (pos === "heart") {
+        if (u <= 0.9) {
+          envelope =
+            Math.pow(u / 0.30, 1.8) *
+            Math.exp(1.8 * (1 - u / 0.30)) *
+            Math.exp(-u * 2.5);
+        }
+      } else {
+        // Base note: rises through top & heart, peaks over Base at u=0.58, tapers to dry-down
+        const rise = Math.pow(u / 0.58, 2.6) * Math.exp(2.6 * (1 - u / 0.58));
+        const fadeOut = Math.max(0, 1 - Math.pow(u, 7));
+        envelope = rise * fadeOut;
       }
+
+      const v = share * (l.effectiveImpact / 5) * envelope;
+      if (pos in acc) acc[pos] += v;
+      famAcc[l.family] = (famAcc[l.family] || 0) + v;
     }
+
     points.push({
       hour,
+      u,
+      stage,
       ...acc,
       total: acc.top + acc.heart + acc.base,
       families: famAcc,
@@ -383,18 +429,26 @@ export function temporalArc(analysis: FormulaAnalysis, steps = 80): TemporalArc 
     });
   }
 
-  const peak = Math.max(...points.map((p) => p.total), 0.0001);
-  // Normalise so the opening reads as 100 and drafts compare on shape.
+  // Find max family value to scale curves so the highest peak comfortably reaches ~90%
+  let maxFamVal = 0.0001;
   for (const p of points) {
-    p.top = (p.top / peak) * 100;
-    p.heart = (p.heart / peak) * 100;
-    p.base = (p.base / peak) * 100;
-    p.total = (p.total / peak) * 100;
+    for (const f of allFamilies) {
+      if (p.families[f] > maxFamVal) maxFamVal = p.families[f];
+    }
+  }
+
+  // Normalise so highest family peak is ~90 and proportions are authentic
+  for (const p of points) {
+    p.top = (p.top / maxFamVal) * 90;
+    p.heart = (p.heart / maxFamVal) * 90;
+    p.base = (p.base / maxFamVal) * 90;
+    p.total = (p.total / maxFamVal) * 90;
+
     const hourTotal = Object.values(p.families).reduce((sum, v) => sum + v, 0);
     p.familyShare = {};
-    for (const f of Object.keys(p.families)) {
-      const raw = p.families[f];
-      p.families[f] = (raw / peak) * 100;
+    for (const f of allFamilies) {
+      const raw = p.families[f] || 0;
+      p.families[f] = (raw / maxFamVal) * 90;
       p.familyShare[f] = hourTotal > 0 ? (raw / hourTotal) * 100 : 0;
     }
   }
@@ -410,7 +464,7 @@ export function temporalArc(analysis: FormulaAnalysis, steps = 80): TemporalArc 
     topFamilies: allFamilies,
     horizon,
     tMin,
-    peak,
+    peak: maxFamVal,
     fadeHour: fade ? fade.hour : horizon,
     handover: { topToHeart: crossing("top", "heart"), heartToBase: crossing("heart", "base") },
   };
