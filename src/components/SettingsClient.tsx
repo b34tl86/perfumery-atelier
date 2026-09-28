@@ -135,7 +135,6 @@ export function SettingsClient({
               className="w-full bg-ink-900 border border-ink-700 rounded px-2 py-1.5 text-[12px]"
             />
           </div>
-          <div>
           <div className="col-span-2 mt-2">
             <Button type="submit" variant="primary" disabled={isPending}>
               {isPending ? "Saving..." : "Save settings"}
