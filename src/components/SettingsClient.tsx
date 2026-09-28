@@ -6,16 +6,20 @@ import { clearRateOverride, saveSettings, saveManualRate } from "@/app/actions";
 export function SettingsClient({
   settings,
   entries,
-  aiGatewayConnected
+  aiGatewayConnected,
+  ingredients = []
 }: {
   settings: any;
   entries: any[];
   aiGatewayConnected: boolean;
+  ingredients?: any[];
 }) {
   const [isPending, startTransition] = useTransition();
   const [toast, setToast] = useState<string | null>(null);
   const [activeTab, setActiveTab] = useState("profile");
   const [privacy, setPrivacy] = useState(false);
+  const [fixatives, setFixatives] = useState<string[]>((settings.customFixatives || "Iso E Super, Ambroxan, Ambrocenide, Javanol, Galaxolide, Ethylene Brassylate, Fixateur 505").split(",").map((s: string) => s.trim()).filter(Boolean));
+  const [fixativeSearch, setFixativeSearch] = useState("");
 
   useEffect(() => {
     setPrivacy(localStorage.getItem("privacy_mode") === "true");
@@ -159,8 +163,43 @@ export function SettingsClient({
                   <div>
                   <div>
                     <label>Quick Add Fixatives</label>
-                    <input type="text" name="customFixatives" defaultValue={settings.customFixatives} className="w-full bg-ink-950 border border-ink-700 rounded px-3 py-2 text-[12px] mt-1" />
-                    <p className="mt-1.5 text-[10px] text-mute">Comma-separated list of fixatives for the Inspired Oils costing dashboard.</p>
+                    <input type="hidden" name="customFixatives" value={fixatives.join(", ")} />
+                    
+                    <div className="mt-2 flex flex-wrap gap-2">
+                      {fixatives.map((f: string) => (
+                        <div key={f} className="flex items-center gap-1 bg-ink-800 border border-ink-700 rounded px-2 py-1 text-xs text-bright">
+                          <span>{f}</span>
+                          <button type="button" onClick={() => setFixatives(fixatives.filter((x: string) => x !== f))} className="text-mute hover:text-danger ml-1">&times;</button>
+                        </div>
+                      ))}
+                    </div>
+
+                    <div className="relative mt-2">
+                      <input 
+                        type="text" 
+                        value={fixativeSearch}
+                        onChange={e => setFixativeSearch(e.target.value)}
+                        placeholder="Search your library to add a fixative..." 
+                        className="w-full bg-ink-950 border border-ink-700 rounded px-3 py-2 text-[12px]" 
+                      />
+                      {fixativeSearch && (
+                        <div className="absolute top-full left-0 right-0 mt-1 bg-ink-900 border border-ink-700 rounded shadow-xl z-20 max-h-48 overflow-y-auto">
+                          {ingredients.filter((i: any) => i.name.toLowerCase().includes(fixativeSearch.toLowerCase()) && !fixatives.includes(i.name)).slice(0, 10).map((i: any) => (
+                            <div 
+                              key={i.id} 
+                              onClick={() => { setFixatives([...fixatives, i.name]); setFixativeSearch(""); }}
+                              className="p-2 hover:bg-ink-800 cursor-pointer text-xs text-bright"
+                            >
+                              {i.name}
+                            </div>
+                          ))}
+                          {ingredients.filter((i: any) => i.name.toLowerCase().includes(fixativeSearch.toLowerCase()) && !fixatives.includes(i.name)).length === 0 && (
+                            <div className="p-2 text-xs text-dim">No matching materials found.</div>
+                          )}
+                        </div>
+                      )}
+                    </div>
+                    <p className="mt-1.5 text-[10px] text-mute">Pick from your materials library. These will appear as quick-add buttons in the Inspired Oils Costing Dashboard.</p>
                   </div>
                     <label>Table Rows per Page</label>
                     <input type="number" step="1" min="5" max="1000" name="tableRowsPerPage" defaultValue={settings.tableRowsPerPage} className="w-full bg-ink-950 border border-ink-700 rounded px-3 py-2 text-[12px] mt-1" />

@@ -336,6 +336,7 @@ export const inspiredOils = pgTable("inspired_oils", {
   id: text("id").primaryKey(),
   deletedAt: timestamp("deleted_at", { withTimezone: true }),
   name: text("name").notNull(),
+  description: text("description"),
   supplier: text("supplier"),
   quantity: doublePrecision("quantity").notNull().default(0), // Total volume/weight purchased
   price: doublePrecision("price").notNull().default(0), // Total price paid

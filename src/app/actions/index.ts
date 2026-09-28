@@ -12,6 +12,7 @@ export async function saveInspiredOil(formData: FormData) {
     id,
     name: str(formData.get("name")) || "New Inspired Oil",
     supplier: str(formData.get("supplier")),
+    description: str(formData.get("description")),
     quantity: num(formData.get("quantity")) || 0,
     price: num(formData.get("price")) || 0,
     targetVolume: num(formData.get("targetVolume")) || 50,

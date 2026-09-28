@@ -1,4 +1,4 @@
-import { getSettings } from "@/db/queries";
+import { getSettings, listIngredients } from "@/db/queries";
 import { BASE, CURRENCIES, FALLBACK_RATES } from "@/lib/currency";
 import { getRates, listRates } from "@/lib/fx";
 import { SettingsClient } from "@/components/SettingsClient";
@@ -7,7 +7,7 @@ export const dynamic = "force-dynamic";
 export const metadata = { title: "Settings — Atelier" };
 
 export default async function SettingsPage() {
-  const [settings, rates, rows] = await Promise.all([getSettings(), getRates(), listRates()]);
+  const [settings, rates, rows, ingredients] = await Promise.all([getSettings(), getRates(), listRates(), listIngredients()]);
   const cached = new Map(rows.map((r) => [r.code, r]));
   const entries = CURRENCIES.filter((c) => c.code !== BASE).map((c) => {
     const row = cached.get(c.code);
@@ -27,6 +27,7 @@ export default async function SettingsPage() {
       settings={settings} 
       entries={entries} 
       aiGatewayConnected={aiGatewayConnected}
+      ingredients={ingredients}
     />
   );
 }

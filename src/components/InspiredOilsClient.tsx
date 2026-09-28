@@ -66,6 +66,7 @@ export function InspiredOilsClient({ oils, ingredients, settings }: any) {
                         <span className="font-medium text-bright group-hover:text-gold transition-colors truncate">
                           {o.name}
                         </span>
+                        {o.description && <span className="text-mute truncate text-[11px] font-normal">— {o.description}</span>}
                       </div>
                       <div className="mt-0.5 flex flex-wrap gap-1.5 text-[10px] text-mute">
                         Total paid: {SYMBOL} {money(o.price)}
@@ -118,6 +119,10 @@ export function InspiredOilsClient({ oils, ingredients, settings }: any) {
                 <label className="text-xs uppercase text-mute mb-1 block">Supplier</label>
                 <input name="supplier" className="w-full bg-ink-900 border border-ink-700 rounded p-2 text-bright" placeholder="e.g. Luzi" />
               </div>
+              <div>
+                <label className="text-xs uppercase text-mute mb-1 block">Description</label>
+                <input name="description" className="w-full bg-ink-900 border border-ink-700 rounded p-2 text-bright" placeholder="e.g. Sweet, amber, floral..." />
+              </div>
               <div className="grid grid-cols-2 gap-4">
                 <div>
                   <label className="text-xs uppercase text-mute mb-1 block">Quantity (ml)</label>
@@ -154,6 +159,7 @@ function CostingDashboard({ oil, ingredients, alcoholPrice, onClose, settings }:
   const [targetVolume, setTargetVolume] = useState(oil.targetVolume);
   const [name, setName] = useState(oil.name);
   const [supplier, setSupplier] = useState(oil.supplier || "");
+  const [description, setDescription] = useState(oil.description || "");
   const [quantity, setQuantity] = useState(oil.quantity);
   const [price, setPrice] = useState(oil.price);
   const [isEditingBase, setIsEditingBase] = useState(false);
@@ -185,6 +191,7 @@ function CostingDashboard({ oil, ingredients, alcoholPrice, onClose, settings }:
     fd.append("id", oil.id);
     fd.append("name", name);
     fd.append("supplier", supplier);
+    fd.append("description", description);
     fd.append("quantity", String(quantity));
     fd.append("price", String(price));
     
@@ -272,6 +279,10 @@ function CostingDashboard({ oil, ingredients, alcoholPrice, onClose, settings }:
                     <label className="text-[10px] uppercase text-mute mb-1 block">Supplier</label>
                     <div className="text-bright">{supplier || <span className="text-dim">—</span>}</div>
                   </div>
+                  <div>
+                    <label className="text-[10px] uppercase text-mute mb-1 block">Description</label>
+                    <div className="text-bright">{description || <span className="text-dim">—</span>}</div>
+                  </div>
                   <div className="grid grid-cols-2 gap-4">
                     <div>
                       <label className="text-[10px] uppercase text-mute mb-1 block">Batch Vol (ML)</label>
@@ -292,6 +303,10 @@ function CostingDashboard({ oil, ingredients, alcoholPrice, onClose, settings }:
                   <div>
                     <label className="text-[10px] uppercase text-mute mb-1 block">Supplier</label>
                     <input value={supplier} onChange={e => setSupplier(e.target.value)} className="w-full bg-ink-900 border border-ink-700 rounded p-2 text-bright text-sm" />
+                  </div>
+                  <div>
+                    <label className="text-[10px] uppercase text-mute mb-1 block">Description</label>
+                    <input value={description} onChange={e => setDescription(e.target.value)} className="w-full bg-ink-900 border border-ink-700 rounded p-2 text-bright text-sm" />
                   </div>
                   <div className="grid grid-cols-2 gap-4">
                     <div>
