@@ -328,3 +328,29 @@ export type Settings = typeof settings.$inferSelect;
 export type Feed = typeof feeds.$inferSelect;
 export type FxRate = typeof fxRates.$inferSelect;
 export type FeedItem = typeof feedItems.$inferSelect;
+
+
+export const inspiredOils = pgTable("inspired_oils", {
+  id: text("id").primaryKey(),
+  deletedAt: timestamp("deleted_at", { withTimezone: true }),
+  name: text("name").notNull(),
+  supplier: text("supplier"),
+  quantity: doublePrecision("quantity").notNull().default(0), // Total volume/weight purchased
+  price: doublePrecision("price").notNull().default(0), // Total price paid
+  date: timestamp("date", { withTimezone: true }).notNull().defaultNow(),
+  
+  // Costing settings saved for this oil
+  targetVolume: doublePrecision("target_volume").notNull().default(50), // ml
+  concentratePercent: doublePrecision("concentrate_percent").notNull().default(30),
+  bottleCost: doublePrecision("bottle_cost").notNull().default(2.5),
+  boxCost: doublePrecision("box_cost").notNull().default(1.25),
+  laborCost: doublePrecision("labor_cost").notNull().default(0.85),
+  overheadPercent: doublePrecision("overhead_percent").notNull().default(12),
+  targetMargin: doublePrecision("target_margin").notNull().default(50),
+  
+  // Array of additive references (id to ingredients table, plus dosing %)
+  additives: jsonb("additives").$type<{ ingredientId: string; percentage: number }[]>().notNull().default(sql`'[]'::jsonb`),
+  
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+});

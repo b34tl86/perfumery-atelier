@@ -27,8 +27,8 @@ import {
 import { CLASSIFICATIONS, FAMILIES, STATUSES, labelize, n1, n2 } from "@/lib/format";
 import { SYMBOL, money, amount } from "@/lib/currency";
 
-type Tab = "all" | "formulas" | "accords";
-type ItemType = "formula" | "accord";
+type Tab = "all" | "formulas" | "accords" | "inspired";
+type ItemType = "formula" | "accord" | "inspired";
 
 interface LibraryItem {
   id: string;
@@ -94,6 +94,7 @@ const EXPORT_COLUMNS = [
 export function LibraryClient({
   formulas,
   accords,
+  inspiredOils,
   ingredients,
   alcoholPricePerG,
   initialTab = "all",
@@ -101,6 +102,7 @@ export function LibraryClient({
 }: {
   formulas: Formula[];
   accords: Accord[];
+  inspiredOils?: any[];
   ingredients: Ingredient[];
   alcoholPricePerG: number;
   initialTab?: Tab;
@@ -120,7 +122,11 @@ export function LibraryClient({
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [undoToast, setUndoToast] = useState<{ ids: string[], type: string, message: string } | null>(null);
 
-  const allItems = [...formulas.map(f => ({...f, type: "formula"})), ...accords.map(a => ({...a, type: "accord"}))];
+  const allItems = [
+    ...formulas.map(f => ({...f, type: "formula" as ItemType})), 
+    ...accords.map(a => ({...a, type: "accord" as ItemType})),
+    ...(inspiredOils || []).map(o => ({...o, type: "inspired" as ItemType, analysis: { lines: [], pyramid: { top: 0, heart: 0, base: 0 }, costPerGCompound: o.price / (o.quantity || 1) } }))
+  ];
 
 
   const handleBulkDelete = async () => {

@@ -1,5 +1,44 @@
 "use server";
 
+
+import { inspiredOils } from "@/db/schema";
+import { v4 as uuid } from "uuid";
+
+export async function saveInspiredOil(formData: FormData) {
+  const db = getDb();
+  const id = str(formData.get("id")) || uuid();
+  
+  const row = {
+    id,
+    name: str(formData.get("name")) || "New Inspired Oil",
+    supplier: str(formData.get("supplier")),
+    quantity: num(formData.get("quantity")) || 0,
+    price: num(formData.get("price")) || 0,
+    targetVolume: num(formData.get("targetVolume")) || 50,
+    concentratePercent: num(formData.get("concentratePercent")) || 30,
+    bottleCost: num(formData.get("bottleCost")) || 2.5,
+    boxCost: num(formData.get("boxCost")) || 1.25,
+    laborCost: num(formData.get("laborCost")) || 0.85,
+    overheadPercent: num(formData.get("overheadPercent")) || 12,
+    targetMargin: num(formData.get("targetMargin")) || 50,
+    additives: JSON.parse(str(formData.get("additives")) || "[]"),
+    updatedAt: new Date(),
+  };
+
+  await db
+    .insert(inspiredOils)
+    .values({ ...row, createdAt: new Date() })
+    .onConflictDoUpdate({ target: inspiredOils.id, set: row });
+
+  revalidateAll();
+  return { ok: true, id };
+}
+
+export async function deleteInspiredOil(id: string) {
+  await getDb().update(inspiredOils).set({ deletedAt: new Date() }).where(eq(inspiredOils.id, id));
+  revalidateAll();
+}
+
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { eq } from "drizzle-orm";

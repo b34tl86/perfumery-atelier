@@ -9,6 +9,7 @@ import {
   evaluations,
   formulas,
   ingredients,
+  inspiredOils,
   settings,
   type Settings,
 } from "./schema";
@@ -226,4 +227,9 @@ export async function getBenchData() {
 export async function getAccord(id: string) {
   const [accord] = await getDb().select().from(accords).where(eq(accords.id, id)).limit(1);
   return accord || null;
+}
+
+
+export async function listInspiredOils() {
+  return getDb().select().from(inspiredOils).where(isNull(inspiredOils.deletedAt)).orderBy(desc(inspiredOils.updatedAt));
 }

@@ -36,6 +36,7 @@ const GROUPS: { title: string | null; items: Item[] }[] = [
     items: [
       { href: "/ingredients", label: "Materials", icon: "materials", count: "materials" },
       { href: "/shopping", label: "Shopping", icon: "shopping", badge: "toBuy" },
+      { href: "/inspired-oils", label: "Inspired Oils", icon: "materials" },
     ],
   },
   {
