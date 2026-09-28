@@ -37,8 +37,8 @@ export function InspiredOilsClient({ oils, ingredients, settings }: any) {
                   <Td className="font-medium text-bright">{o.name}</Td>
                   <Td>{o.supplier}</Td>
                   <Td align="right">{o.quantity} ml</Td>
-                  <Td align="right">{SYMBOL} {money(o.price)}</Td>
-                  <Td align="right" className="text-gold">{SYMBOL} {money(o.quantity > 0 ? o.price / o.quantity : 0)}</Td>
+                  <Td align="right">{money(o.price)}</Td>
+                  <Td align="right" className="text-gold">{money(o.quantity > 0 ? o.price / o.quantity : 0)}</Td>
                 </Tr>
               ))}
             </tbody>
@@ -173,7 +173,7 @@ function CostingDashboard({ oil, ingredients, alcoholPrice, onClose }: any) {
       open={true}
       onClose={onClose}
       title={`COSTING — ${oil.name}`}
-      subtitle={`Batch Cost: ${SYMBOL} ${money(oil.price)} for ${oil.quantity}ml (Concentrate mode: Auto-calculated)`}
+      subtitle={`Batch Cost: ${money(oil.price)} for ${oil.quantity}ml (Concentrate mode: Auto-calculated)`}
       width="xl"
       footer={
         <div className="flex w-full justify-between">
@@ -271,7 +271,7 @@ function CostingDashboard({ oil, ingredients, alcoholPrice, onClose }: any) {
                             className="p-2 hover:bg-ink-800 cursor-pointer text-sm flex justify-between"
                           >
                             <span className="text-bright">{i.name}</span>
-                            <span className="text-mute">{SYMBOL}{money(i.pricePerG)}/g</span>
+                            <span className="text-mute">{money(i.pricePerG)}/g</span>
                           </div>
                         ))}
                         {ingredients.filter((i: any) => i.name.toLowerCase().includes(additiveSearch.toLowerCase())).length === 0 && (
@@ -320,24 +320,24 @@ function CostingDashboard({ oil, ingredients, alcoholPrice, onClose }: any) {
               <div className="grid grid-cols-4 gap-4">
                 <div className="bg-ink-900 border border-ink-700 rounded p-4">
                   <div className="text-[10px] uppercase text-mute font-semibold mb-1">MATERIAL COST</div>
-                  <div className="text-xl text-bright font-medium">{SYMBOL} {money(coreMaterialCost)}</div>
+                  <div className="text-xl text-bright font-medium">{money(coreMaterialCost)}</div>
                 </div>
                 <div className="bg-ink-900 border border-ink-700 rounded p-4">
                   <div className="text-[10px] uppercase text-mute font-semibold mb-1">OVERHEAD</div>
-                  <div className="text-xl text-bright font-medium">{SYMBOL} {money(overheadCost)}</div>
+                  <div className="text-xl text-bright font-medium">{money(overheadCost)}</div>
                 </div>
                 <div className="bg-ink-900 border border-ink-700 rounded p-4">
                   <div className="text-[10px] uppercase text-mute font-semibold mb-1">TOTAL BOTTLE COST</div>
-                  <div className="text-xl text-bright font-medium">{SYMBOL} {money(totalBottleCost)}</div>
+                  <div className="text-xl text-bright font-medium">{money(totalBottleCost)}</div>
                 </div>
                 <div className="bg-ink-900 border border-gold/30 rounded p-4">
                   <div className="text-[10px] uppercase text-gold font-semibold mb-1">TARGET SELL PRICE</div>
-                  <div className="text-xl text-gold font-medium">{SYMBOL} {money(targetSellPrice)}</div>
+                  <div className="text-xl text-gold font-medium">{money(targetSellPrice)}</div>
                 </div>
               </div>
 
               <div className="text-[10px] text-mute uppercase tracking-wide">
-                Fixed additives: {money(totalAdditivePercent)}% • Alcohol: {n2(alcoholPercent)}% • Ingredients shown: {2 + additives.length} • Estimated gross profit at target price: {SYMBOL} {money(targetSellPrice - totalBottleCost)}
+                Fixed additives: {n2(totalAdditivePercent)}% • Alcohol: {n2(alcoholPercent)}% • Ingredients shown: {2 + additives.length} • Estimated gross profit at target price: {money(targetSellPrice - totalBottleCost)}
               </div>
 
               {/* Table */}
