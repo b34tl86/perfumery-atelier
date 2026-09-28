@@ -1,5 +1,5 @@
 import { IngredientsClient } from "@/components/IngredientsClient";
-import { listIngredients } from "@/db/queries";
+import { listIngredients, getSettings } from "@/db/queries";
 
 export const dynamic = "force-dynamic";
 export const metadata = { title: "Materials — Atelier" };
@@ -9,16 +9,20 @@ export default async function IngredientsPage({
 }: {
   searchParams: Promise<{ open?: string; new?: string; own?: string }>;
 }) {
-  const [ingredients, { open, new: isNew, own }] = await Promise.all([
+  const [ingredients, settings, { open, new: isNew, own }] = await Promise.all([
     listIngredients(),
+    getSettings(),
     searchParams,
   ]);
+  // old array
+    
   return (
     <IngredientsClient
       ingredients={ingredients}
       openId={open}
       startNew={isNew === "1"}
       startOwnership={own ?? ""}
+      tableRowsPerPage={settings.tableRowsPerPage}
     />
   );
 }

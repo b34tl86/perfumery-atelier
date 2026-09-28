@@ -308,6 +308,7 @@ export const settings = pgTable("settings", {
   macerationDays: integer("maceration_days").notNull().default(28),
   lotPrefix: text("lot_prefix").notNull().default("LOT-"),
   lotNextNumber: integer("lot_next_number").notNull().default(1000),
+  tableRowsPerPage: integer("table_rows_per_page").notNull().default(25),
   
   /* Profile & Account */
   profileName: text("profile_name").notNull().default(""),

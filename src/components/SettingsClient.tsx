@@ -156,6 +156,11 @@ export function SettingsClient({
                     <input type="number" step="1" name="lotNextNumber" defaultValue={settings.lotNextNumber} className="w-full bg-ink-950 border border-ink-700 rounded px-3 py-2 text-[12px] mt-1" />
                     <p className="mt-1.5 text-[10px] text-mute">The next numerical value to assign.</p>
                   </div>
+                  <div>
+                    <label>Table Rows per Page</label>
+                    <input type="number" step="1" min="5" max="1000" name="tableRowsPerPage" defaultValue={settings.tableRowsPerPage} className="w-full bg-ink-950 border border-ink-700 rounded px-3 py-2 text-[12px] mt-1" />
+                    <p className="mt-1.5 text-[10px] text-mute">Number of items to show on the Materials, Formulas, and Accords lists.</p>
+                  </div>
                 </div>
                 <div className="flex justify-end pt-2">
                   <Button type="submit" variant="primary" disabled={isPending}>

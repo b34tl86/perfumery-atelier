@@ -148,6 +148,7 @@ export function IngredientsClient({
   openId,
   startNew = false,
   startOwnership = "",
+  tableRowsPerPage = 25,
 }: {
   ingredients: Ingredient[];
   /** Deep link from the dashboard: open this material's editor on arrival. */
@@ -156,6 +157,7 @@ export function IngredientsClient({
   startNew?: boolean;
   /** Deep link: ?own=owned|wishlist preselects the ownership filter. */
   startOwnership?: string;
+  tableRowsPerPage?: number;
 }) {
   const [q, setQ] = useState("");
   const [family, setFamily] = useState("");
@@ -167,7 +169,7 @@ export function IngredientsClient({
   /** Ticking is for exporting a subset, so the column only exists then. */
   const [selecting, setSelecting] = useState(false);
   const [page, setPage] = useState(1);
-  const PAGE_SIZE = 25;
+  const PAGE_SIZE = tableRowsPerPage;
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [importing, setImporting] = useState(false);
   const [diluting, setDiluting] = useState(false);

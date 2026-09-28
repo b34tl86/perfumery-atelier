@@ -21,6 +21,7 @@ export default async function FormulasPage({
       ingredients={ingredients}
       accords={accords}
       alcoholPricePerG={settings.alcoholPricePerG}
+      tableRowsPerPage={settings.tableRowsPerPage}
     />
   );
 }

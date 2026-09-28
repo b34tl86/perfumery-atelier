@@ -20,6 +20,7 @@ export const DEFAULT_SETTINGS: Settings = {
   macerationDays: 28,
   lotPrefix: "LOT-",
   lotNextNumber: 1000,
+  tableRowsPerPage: 25,
   profileName: "",
   profileEmail: "",
   profilePhone: "",

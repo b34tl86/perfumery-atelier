@@ -99,6 +99,7 @@ export function LibraryClient({
   alcoholPricePerG,
   initialTab = "all",
   startNew = false,
+  tableRowsPerPage = 25,
 }: {
   formulas: Formula[];
   accords: Accord[];
@@ -106,13 +107,14 @@ export function LibraryClient({
   ingredients: Ingredient[];
   alcoholPricePerG: number;
   initialTab?: Tab;
+  tableRowsPerPage?: number;
   startNew?: boolean;
 }) {
   const router = useRouter();
   const [tab, setTab] = useState<Tab>(initialTab);
   const [search, setSearch] = useState("");
   const [page, setPage] = useState(1);
-  const PAGE_SIZE = 25;
+  const PAGE_SIZE = tableRowsPerPage;
   const [classification, setClassification] = useState("");
   const [family, setFamily] = useState("");
   const [status, setStatus] = useState("");
