@@ -21,6 +21,7 @@ export const DEFAULT_SETTINGS: Settings = {
   lotPrefix: "LOT-",
   lotNextNumber: 1000,
   tableRowsPerPage: 25,
+  customFixatives: "Iso E Super, Ambroxan, Ambrocenide, Javanol, Galaxolide, Ethylene Brassylate, Fixateur 505",
   profileName: "",
   profileEmail: "",
   profilePhone: "",

@@ -611,6 +611,7 @@ export async function saveSettings(formData: FormData) {
     lotPrefix: formData.has("lotPrefix") ? formData.get("lotPrefix")?.toString() : current.lotPrefix,
     lotNextNumber: formData.has("lotNextNumber") ? num(formData.get("lotNextNumber"), 1000) : current.lotNextNumber,
     tableRowsPerPage: formData.has("tableRowsPerPage") ? num(formData.get("tableRowsPerPage"), 25) : current.tableRowsPerPage,
+    customFixatives: formData.has("customFixatives") ? formData.get("customFixatives")?.toString() : current.customFixatives,
     profileName: formData.has("profileName") ? formData.get("profileName")?.toString() : current.profileName,
     profileEmail: formData.has("profileEmail") ? formData.get("profileEmail")?.toString() : current.profileEmail,
     profilePhone: formData.has("profilePhone") ? formData.get("profilePhone")?.toString() : current.profilePhone,

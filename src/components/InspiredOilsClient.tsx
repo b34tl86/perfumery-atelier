@@ -94,7 +94,7 @@ export function InspiredOilsClient({ oils, ingredients, settings }: any) {
   );
 }
 
-function CostingDashboard({ oil, ingredients, alcoholPrice, onClose }: any) {
+function CostingDashboard({ oil, ingredients, alcoholPrice, onClose, settings }: any) {
   const [targetVolume, setTargetVolume] = useState(oil.targetVolume);
   const [name, setName] = useState(oil.name);
   const [supplier, setSupplier] = useState(oil.supplier || "");
@@ -353,7 +353,7 @@ function CostingDashboard({ oil, ingredients, alcoholPrice, onClose }: any) {
                 <div>
                   <div className="text-[10px] uppercase text-mute mb-1.5 font-medium">Quick Select Fixatives:</div>
                   <div className="flex flex-wrap gap-2">
-                    {["Iso E Super", "Ambroxan", "Ambrocenide", "Javanol", "Galaxolide", "Ethylene Brassylate", "Fixateur 505"].map(f => {
+                    {(settings?.customFixatives || "Iso E Super, Ambroxan, Ambrocenide, Javanol, Galaxolide, Ethylene Brassylate, Fixateur 505").split(",").map((f: string) => f.trim()).filter(Boolean).map((f: string) => {
                       // Check if it exists in their library
                       const ing = ingredients.find((i: any) => i.name.toLowerCase() === f.toLowerCase() || i.name.toLowerCase().includes(f.toLowerCase()));
                       if (!ing) return null;
