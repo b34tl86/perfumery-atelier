@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState, useTransition } from "react";
+import { useMemo, useState, useEffect, useTransition } from "react";
 import type { Ingredient } from "@/db/schema";
 import { MaterialModal } from "./MaterialModal";
 import { MaterialImport } from "./MaterialImport";
@@ -166,6 +166,8 @@ export function IngredientsClient({
   );
   /** Ticking is for exporting a subset, so the column only exists then. */
   const [selecting, setSelecting] = useState(false);
+  const [page, setPage] = useState(1);
+  const PAGE_SIZE = 25;
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [importing, setImporting] = useState(false);
   const [diluting, setDiluting] = useState(false);
@@ -221,6 +223,8 @@ export function IngredientsClient({
     () => ingredients.find((i) => i.id === openId) ?? null,
   );
   const [creating, setCreating] = useState(startNew);
+
+  useEffect(() => { setPage(1); }, [q, family, note, type, startOwnership, segment]);
 
   const rows = useMemo(() => {
     const needle = q.toLowerCase();
@@ -295,6 +299,9 @@ export function IngredientsClient({
    */
   const picked = selecting ? rows.filter((i) => selected.has(i.id)) : [];
   const allShown = rows.length > 0 && picked.length === rows.length;
+
+  const totalPages = Math.ceil(rows.length / PAGE_SIZE);
+  const paginatedRows = rows.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE);
 
   const toggleOne = (id: string) =>
     setSelected((prev) => {
@@ -462,7 +469,7 @@ export function IngredientsClient({
               </tr>
             </thead>
             <tbody>
-              {rows.map((i) => {
+              {paginatedRows.map((i) => {
                 const low = i.stockG <= i.reorderG;
                 return (
                   <Tr
@@ -554,6 +561,20 @@ export function IngredientsClient({
               })}
             </tbody>
           </TableWrap>
+        )}
+
+        
+        {totalPages > 1 && (
+          <div className="flex items-center justify-between border-t border-ink-700 px-3 py-2 text-xs">
+            <div className="text-mute">
+              Showing {(page - 1) * PAGE_SIZE + 1} to {Math.min(page * PAGE_SIZE, rows.length)} of {rows.length}
+            </div>
+            <div className="flex gap-1">
+              <Button variant="default" onClick={() => setPage(p => Math.max(1, p - 1))} disabled={page === 1}>Prev</Button>
+              <div className="px-2 py-1.5 text-bright">Page {page} of {totalPages}</div>
+              <Button variant="default" onClick={() => setPage(p => Math.min(totalPages, p + 1))} disabled={page === totalPages}>Next</Button>
+            </div>
+          </div>
         )}
 
         <div className="flex flex-wrap items-center justify-between gap-2 border-t border-ink-700 px-3 py-1.5 text-[10px] text-mute">

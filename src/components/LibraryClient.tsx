@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useMemo } from "react";
+import { useState, useMemo, useEffect } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Modal } from "./Modal";
@@ -111,6 +111,8 @@ export function LibraryClient({
   const router = useRouter();
   const [tab, setTab] = useState<Tab>(initialTab);
   const [search, setSearch] = useState("");
+  const [page, setPage] = useState(1);
+  const PAGE_SIZE = 25;
   const [classification, setClassification] = useState("");
   const [family, setFamily] = useState("");
   const [status, setStatus] = useState("");
@@ -214,6 +216,8 @@ export function LibraryClient({
     return [...f, ...a].sort((x, y) => y.updatedAt.getTime() - x.updatedAt.getTime());
   }, [formulas, accords, ingredients, alcoholPricePerG]);
 
+  useEffect(() => { setPage(1); }, [search, classification, family, status, availability, tab]);
+
   const filtered = items.filter((item) => {
     if (tab === "formulas" && item.type !== "formula") return false;
     if (tab === "accords" && item.type !== "accord") return false;
@@ -311,6 +315,9 @@ export function LibraryClient({
 
   const picked = selecting ? filtered.filter((r) => selected.has(r.id)) : [];
   const allShown = filtered.length > 0 && picked.length === filtered.length;
+
+  const totalPages = Math.ceil(filtered.length / PAGE_SIZE);
+  const paginatedRows = filtered.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE);
 
   const toggleAllShown = () =>
     setSelected((prev) => {
@@ -464,7 +471,7 @@ export function LibraryClient({
               </tr>
             </thead>
             <tbody>
-              {filtered.map((r) => {
+              {paginatedRows.map((r) => {
                 const breaches = r.analysis.ifra.filter((x) => x.ratio > 1).length;
                 return (
                   <Tr 
@@ -552,6 +559,20 @@ export function LibraryClient({
             </tbody>
           </TableWrap>
         )}
+      
+        {totalPages > 1 && (
+          <div className="flex items-center justify-between border-t border-ink-700 px-3 py-2 text-xs">
+            <div className="text-mute">
+              Showing {(page - 1) * PAGE_SIZE + 1} to {Math.min(page * PAGE_SIZE, filtered.length)} of {filtered.length}
+            </div>
+            <div className="flex gap-1">
+              <Button variant="default" onClick={() => setPage(p => Math.max(1, p - 1))} disabled={page === 1}>Prev</Button>
+              <div className="px-2 py-1.5 text-bright">Page {page} of {totalPages}</div>
+              <Button variant="default" onClick={() => setPage(p => Math.min(totalPages, p + 1))} disabled={page === totalPages}>Next</Button>
+            </div>
+          </div>
+        )}
+
       </Panel>
 
       {/* Preview Drawer */}

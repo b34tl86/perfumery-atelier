@@ -230,7 +230,7 @@ export function Empty({ children }: { children: ReactNode }) {
 /** Table primitives — dense rows, sticky header, horizontal scroll on phones. */
 export function TableWrap({ children }: { children: ReactNode }) {
   return (
-    <div className="max-w-full overflow-x-auto">
+    <div className="max-w-full overflow-auto max-h-[calc(100vh-160px)]">
       <table className="w-full min-w-max border-collapse text-xs">{children}</table>
     </div>
   );
