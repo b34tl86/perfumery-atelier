@@ -152,17 +152,19 @@ export const ingredients = pgTable(
 export const accords = pgTable("accords", {
   id: text("id").primaryKey(),
   deletedAt: timestamp("deleted_at", { withTimezone: true }),
-    name: text("name").notNull(),
+  name: text("name").notNull(),
   family: text("family").notNull().default("woody"),
   classification: text("classification").default("Original"),
   status: text("status").notNull().default("concept"),
   version: integer("version").notNull().default(1),
   parentId: text("parent_id"),
+  description: text("description"),
   components: jsonb("components").$type<Component[]>().notNull().default(sql`'[]'::jsonb`),
   notes: text("notes"),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
 });
+
 
 export const formulas = pgTable(
   "formulas",
