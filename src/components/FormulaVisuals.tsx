@@ -4,8 +4,7 @@ import { useMemo, useState } from "react";
 import type { FormulaAnalysis } from "@/lib/calc";
 import { temporalArc } from "@/lib/calc";
 import { Panel } from "./ui";
-import { WaveChart } from "./WaveChart";
-import { ResponsiveContainer, BarChart, Bar, XAxis, YAxis, Tooltip as RechartsTooltip } from 'recharts';
+import { PieChart, Pie, Cell, ResponsiveContainer, BarChart, Bar, XAxis, YAxis, Tooltip as RechartsTooltip } from 'recharts';
 import { Tooltip } from "./Tooltip";
 import { labelize, n1 } from "@/lib/format";
 
@@ -130,27 +129,95 @@ export function OdourProfile({ families }: { families: { family: string; pct: nu
   const tail = ranked.slice(TOP_SLICES);
   const tailPct = tail.reduce((sum, f) => sum + f.pct, 0);
 
-  const slices = [
+  const data = [
     ...head.map((f, i) => ({
-      key: f.family,
-      label: labelize(f.family),
+      name: labelize(f.family),
       value: f.pct,
       color: SLICE_COLOURS[i % SLICE_COLOURS.length],
     })),
     ...(tailPct > 0
-      ? [{ key: "_other", label: `${tail.length} more`, value: tailPct, color: OTHER_COLOUR }]
+      ? [{ name: `${tail.length} more`, value: tailPct, color: OTHER_COLOUR }]
       : []),
   ];
 
-  return <WaveChart slices={slices} height={160} />;
+  return (
+    <div className="flex items-center h-[160px] p-2">
+      <div className="w-1/2 h-full relative">
+        <ResponsiveContainer width="100%" height="100%">
+          <PieChart>
+            <Pie
+              data={data}
+              innerRadius="65%"
+              outerRadius="90%"
+              paddingAngle={2}
+              dataKey="value"
+              stroke="none"
+              isAnimationActive={true}
+              animationDuration={800}
+              animationEasing="ease-out"
+            >
+              {data.map((entry, index) => (
+                <Cell key={`cell-${index}`} fill={entry.color} />
+              ))}
+            </Pie>
+            <RechartsTooltip 
+              contentStyle={{ backgroundColor: 'var(--color-ink-900)', border: '1px solid var(--color-ink-700)', borderRadius: '4px', fontSize: '11px', color: 'var(--color-bright)' }}
+              itemStyle={{ color: 'var(--color-bright)' }}
+              formatter={(value: any) => [`${n1(value)}%`, 'Share']}
+            />
+          </PieChart>
+        </ResponsiveContainer>
+        <div className="absolute inset-0 flex flex-col items-center justify-center pointer-events-none text-center">
+           <span className="text-[12px] font-medium text-bright">{data[0]?.name}</span>
+           <span className="text-[10px] font-mono text-mute">{n1(data[0]?.value)}%</span>
+        </div>
+      </div>
+      <div className="w-1/2 flex flex-col justify-center gap-1.5 pl-2 overflow-y-auto">
+        {data.map((entry, i) => (
+          <div key={entry.name} className="flex items-center gap-2 text-[10px]">
+             <span className="w-2 h-2 rounded-sm shrink-0" style={{ background: entry.color }} />
+             <span className="text-bright truncate flex-1">{entry.name}</span>
+             <span className="text-mute font-mono">{n1(entry.value)}%</span>
+          </div>
+        ))}
+      </div>
+    </div>
+  );
 }
 
 
 /* ---------------------------------------------------------------- temporal arc */
 
+const FAMILY_COLORS: Record<string, string> = {
+  citrus: "#facc15",
+  floral: "#f43f5e",
+  green: "#22c55e",
+  herbal: "#10b981",
+  spicy: "#f97316",
+  woody: "#bb8639",
+  resinous: "#b45309",
+  balsamic: "#d97706",
+  amber: "#eab308",
+  musk: "#a855f7",
+  animalic: "#78350f",
+  gourmand: "#fb923c",
+  aldehydic: "#38bdf8",
+  marine: "#06b6d4",
+  earthy: "#854d0e",
+  fruity: "#ec4899",
+  leather: "#92400e",
+  tobacco: "#ca8a04",
+  other: "#64748b",
+};
+
+const FAMILY_PALETTE = [
+  "#38bdf8", "#f43f5e", "#bb8639", "#22c55e", "#a855f7", "#f97316", "#facc15", "#06b6d4"
+];
+
 function TemporalArcChart({ analysis }: { analysis: FormulaAnalysis }) {
   const arc = useMemo(() => temporalArc(analysis), [analysis]);
   const [hover, setHover] = useState<number | null>(null);
+  const [hoverFamily, setHoverFamily] = useState<string | null>(null);
 
   const W = 560;
   const H = 190;
@@ -161,16 +228,24 @@ function TemporalArcChart({ analysis }: { analysis: FormulaAnalysis }) {
   if (arc.points.length === 0 || analysis.lines.length === 0)
     return <div className="px-3 py-8 text-center text-xs text-mute">No materials dosed.</div>;
 
-  // Log time: 3 min to the horizon, so the opening is legible next to a musk.
   const lo = Math.log(arc.tMin);
   const span = Math.log(arc.horizon) - lo;
   const x = (h: number) => PAD.l + ((Math.log(Math.max(h, arc.tMin)) - lo) / span) * plotW;
   const y = (v: number) => PAD.t + plotH - (v / 100) * plotH;
 
-  const path = (key: Position | "total") =>
+  const families = arc.topFamilies && arc.topFamilies.length > 0 ? arc.topFamilies : [];
+
+  const familyPath = (fam: string) =>
     arc.points
-      .map((p, i) => `${i === 0 ? "M" : "L"}${x(p.hour).toFixed(1)},${y(p[key]).toFixed(1)}`)
+      .map((p, i) => {
+        const v = p.families?.[fam] ?? 0;
+        return `${i === 0 ? "M" : "L"}${x(p.hour).toFixed(1)},${y(v).toFixed(1)}`;
+      })
       .join(" ");
+
+  const totalPath = arc.points
+    .map((p, i) => `${i === 0 ? "M" : "L"}${x(p.hour).toFixed(1)},${y(p.total).toFixed(1)}`)
+    .join(" ");
 
   const TICKS: { h: number; label: string }[] = [
     { h: 0.25, label: "15m" },
@@ -191,9 +266,9 @@ function TemporalArcChart({ analysis }: { analysis: FormulaAnalysis }) {
       <svg
         viewBox={`0 0 ${W} ${H}`}
         preserveAspectRatio="none"
-        className="min-h-0 w-full flex-1"
+        className="min-h-0 w-full flex-1 cursor-crosshair"
         role="img"
-        aria-label="Perceived intensity of each note position over time"
+        aria-label="Perceived intensity of each material family over time"
         onMouseLeave={() => setHover(null)}
         onMouseMove={(e) => {
           const r = e.currentTarget.getBoundingClientRect();
@@ -227,24 +302,38 @@ function TemporalArcChart({ analysis }: { analysis: FormulaAnalysis }) {
               x={x(t.h)}
               y={H - 8}
               textAnchor="middle"
-              className="fill-[var(--color-mute)] text-[9px]"
+              className="fill-[var(--color-mute)] text-[9px] font-mono"
             >
               {t.label}
             </text>
           </g>
         ))}
-        <text x={2} y={y(100) + 3} className="fill-[var(--color-mute)] text-[9px]">
+        <text x={2} y={y(100) + 3} className="fill-[var(--color-mute)] text-[9px] font-mono">
           100
         </text>
-        <text x={8} y={y(0) + 3} className="fill-[var(--color-mute)] text-[9px]">
+        <text x={8} y={y(0) + 3} className="fill-[var(--color-mute)] text-[9px] font-mono">
           0
         </text>
 
-        {/* Total sits behind as context, not as a fourth categorical series. */}
-        <path d={path("total")} fill="none" stroke="var(--color-ink-600)" strokeWidth="2" />
-        {POSITIONS.map((p) => (
-          <path key={p} d={path(p)} fill="none" stroke={MARK[p]} strokeWidth="2" />
-        ))}
+        {/* Total context curve */}
+        <path d={totalPath} fill="none" stroke="var(--color-ink-600)" strokeWidth="1.5" strokeDasharray="3 3" />
+
+        {/* Family curves */}
+        {families.map((fam, idx) => {
+          const color = FAMILY_COLORS[fam.toLowerCase()] ?? FAMILY_PALETTE[idx % FAMILY_PALETTE.length];
+          const isFamActive = hoverFamily === fam;
+          return (
+            <path
+              key={fam}
+              d={familyPath(fam)}
+              fill="none"
+              stroke={color}
+              strokeWidth={isFamActive ? 3 : hoverFamily ? 1.2 : 2}
+              opacity={hoverFamily ? (isFamActive ? 1 : 0.2) : 0.88}
+              className="transition-all duration-150"
+            />
+          );
+        })}
 
         {active && (
           <>
@@ -255,52 +344,91 @@ function TemporalArcChart({ analysis }: { analysis: FormulaAnalysis }) {
               y2={PAD.t + plotH}
               stroke="var(--color-ink-500)"
               strokeWidth="1"
+              strokeDasharray="2 2"
             />
-            {POSITIONS.map((p) => (
-              <circle
-                key={p}
-                cx={x(active.hour)}
-                cy={y(active[p])}
-                r="3.5"
-                fill={MARK[p]}
-                stroke="var(--color-ink-900)"
-                strokeWidth="2"
-              />
-            ))}
+            {families.map((fam, idx) => {
+              const val = active.families?.[fam] ?? 0;
+              if (val < 0.5) return null;
+              const color = FAMILY_COLORS[fam.toLowerCase()] ?? FAMILY_PALETTE[idx % FAMILY_PALETTE.length];
+              const isFamActive = hoverFamily === fam;
+              return (
+                <circle
+                  key={fam}
+                  cx={x(active.hour)}
+                  cy={y(val)}
+                  r={isFamActive ? 4.5 : 3}
+                  fill={color}
+                  stroke="var(--color-ink-900)"
+                  strokeWidth={2}
+                />
+              );
+            })}
           </>
         )}
       </svg>
 
-      <div className="mt-1 flex flex-wrap items-center justify-between gap-2">
-        <Legend />
-        <div className="num text-[10px] text-mute">
+      {/* Legend & Hover readout */}
+      <div className="mt-1 flex flex-wrap items-center justify-between gap-2 border-t border-ink-800 pt-1.5">
+        <div className="flex flex-wrap items-center gap-2">
+          {families.map((fam, idx) => {
+            const color = FAMILY_COLORS[fam.toLowerCase()] ?? FAMILY_PALETTE[idx % FAMILY_PALETTE.length];
+            const isFamActive = hoverFamily === fam;
+            return (
+              <span
+                key={fam}
+                onMouseEnter={() => setHoverFamily(fam)}
+                onMouseLeave={() => setHoverFamily(null)}
+                className={`flex items-center gap-1 text-[10px] uppercase tracking-wide cursor-pointer transition-opacity ${
+                  hoverFamily && !isFamActive ? "opacity-30" : "opacity-100"
+                } text-dim hover:text-bright`}
+              >
+                <span className="inline-block h-2 w-2 rounded-full" style={{ background: color }} />
+                {labelize(fam)}
+              </span>
+            );
+          })}
+        </div>
+
+        <div className="num text-[10px] text-mute flex items-center gap-2 flex-wrap font-mono">
           {active ? (
             <>
-              {active.hour < 1 ? `${Math.round(active.hour * 60)} min` : `${n1(active.hour)} h`} ·
-              top {n1(active.top)} · heart {n1(active.heart)} · base {n1(active.base)}
+              <span className="font-semibold text-bright">
+                {active.hour < 1 ? `${Math.round(active.hour * 60)}m` : `${n1(active.hour)}h`}:
+              </span>
+              {families.map((fam) => {
+                const val = active.families?.[fam] ?? 0;
+                if (val < 0.5) return null;
+                const color = FAMILY_COLORS[fam.toLowerCase()] ?? FAMILY_PALETTE[families.indexOf(fam) % FAMILY_PALETTE.length];
+                return (
+                  <span key={fam} className="flex items-center gap-1 text-dim">
+                    <span className="inline-block h-1.5 w-1.5 rounded-full" style={{ background: color }} />
+                    {labelize(fam)} <span className="text-bright">{n1(val)}</span>
+                  </span>
+                );
+              })}
             </>
           ) : (
-            <>hover for values</>
+            <span>hover timeline to inspect</span>
           )}
         </div>
       </div>
 
-      <dl className="mt-1.5 grid shrink-0 grid-cols-3 gap-2 border-t border-ink-700 pt-1.5 text-[10px]">
+      <dl className="mt-1.5 grid shrink-0 grid-cols-3 gap-2 border-t border-ink-800 pt-1.5 text-[10px]">
         <div>
-          <dt className="uppercase tracking-wide text-mute">Heart takes over</dt>
-          <dd className="num text-dim">
-            {arc.handover.topToHeart == null ? "—" : `${n1(arc.handover.topToHeart)} h`}
+          <dt className="uppercase tracking-wide text-mute">Opening leader</dt>
+          <dd className="num text-dim font-medium">
+            {families[0] ? labelize(families[0]) : "—"}
           </dd>
         </div>
         <div>
-          <dt className="uppercase tracking-wide text-mute">Base takes over</dt>
-          <dd className="num text-dim">
-            {arc.handover.heartToBase == null ? "—" : `${n1(arc.handover.heartToBase)} h`}
+          <dt className="uppercase tracking-wide text-mute">Tenacity horizon</dt>
+          <dd className="num text-dim font-medium">
+            {n1(arc.horizon)} h
           </dd>
         </div>
         <div>
           <dt className="uppercase tracking-wide text-mute">Down to 10%</dt>
-          <dd className="num text-dim">{n1(arc.fadeHour)} h</dd>
+          <dd className="num text-dim font-medium">{n1(arc.fadeHour)} h</dd>
         </div>
       </dl>
     </div>

@@ -316,10 +316,12 @@ export interface ArcPoint {
   heart: number;
   base: number;
   total: number;
+  families: Record<string, number>;
 }
 
 export interface TemporalArc {
   points: ArcPoint[];
+  topFamilies: string[];
   /** Hours spanned by the curve. */
   horizon: number;
   /** First sampled hour. The axis is logarithmic, so it cannot start at zero. */
@@ -340,10 +342,20 @@ export function temporalArc(analysis: FormulaAnalysis, steps = 80): TemporalArc 
   // both the samples and the axis are logarithmic in time.
   const tMin = 0.05;
 
+  // Extract top families from this formula
+  const topFamilies = (analysis.families || [])
+    .filter((f) => f.pct > 0)
+    .slice(0, 6)
+    .map((f) => f.family);
+
   const points: ArcPoint[] = [];
   for (let s = 0; s <= steps; s++) {
     const hour = tMin * Math.pow(horizon / tMin, s / steps);
     const acc = { top: 0, heart: 0, base: 0 };
+    const famAcc: Record<string, number> = {};
+    for (const f of topFamilies) famAcc[f] = 0;
+    famAcc["other"] = 0;
+
     for (const l of lines) {
       const share = analysis.totalNeatParts > 0 ? l.neatParts / analysis.totalNeatParts : 0;
       const v =
@@ -352,8 +364,20 @@ export function temporalArc(analysis: FormulaAnalysis, steps = 80): TemporalArc 
         Math.exp((-hour * DECAY) / l.ingredient.tenacity);
       const pos = l.ingredient.note as "top" | "heart" | "base";
       if (pos in acc) acc[pos] += v;
+
+      const fam = l.ingredient.family;
+      if (topFamilies.includes(fam)) {
+        famAcc[fam] = (famAcc[fam] || 0) + v;
+      } else {
+        famAcc["other"] = (famAcc["other"] || 0) + v;
+      }
     }
-    points.push({ hour, ...acc, total: acc.top + acc.heart + acc.base });
+    points.push({
+      hour,
+      ...acc,
+      total: acc.top + acc.heart + acc.base,
+      families: famAcc,
+    });
   }
 
   const peak = Math.max(...points.map((p) => p.total), 0.0001);
@@ -363,6 +387,9 @@ export function temporalArc(analysis: FormulaAnalysis, steps = 80): TemporalArc 
     p.heart = (p.heart / peak) * 100;
     p.base = (p.base / peak) * 100;
     p.total = (p.total / peak) * 100;
+    for (const f of Object.keys(p.families)) {
+      p.families[f] = (p.families[f] / peak) * 100;
+    }
   }
 
   const fade = points.find((p) => p.total < 10);
@@ -373,6 +400,7 @@ export function temporalArc(analysis: FormulaAnalysis, steps = 80): TemporalArc 
 
   return {
     points,
+    topFamilies,
     horizon,
     tMin,
     peak,
