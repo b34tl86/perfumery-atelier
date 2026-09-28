@@ -352,7 +352,7 @@ export function FormulaBench({
       name: nameOf(c),
       note: ing?.note ?? null,
       isAccord: c.kind === "accord",
-      dilution: c.kind === "ingredient" ? (c.dilution ?? 100) : null,
+      dilution: c.kind === "ingredient" ? (c.dilution ?? ing?.dilution ?? 100) : null,
       targetG: totalParts > 0 ? ((c.parts || 0) / totalParts) * batchSize : 0,
     };
   });
@@ -632,22 +632,6 @@ export function FormulaBench({
             title="Formula sheet"
             right={
               <div className="flex flex-wrap items-center gap-2">
-                <Button
-                  onClick={() => setWeighing(true)}
-                  disabled={components.length === 0}
-                  variant="primary"
-                  className="font-medium shadow-[0_0_10px_rgba(212,175,55,0.2)]"
-                >
-                  Weigh batch
-                </Button>
-                <Button onClick={() => window.print()}>Print sheet</Button>
-              </div>
-            }
-          >
-            {/* Dedicated Formulation & Batch Control Bar */}
-            <div className="flex flex-wrap items-center justify-between gap-2.5 border-b border-ink-800 bg-ink-850/60 px-3.5 py-2 text-xs">
-              {/* Left group: formulation scaling & sorting */}
-              <div className="flex flex-wrap items-center gap-2">
                 <select
                   value=""
                   aria-label="Sort the formula"
@@ -658,7 +642,7 @@ export function FormulaBench({
                     sortComponents(choice);
                   }}
                   disabled={components.length === 0}
-                  className="rounded border border-ink-700 bg-ink-800 px-2 py-1 text-xs text-bright transition-colors hover:border-ink-600 focus:border-gold outline-none"
+                  className="w-32"
                 >
                   <option value="">Sort by…</option>
                   <option value="mass">Standard mixing order</option>
@@ -668,7 +652,6 @@ export function FormulaBench({
                   <option value="tenacity">Tenacity (longest lasting)</option>
                   <option value="cost">Cost contribution</option>
                 </select>
-
                 <select
                   value=""
                   aria-label="Normalise the parts"
@@ -677,6 +660,8 @@ export function FormulaBench({
                     e.currentTarget.value = "";
                     if (!choice) return;
                     if (choice === "anchor") {
+                      // Default to the largest line: the benchmark is usually
+                      // the material the formula is built around.
                       const biggest = components.reduce(
                         (best, c, k) => ((c.parts || 0) > (components[best]?.parts || 0) ? k : best),
                         0,
@@ -687,14 +672,13 @@ export function FormulaBench({
                     normaliseTo(Number(choice));
                   }}
                   disabled={totalParts === 0}
-                  className="rounded border border-ink-700 bg-ink-800 px-2 py-1 text-xs text-bright transition-colors hover:border-ink-600 focus:border-gold outline-none"
+                  className="w-32"
                 >
                   <option value="">Normalise…</option>
                   <option value="1000">to 1000 parts</option>
                   <option value="100">to 100%</option>
                   <option value="anchor">around a material…</option>
                 </select>
-
                 <div className="flex items-center rounded border border-ink-700 bg-ink-900/90 p-0.5 text-xs shadow-inner">
                   <button
                     type="button"
@@ -725,44 +709,33 @@ export function FormulaBench({
                     <span className="text-[10px] opacity-75 font-normal hidden xl:inline">(weigh stays · share shifts)</span>
                   </button>
                 </div>
-              </div>
-
-              {/* Right group: batch production presets */}
-              <div className="flex flex-wrap items-center gap-1.5">
-                <span className="text-[10px] uppercase tracking-wider text-mute font-medium mr-1">
-                  Batch:
-                </span>
+                <Button onClick={() => setWeighing(true)} disabled={components.length === 0}>
+                  Weigh batch
+                </Button>
+                <Button onClick={() => window.print()}>Print sheet</Button>
+                <div className="mx-1 h-4 w-px bg-ink-700" />
+                <span className="text-[10px] uppercase tracking-wide text-mute">Batch</span>
                 {BATCH_PRESETS.map((size) => (
-                  <button
+                  <Button
                     key={size}
-                    type="button"
+                    variant={!showBatchField && batchSize === size ? "primary" : "default"}
                     onClick={() => {
                       setBatchSize(size);
                       setCustomBatch(false);
                     }}
                     title={`Weigh a ${size} g batch`}
-                    className={`rounded-full px-2.5 py-0.5 font-mono text-xs transition-all ${
-                      !showBatchField && batchSize === size
-                        ? "border border-gold/60 bg-gold/15 text-gold font-medium shadow-[0_0_8px_rgba(212,175,55,0.2)]"
-                        : "border border-ink-700 bg-ink-800 text-mute hover:border-ink-600 hover:text-bright"
-                    }`}
                   >
-                    {size}g
-                  </button>
+                    {size} g
+                  </Button>
                 ))}
-                <button
-                  type="button"
+                <Button
+                  variant={showBatchField ? "primary" : "default"}
                   onClick={() => setCustomBatch(true)}
-                  className={`rounded-full px-2.5 py-0.5 text-xs transition-all ${
-                    showBatchField
-                      ? "border border-gold/60 bg-gold/15 text-gold font-medium"
-                      : "border border-ink-700 bg-ink-800 text-mute hover:border-ink-600 hover:text-bright"
-                  }`}
                 >
                   Custom
-                </button>
+                </Button>
                 {showBatchField && (
-                  <div className="flex items-center gap-1">
+                  <>
                     <input
                       type="number"
                       step="0.1"
@@ -771,14 +744,14 @@ export function FormulaBench({
                       onChange={(e) => setBatchSize(Number(e.target.value))}
                       aria-label="Batch size in grams"
                       autoFocus
-                      className="num w-16 text-right rounded border border-ink-600 bg-ink-800 px-1.5 py-0.5 font-mono text-xs text-bright focus:border-gold outline-none"
+                      className="num w-20 text-right"
                     />
-                    <span className="text-[10px] text-mute font-mono">g</span>
-                  </div>
+                    <span className="text-[10px] text-mute">g</span>
+                  </>
                 )}
               </div>
-            </div>
-
+            }
+          >
             {components.length === 0 ? (
               <Empty>Nothing dosed yet. Add a material or an accord below.</Empty>
             ) : (
@@ -787,10 +760,10 @@ export function FormulaBench({
                   <tr>
                     <Th>Component</Th>
                     <Th align="right">Parts</Th>
-                    <Th align="right">Dilution</Th>
+                    <Th align="right">Dil %</Th>
                     <Th align="right">% of cpd</Th>
                     <Th>Share</Th>
-                    <Th align="right">Weigh ({batchSize}g)</Th>
+                    <Th align="right">Weigh</Th>
                     <Th align="right">Cost</Th>
                     <Th>Comment</Th>
                     <Th />
@@ -803,6 +776,13 @@ export function FormulaBench({
                         ? ingredients.find((i) => i.id === c.refId)
                         : undefined;
                     const pct = totalParts > 0 ? ((c.parts || 0) / totalParts) * 100 : 0;
+                    /*
+                     * A row weighs its own share of the batch. Reading it back
+                     * out of the analysis double-counted: expand() merges
+                     * repeated doses of one material at one dilution into a
+                     * single line, so two rows of the same material each
+                     * matched that merged line and each claimed the total.
+                     */
                     const g = totalParts > 0 ? ((c.parts || 0) / totalParts) * batchSize : 0;
                     const matched =
                       c.kind === "accord"
@@ -812,26 +792,24 @@ export function FormulaBench({
                         : analysis.lines.filter(
                             (l) => l.ingredient.id === c.refId && l.via.length === 0,
                           );
+                    // Cost is shared the same way, for the same reason.
                     const matchedParts = matched.reduce((sum, l) => sum + l.parts, 0);
                     const share = matchedParts > 0 ? (c.parts || 0) / matchedParts : 0;
                     const batchFactor = totalParts > 0 ? batchSize / totalParts : 0;
                     const cost = matched.reduce((sum, l) => sum + l.cost, 0) * share * batchFactor;
                     return (
                       <Fragment key={`frag-${c.refId}-${idx}`}>
-                        <Tr
-                          key={`${c.refId}-${idx}`}
-                          className={c.kind === "accord" ? "border-l-2 border-gold/70 bg-gold/[0.03]" : ""}
-                        >
+                        <Tr key={`${c.refId}-${idx}`}>
                           <Td>
                             <div className="flex items-center gap-1.5">
                               {c.kind === "accord" && (
-                                <span className="rounded border border-gold/50 bg-gold/15 px-1.5 py-0.5 font-mono text-[9px] uppercase tracking-wider text-gold font-medium">
+                                <span className="rounded border border-gold-dim bg-gold/10 px-1 text-[9px] uppercase text-gold">
                                   acc
                                 </span>
                               )}
                               {ing ? (
                                 <MaterialHover material={ing} library={ingredients}>
-                                  <span className="font-medium text-bright underline decoration-ink-600 decoration-dotted underline-offset-2 hover:text-gold cursor-pointer transition-colors">
+                                  <span className="font-medium text-bright underline decoration-ink-600 decoration-dotted underline-offset-2">
                                     {nameOf(c)}
                                   </span>
                                 </MaterialHover>
@@ -858,7 +836,7 @@ export function FormulaBench({
                                   return d;
                                 })
                               }
-                              className="num w-20 text-right rounded border border-ink-750 bg-ink-800/70 px-1.5 py-0.5 text-xs text-bright font-mono focus:border-gold outline-none hover:border-ink-600 transition-colors"
+                              className="num w-20 text-right"
                             />
                           </Td>
                           <Td align="right">
@@ -885,12 +863,8 @@ export function FormulaBench({
                           <Td className="w-24">
                             <Meter value={pct} max={100} tone="gold" />
                           </Td>
-                          <Td align="right" mono className="text-gold font-mono font-medium tracking-tight">
-                            {grams(g)}
-                          </Td>
-                          <Td align="right" mono className="text-dim font-mono tracking-tight">
-                            {money(cost)}
-                          </Td>
+                          <Td align="right" mono className="text-gold">{grams(g)}</Td>
+                          <Td align="right" mono className="text-dim">{money(cost)}</Td>
                           <Td>
                             <input
                               value={c.comment ?? ""}
@@ -900,8 +874,8 @@ export function FormulaBench({
                                   return d;
                                 })
                               }
-                              className="w-32 rounded border border-transparent bg-transparent hover:border-ink-700 focus:border-ink-600 focus:bg-ink-800/80 px-2 py-1 text-xs text-dim focus:text-bright outline-none transition-colors"
-                              placeholder="Add note…"
+                              className="w-32"
+                              placeholder="—"
                             />
                           </Td>
                           <Td align="right">
@@ -932,7 +906,7 @@ export function FormulaBench({
                                 <Tr key={`sub-${idx}-${subLine.ingredient.id}-${subK}`} className="bg-ink-900/50">
                                   <Td className="pl-6 text-[11px]">
                                     <div className="flex items-center gap-1.5 pl-3">
-                                      <span className="text-mute/60 font-mono">↳</span>
+                                      <span className="text-mute/60">↳</span>
                                       <MaterialHover material={subLine.ingredient} library={ingredients}>
                                         <span className="font-medium text-dim hover:text-bright underline decoration-ink-600 decoration-dotted underline-offset-2">
                                           {subLine.ingredient.name}
@@ -963,14 +937,14 @@ export function FormulaBench({
                       </Fragment>
                     );
                   })}
-                  <tr className="border-t-2 border-ink-600 bg-ink-850/90 font-semibold">
-                    <Td className="font-semibold text-bright">Total Formulation</Td>
-                    <Td align="right" mono className="text-bright">{n2(totalParts)}</Td>
+                  <tr className="bg-ink-850 font-semibold">
+                    <Td>Total</Td>
+                    <Td align="right" mono>{n2(totalParts)}</Td>
                     <Td />
-                    <Td align="right" mono className="text-bright">100.00%</Td>
+                    <Td align="right" mono>100.00</Td>
                     <Td />
-                    <Td align="right" mono className="text-gold font-semibold text-sm">{grams(batchSize)}</Td>
-                    <Td align="right" mono className="text-bright">
+                    <Td align="right" mono className="text-gold">{grams(batchSize)}</Td>
+                    <Td align="right" mono>
                       {money(analysis.costPerGCompound * batchSize)}
                     </Td>
                     <Td />
@@ -980,11 +954,8 @@ export function FormulaBench({
               </TableWrap>
             )}
 
-            <div className="flex flex-wrap items-end gap-3 border-t border-ink-800 bg-ink-850/40 p-3">
-              <div className="min-w-[260px] flex-1">
-                <label className="text-[10px] font-semibold uppercase tracking-wider text-mute mb-1 block">
-                  Dose raw material or accord
-                </label>
+            <div className="flex flex-wrap items-end gap-2 border-t border-ink-700 px-3 py-2">
+              <div className="min-w-[240px] flex-1">
                 <ComponentPicker
                   ingredients={ingredients}
                   accords={accords}
@@ -1001,25 +972,20 @@ export function FormulaBench({
                   }}
                 />
               </div>
-              <div className="w-36">
-                <label className="text-[10px] font-semibold uppercase tracking-wider text-mute mb-1 block">
-                  Finished Conc. %
-                </label>
-                <div className="flex items-center gap-1.5">
-                  <input
-                    type="number"
-                    step="0.5"
-                    min="0.1"
-                    max="100"
-                    value={concentration}
-                    onChange={(e) => {
-                      setConcentration(Number(e.target.value));
-                      setDirty(true);
-                    }}
-                    className="num w-20 text-right rounded border border-ink-700 bg-ink-800 px-2 py-1 font-mono text-xs text-bright focus:border-gold outline-none"
-                  />
-                  <span className="font-mono text-xs text-mute">%</span>
-                </div>
+              <div className="w-32">
+                <label className="text-[10px] uppercase text-mute">Concentration %</label>
+                <input
+                  type="number"
+                  step="0.5"
+                  min="0.1"
+                  max="100"
+                  value={concentration}
+                  onChange={(e) => {
+                    setConcentration(Number(e.target.value));
+                    setDirty(true);
+                  }}
+                  className="num w-20 text-right"
+                />
               </div>
             </div>
           </Panel>
