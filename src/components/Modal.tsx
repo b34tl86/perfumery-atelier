@@ -22,6 +22,7 @@ export function Modal({
   children,
   footer,
   width = "lg",
+  maxHeight = "max-h-[85vh]",
 }: {
   open: boolean;
   onClose: () => void;
@@ -30,6 +31,7 @@ export function Modal({
   children: React.ReactNode;
   footer?: React.ReactNode;
   width?: "sm" | "md" | "lg" | "xl";
+  maxHeight?: string;
 }) {
   const panel = useRef<HTMLDivElement>(null);
   const returnTo = useRef<HTMLElement | null>(null);
@@ -119,7 +121,7 @@ export function Modal({
           </button>
         </header>
 
-        <div className="max-h-[70vh] overflow-y-auto">{children}</div>
+        <div className={`${maxHeight} overflow-y-auto`}>{children}</div>
 
         {footer && (
           <footer className="flex flex-wrap items-center gap-2 border-t border-ink-700 px-4 py-3">

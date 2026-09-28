@@ -244,6 +244,7 @@ function CostingDashboard({ oil, ingredients, alcoholPrice, onClose, settings }:
       title={`COSTING — ${name}`}
       subtitle={`Batch Cost: ${money(price)} for ${quantity}ml (Concentrate mode: Auto-calculated)`}
       width="xl"
+      maxHeight="max-h-[92vh]"
       footer={
         <div className="flex w-full justify-between">
           <Button variant="danger" onClick={async () => {
