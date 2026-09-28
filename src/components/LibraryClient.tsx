@@ -120,6 +120,48 @@ export function LibraryClient({
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [undoToast, setUndoToast] = useState<{ ids: string[], type: string, message: string } | null>(null);
 
+  const allItems = [...formulas.map(f => ({...f, type: "formula"})), ...accords.map(a => ({...a, type: "accord"}))];
+
+  const handleBulkDelete = async () => {
+    if (selected.size === 0) return;
+    if (!confirm(`Are you sure you want to delete ${selected.size} items?`)) return;
+    
+    const formulaIds = [];
+    const accordIds = [];
+    for (const id of selected) {
+      const item = allItems.find(i => i.id === id);
+      if (item?.type === "formula") formulaIds.push(id);
+      if (item?.type === "accord") accordIds.push(id);
+    }
+    
+    if (formulaIds.length > 0) await bulkDelete("formulas", formulaIds);
+    if (accordIds.length > 0) await bulkDelete("accords", accordIds);
+    
+    const ids = Array.from(selected);
+    setUndoToast({ ids, type: "mixed", message: `${ids.length} items moved to trash.` });
+    setSelected(new Set());
+    setSelecting(false);
+    
+    setTimeout(() => {
+      setUndoToast(current => current?.ids === ids ? null : current);
+    }, 10000);
+  };
+
+  const handleUndo = async () => {
+    if (!undoToast) return;
+    await restoreItems("formulas", undoToast.ids);
+    await restoreItems("accords", undoToast.ids);
+    setUndoToast(null);
+  };
+
+  const toggleOne = (id: string) => {
+    const next = new Set(selected);
+    if (next.has(id)) next.delete(id);
+    else next.add(id);
+    setSelected(next);
+  };
+
+
   const items: LibraryItem[] = useMemo(() => {
     const f: LibraryItem[] = formulas.map((f) => ({
       id: f.id,
@@ -274,6 +316,15 @@ export function LibraryClient({
         title={getTitle()}
         right={
           <div className="flex items-center gap-2">
+            <Button
+              onClick={() => {
+                setSelecting((v) => !v);
+                setSelected(new Set());
+              }}
+            >
+              {selecting ? "Done selecting" : "Select"}
+            </Button>
+
             
             <div className="relative group">
               <button className="px-3 py-1.5 text-xs font-medium border border-ink-600 bg-ink-800 text-mute hover:text-bright rounded flex items-center gap-1.5 transition-colors">
@@ -388,6 +439,17 @@ export function LibraryClient({
                     onClick={() => setPreviewItem(r)}
                     className="group cursor-pointer hover:bg-ink-900/40 transition-colors"
                   >
+                    {selecting && (
+                      <Td align="center" onClick={(e) => e.stopPropagation()}>
+                        <input
+                          type="checkbox"
+                          checked={selected.has(r.id)}
+                          onChange={() => toggleOne(r.id)}
+                          aria-label={`Select ${r.name}`}
+                          className="h-3.5 w-3.5 align-middle accent-gold"
+                        />
+                      </Td>
+                    )}
                     <Td className="max-w-[320px]">
                       <div className="flex flex-col">
                         <div className="flex items-center gap-2">
