@@ -96,12 +96,17 @@ export function InspiredOilsClient({ oils, ingredients, settings }: any) {
 
 function CostingDashboard({ oil, ingredients, alcoholPrice, onClose }: any) {
   const [targetVolume, setTargetVolume] = useState(oil.targetVolume);
+  const [name, setName] = useState(oil.name);
+  const [supplier, setSupplier] = useState(oil.supplier || "");
+  const [quantity, setQuantity] = useState(oil.quantity);
+  const [price, setPrice] = useState(oil.price);
+
   const [concentratePercent, setConcentratePercent] = useState(oil.concentratePercent);
   const [bottleCost, setBottleCost] = useState(oil.bottleCost);
   const [boxCost, setBoxCost] = useState(oil.boxCost);
   const [laborCost, setLaborCost] = useState(oil.laborCost);
   const [overheadPercent, setOverheadPercent] = useState(oil.overheadPercent);
-  const [targetMargin, setTargetMargin] = useState(oil.targetMargin);
+  const [targetMargin, setTargetMargin] = useState(oil.targetMargin === 50 ? 70 : oil.targetMargin);
   const [additives, setAdditives] = useState<any[]>(oil.additives || []);
   const [selectedAdditiveId, setSelectedAdditiveId] = useState("");
   const [additiveDose, setAdditiveDose] = useState("");
@@ -121,10 +126,10 @@ function CostingDashboard({ oil, ingredients, alcoholPrice, onClose }: any) {
   const saveConfiguration = async () => {
     const fd = new FormData();
     fd.append("id", oil.id);
-    fd.append("name", oil.name);
-    fd.append("supplier", oil.supplier || "");
-    fd.append("quantity", String(oil.quantity));
-    fd.append("price", String(oil.price));
+    fd.append("name", name);
+    fd.append("supplier", supplier);
+    fd.append("quantity", String(quantity));
+    fd.append("price", String(price));
     
     fd.append("targetVolume", String(targetVolume));
     fd.append("concentratePercent", String(concentratePercent));
@@ -140,7 +145,7 @@ function CostingDashboard({ oil, ingredients, alcoholPrice, onClose }: any) {
   };
 
   // Calculations
-  const oilCostPerMl = oil.quantity > 0 ? oil.price / oil.quantity : 0;
+  const oilCostPerMl = quantity > 0 ? price / quantity : 0;
   const oilWeight = targetVolume * (concentratePercent / 100);
   const oilLineCost = oilWeight * oilCostPerMl;
 
@@ -172,8 +177,8 @@ function CostingDashboard({ oil, ingredients, alcoholPrice, onClose }: any) {
     <Modal
       open={true}
       onClose={onClose}
-      title={`COSTING — ${oil.name}`}
-      subtitle={`Batch Cost: ${money(oil.price)} for ${oil.quantity}ml (Concentrate mode: Auto-calculated)`}
+      title={`COSTING — ${name}`}
+      subtitle={`Batch Cost: ${money(price)} for ${quantity}ml (Concentrate mode: Auto-calculated)`}
       width="xl"
       footer={
         <div className="flex w-full justify-between">
@@ -192,9 +197,34 @@ function CostingDashboard({ oil, ingredients, alcoholPrice, onClose }: any) {
     >
       <div className="p-4 grid grid-cols-1 lg:grid-cols-[320px_1fr] gap-6 w-full bg-ink-950">
         
+
         {/* LEFT PANEL */}
         <div className="space-y-6">
+          <Panel title="Base Oil Identity">
+            <div className="space-y-4 p-1">
+              <div>
+                <label className="text-[10px] uppercase text-mute mb-1 block">Name</label>
+                <input value={name} onChange={e => setName(e.target.value)} className="w-full bg-ink-900 border border-ink-700 rounded p-2 text-bright text-sm" />
+              </div>
+              <div>
+                <label className="text-[10px] uppercase text-mute mb-1 block">Supplier</label>
+                <input value={supplier} onChange={e => setSupplier(e.target.value)} className="w-full bg-ink-900 border border-ink-700 rounded p-2 text-bright text-sm" />
+              </div>
+              <div className="grid grid-cols-2 gap-4">
+                <div>
+                  <label className="text-[10px] uppercase text-mute mb-1 block">Batch Vol (ML)</label>
+                  <input type="number" step="0.01" value={quantity} onChange={e => setQuantity(Number(e.target.value))} className="w-full bg-ink-900 border border-ink-700 rounded p-2 text-bright text-sm" />
+                </div>
+                <div>
+                  <label className="text-[10px] uppercase text-mute mb-1 block">Batch Cost</label>
+                  <input type="number" step="0.01" value={price} onChange={e => setPrice(Number(e.target.value))} className="w-full bg-ink-900 border border-ink-700 rounded p-2 text-bright text-sm" />
+                </div>
+              </div>
+            </div>
+          </Panel>
+
           <Panel title="Bottling Production Formula">
+
             <div className="space-y-4 p-1">
               <div className="text-xs text-mute leading-relaxed mb-4">
                 Costing dashboard for perfumers: batch size, concentrate load, ingredient costs, packaging, overhead, and target margin.

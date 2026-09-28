@@ -20,7 +20,7 @@ export async function saveInspiredOil(formData: FormData) {
     boxCost: num(formData.get("boxCost")) || 1.25,
     laborCost: num(formData.get("laborCost")) || 0.85,
     overheadPercent: num(formData.get("overheadPercent")) || 12,
-    targetMargin: num(formData.get("targetMargin")) || 50,
+    targetMargin: num(formData.get("targetMargin")) || 70,
     additives: JSON.parse(str(formData.get("additives")) || "[]"),
     updatedAt: new Date(),
   };

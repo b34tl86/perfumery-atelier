@@ -346,7 +346,7 @@ export const inspiredOils = pgTable("inspired_oils", {
   boxCost: doublePrecision("box_cost").notNull().default(1.25),
   laborCost: doublePrecision("labor_cost").notNull().default(0.85),
   overheadPercent: doublePrecision("overhead_percent").notNull().default(12),
-  targetMargin: doublePrecision("target_margin").notNull().default(50),
+  targetMargin: doublePrecision("target_margin").notNull().default(70),
   
   // Array of additive references (id to ingredients table, plus dosing %)
   additives: jsonb("additives").$type<{ ingredientId: string; percentage: number }[]>().notNull().default(sql`'[]'::jsonb`),
