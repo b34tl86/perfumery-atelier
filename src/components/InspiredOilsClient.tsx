@@ -169,25 +169,28 @@ function CostingDashboard({ oil, ingredients, alcoholPrice, onClose }: any) {
   const targetSellPrice = totalBottleCost / (1 - (targetMargin / 100));
 
   return (
-    <div className="fixed inset-0 bg-ink-950 z-50 overflow-y-auto flex flex-col">
-      <div className="flex items-center justify-between border-b border-ink-700 bg-ink-900 px-6 py-4 sticky top-0 z-10">
-        <div>
-          <h2 className="text-xl font-semibold text-bright uppercase tracking-wider">COSTING — {oil.name}</h2>
-          <div className="text-xs text-mute mt-1">Batch Cost: {SYMBOL} {money(oil.price)} for {oil.quantity}ml (Concentrate mode: Auto-calculated)</div>
-        </div>
-        <div className="flex gap-2">
-          <Button variant="primary" onClick={saveConfiguration}>Save Configuration</Button>
-          <Button variant="default" onClick={onClose}>Close</Button>
+    <Modal
+      open={true}
+      onClose={onClose}
+      title={`COSTING — ${oil.name}`}
+      subtitle={`Batch Cost: ${SYMBOL} ${money(oil.price)} for ${oil.quantity}ml (Concentrate mode: Auto-calculated)`}
+      width="xl"
+      footer={
+        <div className="flex w-full justify-between">
           <Button variant="danger" onClick={async () => {
             if (confirm("Delete this oil completely?")) {
               await deleteInspiredOil(oil.id);
               onClose();
             }
-          }}>Delete</Button>
+          }}>Delete Oil</Button>
+          <div className="flex gap-2">
+            <Button variant="default" onClick={onClose}>Close</Button>
+            <Button variant="primary" onClick={saveConfiguration}>Save Configuration</Button>
+          </div>
         </div>
-      </div>
-
-      <div className="p-6 grid grid-cols-1 lg:grid-cols-[320px_1fr] gap-6 max-w-[1400px] mx-auto w-full">
+      }
+    >
+      <div className="p-4 grid grid-cols-1 lg:grid-cols-[320px_1fr] gap-6 w-full bg-ink-950">
         
         {/* LEFT PANEL */}
         <div className="space-y-6">
@@ -390,6 +393,6 @@ function CostingDashboard({ oil, ingredients, alcoholPrice, onClose }: any) {
           </Panel>
         </div>
       </div>
-    </div>
+    </Modal>
   );
 }
