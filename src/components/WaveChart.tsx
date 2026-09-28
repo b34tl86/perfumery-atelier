@@ -212,17 +212,24 @@ export function WaveChart({
 /**
  * A smaller wave chart for the BenchHero card, replacing the Donut.
  * Same smooth wave look, but more compact with a centre stat overlay.
+ *
+ * `emphasisCount` — how many of the top-ranked slices to emphasise.
+ * Those get thicker strokes, stronger gradient fills, and more wave amplitude.
+ * The rest are rendered as subtle background waves.
  */
 export function WaveChartCompact({
   slices,
   centreLabel,
   centreValue,
   height = 100,
+  emphasisCount,
 }: {
   slices: WaveSeries[];
   centreLabel?: string;
   centreValue?: string;
   height?: number;
+  /** How many top slices to visually emphasise (thicker stroke, stronger fill). */
+  emphasisCount?: number;
 }) {
   const uid = useId();
   const [hover, setHover] = useState<string | null>(null);
@@ -240,21 +247,26 @@ export function WaveChartCompact({
 
   const total = slices.reduce((s, x) => s + x.value, 0);
   const sorted = [...slices].sort((a, b) => b.value - a.value);
+  const emph = emphasisCount ?? sorted.length; // default: all emphasised
 
-  const POINTS = 7;
+  const POINTS = 9;
   const seed = sorted.reduce((h, s) => h + s.value * 17, 0);
 
   const data = Array.from({ length: POINTS }, (_, i) => {
     const row: Record<string, number | string> = { name: "" };
     sorted.forEach((s, si) => {
       const base = s.value;
+      const isEmph = si < emph;
+      // Emphasised series get bigger, more expressive waves
+      const ampMul = isEmph ? 0.35 : 0.15;
+      const amp2Mul = isEmph ? 0.18 : 0.06;
       const phase = ((seed + si * 37) % 11) / 11;
       const wave =
         Math.sin((i / (POINTS - 1)) * Math.PI * 2 + phase * Math.PI * 2) *
-        (base * 0.25);
+        (base * ampMul);
       const wave2 =
         Math.cos((i / (POINTS - 1)) * Math.PI * 3 + phase * Math.PI) *
-        (base * 0.12);
+        (base * amp2Mul);
       row[s.key] = Math.max(0, base + wave + wave2);
     });
     return row;
@@ -268,6 +280,7 @@ export function WaveChartCompact({
             {sorted.map((s, i) => {
               const c =
                 s.color ?? WAVE_COLOURS[i % WAVE_COLOURS.length].fill;
+              const isEmph = i < emph;
               return (
                 <linearGradient
                   key={s.key}
@@ -277,15 +290,17 @@ export function WaveChartCompact({
                   x2="0"
                   y2="1"
                 >
-                  <stop offset="0%" stopColor={c} stopOpacity={0.5} />
-                  <stop offset="100%" stopColor={c} stopOpacity={0.02} />
+                  <stop offset="0%" stopColor={c} stopOpacity={isEmph ? 0.6 : 0.15} />
+                  <stop offset="100%" stopColor={c} stopOpacity={isEmph ? 0.05 : 0.01} />
                 </linearGradient>
               );
             })}
           </defs>
           <XAxis dataKey="name" hide />
           <YAxis hide domain={[0, "auto"]} />
+          {/* Render non-emphasised (background) series first */}
           {sorted.map((s, i) => {
+            if (i < emph) return null;
             const c =
               s.color ?? WAVE_COLOURS[i % WAVE_COLOURS.length].stroke;
             return (
@@ -295,10 +310,35 @@ export function WaveChartCompact({
                 dataKey={s.key}
                 name={s.label}
                 stroke={c}
-                strokeWidth={1.5}
+                strokeWidth={0.8}
+                strokeOpacity={0.4}
                 fill={`url(#${uid}-cgrad-${s.key})`}
+                fillOpacity={0.5}
                 isAnimationActive={true}
                 animationDuration={800}
+              />
+            );
+          })}
+          {/* Render emphasised (top N) series on top */}
+          {sorted.map((s, i) => {
+            if (i >= emph) return null;
+            const c =
+              s.color ?? WAVE_COLOURS[i % WAVE_COLOURS.length].stroke;
+            return (
+              <Area
+                key={s.key}
+                type="monotone"
+                dataKey={s.key}
+                name={s.label}
+                stroke={c}
+                strokeWidth={hover === s.key ? 3 : 2}
+                strokeOpacity={hover && hover !== s.key ? 0.4 : 1}
+                fill={`url(#${uid}-cgrad-${s.key})`}
+                fillOpacity={hover && hover !== s.key ? 0.3 : 1}
+                isAnimationActive={true}
+                animationDuration={800}
+                onMouseEnter={() => setHover(s.key)}
+                onMouseLeave={() => setHover(null)}
               />
             );
           })}

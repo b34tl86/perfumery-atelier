@@ -52,17 +52,51 @@ export function BenchHero({
   return (
     <Panel title="Material / fragrance bench">
       <div className="space-y-3 p-3">
-        <WaveChartCompact
-          slices={POSITIONS.map((p) => ({
-            key: p,
-            label: p[0].toUpperCase() + p.slice(1),
-            value: counts.find((c) => c.position === p)!.count,
-            color: MARK[p],
-          }))}
-          centreLabel="materials"
-          centreValue={String(owned.length)}
-          height={100}
-        />
+        {(() => {
+          // Count materials by family, rank by count, emphasise top 5
+          const familyCounts = new Map<string, number>();
+          for (const i of owned) {
+            familyCounts.set(i.family, (familyCounts.get(i.family) ?? 0) + 1);
+          }
+          const ranked = [...familyCounts.entries()]
+            .map(([family, count]) => ({ family, count }))
+            .sort((a, b) => b.count - a.count);
+
+          const TOP_N = 5;
+          const head = ranked.slice(0, TOP_N);
+          const tail = ranked.slice(TOP_N);
+          const tailCount = tail.reduce((s, f) => s + f.count, 0);
+
+          const FAMILY_COLOURS = [
+            "#3b82f6", // blue
+            "#22d3ee", // cyan
+            "#818cf8", // indigo
+            "#f472b6", // pink
+            "#a78bfa", // violet
+          ];
+
+          const slices = [
+            ...head.map((f, i) => ({
+              key: f.family,
+              label: f.family[0].toUpperCase() + f.family.slice(1),
+              value: f.count,
+              color: FAMILY_COLOURS[i],
+            })),
+            ...(tailCount > 0
+              ? [{ key: "_other", label: `${tail.length} more`, value: tailCount, color: "var(--color-ink-600)" }]
+              : []),
+          ];
+
+          return (
+            <WaveChartCompact
+              slices={slices}
+              centreLabel="materials"
+              centreValue={String(owned.length)}
+              height={120}
+              emphasisCount={TOP_N}
+            />
+          );
+        })()}
 
         {/* The same split as a bar, which reads proportion better than arcs. */}
         <div>
