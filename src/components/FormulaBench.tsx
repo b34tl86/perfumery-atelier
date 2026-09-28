@@ -88,7 +88,7 @@ function DilutionPicker({
     >
       {offered.map((d) => (
         <option key={d} value={d}>
-          {d === 100 ? "—" : `${d}%`}
+          {d === 100 ? "neat (100%)" : `${d}%`}
         </option>
       ))}
       <option value="custom">custom…</option>
@@ -339,7 +339,7 @@ export function FormulaBench({
       name: nameOf(c),
       note: ing?.note ?? null,
       isAccord: c.kind === "accord",
-      dilution: c.kind === "ingredient" ? (c.dilution ?? ing?.dilution ?? 100) : null,
+      dilution: c.kind === "ingredient" ? (c.dilution ?? 100) : null,
       targetG: totalParts > 0 ? ((c.parts || 0) / totalParts) * batchSize : 0,
     };
   });
@@ -836,7 +836,7 @@ export function FormulaBench({
                             {c.kind === "ingredient" && ing ? (
                               <DilutionPicker
                                 material={ing}
-                                value={c.dilution ?? ing.dilution ?? 100}
+                                value={c.dilution ?? 100}
                                 onChange={(next, previous) =>
                                   mutate((d) => {
                                     const parts =

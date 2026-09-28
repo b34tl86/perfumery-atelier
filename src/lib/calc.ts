@@ -109,7 +109,7 @@ function expand(
     }
     const parts = (c.parts || 0) * scale;
     if (parts <= 0) continue;
-    const dilution = c.dilution ?? ing.dilution ?? 100;
+    const dilution = c.dilution ?? 100;
     const neatParts = (parts * dilution) / 100;
 
     // Merge repeated doses of the same material at the same dilution,

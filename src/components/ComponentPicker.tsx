@@ -69,7 +69,7 @@ export function ComponentPicker({
           .filter(Boolean)
           .join(" · "),
         strengths: strengthsOf(i),
-        defaultDilution: i.dilution ?? 100,
+        defaultDilution: 100,
       })),
     ];
   }, [ingredients, accords]);
