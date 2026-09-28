@@ -122,6 +122,7 @@ export function LibraryClient({
 
   const allItems = [...formulas.map(f => ({...f, type: "formula"})), ...accords.map(a => ({...a, type: "accord"}))];
 
+
   const handleBulkDelete = async () => {
     if (selected.size === 0) return;
     if (!confirm(`Are you sure you want to delete ${selected.size} items?`)) return;
@@ -301,6 +302,18 @@ export function LibraryClient({
     exportRows(format, filtered, EXPORT_COLUMNS, `${tab}-export`);
   };
 
+
+  const picked = selecting ? filtered.filter((r) => selected.has(r.id)) : [];
+  const allShown = filtered.length > 0 && picked.length === filtered.length;
+
+  const toggleAllShown = () =>
+    setSelected((prev) => {
+      const next = new Set(prev);
+      if (allShown) filtered.forEach((r) => next.delete(r.id));
+      else filtered.forEach((r) => next.add(r.id));
+      return next;
+    });
+
   const getTitle = () => {
     if (search || classification || status) {
       return `RESULTS — ${filtered.length}`;
@@ -417,7 +430,21 @@ export function LibraryClient({
           <TableWrap>
             <thead>
               <tr>
-                {selecting && <Th align="center" >Tick</Th>}
+                {selecting && (
+                  <Th align="center" className="w-8">
+                    <input
+                      type="checkbox"
+                      checked={allShown}
+                      ref={(el) => {
+                        if (el) el.indeterminate = picked.length > 0 && !allShown;
+                      }}
+                      onChange={toggleAllShown}
+                      disabled={filtered.length === 0}
+                      aria-label={allShown ? "Clear selection" : "Select every item shown"}
+                      className="h-3.5 w-3.5 align-middle accent-gold"
+                    />
+                  </Th>
+                )}
                 <Th>{tab === "accords" ? "ACCORD" : tab === "formulas" ? "FORMULA" : "ITEM"}</Th>
                 <Th>STATUS</Th>
                 <Th align="right">VER</Th>
