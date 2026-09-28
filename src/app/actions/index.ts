@@ -583,6 +583,54 @@ export async function saveSettings(formData: FormData) {
   revalidatePath("/settings");
 }
 
+
+import { enrichMaterial } from "./enrich";
+
+export async function bulkEditIngredients(ids: string[], updates: Partial<typeof ingredients.$inferInsert>) {
+  const db = getDb();
+  // Filter out undefined values to only update what was provided
+  const cleanUpdates = Object.fromEntries(Object.entries(updates).filter(([_, v]) => v !== undefined));
+  if (Object.keys(cleanUpdates).length === 0) return;
+  
+  for (const id of ids) {
+    await db.update(ingredients).set(cleanUpdates).where(eq(ingredients.id, id));
+  }
+  revalidateAll();
+}
+
+export async function bulkEnrichIngredient(id: string) {
+  const db = getDb();
+  const [ing] = await db.select().from(ingredients).where(eq(ingredients.id, id));
+  if (!ing) return { ok: false };
+  
+  const res = await enrichMaterial(ing.name);
+  if (!res.ok || !res.suggestion) return { ok: false, error: res.error };
+  
+  const s = res.suggestion;
+  const updates: any = {};
+  
+  if (s.synonym) updates.synonym = s.synonym;
+  if (s.maker) updates.maker = s.maker;
+  if (s.cas) updates.cas = s.cas;
+  if (s.type) updates.type = s.type;
+  if (s.family) updates.family = s.family;
+  if (s.note) updates.note = s.note;
+  if (s.origin) updates.origin = s.origin;
+  if (s.colour) updates.colour = s.colour;
+  if (s.solubility) updates.solubility = s.solubility;
+  if (s.description) updates.description = s.description;
+  if (s.usageNotes) updates.usageNotes = s.usageNotes;
+  if (s.safetyNotes) updates.safetyNotes = s.safetyNotes;
+  if (s.ifraLimit) updates.ifraLimit = s.ifraLimit;
+  if (s.tenacity) updates.tenacity = s.tenacity;
+  if (s.impact) updates.impact = s.impact;
+  if (s.descriptors && s.descriptors.length > 0) updates.descriptors = s.descriptors;
+  
+  await db.update(ingredients).set(updates).where(eq(ingredients.id, id));
+  revalidateAll();
+  return { ok: true };
+}
+
 export async function bulkDelete(type: "ingredients" | "formulas" | "accords", ids: string[]) {
   const db = getDb();
   if (type === "ingredients") {

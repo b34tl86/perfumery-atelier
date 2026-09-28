@@ -5,7 +5,8 @@ import type { Ingredient } from "@/db/schema";
 import { MaterialModal } from "./MaterialModal";
 import { MaterialImport } from "./MaterialImport";
 import { DilutionCalculator } from "./DilutionCalculator";
-import { adjustStock, bulkDelete, restoreItems } from "@/app/actions";
+import { adjustStock, bulkDelete, restoreItems, bulkEnrichIngredient } from "@/app/actions";
+import { BulkEditModal } from "./BulkEditModal";
 import { ExportMenu } from "./ExportMenu";
 import { Button, Empty, Meter, NoteTag, Panel, Tag, TableWrap, Td, Th, Tr } from "./ui";
 import { FAMILIES, NOTES, TYPES, grams, labelize, n1 } from "@/lib/format";
@@ -171,8 +172,30 @@ export function IngredientsClient({
   const [sort, setSort] = useState<SortKey>("name");
   const [desc, setDesc] = useState(false);
   const [undoToast, setUndoToast] = useState<{ ids: string[], message: string } | null>(null);
+  const [enrichingProgress, setEnrichingProgress] = useState<{ current: number; total: number } | null>(null);
+  const [bulkEditOpen, setBulkEditOpen] = useState(false);
 
   
+  
+  const handleBulkEnrich = async () => {
+    if (selected.size === 0) return;
+    if (!confirm(`Auto-fill ${selected.size} items from the web? This may take a moment.`)) return;
+    
+    const ids = Array.from(selected);
+    setEnrichingProgress({ current: 0, total: ids.length });
+    
+    for (let i = 0; i < ids.length; i++) {
+      await bulkEnrichIngredient(ids[i]);
+      setEnrichingProgress({ current: i + 1, total: ids.length });
+    }
+    
+    setTimeout(() => {
+      setEnrichingProgress(null);
+      setSelected(new Set());
+      setSelecting(false);
+    }, 1500);
+  };
+
   const handleBulkDelete = async () => {
     if (selected.size === 0) return;
     if (!confirm(`Are you sure you want to delete ${selected.size} items?`)) return;
@@ -545,6 +568,37 @@ export function IngredientsClient({
         </div>
       </Panel>
 
+      
+      {enrichingProgress && (
+        <div className="fixed inset-0 bg-ink-950/80 z-50 flex items-center justify-center">
+          <div className="bg-ink-900 border border-ink-700 p-6 rounded-lg shadow-xl text-center flex flex-col gap-3 min-w-[280px]">
+            <h3 className="font-semibold text-bright">Enriching Materials</h3>
+            <p className="text-xs text-mute">
+              Calling AI API... ({enrichingProgress.current} / {enrichingProgress.total})
+            </p>
+            <div className="w-full bg-ink-800 h-1.5 rounded-full overflow-hidden">
+              <div 
+                className="bg-gold h-full transition-all duration-300"
+                style={{ width: `${(enrichingProgress.current / enrichingProgress.total) * 100}%` }}
+              />
+            </div>
+          </div>
+        </div>
+      )}
+
+      {bulkEditOpen && (
+        <BulkEditModal
+          ids={Array.from(selected)}
+          open={bulkEditOpen}
+          onClose={() => setBulkEditOpen(false)}
+          onComplete={() => {
+            setBulkEditOpen(false);
+            setSelected(new Set());
+            setSelecting(false);
+          }}
+        />
+      )}
+
       {undoToast && (
         <div className="fixed bottom-6 right-6 bg-ink-900 border border-ink-700 shadow-xl rounded-lg p-4 flex items-center gap-4 z-50">
           <span className="text-sm text-bright">{undoToast.message}</span>
@@ -557,8 +611,12 @@ export function IngredientsClient({
         <div className="fixed bottom-6 left-1/2 -translate-x-1/2 bg-ink-900 border border-ink-700 shadow-xl rounded-full px-6 py-3 flex items-center gap-6 z-50">
           <span className="text-sm font-medium text-bright">{selected.size} selected</span>
           <div className="flex gap-2">
-            <Button variant="danger" onClick={handleBulkDelete}>Delete Selected</Button>
+            
+            <Button variant="default" onClick={() => setBulkEditOpen(true)}>Edit</Button>
+            <Button variant="default" onClick={handleBulkEnrich}>Auto-fill AI</Button>
+            <Button variant="danger" onClick={handleBulkDelete}>Delete</Button>
             <Button variant="default" onClick={() => setSelected(new Set())}>Clear</Button>
+
           </div>
         </div>
       )}
