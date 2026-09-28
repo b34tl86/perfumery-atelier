@@ -324,6 +324,7 @@ export function MaterialModal({
   onClose,
   defaultTab = "properties",
   shoppingMode = false,
+  rates,
 }: {
   material: Ingredient | null;
   library: Ingredient[];
@@ -331,6 +332,7 @@ export function MaterialModal({
   onClose: () => void;
   defaultTab?: "properties" | "purchasing";
   shoppingMode?: boolean;
+  rates?: any;
 }) {
   const i = material;
   // A new material has nothing to view, so it opens ready to fill in.
@@ -446,12 +448,20 @@ export function MaterialModal({
   const prefer = (idx: number) =>
     setSuppliers((d) => d.map((o, k) => ({ ...o, preferred: k === idx })));
   const preferredRaw = suppliers.find((o) => o.preferred) ?? suppliers[0];
-  const preferred = preferredRaw ? {
-    ...preferredRaw,
-    pricePerG: (preferredRaw.sourceAmount && preferredRaw.packSizeG && preferredRaw.packSizeG > 0)
-      ? (preferredRaw.sourceAmount / preferredRaw.packSizeG)
-      : (preferredRaw.sourceAmount ?? preferredRaw.pricePerG)
-  } : undefined;
+  const preferred = preferredRaw ? (() => {
+    let raw = preferredRaw.sourceAmount ?? preferredRaw.pricePerG;
+    const cur = preferredRaw.sourceCurrency || "AED";
+    let aed = raw;
+    if (rates && cur !== "AED" && rates[cur]) {
+      aed = raw * rates[cur];
+    }
+    return {
+      ...preferredRaw,
+      pricePerG: (preferredRaw.packSizeG && preferredRaw.packSizeG > 0)
+        ? (aed / preferredRaw.packSizeG)
+        : aed
+    };
+  })() : undefined;
 
   /** Value shown in a field: an accepted suggestion wins over the stored value. */
   const val = (key: string, stored?: string | number | null) =>

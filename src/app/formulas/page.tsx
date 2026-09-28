@@ -1,5 +1,6 @@
 import { LibraryClient } from "@/components/LibraryClient";
 import { getBenchData } from "@/db/queries";
+import { getRates } from "@/lib/fx";
 
 export const dynamic = "force-dynamic";
 export const metadata = { title: "Formulas — Atelier" };
@@ -9,8 +10,9 @@ export default async function FormulasPage({
 }: {
   searchParams: Promise<{ new?: string }>;
 }) {
-  const [{ formulas, ingredients, accords, settings }, params] = await Promise.all([
+  const [{ formulas, ingredients, accords, settings }, rates, params] = await Promise.all([
     getBenchData(),
+    getRates(),
     searchParams,
   ]);
   return (
@@ -22,6 +24,7 @@ export default async function FormulasPage({
       accords={accords}
       alcoholPricePerG={settings.alcoholPricePerG}
       tableRowsPerPage={settings.tableRowsPerPage}
+      rates={rates}
     />
   );
 }

@@ -100,6 +100,7 @@ export function LibraryClient({
   initialTab = "all",
   startNew = false,
   tableRowsPerPage = 25,
+  rates,
 }: {
   formulas: Formula[];
   accords: Accord[];
@@ -108,6 +109,7 @@ export function LibraryClient({
   alcoholPricePerG: number;
   initialTab?: Tab;
   tableRowsPerPage?: number;
+  rates?: any;
   startNew?: boolean;
 }) {
   const router = useRouter();

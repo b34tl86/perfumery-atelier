@@ -149,6 +149,7 @@ export function IngredientsClient({
   startNew = false,
   startOwnership = "",
   tableRowsPerPage = 25,
+  rates,
 }: {
   ingredients: Ingredient[];
   /** Deep link from the dashboard: open this material's editor on arrival. */
@@ -158,6 +159,7 @@ export function IngredientsClient({
   /** Deep link: ?own=owned|wishlist preselects the ownership filter. */
   startOwnership?: string;
   tableRowsPerPage?: number;
+  rates?: any;
 }) {
   const [q, setQ] = useState("");
   const [family, setFamily] = useState("");
@@ -658,6 +660,7 @@ export function IngredientsClient({
       />
 
       <MaterialModal
+          rates={rates}
         key={editing?.id ?? "new"}
         material={editing}
         library={ingredients}
