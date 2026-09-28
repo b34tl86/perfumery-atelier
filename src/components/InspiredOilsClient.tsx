@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { saveInspiredOil, deleteInspiredOil } from "@/app/actions";
 import { Button, Panel, TableWrap, Th, Tr, Td } from "./ui";
 import { SYMBOL, money, amount } from "@/lib/currency";
@@ -10,6 +10,16 @@ import { Modal } from "./Modal";
 export function InspiredOilsClient({ oils, ingredients, settings }: any) {
   const [selectedOil, setSelectedOil] = useState<any>(null);
   const [creating, setCreating] = useState(false);
+  const [search, setSearch] = useState("");
+  const [page, setPage] = useState(1);
+  const PAGE_SIZE = settings?.tableRowsPerPage || 25;
+
+  useEffect(() => { setPage(1); }, [search]);
+  
+  const filtered = oils.filter((o: any) => search ? o.name.toLowerCase().includes(search.toLowerCase()) || (o.supplier || "").toLowerCase().includes(search.toLowerCase()) : true);
+  const totalPages = Math.ceil(filtered.length / PAGE_SIZE);
+  const paginatedRows = filtered.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE);
+
   
   const alcohol = ingredients.find((i: any) => i.type === "solvent" || i.name.toLowerCase().includes("alcohol"));
   const alcoholPrice = alcohol ? alcohol.pricePerG : settings.alcoholPricePerG;
@@ -17,32 +27,78 @@ export function InspiredOilsClient({ oils, ingredients, settings }: any) {
   return (
     <div className="flex h-screen bg-ink-950">
       <div className="flex-1 overflow-y-auto p-4 space-y-4">
-        <Panel
-          title={`Inspired Oils — \${oils.length}`}
-          right={<Button variant="primary" onClick={() => setCreating(true)}>Add New Oil</Button>}
-        >
+        <Panel className="flex-1">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-ink-700 p-3 bg-ink-900/50">
+            <div className="flex items-center gap-2 w-full sm:w-auto">
+              <div className="relative flex-1 sm:w-64">
+                <input
+                  type="search"
+                  value={search}
+                  onChange={(e) => setSearch(e.target.value)}
+                  placeholder="Search inspired oils..."
+                  className="w-full bg-ink-950 border border-ink-700 rounded-full px-3 pr-3 py-1.5 text-xs text-bright focus:border-gold outline-none transition-colors"
+                />
+              </div>
+            </div>
+            <div className="flex items-center gap-2">
+              <Button variant="primary" onClick={() => setCreating(true)}>Add New Oil</Button>
+            </div>
+          </div>
           <TableWrap>
             <thead>
               <tr>
-                <Th>NAME</Th>
-                <Th>SUPPLIER</Th>
-                <Th align="right">QUANTITY</Th>
-                <Th align="right">PRICE</Th>
+                <Th>OIL</Th>
+                <Th align="right">SUPPLIER</Th>
+                <Th align="right">BATCH SIZE</Th>
                 <Th align="right">COST/ML</Th>
               </tr>
             </thead>
             <tbody>
-              {oils.map((o: any) => (
-                <Tr key={o.id} className="cursor-pointer hover:bg-ink-900" onClick={() => setSelectedOil(o)}>
-                  <Td className="font-medium text-bright">{o.name}</Td>
-                  <Td>{o.supplier}</Td>
-                  <Td align="right">{o.quantity} ml</Td>
-                  <Td align="right">{money(o.price)}</Td>
-                  <Td align="right" className="text-gold">{money(o.quantity > 0 ? o.price / o.quantity : 0)}</Td>
+              {paginatedRows.map((o: any) => (
+                <Tr 
+                  key={o.id} 
+                  className="group cursor-pointer hover:bg-ink-900/40 transition-colors" 
+                  onClick={() => setSelectedOil(o)}
+                >
+                  <Td className="max-w-[320px]">
+                    <div className="flex flex-col">
+                      <div className="flex items-center gap-2">
+                        <span className="font-medium text-bright group-hover:text-gold transition-colors truncate">
+                          {o.name}
+                        </span>
+                      </div>
+                      <div className="mt-0.5 flex flex-wrap gap-1.5 text-[10px] text-mute">
+                        Total paid: {SYMBOL} {money(o.price)}
+                      </div>
+                    </div>
+                  </Td>
+                  <Td align="right">
+                    <span className="inline-flex items-center rounded-sm bg-ink-800 px-1.5 py-0.5 text-[10px] font-medium text-dim">
+                      {o.supplier || "Unknown"}
+                    </span>
+                  </Td>
+                  <Td align="right">
+                    <div className="text-bright">{o.quantity} ml</div>
+                  </Td>
+                  <Td align="right" className="text-gold font-medium">
+                    {money(o.quantity > 0 ? o.price / o.quantity : 0)}
+                  </Td>
                 </Tr>
               ))}
             </tbody>
           </TableWrap>
+          {totalPages > 1 && (
+            <div className="flex items-center justify-between border-t border-ink-700 px-3 py-2 text-xs bg-ink-900/30">
+              <div className="text-mute">
+                Showing {(page - 1) * PAGE_SIZE + 1} to {Math.min(page * PAGE_SIZE, filtered.length)} of {filtered.length}
+              </div>
+              <div className="flex gap-1">
+                <Button variant="default" onClick={() => setPage(p => Math.max(1, p - 1))} disabled={page === 1}>Prev</Button>
+                <div className="px-2 py-1.5 text-bright">Page {page} of {totalPages}</div>
+                <Button variant="default" onClick={() => setPage(p => Math.min(totalPages, p + 1))} disabled={page === totalPages}>Next</Button>
+              </div>
+            </div>
+          )}
         </Panel>
       </div>
       
