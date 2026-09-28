@@ -322,16 +322,21 @@ export function MaterialModal({
   library,
   open,
   onClose,
+  defaultTab = "properties",
+  shoppingMode = false,
 }: {
   material: Ingredient | null;
   library: Ingredient[];
   open: boolean;
   onClose: () => void;
+  defaultTab?: "properties" | "purchasing";
+  shoppingMode?: boolean;
 }) {
   const i = material;
   // A new material has nothing to view, so it opens ready to fill in.
-  const [mode, setMode] = useState<Mode>(material ? "view" : "edit");
-  const [tab, setTab] = useState<Tab>("properties");
+  const [mode, setMode] = useState<Mode>(shoppingMode ? "edit" : (material ? "view" : "edit"));
+  const [tab, setTab] = useState<Tab>(defaultTab);
+  useEffect(() => { if (open) setTab(defaultTab); }, [open, defaultTab]);
   /** Bumped on cancel: remounting the form restores every defaultValue. */
   const [editSession, setEditSession] = useState(0);
   const nameRef = useRef<HTMLInputElement>(null);
