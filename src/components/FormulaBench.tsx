@@ -948,7 +948,11 @@ export function FormulaBench({
                     {bottomScaled.map(({ line, grams: g }, k) => (
                       <Tr key={`${line.ingredient.id}-${k}`}>
                         <Td>
-                          <span className="font-medium text-bright">{line.ingredient.name}</span>{" "}
+                          <MaterialHover material={line.ingredient} library={ingredients}>
+                            <span className="font-medium text-bright underline decoration-ink-600 decoration-dotted underline-offset-2 hover:text-gold cursor-pointer">
+                              {line.ingredient.name}
+                            </span>
+                          </MaterialHover>{" "}
                           <NoteTag note={line.ingredient.note} />
                         </Td>
                         <Td className="text-[10px] text-mute">

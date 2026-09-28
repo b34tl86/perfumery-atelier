@@ -2,6 +2,7 @@ import Link from "next/link";
 import type { Accord, Formula, Ingredient } from "@/db/schema";
 import { Empty, NoteTag, Panel } from "./ui";
 import { labelize } from "@/lib/format";
+import { MaterialHover } from "./MaterialHover";
 
 type Kind = "material" | "accord" | "formula";
 
@@ -69,24 +70,65 @@ export function RecentlyAdded({
         <Empty>Nothing in the library yet.</Empty>
       ) : (
         <ul className="divide-y divide-ink-800">
-          {items.map((it) => (
-            <li key={`${it.kind}-${it.id}`}>
-              <Link
-                href={it.href}
-                className="flex items-center gap-2 px-3 py-1.5 transition-colors hover:bg-ink-850"
-              >
-                <span
-                  className={`shrink-0 rounded border px-1 py-px text-[9px] uppercase tracking-wide ${KIND_STYLE[it.kind]}`}
+          {items.map((it) => {
+            const ing =
+              it.kind === "material"
+                ? ingredients.find((i) => i.id === it.id)
+                : undefined;
+
+            if (ing) {
+              return (
+                <li key={`${it.kind}-${it.id}`}>
+                  <div className="flex items-center gap-2 px-3 py-1.5 transition-colors hover:bg-ink-850">
+                    <span
+                      className={`shrink-0 rounded border px-1 py-px text-[9px] uppercase tracking-wide ${KIND_STYLE[it.kind]}`}
+                    >
+                      mat
+                    </span>
+                    <div className="min-w-0 flex-1 truncate">
+                      <MaterialHover material={ing} library={ingredients}>
+                        <span className="cursor-pointer text-[12px] font-medium text-bright hover:text-gold">
+                          {it.name}
+                        </span>
+                      </MaterialHover>
+                    </div>
+                    {it.note && <NoteTag note={it.note} />}
+                    <span className="hidden shrink-0 text-[10px] text-mute sm:inline">
+                      {it.sub}
+                    </span>
+                    <span className="num shrink-0 text-[10px] text-mute">
+                      {ago(it.at)}
+                    </span>
+                  </div>
+                </li>
+              );
+            }
+
+            return (
+              <li key={`${it.kind}-${it.id}`}>
+                <Link
+                  href={it.href}
+                  className="flex items-center gap-2 px-3 py-1.5 transition-colors hover:bg-ink-850"
                 >
-                  {it.kind === "material" ? "mat" : it.kind === "accord" ? "acc" : "for"}
-                </span>
-                <span className="min-w-0 flex-1 truncate text-[12px] text-bright">{it.name}</span>
-                {it.note && <NoteTag note={it.note} />}
-                <span className="hidden shrink-0 text-[10px] text-mute sm:inline">{it.sub}</span>
-                <span className="num shrink-0 text-[10px] text-mute">{ago(it.at)}</span>
-              </Link>
-            </li>
-          ))}
+                  <span
+                    className={`shrink-0 rounded border px-1 py-px text-[9px] uppercase tracking-wide ${KIND_STYLE[it.kind]}`}
+                  >
+                    {it.kind === "accord" ? "acc" : "for"}
+                  </span>
+                  <span className="min-w-0 flex-1 truncate text-[12px] text-bright">
+                    {it.name}
+                  </span>
+                  {it.note && <NoteTag note={it.note} />}
+                  <span className="hidden shrink-0 text-[10px] text-mute sm:inline">
+                    {it.sub}
+                  </span>
+                  <span className="num shrink-0 text-[10px] text-mute">
+                    {ago(it.at)}
+                  </span>
+                </Link>
+              </li>
+            );
+          })}
         </ul>
       )}
     </Panel>

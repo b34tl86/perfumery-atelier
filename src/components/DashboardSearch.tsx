@@ -18,6 +18,7 @@ import {
 } from "./ui";
 import { grams, labelize } from "@/lib/format";
 import { SYMBOL, money } from "@/lib/currency";
+import { MaterialModal } from "./MaterialModal";
 
 /** The bench is an entry point, not the catalogue: one page, then a link. */
 const PAGE = 25;
@@ -288,6 +289,8 @@ export function MaterialsPanel({
   const [note, setNote] = useState("");
   const [showAll, setShowAll] = useState(false);
 
+  const [selectedMaterial, setSelectedMaterial] = useState<Ingredient | null>(null);
+
   const noteCounts = useMemo(() => {
     const c = { top: 0, heart: 0, base: 0 };
     for (const i of ingredients) if (i.note in c) c[i.note as keyof typeof c]++;
@@ -339,97 +342,112 @@ export function MaterialsPanel({
   const shown = showAll ? rows : rows.slice(0, PAGE);
 
   return (
-    <Panel
-      title={`Materials — ${shown.length} of ${rows.length}`}
-      right={<NotePills value={note} onChange={setNote} counts={noteCounts} />}
-    >
-      <div className="flex flex-wrap gap-2 border-b border-ink-700 px-3 py-2">
-        <div className="min-w-[180px] flex-1">
-          <input
-            value={q}
-            onChange={(e) => setQ(e.target.value)}
-            placeholder="Search materials — name, synonym, CAS, supplier, family, descriptor…"
-          />
+    <>
+      <Panel
+        title={`Materials — ${shown.length} of ${rows.length}`}
+        right={<NotePills value={note} onChange={setNote} counts={noteCounts} />}
+      >
+        <div className="flex flex-wrap gap-2 border-b border-ink-700 px-3 py-2">
+          <div className="min-w-[180px] flex-1">
+            <input
+              value={q}
+              onChange={(e) => setQ(e.target.value)}
+              placeholder="Search materials — name, synonym, CAS, supplier, family, descriptor…"
+            />
+          </div>
+          <div className="w-32">
+            <select value={avail} onChange={(e) => setAvail(e.target.value)}>
+              <option value="">Any stock</option>
+              <option value="ok">In stock</option>
+              <option value="low">Low</option>
+              <option value="out">Out of stock</option>
+            </select>
+          </div>
         </div>
-        <div className="w-32">
-          <select value={avail} onChange={(e) => setAvail(e.target.value)}>
-            <option value="">Any stock</option>
-            <option value="ok">In stock</option>
-            <option value="low">Low</option>
-            <option value="out">Out of stock</option>
-          </select>
-        </div>
-      </div>
 
-      {shown.length === 0 ? (
-        <Empty>Nothing matches that search.</Empty>
-      ) : (
-        <TableWrap>
-          <thead>
-            <tr>
-              <Th>Material</Th>
-              <Th>Note</Th>
-              <Th>Family</Th>
-              <Th align="right">Stock</Th>
-              <Th>Level</Th>
-              <Th align="right">Used in</Th>
-              <Th align="right">{SYMBOL}/g</Th>
-            </tr>
-          </thead>
-          <tbody>
-            {shown.map((i) => {
-              const out = i.stockG <= 0;
-              const low = !out && i.stockG <= i.reorderG;
-              const href = `/ingredients?open=${i.id}`;
-              return (
-                <ClickRow key={i.id} href={href}>
-                  <Td>
-                    <Link
-                      href={href}
-                      onClick={(e) => e.stopPropagation()}
-                      className="font-medium text-bright hover:text-gold"
-                    >
-                      {i.name}
-                    </Link>
-                    {i.synonym && (
-                      <div className="max-w-[220px] truncate text-[10px] text-mute">
-                        {i.synonym}
-                      </div>
-                    )}
-                  </Td>
-                  <Td>
-                    <NoteTag note={i.note} />
-                  </Td>
-                  <Td className="text-dim">{labelize(i.family)}</Td>
-                  <Td align="right" mono className={out ? "text-danger" : low ? "text-warn" : ""}>
-                    {grams(i.stockG)}
-                  </Td>
-                  <Td className="w-20">
-                    <Meter
-                      value={i.stockG}
-                      max={Math.max(i.reorderG * 3, i.stockG, 1)}
-                      tone={out ? "danger" : low ? "warn" : "ok"}
-                    />
-                  </Td>
-                  <Td align="right" mono className="text-dim">
-                    {usageCount.get(i.id) ?? 0}
-                  </Td>
-                  <Td align="right" mono>{money(i.pricePerG, { decimals: 3 })}</Td>
-                </ClickRow>
-              );
-            })}
-          </tbody>
-        </TableWrap>
-      )}
+        {shown.length === 0 ? (
+          <Empty>Nothing matches that search.</Empty>
+        ) : (
+          <TableWrap>
+            <thead>
+              <tr>
+                <Th>Material</Th>
+                <Th>Note</Th>
+                <Th>Family</Th>
+                <Th align="right">Stock</Th>
+                <Th>Level</Th>
+                <Th align="right">Used in</Th>
+                <Th align="right">{SYMBOL}/g</Th>
+              </tr>
+            </thead>
+            <tbody>
+              {shown.map((i) => {
+                const out = i.stockG <= 0;
+                const low = !out && i.stockG <= i.reorderG;
+                return (
+                  <tr
+                    key={i.id}
+                    onClick={() => setSelectedMaterial(i)}
+                    className="cursor-pointer transition-colors hover:bg-ink-850"
+                  >
+                    <Td>
+                      <button
+                        type="button"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          setSelectedMaterial(i);
+                        }}
+                        className="text-left font-medium text-bright hover:text-gold"
+                      >
+                        {i.name}
+                      </button>
+                      {i.synonym && (
+                        <div className="max-w-[220px] truncate text-[10px] text-mute">
+                          {i.synonym}
+                        </div>
+                      )}
+                    </Td>
+                    <Td>
+                      <NoteTag note={i.note} />
+                    </Td>
+                    <Td className="text-dim">{labelize(i.family)}</Td>
+                    <Td align="right" mono className={out ? "text-danger" : low ? "text-warn" : ""}>
+                      {grams(i.stockG)}
+                    </Td>
+                    <Td className="w-20">
+                      <Meter
+                        value={i.stockG}
+                        max={Math.max(i.reorderG * 3, i.stockG, 1)}
+                        tone={out ? "danger" : low ? "warn" : "ok"}
+                      />
+                    </Td>
+                    <Td align="right" mono className="text-dim">
+                      {usageCount.get(i.id) ?? 0}
+                    </Td>
+                    <Td align="right" mono>{money(i.pricePerG, { decimals: 3 })}</Td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </TableWrap>
+        )}
 
-      <MoreRow
-        shown={shown.length}
-        total={rows.length}
-        expanded={showAll}
-        onToggle={() => setShowAll((v) => !v)}
-        href="/ingredients"
-        hrefLabel="full inventory"
+        <MoreRow
+          shown={shown.length}
+          total={rows.length}
+          expanded={showAll}
+          onToggle={() => setShowAll((v) => !v)}
+          href="/ingredients"
+          hrefLabel="full inventory"
+        />
+      </Panel>
+
+      <MaterialModal
+        material={selectedMaterial}
+        library={ingredients}
+        open={selectedMaterial !== null}
+        onClose={() => setSelectedMaterial(null)}
       />
-    </Panel>
+    </>
   );
 }
