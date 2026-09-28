@@ -62,6 +62,7 @@ function isPureCarrier(s: string): boolean {
 /**
  * Detects dilutions, especially when written in front of the material name (e.g. "10% Bergamot",
  * "1% in DPG Oakmoss", "0.1% Civet", "50% - PEA") or inline/trailing (e.g. "Bergamot 10%", "Bergamot (10%)").
+ * Also detects explicit "neat", "pure", or "undiluted" keywords (dilution: 100).
  */
 export function extractDilution(s: string): {
   cleanText: string;
@@ -70,10 +71,32 @@ export function extractDilution(s: string): {
 } {
   let str = s.trim();
 
-  // 1. Standalone pure dilution string, with optional carrier:
+  // 1. Explicit neat / pure / undiluted keyword
+  const neatMatch = str.match(
+    /(?:^|[\s(:–—\[,/])(?:@\s*|at\s+)?(neat|pure|undiluted)(?:$|[\s):–—\],/])/i,
+  );
+  if (neatMatch) {
+    const clean = str
+      .replace(
+        new RegExp(
+          String.raw`(?:\(\s*)?(?:@\s*|at\s+)?(?:neat|pure|undiluted)(?:\s*\))?`,
+          "gi",
+        ),
+        "",
+      )
+      .replace(/^[\s(:–—\[,/\-]+|[\s):–—\],/\-]+$/g, "")
+      .replace(/\s{2,}/g, " ")
+      .trim();
+    return {
+      cleanText: clean,
+      dilution: 100,
+    };
+  }
+
+  // 2. Standalone pure dilution string, with optional carrier:
   // e.g. "10%", "10 %", "@10%", "(10%)", "10% in DPG", "(10% in DPG)", "10% DPG"
   const pureRegex = new RegExp(
-    String.raw`^[\[(<]?(?:@|at\s+|dil\.?\s+|dilution\s+)?(${NUM})\s*%` +
+    String.raw`^[\[(<]?(?:@\s*|at\s+|dil\.?\s+|dilution\s+)?(${NUM})\s*%` +
       String.raw`(?:\s*(?:in\s+([a-zA-Z0-9/]+)|\((?:in\s+)?([a-zA-Z0-9/]+)\)|\b(${KNOWN_SOLVENTS})\b))?[\])>]?$`,
     "i",
   );
@@ -96,12 +119,12 @@ export function extractDilution(s: string): {
     }
   }
 
-  // 2. Leading dilution in front of the material name:
+  // 3. Leading dilution in front of the material name:
   // e.g. "10% Bergamot", "10% in DPG Bergamot", "(10%) Bergamot", "[10%] Bergamot",
   // "(10% in DPG) Bergamot", "10% (DPG) Bergamot", "10% DPG Bergamot",
   // "@10% - Bergamot", "50% - PEA", "0.1% Civet", "2% Unknown Molecule"
   const leadRegex = new RegExp(
-    String.raw`^[\[(<]?(?:@|at\s+|dil\.?\s+|dilution\s+)?(${NUM})\s*%` +
+    String.raw`^[\[(<]?(?:@\s*|at\s+|dil\.?\s+|dilution\s+)?(${NUM})\s*%` +
       String.raw`(?:\s*(?:in\s+([a-zA-Z0-9/]+)|\((?:in\s+)?([a-zA-Z0-9/]+)\)|\b(${KNOWN_SOLVENTS})\b))?` +
       String.raw`[\])>]?\s*[-:•–—/,]?\s+(.+)$`,
     "i",
@@ -120,7 +143,7 @@ export function extractDilution(s: string): {
             : `in ${carrierRaw.toUpperCase()}`;
         }
         return {
-          cleanText: candidateName,
+          cleanText: candidateName.replace(/^[\s(:–—\[,/\-]+|[\s):–—\],/\-]+$/g, "").trim(),
           dilution: val,
           carrier,
         };
@@ -128,10 +151,10 @@ export function extractDilution(s: string): {
     }
   }
 
-  // 3. Trailing or parenthetical dilution:
-  // e.g. "Bergamot 10%", "Bergamot (10% in DPG)", "Bergamot @ 10%", "Bergamot 10% DPG"
+  // 4. Trailing or parenthetical dilution after the material name:
+  // e.g. "Bergamot 10%", "Bergamot (10% in DPG)", "Bergamot @ 10%", "Bergamot 10% DPG", "Bergamot - 10%"
   const inlineRegex = new RegExp(
-    String.raw`(?:\(\s*)?(?:@|at\s+|dil\.?\s+|dilution\s+)?(${NUM})\s*%` +
+    String.raw`(?:\(\s*)?(?:@\s*|at\s+|dil\.?\s+|dilution\s+)?(${NUM})\s*%` +
       String.raw`(?:\s*(?:in\s+([a-zA-Z0-9/]+)|\((?:in\s+)?([a-zA-Z0-9/]+)\)|\b(${KNOWN_SOLVENTS})\b))?(?:\s*\))?`,
     "i",
   );
@@ -149,7 +172,7 @@ export function extractDilution(s: string): {
       const clean = str
         .replace(inlineMatch[0], "")
         .replace(/@|at\s*$/i, "")
-        .replace(/^[\s(:–—\[,/]+|[\s):–—\],/]+$/g, "")
+        .replace(/^[\s(:–—\[,/\-]+|[\s):–—\],/\-]+$/g, "")
         .replace(/\s{2,}/g, " ")
         .trim();
       return {
@@ -228,13 +251,14 @@ function parseRow(cells: string[]): ParsedLine | null {
   const fromOthersDil = extractDilution(fromOthersCas.cleanText);
 
   const foundCas = fromNameCas.cas || fromOthersCas.cas;
-  const dilution = cell0Dilution ?? fromNameDil.dilution ?? fromOthersDil.dilution;
+  // If dilution is not specified on the line, it is neat (100%)
+  const dilution = cell0Dilution ?? fromNameDil.dilution ?? fromOthersDil.dilution ?? 100;
 
   // Clean comment from dilution artifacts
   const cleanComment = fromOthersDil.cleanText
     ? fromOthersDil.cleanText
-        .replace(new RegExp(String.raw`(?:@|at\s+|dil\.?\s+|dilution\s+)?${NUM}\s*%`, "gi"), "")
-        .replace(/^[\s(:–—\[,/]+|[\s):–—\],/]+$/g, "")
+        .replace(new RegExp(String.raw`(?:@\s*|at\s+|dil\.?\s+|dilution\s+)?${NUM}\s*%`, "gi"), "")
+        .replace(/^[\s(:–—\[,/\-]+|[\s):–—\],/\-]+$/g, "")
         .trim()
     : "";
 
@@ -248,7 +272,7 @@ function parseRow(cells: string[]): ParsedLine | null {
   return {
     name: clean(rawName),
     parts,
-    dilution: dilution ?? undefined,
+    dilution,
     comment: comment || undefined,
     cas: normalizeCas(foundCas) ?? undefined,
   };
@@ -287,18 +311,41 @@ export function parseFormulaText(input: string): ParsedDoc {
         .filter((c, i, a) => !(i === 0 && c === "") && !(i === a.length - 1 && c === ""));
     } else if (line.includes("\t")) {
       cells = line.split("\t").map((c) => c.trim());
-    } else if (line.includes(",") && new RegExp(`,\\s*${NUM}`).test(line)) {
-      cells = line.split(",").map((c) => c.trim());
-    } else {
-      // Check if line ends with a dilution after the quantity, e.g. "Bergamot 18 10%", "Bergamot 18 (10%)", "Bergamot 18 (10% in DPG)"
+    } else if (
+      line.includes(",") &&
+      line.replace(/\d,\d/g, "").includes(",") &&
+      (/[a-zA-Z\x22\x27\s],|,[a-zA-Z\x22\x27\s]/.test(line) ||
+        new RegExp(String.raw`,\s*${NUM}`).test(line.replace(/\d,\d/g, "")))
+    ) {
+      const csvSplit = line
+        .split(/(?<!\d),(?!\d)|(?<=\D),(?=\d)|(?<=\d),(?=\D)/)
+        .map((c) => c.trim());
+      // Only treat as CSV if at least one cell is purely numeric
+      if (csvSplit.some((c, i) => i > 0 && new RegExp(`^${NUM}$`).test(c))) {
+        cells = csvSplit;
+      }
+    }
+
+    if (!cells) {
+      // Check if line ends with a dilution after the quantity, e.g. "Bergamot 18 10%", "Bergamot 18 @ 10%", "Bergamot 18 (10%)", "Bergamot 18 (10% in DPG)", "Bergamot 18, 10%"
       const trailingDilMatch = line.match(
         new RegExp(
-          String.raw`^(.*?)[\s.:]+(${NUM})\s*(?:parts?|pts?|g|gr|grams?)?\s+([\[(<]?(?:@|at\s+|dil\.?\s+|dilution\s+)?${NUM}\s*%(?:[^)\]\n]*)?[\])>]?)$`,
+          String.raw`^(.*?)[\s.:]+(${NUM})\s*(?:parts?|pts?|g|gr|grams?)?(?:\s*,\s*|\s+)` +
+            String.raw`([\[(<]?(?:@\s*|at\s+|dil\.?\s+|dilution\s+)?${NUM}\s*%(?:\s*(?:in\s+[a-zA-Z0-9/]+|\((?:in\s+)?([a-zA-Z0-9/]+)\)|\b(?:${KNOWN_SOLVENTS})\b))?[\])>]?)$`,
+          "i",
+        ),
+      );
+      const trailingNeatMatch = line.match(
+        new RegExp(
+          String.raw`^(.*?)[\s.:]+(${NUM})\s*(?:parts?|pts?|g|gr|grams?)?(?:\s*,\s*|\s+)` +
+            String.raw`([\[(<]?(?:@\s*|at\s+)?(?:neat|pure|undiluted)[\])>]?)$`,
           "i",
         ),
       );
       if (trailingDilMatch) {
         cells = [trailingDilMatch[1], trailingDilMatch[2], trailingDilMatch[3]];
+      } else if (trailingNeatMatch) {
+        cells = [trailingNeatMatch[1], trailingNeatMatch[2], trailingNeatMatch[3]];
       } else {
         // "Bergamot 18" or "Bergamot .... 18" or "10% Bergamot 18" or "Bergamot (CAS 8007-75-8) 18"
         const m = line.match(

@@ -132,7 +132,7 @@ export function ImportClient({
           refId = await createQuickIngredient({
             name: r.name,
             cas: r.cas,
-            dilution: r.dilution,
+            dilution: r.dilution ?? 100,
             comment: r.comment,
           });
         }
@@ -141,7 +141,7 @@ export function ImportClient({
           kind: "ingredient",
           refId,
           parts: r.parts,
-          dilution: r.dilution,
+          dilution: r.dilution ?? 100,
           comment: r.comment,
         });
       }
@@ -428,15 +428,17 @@ export function ImportClient({
                         <input
                           type="number"
                           step="0.1"
-                          value={r.dilution ?? ""}
+                          min="0.01"
+                          max="100"
+                          value={r.dilution ?? 100}
                           onChange={(e) =>
                             patch(i, {
                               dilution:
-                                e.target.value === "" ? undefined : Number(e.target.value),
+                                e.target.value === "" ? 100 : Number(e.target.value),
                             })
                           }
                           className="num w-16 text-right"
-                          placeholder="—"
+                          placeholder="100"
                         />
                       </Td>
                       <Td className="text-[10px] text-mute">{r.comment ?? "—"}</Td>

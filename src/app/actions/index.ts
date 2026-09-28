@@ -577,7 +577,7 @@ export async function createQuickIngredient(
     dilution:
       data.dilution && Number.isFinite(data.dilution) && data.dilution > 0 && data.dilution <= 100
         ? data.dilution
-        : 10,
+        : 100,
     notes:
       "Created by an import as wishlist — check note, family, dilution and price." +
       (data.comment ? ` (${data.comment})` : ""),

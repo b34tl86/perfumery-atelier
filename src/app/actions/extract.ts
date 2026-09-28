@@ -52,7 +52,7 @@ Rules:
 - Transcribe only what is written. Never invent a material, a number, or a name.
 - One entry per material line. Skip totals, subtotals, headers and page furniture.
 - Quantities may be labelled parts, pts, g, grams or drops — record the number as written.
-- A dilution such as "10%" belongs in the dilution field (numeric, e.g. 10), not in the material name. Dilutions are frequently written in front of the material name (e.g. "10% Bergamot", "1% in DPG Oakmoss", "0.1% Civet"). Always extract the percentage number into the dilution field, any carrier (e.g. "in DPG") into comment, and keep ONLY the clean material name in the name field.
+- A dilution such as "10%" belongs in the dilution field (numeric, e.g. 10), not in the material name. Dilutions can appear after the name (e.g. "Bergamot 10%", "Bergamot @ 10%", "Bergamot (10%)") or in front of the material name (e.g. "10% Bergamot", "1% in DPG Oakmoss", "0.1% Civet"). Always extract the percentage number into the dilution field, any carrier (e.g. "in DPG") into comment, and keep ONLY the clean material name in the name field. If no percentage or dilution is stated on a line, it is neat, so record 100.
 - If a CAS number is present on the line (e.g. "24851-98-7"), record it in the cas field.
 - If a line is smudged, cropped or ambiguous, put the raw text in the unreadable
   list rather than guessing at it.
@@ -120,7 +120,7 @@ export async function extractFromDocument(
       rawName = dilExtract.cleanText;
 
       const finalCas = normalizeCas(l.cas || casExtract.cas) ?? undefined;
-      const finalDilution = l.dilution ?? dilExtract.dilution ?? undefined;
+      const finalDilution = l.dilution ?? dilExtract.dilution ?? 100;
       const carrier = dilExtract.carrier;
       const comment = carrier
         ? l.comment && l.comment !== carrier
