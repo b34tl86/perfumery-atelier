@@ -1310,8 +1310,12 @@ export function FormulaBench({
         <div className="fixed bottom-6 left-1/2 -translate-x-1/2 bg-ink-900 border border-ink-700 shadow-xl rounded-full px-6 py-3 flex items-center gap-6 z-50 animate-in fade-in slide-in-from-bottom-4 duration-150">
           <span className="text-sm font-medium text-bright">{selected.size} selected</span>
           <div className="flex gap-2">
-            <Button variant="default" onClick={() => setBulkEditOpen(true)}>Edit</Button>
+            {selectedIngredientIds.length > 0 && (
+              <>
+                <Button variant="default" onClick={() => setBulkEditOpen(true)}>Edit</Button>
             <Button variant="default" onClick={handleBulkEnrich}>Auto-fill AI</Button>
+              </>
+            )}
             <Button variant="danger" onClick={handleBulkDelete}>Delete</Button>
             <Button variant="default" onClick={() => setSelected(new Set())}>Clear</Button>
           </div>
