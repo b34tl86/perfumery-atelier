@@ -315,6 +315,8 @@ export const settings = pgTable("settings", {
   lotPrefix: text("lot_prefix").notNull().default("LOT-"),
   lotNextNumber: integer("lot_next_number").notNull().default(1000),
   tableRowsPerPage: integer("table_rows_per_page").notNull().default(25),
+  benchRowsPerPage: integer("bench_rows_per_page").notNull().default(25),
+  aiModel: text("ai_model").notNull().default("gemini-3.8-flash"),
   customFixatives: text("custom_fixatives").notNull().default("Iso E Super, Ambroxan, Ambrocenide, Javanol, Galaxolide, Ethylene Brassylate, Fixateur 505"),
   
   /* Profile & Account */

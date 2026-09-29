@@ -1,6 +1,6 @@
 "use server";
 
-import { generateText, Output } from "ai";
+import { getSettings } from "@/db/queries";import { generateText, Output } from "ai";
 import { getAIAgent } from "@/lib/aiWrapper";
 import { z } from "zod";
 import { FAMILIES, NOTES, TYPES } from "@/lib/format";
@@ -58,15 +58,17 @@ export async function enrichMaterial(name: string, hint?: string): Promise<Enric
   if (!subject) return { ok: false, error: "Enter a material name first." };
 
   try {
+    const settings = await getSettings();
+    const modelId = settings.aiModel || "gemini-3.8-flash";
     const { output } = await generateText({
-      model: getAIAgent("gemini-3.8-flash"),
+      model: getAIAgent(modelId),
       system: SYSTEM,
       output: Output.object({ schema: Suggested }),
       prompt: `Perfumery raw material: "${subject}".${
         hint ? ` Additional context from the user: ${hint}.` : ""
       }\n\nReturn reference information for a perfumer's material database.`,
     });
-    return { ok: true, suggestion: output, model: "gemini-3.8-flash" };
+    return { ok: true, suggestion: output, model: modelId };
   } catch (err) {
     const msg = err instanceof Error ? err.message : String(err);
     return { ok: false, error: `Lookup failed: ${msg}` };

@@ -21,7 +21,6 @@ import { SYMBOL, money } from "@/lib/currency";
 import { MaterialModal } from "./MaterialModal";
 
 /** The bench is an entry point, not the catalogue: one page, then a link. */
-const PAGE = 25;
 
 /** A row that navigates on click but keeps a real link for keyboard and middle-click. */
 function ClickRow({ href, children }: { href: string; children: React.ReactNode }) {
@@ -90,6 +89,7 @@ function MoreRow({
   onToggle,
   href,
   hrefLabel,
+  pageSize,
 }: {
   shown: number;
   total: number;
@@ -97,6 +97,7 @@ function MoreRow({
   onToggle: () => void;
   href: string;
   hrefLabel: string;
+  pageSize: number;
 }) {
   if (total <= shown && !expanded) return null;
   return (
@@ -106,7 +107,7 @@ function MoreRow({
       </span>
       <span className="flex items-center gap-3">
         <button onClick={onToggle} className="text-[11px] text-gold hover:underline">
-          {expanded ? `show first ${PAGE}` : `show all ${total}`}
+          {expanded ? `show first ${pageSize}` : `show all ${total}`}
         </button>
         <Link href={href} className="text-[11px] text-mute hover:text-dim">
           {hrefLabel}
@@ -123,11 +124,13 @@ export function CompositionsPanel({
   accords,
   ingredients,
   alcoholPricePerG,
+  benchRowsPerPage = 25,
 }: {
   formulas: Formula[];
   accords: Accord[];
   ingredients: Ingredient[];
   alcoholPricePerG: number;
+  benchRowsPerPage?: number;
 }) {
   const [q, setQ] = useState("");
   const [kind, setKind] = useState("");
@@ -189,7 +192,7 @@ export function CompositionsPanel({
       .sort((a, b) => a.name.localeCompare(b.name));
   }, [q, kind, formulas, accords, ingredients, byId, alcoholPricePerG]);
 
-  const shown = showAll ? rows : rows.slice(0, PAGE);
+  const shown = showAll ? rows : rows.slice(0, benchRowsPerPage);
 
   return (
     <Panel title={`Compositions — ${shown.length} of ${rows.length}`}>
@@ -262,6 +265,7 @@ export function CompositionsPanel({
       )}
 
       <MoreRow
+        pageSize={benchRowsPerPage}
         shown={shown.length}
         total={rows.length}
         expanded={showAll}
@@ -279,10 +283,12 @@ export function MaterialsPanel({
   formulas,
   accords,
   ingredients,
+  benchRowsPerPage = 25,
 }: {
   formulas: Formula[];
   accords: Accord[];
   ingredients: Ingredient[];
+  benchRowsPerPage?: number;
 }) {
   const [q, setQ] = useState("");
   const [avail, setAvail] = useState("");
@@ -339,7 +345,7 @@ export function MaterialsPanel({
       .sort((a, b) => a.name.localeCompare(b.name));
   }, [ingredients, q, avail, note]);
 
-  const shown = showAll ? rows : rows.slice(0, PAGE);
+  const shown = showAll ? rows : rows.slice(0, benchRowsPerPage);
 
   return (
     <>
@@ -433,6 +439,7 @@ export function MaterialsPanel({
         )}
 
         <MoreRow
+        pageSize={benchRowsPerPage}
           shown={shown.length}
           total={rows.length}
           expanded={showAll}

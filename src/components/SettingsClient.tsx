@@ -161,7 +161,6 @@ export function SettingsClient({
                     <p className="mt-1.5 text-[10px] text-mute">The next numerical value to assign.</p>
                   </div>
                   <div>
-                  <div>
                     <label>Quick Add Fixatives</label>
                     <input type="hidden" name="customFixatives" value={fixatives.join(", ")} />
                     
@@ -201,9 +200,30 @@ export function SettingsClient({
                     </div>
                     <p className="mt-1.5 text-[10px] text-mute">Pick from your materials library. These will appear as quick-add buttons in the Inspired Oils Costing Dashboard.</p>
                   </div>
+
+                  <div>
                     <label>Table Rows per Page</label>
                     <input type="number" step="1" min="5" max="1000" name="tableRowsPerPage" defaultValue={settings.tableRowsPerPage} className="w-full bg-ink-950 border border-ink-700 rounded px-3 py-2 text-[12px] mt-1" />
                     <p className="mt-1.5 text-[10px] text-mute">Number of items to show on the Materials, Formulas, and Accords lists.</p>
+                  </div>
+
+                  <div>
+                    <label>Bench Dashboard Rows per Page</label>
+                    <input type="number" step="1" min="5" max="1000" name="benchRowsPerPage" defaultValue={settings.benchRowsPerPage} className="w-full bg-ink-950 border border-ink-700 rounded px-3 py-2 text-[12px] mt-1" />
+                    <p className="mt-1.5 text-[10px] text-mute">Number of items to show in the small tables on the main dashboard.</p>
+                  </div>
+
+                  <div>
+                    <label>AI Material Identification Model</label>
+                    <select name="aiModel" defaultValue={settings.aiModel} className="w-full bg-ink-950 border border-ink-700 rounded px-3 py-2 text-[12px] mt-1">
+                      <option value="gemini-3.8-flash">Gemini 3.8 Flash (Default - Fast)</option>
+                      <option value="gemini-3.8-pro">Gemini 3.8 Pro (Advanced reasoning)</option>
+                      <option value="claude-3.5-sonnet">Claude 3.5 Sonnet</option>
+                      <option value="claude-3.5-haiku">Claude 3.5 Haiku</option>
+                      <option value="gpt-4o">GPT-4o</option>
+                      <option value="gpt-4o-mini">GPT-4o Mini</option>
+                    </select>
+                    <p className="mt-1.5 text-[10px] text-mute">The AI model used for auto-identifying raw materials and CAS numbers.</p>
                   </div>
                 </div>
                 <div className="flex justify-end pt-2">

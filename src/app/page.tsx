@@ -101,6 +101,7 @@ export default async function Dashboard() {
             formulas={formulas}
             accords={accords}
             ingredients={ingredients}
+            benchRowsPerPage={settings.benchRowsPerPage}
           />
         <Panel
           title={`Reorder list — ${lowStock.length}`}
@@ -152,6 +153,7 @@ export default async function Dashboard() {
             accords={accords}
             ingredients={ingredients}
             alcoholPricePerG={settings.alcoholPricePerG}
+            benchRowsPerPage={settings.benchRowsPerPage}
           />
         <Panel
           title="Formulas in progress"
