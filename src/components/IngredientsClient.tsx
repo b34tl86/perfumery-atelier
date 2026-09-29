@@ -35,6 +35,7 @@ function SortTh({
   onSort,
   children,
   align = "left",
+  leftAccessory,
 }: {
   k: SortKey;
   sort: SortKey;
@@ -42,13 +43,17 @@ function SortTh({
   onSort: (k: SortKey) => void;
   children: React.ReactNode;
   align?: "left" | "right";
+  leftAccessory?: React.ReactNode;
 }) {
   return (
     <Th align={align}>
-      <button onClick={() => onSort(k)} className="uppercase hover:text-bright">
-        {children}
-        {sort === k && <span className="ml-1 text-gold">{desc ? "▼" : "▲"}</span>}
-      </button>
+      <div className={`flex items-center gap-1.5 ${align === "right" ? "justify-end" : ""}`}>
+        {leftAccessory}
+        <button type="button" onClick={() => onSort(k)} className="uppercase hover:text-bright flex items-center gap-1">
+          {children}
+          {sort === k && <span className="text-gold">{desc ? "▼" : "▲"}</span>}
+        </button>
+      </div>
     </Th>
   );
 }
@@ -336,16 +341,6 @@ export function IngredientsClient({
                 <span className="num text-gold">{picked.length}</span> selected
               </span>
             )}
-            <Button
-              onClick={() => {
-                // Leaving selection mode drops the ticks with it: a hidden
-                // selection would make the next export a surprise.
-                setSelecting((v) => !v);
-                setSelected(new Set());
-              }}
-            >
-              {selecting ? "Done selecting" : "Select"}
-            </Button>
             <Button onClick={() => setImporting(true)}>Import</Button>
             <Button onClick={() => setDiluting(true)}>Dilute</Button>
             <ExportMenu
@@ -459,7 +454,33 @@ export function IngredientsClient({
                   />
                 </Th>
                 )}
-                <SortTh k="name" sort={sort} desc={desc} onSort={toggleSort}>Material</SortTh>
+                <SortTh 
+                  k="name" 
+                  sort={sort} 
+                  desc={desc} 
+                  onSort={toggleSort}
+                  leftAccessory={
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setSelecting((v) => !v);
+                        setSelected(new Set());
+                      }}
+                      disabled={rows.length === 0}
+                      title={selecting ? "Done selecting" : "Select rows"}
+                      className={`flex h-5 w-5 items-center justify-center rounded transition-colors disabled:opacity-50 ${
+                        selecting ? "bg-gold text-ink-950" : "text-mute hover:bg-ink-800 hover:text-bright"
+                      }`}
+                    >
+                      <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                        <polyline points="9 11 12 14 22 4"></polyline>
+                        <path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"></path>
+                      </svg>
+                    </button>
+                  }
+                >
+                  Material
+                </SortTh>
                 <SortTh k="family" sort={sort} desc={desc} onSort={toggleSort}>Family</SortTh>
                 <SortTh k="note" sort={sort} desc={desc} onSort={toggleSort}>Note</SortTh>
                 <SortTh k="impact" sort={sort} desc={desc} onSort={toggleSort} align="right">Impact</SortTh>
