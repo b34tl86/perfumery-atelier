@@ -181,6 +181,7 @@ export const formulas = pgTable(
     /** concept | trial | refining | approved | archived */
     status: text("status").notNull().default("concept"),
     /** Original | Bought | Public | Study | Availability check */
+    description: text("description"),
     classification: text("classification").notNull().default("Original"),
     /** Target compound concentration in the finished product, percent. */
     concentration: doublePrecision("concentration").notNull().default(20),
