@@ -759,21 +759,27 @@ export function FormulaBench({
                     }`}
                     title="Lock Neat %: Changing a line's dilution will auto-adjust its parts so the final neat material amount remains exactly the same."
                   >
-                    <span className={`inline-block h-1.5 w-1.5 rounded-full ${holdNeat ? "bg-gold" : "bg-ink-600"}`} />
-                    <span>Lock Neat %</span>
+                    <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" className={holdNeat ? "text-gold" : "text-mute"}>
+                      <rect x="3" y="11" width="18" height="11" rx="2" ry="2"></rect>
+                      <path d="M7 11V7a5 5 0 0 1 10 0v4"></path>
+                    </svg>
+                    <span>Neat</span>
                   </button>
                   <button
                     type="button"
                     onClick={() => handleSetHoldNeat(false)}
                     className={`flex items-center gap-1.5 rounded px-2.5 py-1 text-[11px] font-medium transition-all cursor-pointer ${
                       !holdNeat
-                        ? "bg-ink-800 text-bright shadow-sm border border-ink-600"
+                        ? "bg-gold/20 text-gold shadow-sm border border-gold/40"
                         : "text-mute hover:text-bright border border-transparent"
                     }`}
                     title="Lock Line Weight: Changing a line's dilution will NOT adjust its parts. The line will weigh the same, but contain more/less neat material."
                   >
-                    <span className={`inline-block h-1.5 w-1.5 rounded-full ${!holdNeat ? "bg-cyan-400" : "bg-ink-600"}`} />
-                    <span>Lock Line Weight</span>
+                    <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" className={!holdNeat ? "text-gold" : "text-mute"}>
+                      <rect x="3" y="11" width="18" height="11" rx="2" ry="2"></rect>
+                      <path d="M7 11V7a5 5 0 0 1 10 0v4"></path>
+                    </svg>
+                    <span>Weigh</span>
                   </button>
                 </div>
 
