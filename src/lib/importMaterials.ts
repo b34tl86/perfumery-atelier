@@ -204,15 +204,10 @@ export function readMaterials(
     
     // Auto-detect currency from price-like columns if not exactly matched
     if (!field && (h.includes("price") || h.includes("cost"))) {
-      const match = h.match(/([a-z]{3})/g);
-      if (match) {
-        for (const m of match) {
-          if (["usd", "eur", "gbp", "aed", "aud", "cad", "chf", "inr", "jpy"].includes(m)) {
-            field = h.includes("gram") || h.includes("per") ? "pricePerG" : "priceOriginal";
-            detectedCurrency = m.toUpperCase();
-            break;
-          }
-        }
+      const found = ["usd", "eur", "gbp", "aed", "aud", "cad", "chf", "inr", "jpy"].find(c => h.includes(c));
+      if (found) {
+        field = h.includes("gram") || h.includes("per") ? "pricePerG" : "priceOriginal";
+        detectedCurrency = found.toUpperCase();
       }
       if (!field) field = h.includes("gram") || h.includes("per") ? "pricePerG" : "priceOriginal";
     }
@@ -223,6 +218,13 @@ export function readMaterials(
     }
     if (!map.has(field)) map.set(field, idx);
   });
+
+  // If a price column was found but no pack size column, assume it's price per gram.
+  // This prevents prices from becoming 0 when the user omits the pack column.
+  if (map.has("priceOriginal") && !map.has("packG") && !map.has("pricePerG")) {
+    map.set("pricePerG", map.get("priceOriginal")!);
+    map.delete("priceOriginal");
+  }
 
   // Nothing in the first row is a column this knows: the text is a plain list
   // of names, so every line is a material — including the first.
