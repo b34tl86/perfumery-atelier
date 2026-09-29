@@ -99,39 +99,29 @@ export function FormulaMeta({
       {!editing && (
         <div className="space-y-3 p-3">
           {/* Two columns: Image on one side, details on the other */}
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 items-start">
-            {/* Column 1: Reference image */}
-            <div>
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 items-start">
+            {/* Column 1: Reference image + Class + Source */}
+            <div className="flex flex-col gap-3">
               {image ? (
-                <div className="overflow-hidden rounded border border-ink-700 bg-ink-950">
+                <div className="overflow-hidden rounded border border-ink-700 bg-ink-950 aspect-square w-full flex items-center justify-center">
                   {/* eslint-disable-next-line @next/next/no-img-element */}
                   <img
                     src={image}
                     alt="Reference image for this formula"
-                    className="max-h-56 w-full object-contain"
+                    className="h-full w-full object-cover"
                   />
                 </div>
               ) : (
-                <div className="flex h-40 flex-col items-center justify-center rounded border border-dashed border-ink-700 bg-ink-900/30 text-center text-[11px] text-mute">
+                <div className="flex aspect-square w-full flex-col items-center justify-center rounded border border-dashed border-ink-700 bg-ink-900/30 text-center text-[11px] text-mute">
                   No reference image
                 </div>
               )}
-            </div>
-
-            {/* Column 2: Formula details */}
-            <div className="space-y-2.5">
-              <InfoGrid cols={2}>
-                <Info label="Name">
-                  <span className="text-bright font-medium">{formula.name}</span>
-                </Info>
-                <Info label="Code" mono>
-                  {formula.code ? formula.code : <Unset />}
-                </Info>
-                <Info label="Class" span={2}>
+              <InfoGrid cols={1}>
+                <Info label="Class">
                   {formula.classification || "Original"}
                 </Info>
                 {(formula.sourceName || formula.sourceUrl) && (
-                  <Info label="Source" span={2}>
+                  <Info label="Source">
                     <div className="flex flex-col">
                       {formula.sourceName && <span>{formula.sourceName}</span>}
                       {formula.sourceUrl && (
@@ -147,6 +137,18 @@ export function FormulaMeta({
                     </div>
                   </Info>
                 )}
+              </InfoGrid>
+            </div>
+
+            {/* Column 2: Formula details */}
+            <div className="sm:col-span-2 space-y-2.5">
+              <InfoGrid cols={2}>
+                <Info label="Name">
+                  <span className="text-bright font-medium">{formula.name}</span>
+                </Info>
+                <Info label="Code" mono>
+                  {formula.code ? formula.code : <Unset />}
+                </Info>
                 <Info label="Brief" span={2}>
                   {formula.brief ? (
                     <span className="whitespace-pre-wrap">{formula.brief}</span>
@@ -185,58 +187,80 @@ export function FormulaMeta({
       }} className="space-y-3 p-3">
         <input type="hidden" name="id" value={formula.id} />
         
-        {/* Two columns: Image and Details */}
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 items-start">
-          {/* Column 1: Reference image */}
-          <div>
-            <label>Reference image</label>
-            <input type="hidden" name="imageUrl" value={image ?? ""} />
-            {image ? (
-              <div className="relative overflow-hidden rounded border border-ink-700 bg-ink-950">
-                {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img
-                  src={image}
-                  alt="Reference image for this formula"
-                  className="max-h-48 w-full object-contain"
-                />
-                <div className="flex items-center gap-2 border-t border-ink-700 px-2 py-1.5">
-                  <Button type="button" onClick={() => fileRef.current?.click()}>
-                    Replace
-                  </Button>
-                  <Button type="button" variant="danger" onClick={() => setImage(null)}>
-                    Remove
-                  </Button>
-                  <span className="ml-auto text-[10px] text-mute">
-                    saved with brief
-                  </span>
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 items-start">
+          {/* Column 1: Reference image + Class + Source */}
+          <div className="flex flex-col gap-3">
+            <div>
+              <label className="mb-1 block">Reference image</label>
+              <input type="hidden" name="imageUrl" value={image ?? ""} />
+              {image ? (
+                <div className="relative overflow-hidden rounded border border-ink-700 bg-ink-950 aspect-square w-full flex flex-col">
+                  <div className="flex-1 min-h-0 relative">
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img
+                      src={image}
+                      alt="Reference image for this formula"
+                      className="absolute inset-0 h-full w-full object-cover"
+                    />
+                  </div>
+                  <div className="flex items-center gap-2 border-t border-ink-700 px-2 py-1.5 shrink-0 bg-ink-900">
+                    <Button type="button" onClick={() => fileRef.current?.click()}>
+                      Replace
+                    </Button>
+                    <Button type="button" variant="danger" onClick={() => setImage(null)}>
+                      Remove
+                    </Button>
+                  </div>
                 </div>
+              ) : (
+                <button
+                  type="button"
+                  onClick={() => fileRef.current?.click()}
+                  className="flex aspect-square w-full flex-col items-center justify-center gap-1 rounded border border-dashed border-ink-600 bg-ink-850 text-[11px] text-mute transition-colors hover:border-gold-dim hover:text-dim"
+                >
+                  <span className="text-lg leading-none">+</span>
+                  Add a reference image
+                </button>
+              )}
+              <input
+                ref={fileRef}
+                type="file"
+                accept="image/*"
+                hidden
+                onChange={(e) => {
+                  void chooseImage(e.target.files?.[0]);
+                  e.target.value = "";
+                }}
+              />
+              {imageError && <p className="mt-1 text-[10px] text-danger">{imageError}</p>}
+            </div>
+
+            <div>
+              <label>Classification</label>
+              <select name="classification" defaultValue={formula.classification ?? "Original"}>
+                {CLASSIFICATIONS.map((c) => (
+                  <option key={c} value={c}>
+                    {c}
+                  </option>
+                ))}
+              </select>
+            </div>
+            
+            <div className="space-y-2">
+              <div>
+                <label>Source name</label>
+                <input name="sourceName" defaultValue={formula.sourceName ?? ""} placeholder="e.g. Perfumer's Apprentice" />
               </div>
-            ) : (
-              <button
-                type="button"
-                onClick={() => fileRef.current?.click()}
-                className="flex h-36 w-full flex-col items-center justify-center gap-1 rounded border border-dashed border-ink-600 bg-ink-850 text-[11px] text-mute transition-colors hover:border-gold-dim hover:text-dim"
-              >
-                <span className="text-lg leading-none">+</span>
-                Add a reference image
-              </button>
-            )}
-            <input
-              ref={fileRef}
-              type="file"
-              accept="image/*"
-              hidden
-              onChange={(e) => {
-                void chooseImage(e.target.files?.[0]);
-                e.target.value = "";
-              }}
-            />
-            {imageError && <p className="mt-1 text-[10px] text-danger">{imageError}</p>}
+              <div>
+                <label>Source URL</label>
+                <input name="sourceUrl" defaultValue={formula.sourceUrl ?? ""} placeholder="https://..." />
+              </div>
+            </div>
           </div>
 
           {/* Column 2: Details */}
-          <div className="space-y-2.5">
-            <div className="grid grid-cols-2 gap-2">
+          <div className="sm:col-span-2 space-y-3">
+            <div className="grid grid-cols-2 gap-3">
               <div className="col-span-2 sm:col-span-1">
                 <label>Name</label>
                 <input name="name" defaultValue={formula.name} required />
@@ -245,28 +269,10 @@ export function FormulaMeta({
                 <label>Code</label>
                 <input name="code" defaultValue={formula.code ?? ""} />
               </div>
-              <div className="col-span-2">
-                <label>Classification</label>
-                <select name="classification" defaultValue={formula.classification ?? "Original"}>
-                  {CLASSIFICATIONS.map((c) => (
-                    <option key={c} value={c}>
-                      {c}
-                    </option>
-                  ))}
-                </select>
-              </div>
-              <div className="col-span-2 sm:col-span-1">
-                <label>Source name</label>
-                <input name="sourceName" defaultValue={formula.sourceName ?? ""} placeholder="e.g. Perfumer's Apprentice" />
-              </div>
-              <div className="col-span-2 sm:col-span-1">
-                <label>Source URL</label>
-                <input name="sourceUrl" defaultValue={formula.sourceUrl ?? ""} placeholder="https://..." />
-              </div>
             </div>
             <div>
               <label>Brief</label>
-              <textarea name="brief" defaultValue={formula.brief ?? ""} rows={3} />
+              <textarea name="brief" defaultValue={formula.brief ?? ""} rows={8} />
             </div>
           </div>
         </div>

@@ -151,9 +151,9 @@ export function Info({
 }
 
 /** Lays Info items out in columns. */
-export function InfoGrid({ cols = 4, children }: { cols?: 2 | 3 | 4; children: ReactNode }) {
-  const cls = { 2: "sm:grid-cols-2", 3: "sm:grid-cols-3", 4: "sm:grid-cols-4" }[cols];
-  return <dl className={`grid grid-cols-2 gap-x-3 gap-y-2.5 ${cls}`}>{children}</dl>;
+export function InfoGrid({ cols = 4, children }: { cols?: 1 | 2 | 3 | 4; children: ReactNode }) {
+  const cls = { 1: "sm:grid-cols-1", 2: "sm:grid-cols-2", 3: "sm:grid-cols-3", 4: "sm:grid-cols-4" }[cols];
+  return <dl className={`grid ${cols === 1 ? 'grid-cols-1' : 'grid-cols-2'} gap-x-3 gap-y-2.5 ${cls}`}>{children}</dl>;
 }
 
 /** An absent value, so a blank never reads as a missing row. */
