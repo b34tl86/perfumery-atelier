@@ -826,7 +826,6 @@ export function FormulaBench({
                 </div>
               </div>
             </div>
-          >
             {components.length === 0 ? (
               <Empty>Nothing dosed yet. Add a material or an accord below.</Empty>
             ) : (
