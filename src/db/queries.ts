@@ -23,6 +23,8 @@ export const DEFAULT_SETTINGS: Settings = {
   tableRowsPerPage: 25,
   benchRowsPerPage: 25,
   aiModel: "gemini-3.8-flash",
+  googleApiKey: "",
+  openaiApiKey: "",
   customFixatives: "Iso E Super, Ambroxan, Ambrocenide, Javanol, Galaxolide, Ethylene Brassylate, Fixateur 505",
   profileName: "",
   profileEmail: "",

@@ -225,6 +225,18 @@ export function SettingsClient({
                     </select>
                     <p className="mt-1.5 text-[10px] text-mute">The AI model used for auto-identifying raw materials and CAS numbers.</p>
                   </div>
+
+                  <div>
+                    <label>Google AI API Key (Gemini)</label>
+                    <input type="password" name="googleApiKey" defaultValue={settings.googleApiKey} className="w-full bg-ink-950 border border-ink-700 rounded px-3 py-2 text-[12px] mt-1" placeholder="AIzaSy..." />
+                    <p className="mt-1.5 text-[10px] text-mute">Required if you select a Gemini model.</p>
+                  </div>
+
+                  <div>
+                    <label>OpenAI API Key (ChatGPT)</label>
+                    <input type="password" name="openaiApiKey" defaultValue={settings.openaiApiKey} className="w-full bg-ink-950 border border-ink-700 rounded px-3 py-2 text-[12px] mt-1" placeholder="sk-..." />
+                    <p className="mt-1.5 text-[10px] text-mute">Required if you select a GPT model.</p>
+                  </div>
                 </div>
                 <div className="flex justify-end pt-2">
                   <Button type="submit" variant="primary" disabled={isPending}>

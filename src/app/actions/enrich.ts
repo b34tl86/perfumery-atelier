@@ -61,7 +61,7 @@ export async function enrichMaterial(name: string, hint?: string): Promise<Enric
     const settings = await getSettings();
     const modelId = settings.aiModel || "gemini-3.8-flash";
     const { output } = await generateText({
-      model: getAIAgent(modelId),
+      model: getAIAgent(modelId, { googleKey: settings.googleApiKey, openaiKey: settings.openaiApiKey }),
       system: SYSTEM,
       output: Output.object({ schema: Suggested }),
       prompt: `Perfumery raw material: "${subject}".${

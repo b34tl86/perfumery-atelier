@@ -3,7 +3,8 @@
 import { generateText, Output } from "ai";
 import { google } from "@ai-sdk/google";
 import { z } from "zod";
-import {
+import { getSettings } from "@/db/queries";
+import { getAIAgent } from "@/lib/aiWrapper";import {
   type ParsedDoc,
   extractInlineCas,
   extractDilution,
@@ -64,11 +65,6 @@ export interface ExtractResult extends ParsedDoc {
   model: string;
 }
 
-// Use Gemini for image parsing
-import { getAIAgent } from "@/lib/aiWrapper";
-const MODEL = getAIAgent("gemini-3.8-flash");
-const MODEL_NAME = "gemini-3.8-flash";
-
 export async function extractFromDocument(
   formData: FormData
 ): Promise<ExtractResult> {
@@ -78,11 +74,14 @@ export async function extractFromDocument(
   const buffer = await file.arrayBuffer();
   const base64 = Buffer.from(buffer).toString("base64");
   
+  const settings = await getSettings();
+  const modelId = settings.aiModel || "gemini-3.8-flash";
+  const model = getAIAgent(modelId, { googleKey: settings.googleApiKey, openaiKey: settings.openaiApiKey });
 
   let output: z.infer<typeof Extracted>;
   try {
     ({ output } = await generateText({
-      model: MODEL as any,
+      model: model as any,
       system: SYSTEM,
       output: Output.object({ schema: Extracted }),
       messages: [
@@ -138,6 +137,6 @@ export async function extractFromDocument(
     }),
     skipped: [],
     unreadable: output.unreadable ?? [],
-    model: MODEL_NAME,
+    model: modelId,
   };
 }

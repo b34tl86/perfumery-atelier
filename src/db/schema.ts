@@ -317,6 +317,8 @@ export const settings = pgTable("settings", {
   tableRowsPerPage: integer("table_rows_per_page").notNull().default(25),
   benchRowsPerPage: integer("bench_rows_per_page").notNull().default(25),
   aiModel: text("ai_model").notNull().default("gemini-3.8-flash"),
+  googleApiKey: text("google_api_key").notNull().default(""),
+  openaiApiKey: text("openai_api_key").notNull().default(""),
   customFixatives: text("custom_fixatives").notNull().default("Iso E Super, Ambroxan, Ambrocenide, Javanol, Galaxolide, Ethylene Brassylate, Fixateur 505"),
   
   /* Profile & Account */
