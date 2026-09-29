@@ -21,7 +21,7 @@ import { SYMBOL, money } from "@/lib/currency";
 import { MaterialModal } from "./MaterialModal";
 
 /** The bench is an entry point, not the catalogue: one page, then a link. */
-const PAGE = 20;
+const PAGE = 25;
 
 /** A row that navigates on click but keeps a real link for keyboard and middle-click. */
 function ClickRow({ href, children }: { href: string; children: React.ReactNode }) {

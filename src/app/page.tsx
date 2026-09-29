@@ -16,7 +16,6 @@ import { CompositionsPanel, MaterialsPanel } from "@/components/DashboardSearch"
 import { BenchHero } from "@/components/BenchHero";
 import { FeedPanel } from "@/components/FeedPanel";
 import { RecentlyAdded } from "@/components/RecentlyAdded";
-import { MaterialHover } from "@/components/MaterialHover";
 import { analyseFormula } from "@/lib/calc";
 import { getBenchData, listBatches, listEvaluations, listFeedItems } from "@/db/queries";
 import { grams, n1 } from "@/lib/format";
@@ -125,11 +124,7 @@ export default async function Dashboard() {
                 {lowStock.slice(0, 12).map((i) => (
                   <Tr key={i.id}>
                     <Td>
-                      <MaterialHover material={i} library={ingredients}>
-                        <span className="font-medium text-bright underline decoration-ink-600 decoration-dotted underline-offset-2 hover:text-gold cursor-pointer">
-                          {i.name}
-                        </span>
-                      </MaterialHover>{" "}
+                      <span className="font-medium text-bright">{i.name}</span>{" "}
                       <NoteTag note={i.note} />
                     </Td>
                     <Td className="text-dim">{i.supplier ?? "—"}</Td>
