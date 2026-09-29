@@ -1013,10 +1013,28 @@ export function MaterialModal({
               <Field label="Expires" help="Retest or discard after this date.">
                 <input type="date" name="expiryDate" defaultValue={i?.expiryDate ?? ""} />
               </Field>
-              <Field label="Cost basis">
-                <div className="rounded border border-ink-700 bg-ink-900 px-2 py-1.5 text-[12px] text-dim">
-                  {money(preferred?.pricePerG ?? i?.pricePerG ?? 0, { decimals: 4 })}
-                  <span className="ml-1 text-[10px] text-mute">/ g</span>
+              <Field label="Price (per gram)" span={2} help={preferred ? "Overridden by preferred supplier" : undefined}>
+                <div className="flex items-center gap-1">
+                  <input
+                    type="number"
+                    step="0.0001"
+                    name="pricePerG"
+                    defaultValue={i?.priceOriginal ?? i?.pricePerG ?? 0}
+                    disabled={!!preferred}
+                    className="w-full min-w-0"
+                  />
+                  <select
+                    name="priceCurrency"
+                    defaultValue={i?.priceCurrency ?? "AED"}
+                    disabled={!!preferred}
+                    className="w-20 shrink-0"
+                  >
+                    {CURRENCIES.map((c) => (
+                      <option key={c.code} value={c.code}>
+                        {c.code}
+                      </option>
+                    ))}
+                  </select>
                 </div>
               </Field>
             </div>
