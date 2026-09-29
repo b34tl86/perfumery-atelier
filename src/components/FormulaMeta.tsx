@@ -130,6 +130,23 @@ export function FormulaMeta({
                 <Info label="Class" span={2}>
                   {formula.classification || "Original"}
                 </Info>
+                {(formula.sourceName || formula.sourceUrl) && (
+                  <Info label="Source" span={2}>
+                    <div className="flex flex-col">
+                      {formula.sourceName && <span>{formula.sourceName}</span>}
+                      {formula.sourceUrl && (
+                        <a
+                          href={formula.sourceUrl}
+                          target="_blank"
+                          rel="noreferrer"
+                          className="text-gold hover:underline truncate"
+                        >
+                          {formula.sourceUrl}
+                        </a>
+                      )}
+                    </div>
+                  </Info>
+                )}
                 <Info label="Brief" span={2}>
                   {formula.brief ? (
                     <span className="whitespace-pre-wrap">{formula.brief}</span>
@@ -237,6 +254,14 @@ export function FormulaMeta({
                     </option>
                   ))}
                 </select>
+              </div>
+              <div className="col-span-2 sm:col-span-1">
+                <label>Source name</label>
+                <input name="sourceName" defaultValue={formula.sourceName ?? ""} placeholder="e.g. Perfumer's Apprentice" />
+              </div>
+              <div className="col-span-2 sm:col-span-1">
+                <label>Source URL</label>
+                <input name="sourceUrl" defaultValue={formula.sourceUrl ?? ""} placeholder="https://..." />
               </div>
             </div>
             <div>

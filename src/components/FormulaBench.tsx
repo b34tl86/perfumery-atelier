@@ -89,7 +89,7 @@ function DilutionPicker({
     >
       {offered.map((d) => (
         <option key={d} value={d}>
-          {d === 100 ? "neat (100%)" : `${d}%`}
+          {d === 100 ? "—" : `${d}%`}
         </option>
       ))}
       <option value="custom">custom…</option>
@@ -176,6 +176,8 @@ export function FormulaBench({
   const [selecting, setSelecting] = useState(false);
   const [selected, setSelected] = useState<Set<number>>(new Set());
   const [bulkEditOpen, setBulkEditOpen] = useState(false);
+  const [sortOption, setSortOption] = useState<string>("");
+  const [normOption, setNormOption] = useState<string>("");
   const [enrichingProgress, setEnrichingProgress] = useState<{ current: number; total: number } | null>(null);
 
   const selectedIngredientIds = useMemo(() => {
@@ -676,134 +678,139 @@ export function FormulaBench({
           <Panel
             title="Formula sheet"
             right={
-              <div className="flex flex-wrap items-center gap-2">
-                <select
-                  value=""
-                  aria-label="Sort the formula"
-                  onChange={(e) => {
-                    const choice = e.target.value;
-                    e.currentTarget.value = "";
-                    if (!choice) return;
-                    sortComponents(choice);
-                  }}
-                  disabled={components.length === 0}
-                  className="w-32"
-                >
-                  <option value="">Sort by…</option>
-                  <option value="mass">Standard mixing order</option>
-                  <option value="alpha">Alphabetical</option>
-                  <option value="pyramid">Pyramid (base to top)</option>
-                  <option value="family">Odor family</option>
-                  <option value="tenacity">Tenacity (longest lasting)</option>
-                  <option value="cost">Cost contribution</option>
-                </select>
-                <select
-                  value=""
-                  aria-label="Normalise the parts"
-                  onChange={(e) => {
-                    const choice = e.target.value;
-                    e.currentTarget.value = "";
-                    if (!choice) return;
-                    if (choice === "anchor") {
-                      // Default to the largest line: the benchmark is usually
-                      // the material the formula is built around.
-                      const biggest = components.reduce(
-                        (best, c, k) => ((c.parts || 0) > (components[best]?.parts || 0) ? k : best),
-                        0,
-                      );
-                      setAnchor({ idx: biggest, parts: 100 });
-                      return;
-                    }
-                    normaliseTo(Number(choice));
-                  }}
-                  disabled={totalParts === 0}
-                  className="w-32"
-                >
-                  <option value="">Normalise…</option>
-                  <option value="1000">to 1000 parts</option>
-                  <option value="100">to 100%</option>
-                  <option value="anchor">around a material…</option>
-                </select>
-                <div className="flex items-center rounded border border-ink-700 bg-ink-900/90 p-0.5 text-xs shadow-inner">
-                  <button
-                    type="button"
-                    onClick={() => handleSetHoldNeat(true)}
-                    className={`flex items-center gap-1.5 rounded px-2.5 py-1 text-[11px] font-medium transition-all cursor-pointer ${
-                      holdNeat
-                        ? "bg-gold/20 text-gold shadow-sm border border-gold/40"
-                        : "text-mute hover:text-bright border border-transparent"
-                    }`}
-                    title="Keep relative% (weight adjusted · share held): Changing dilution adjusts solution weight so neat active share is held constant"
-                  >
-                    <span className={`inline-block h-1.5 w-1.5 rounded-full ${holdNeat ? "bg-gold" : "bg-ink-600"}`} />
-                    <span>Keep relative%</span>
-                    <span className="text-[10px] opacity-75 font-normal hidden xl:inline">(weight adjusted · share held)</span>
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => handleSetHoldNeat(false)}
-                    className={`flex items-center gap-1.5 rounded px-2.5 py-1 text-[11px] font-medium transition-all cursor-pointer ${
-                      !holdNeat
-                        ? "bg-ink-800 text-bright shadow-sm border border-ink-600"
-                        : "text-mute hover:text-bright border border-transparent"
-                    }`}
-                    title="Keep weight (weigh stays · share shifts): Changing dilution keeps solution weight constant and lets neat active share shift"
-                  >
-                    <span className={`inline-block h-1.5 w-1.5 rounded-full ${!holdNeat ? "bg-cyan-400" : "bg-ink-600"}`} />
-                    <span>Keep weight</span>
-                    <span className="text-[10px] opacity-75 font-normal hidden xl:inline">(weigh stays · share shifts)</span>
-                  </button>
-                </div>
-                <Button onClick={() => setWeighing(true)} disabled={components.length === 0}>
-                  Weigh batch
-                </Button>
-                <Button onClick={() => window.print()}>Print sheet</Button>
-                <Button
-                  variant={selecting ? "primary" : "default"}
-                  onClick={() => {
-                    setSelecting((v) => !v);
-                    setSelected(new Set());
-                  }}
-                  disabled={components.length === 0}
-                >
-                  {selecting ? "Done selecting" : "Select"}
-                </Button>
-                <div className="mx-1 h-4 w-px bg-ink-700" />
-                <span className="text-[10px] uppercase tracking-wide text-mute">Batch</span>
-                {BATCH_PRESETS.map((size) => (
-                  <Button
-                    key={size}
-                    variant={!showBatchField && batchSize === size ? "primary" : "default"}
-                    onClick={() => {
-                      setBatchSize(size);
-                      setCustomBatch(false);
+              <div className="flex w-full flex-wrap items-center justify-between gap-4 sm:w-auto sm:flex-1">
+                {/* left group: sorting, normalise, select, print */}
+                <div className="flex flex-wrap items-center gap-2">
+                  <select
+                    value={sortOption}
+                    aria-label="Sort the formula"
+                    onChange={(e) => {
+                      const choice = e.target.value;
+                      setSortOption(choice);
+                      if (!choice) return;
+                      sortComponents(choice);
                     }}
-                    title={`Weigh a ${size} g batch`}
+                    disabled={components.length === 0}
+                    className="w-32"
                   >
-                    {size} g
+                    <option value="">Sort by…</option>
+                    <option value="mass">Standard mixing order</option>
+                    <option value="alpha">Alphabetical</option>
+                    <option value="pyramid">Pyramid (base to top)</option>
+                    <option value="family">Odor family</option>
+                    <option value="tenacity">Tenacity (longest lasting)</option>
+                    <option value="cost">Cost contribution</option>
+                  </select>
+                  <select
+                    value={normOption}
+                    aria-label="Normalise the parts"
+                    onChange={(e) => {
+                      const choice = e.target.value;
+                      setNormOption(choice);
+                      if (!choice) return;
+                      if (choice === "anchor") {
+                        const biggest = components.reduce(
+                          (best, c, k) => ((c.parts || 0) > (components[best]?.parts || 0) ? k : best),
+                          0,
+                        );
+                        setAnchor({ idx: biggest, parts: 100 });
+                        return;
+                      }
+                      normaliseTo(Number(choice));
+                    }}
+                    disabled={totalParts === 0}
+                    className="w-32"
+                  >
+                    <option value="">Normalise…</option>
+                    <option value="1000">to 1000 parts</option>
+                    <option value="100">to 100%</option>
+                    <option value="anchor">around a material…</option>
+                  </select>
+                  <Button
+                    variant={selecting ? "primary" : "default"}
+                    onClick={() => {
+                      setSelecting((v) => !v);
+                      setSelected(new Set());
+                    }}
+                    disabled={components.length === 0}
+                  >
+                    {selecting ? "Done selecting" : "Select"}
                   </Button>
-                ))}
-                <Button
-                  variant={showBatchField ? "primary" : "default"}
-                  onClick={() => setCustomBatch(true)}
-                >
-                  Custom
-                </Button>
-                {showBatchField && (
-                  <>
-                    <input
-                      type="number"
-                      step="0.1"
-                      min="0"
-                      value={batchSize}
-                      onChange={(e) => setBatchSize(Number(e.target.value))}
-                      aria-label="Batch size in grams"
-                      autoFocus
-                      className="num w-20 text-right"
-                    />
-                    <span className="text-[10px] text-mute">g</span>
-                  </>
-                )}
+                  <Button onClick={() => window.print()}>Print sheet</Button>
+                </div>
+
+                {/* right group: batch sizes, weigh, relative/weight toggle */}
+                <div className="flex flex-wrap items-center justify-end gap-2 ml-auto">
+                  <span className="text-[10px] uppercase tracking-wide text-mute">Batch</span>
+                  {BATCH_PRESETS.map((size) => (
+                    <Button
+                      key={size}
+                      variant={!showBatchField && batchSize === size ? "primary" : "default"}
+                      onClick={() => {
+                        setBatchSize(size);
+                        setCustomBatch(false);
+                      }}
+                      title={`Weigh a ${size} g batch`}
+                    >
+                      {size} g
+                    </Button>
+                  ))}
+                  <Button
+                    variant={showBatchField ? "primary" : "default"}
+                    onClick={() => setCustomBatch(true)}
+                  >
+                    Custom
+                  </Button>
+                  {showBatchField && (
+                    <>
+                      <input
+                        type="number"
+                        step="0.1"
+                        min="0"
+                        value={batchSize}
+                        onChange={(e) => setBatchSize(Number(e.target.value))}
+                        aria-label="Batch size in grams"
+                        autoFocus
+                        className="num w-20 text-right"
+                      />
+                      <span className="text-[10px] text-mute">g</span>
+                    </>
+                  )}
+                  <Button onClick={() => setWeighing(true)} disabled={components.length === 0}>
+                    Weigh batch
+                  </Button>
+                  <div className="mx-1 h-4 w-px bg-ink-700 hidden xl:block" />
+                  <div className="flex items-center rounded border border-ink-700 bg-ink-900/90 p-0.5 text-xs shadow-inner">
+                    <button
+                      type="button"
+                      onClick={() => handleSetHoldNeat(true)}
+                      className={`flex items-center gap-1.5 rounded px-2.5 py-1 text-[11px] font-medium transition-all cursor-pointer ${
+                        holdNeat
+                          ? "bg-gold/20 text-gold shadow-sm border border-gold/40"
+                          : "text-mute hover:text-bright border border-transparent"
+                      }`}
+                      title="Keep relative% (weight adjusted · share held): Changing dilution adjusts solution weight so neat active share is held constant"
+                    >
+                      <span className={`inline-block h-1.5 w-1.5 rounded-full ${holdNeat ? "bg-gold" : "bg-ink-600"}`} />
+                      <span>Keep relative%</span>
+                      <span className="text-[10px] opacity-75 font-normal hidden xl:inline">(weight adjusted · share held)</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => handleSetHoldNeat(false)}
+                      className={`flex items-center gap-1.5 rounded px-2.5 py-1 text-[11px] font-medium transition-all cursor-pointer ${
+                        !holdNeat
+                          ? "bg-ink-800 text-bright shadow-sm border border-ink-600"
+                          : "text-mute hover:text-bright border border-transparent"
+                      }`}
+                      title="Keep weight (weigh stays · share shifts): Changing dilution keeps solution weight constant and lets neat active share shift"
+                    >
+                      <span className={`inline-block h-1.5 w-1.5 rounded-full ${!holdNeat ? "bg-cyan-400" : "bg-ink-600"}`} />
+                      <span>Keep weight</span>
+                      <span className="text-[10px] opacity-75 font-normal hidden xl:inline">(weigh stays · share shifts)</span>
+                    </button>
+                  </div>
+                </div>
               </div>
             }
           >

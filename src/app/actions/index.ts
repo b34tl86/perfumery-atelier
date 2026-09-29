@@ -345,6 +345,8 @@ export async function saveAccord(formData: FormData) {
     version: rawVersion ? parseInt(str(rawVersion), 10) : 1,
     parentId: nullable(formData.get("parentId")),
     components: JSON.parse(str(formData.get("components")) || "[]") as Component[],
+    sourceName: nullable(formData.get("sourceName")),
+    sourceUrl: nullable(formData.get("sourceUrl")),
     notes: nullable(formData.get("notes")),
     updatedAt: new Date(),
   };
@@ -394,6 +396,8 @@ export async function saveFormula(formData: FormData) {
     concentration: num(formData.get("concentration"), 20),
     components: JSON.parse(str(formData.get("components")) || "[]") as Component[],
     brief: nullable(formData.get("brief")),
+    sourceName: nullable(formData.get("sourceName")),
+    sourceUrl: nullable(formData.get("sourceUrl")),
     notes: nullable(formData.get("notes")),
     updatedAt: new Date(),
   };
@@ -422,6 +426,8 @@ export async function saveFormulaMeta(formData: FormData) {
       code: nullable(formData.get("code")),
       classification: str(formData.get("classification")) || "Original",
       brief: nullable(formData.get("brief")),
+      sourceName: nullable(formData.get("sourceName")),
+      sourceUrl: nullable(formData.get("sourceUrl")),
       notes: nullable(formData.get("notes")),
       imageUrl: nullable(formData.get("imageUrl")),
       updatedAt: new Date(),

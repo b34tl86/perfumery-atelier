@@ -3,13 +3,12 @@
 import { Fragment, useEffect, useMemo, useState } from "react";
 import type { Accord, Component, Ingredient } from "@/db/schema";
 import { analyseFormula, scaleToMass } from "@/lib/calc";
-import { addMaterialDilution, saveAccord, branchAccord, bulkEnrichIngredient } from "@/app/actions";
+import { addMaterialDilution, saveAccord, branchAccord } from "@/app/actions";
 import { FormulaVisuals } from "./FormulaVisuals";
 import { Substitutes } from "./Substitutes";
 import { WeighMode, type WeighLine } from "./WeighMode";
 import { MaterialHover } from "./MaterialHover";
 import { ComponentPicker } from "./ComponentPicker";
-import { BulkEditModal } from "./BulkEditModal";
 import { Modal } from "./Modal";
 import {
   Button,
@@ -89,7 +88,7 @@ function DilutionPicker({
     >
       {offered.map((d) => (
         <option key={d} value={d}>
-          {d === 100 ? "neat (100%)" : `${d}%`}
+          {d === 100 ? "—" : `${d}%`}
         </option>
       ))}
       <option value="custom">custom…</option>
@@ -129,20 +128,7 @@ export function AccordBench({
    * by rescaling its parts: 1 part at 100% becomes 10 parts at 10%, which is
    * the same aromatic dose in a larger volume of solution.
    */
-  const [holdNeat, setHoldNeat] = useState(() => {
-    if (typeof window !== "undefined") {
-      const saved = localStorage.getItem("perfumery_hold_neat");
-      if (saved !== null) return saved === "true";
-    }
-    return false;
-  });
-
-  const handleSetHoldNeat = (val: boolean) => {
-    setHoldNeat(val);
-    if (typeof window !== "undefined") {
-      localStorage.setItem("perfumery_hold_neat", String(val));
-    }
-  };
+  const [holdNeat, setHoldNeat] = useState(false);
   const [weighing, setWeighing] = useState(false);
   /** Index of the row a normalisation should pivot around, and its new parts. */
   const [anchor, setAnchor] = useState<{ idx: number; parts: number } | null>(null);
@@ -155,6 +141,8 @@ export function AccordBench({
   const showBatchField = customBatch || !BATCH_PRESETS.includes(batchSize);
   const [saving, setSaving] = useState(false);
   const [costQty, setCostQty] = useState(1);
+  const [sortOption, setSortOption] = useState<string>("");
+  const [normOption, setNormOption] = useState<string>("");
 
   useEffect(() => {
     const saved = localStorage.getItem("costQty");
@@ -171,50 +159,6 @@ export function AccordBench({
   const mutate = (fn: (draft: Component[]) => Component[]) => {
     setComponents((c) => fn([...c]));
     setDirty(true);
-  };
-
-  const [selecting, setSelecting] = useState(false);
-  const [selected, setSelected] = useState<Set<number>>(new Set());
-  const [bulkEditOpen, setBulkEditOpen] = useState(false);
-  const [enrichingProgress, setEnrichingProgress] = useState<{ current: number; total: number } | null>(null);
-
-  const selectedIngredientIds = useMemo(() => {
-    const ids: string[] = [];
-    for (const idx of selected) {
-      const c = components[idx];
-      if (c && c.kind === "ingredient") {
-        ids.push(c.refId);
-      }
-    }
-    return Array.from(new Set(ids));
-  }, [selected, components]);
-
-  const handleBulkEnrich = async () => {
-    if (selectedIngredientIds.length === 0) {
-      alert("Auto-fill AI applies to raw materials. No raw materials selected.");
-      return;
-    }
-    if (!confirm(`Auto-fill ${selectedIngredientIds.length} items from the web? This may take a moment.`)) return;
-
-    setEnrichingProgress({ current: 0, total: selectedIngredientIds.length });
-    for (let i = 0; i < selectedIngredientIds.length; i++) {
-      await bulkEnrichIngredient(selectedIngredientIds[i]);
-      setEnrichingProgress({ current: i + 1, total: selectedIngredientIds.length });
-    }
-
-    setTimeout(() => {
-      setEnrichingProgress(null);
-      setSelected(new Set());
-      setSelecting(false);
-    }, 1500);
-  };
-
-  const handleBulkDelete = () => {
-    if (selected.size === 0) return;
-    if (!confirm(`Remove ${selected.size} selected items from this accord?`)) return;
-    mutate((d) => d.filter((_, idx) => !selected.has(idx)));
-    setSelected(new Set());
-    setSelecting(false);
   };
 
   /** Scales every line so the parts add up to `target`, keeping all ratios. */
@@ -631,134 +575,129 @@ export function AccordBench({
           <Panel
             title="Accord sheet"
             right={
-              <div className="flex flex-wrap items-center gap-2">
-                <select
-                  value=""
-                  aria-label="Sort the accord"
-                  onChange={(e) => {
-                    const choice = e.target.value;
-                    e.currentTarget.value = "";
-                    if (!choice) return;
-                    sortComponents(choice);
-                  }}
-                  disabled={components.length === 0}
-                  className="w-32"
-                >
-                  <option value="">Sort by…</option>
-                  <option value="mass">Standard mixing order</option>
-                  <option value="alpha">Alphabetical</option>
-                  <option value="pyramid">Pyramid (base to top)</option>
-                  <option value="family">Odor family</option>
-                  <option value="tenacity">Tenacity (longest lasting)</option>
-                  <option value="cost">Cost contribution</option>
-                </select>
-                <select
-                  value=""
-                  aria-label="Normalise the parts"
-                  onChange={(e) => {
-                    const choice = e.target.value;
-                    e.currentTarget.value = "";
-                    if (!choice) return;
-                    if (choice === "anchor") {
-                      // Default to the largest line: the benchmark is usually
-                      // the material the accord is built around.
-                      const biggest = components.reduce(
-                        (best, c, k) => ((c.parts || 0) > (components[best]?.parts || 0) ? k : best),
-                        0,
-                      );
-                      setAnchor({ idx: biggest, parts: 100 });
-                      return;
-                    }
-                    normaliseTo(Number(choice));
-                  }}
-                  disabled={totalParts === 0}
-                  className="w-32"
-                >
-                  <option value="">Normalise…</option>
-                  <option value="1000">to 1000 parts</option>
-                  <option value="100">to 100%</option>
-                  <option value="anchor">around a material…</option>
-                </select>
-                <div className="flex items-center rounded border border-ink-700 bg-ink-900/90 p-0.5 text-xs shadow-inner">
-                  <button
-                    type="button"
-                    onClick={() => handleSetHoldNeat(true)}
-                    className={`flex items-center gap-1.5 rounded px-2.5 py-1 text-[11px] font-medium transition-all cursor-pointer ${
-                      holdNeat
-                        ? "bg-gold/20 text-gold shadow-sm border border-gold/40"
-                        : "text-mute hover:text-bright border border-transparent"
-                    }`}
-                    title="Keep relative% (weight adjusted · share held): Changing dilution adjusts solution weight so neat active share is held constant"
-                  >
-                    <span className={`inline-block h-1.5 w-1.5 rounded-full ${holdNeat ? "bg-gold" : "bg-ink-600"}`} />
-                    <span>Keep relative%</span>
-                    <span className="text-[10px] opacity-75 font-normal hidden xl:inline">(weight adjusted · share held)</span>
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => handleSetHoldNeat(false)}
-                    className={`flex items-center gap-1.5 rounded px-2.5 py-1 text-[11px] font-medium transition-all cursor-pointer ${
-                      !holdNeat
-                        ? "bg-ink-800 text-bright shadow-sm border border-ink-600"
-                        : "text-mute hover:text-bright border border-transparent"
-                    }`}
-                    title="Keep weight (weigh stays · share shifts): Changing dilution keeps solution weight constant and lets neat active share shift"
-                  >
-                    <span className={`inline-block h-1.5 w-1.5 rounded-full ${!holdNeat ? "bg-cyan-400" : "bg-ink-600"}`} />
-                    <span>Keep weight</span>
-                    <span className="text-[10px] opacity-75 font-normal hidden xl:inline">(weigh stays · share shifts)</span>
-                  </button>
-                </div>
-                <Button onClick={() => setWeighing(true)} disabled={components.length === 0}>
-                  Weigh batch
-                </Button>
-                <Button onClick={() => window.print()}>Print sheet</Button>
-                <Button
-                  variant={selecting ? "primary" : "default"}
-                  onClick={() => {
-                    setSelecting((v) => !v);
-                    setSelected(new Set());
-                  }}
-                  disabled={components.length === 0}
-                >
-                  {selecting ? "Done selecting" : "Select"}
-                </Button>
-                <div className="mx-1 h-4 w-px bg-ink-700" />
-                <span className="text-[10px] uppercase tracking-wide text-mute">Batch</span>
-                {BATCH_PRESETS.map((size) => (
-                  <Button
-                    key={size}
-                    variant={!showBatchField && batchSize === size ? "primary" : "default"}
-                    onClick={() => {
-                      setBatchSize(size);
-                      setCustomBatch(false);
+              <div className="flex w-full flex-wrap items-center justify-between gap-4 sm:w-auto sm:flex-1">
+                {/* left group: sorting, normalise, print */}
+                <div className="flex flex-wrap items-center gap-2">
+                  <select
+                    value={sortOption}
+                    aria-label="Sort the accord"
+                    onChange={(e) => {
+                      const choice = e.target.value;
+                      setSortOption(choice);
+                      if (!choice) return;
+                      sortComponents(choice);
                     }}
-                    title={`Weigh a ${size} g batch`}
+                    disabled={components.length === 0}
+                    className="w-32"
                   >
-                    {size} g
+                    <option value="">Sort by…</option>
+                    <option value="mass">Standard mixing order</option>
+                    <option value="alpha">Alphabetical</option>
+                    <option value="pyramid">Pyramid (base to top)</option>
+                    <option value="family">Odor family</option>
+                    <option value="tenacity">Tenacity (longest lasting)</option>
+                    <option value="cost">Cost contribution</option>
+                  </select>
+                  <select
+                    value={normOption}
+                    aria-label="Normalise the parts"
+                    onChange={(e) => {
+                      const choice = e.target.value;
+                      setNormOption(choice);
+                      if (!choice) return;
+                      if (choice === "anchor") {
+                        const biggest = components.reduce(
+                          (best, c, k) => ((c.parts || 0) > (components[best]?.parts || 0) ? k : best),
+                          0,
+                        );
+                        setAnchor({ idx: biggest, parts: 100 });
+                        return;
+                      }
+                      normaliseTo(Number(choice));
+                    }}
+                    disabled={totalParts === 0}
+                    className="w-32"
+                  >
+                    <option value="">Normalise…</option>
+                    <option value="1000">to 1000 parts</option>
+                    <option value="100">to 100%</option>
+                    <option value="anchor">around a material…</option>
+                  </select>
+                  <Button onClick={() => window.print()}>Print sheet</Button>
+                </div>
+
+                {/* right group: batch sizes, weigh, relative/weight toggle */}
+                <div className="flex flex-wrap items-center justify-end gap-2 ml-auto">
+                  <span className="text-[10px] uppercase tracking-wide text-mute">Batch</span>
+                  {BATCH_PRESETS.map((size) => (
+                    <Button
+                      key={size}
+                      variant={!showBatchField && batchSize === size ? "primary" : "default"}
+                      onClick={() => {
+                        setBatchSize(size);
+                        setCustomBatch(false);
+                      }}
+                      title={`Weigh a ${size} g batch`}
+                    >
+                      {size} g
+                    </Button>
+                  ))}
+                  <Button
+                    variant={showBatchField ? "primary" : "default"}
+                    onClick={() => setCustomBatch(true)}
+                  >
+                    Custom
                   </Button>
-                ))}
-                <Button
-                  variant={showBatchField ? "primary" : "default"}
-                  onClick={() => setCustomBatch(true)}
-                >
-                  Custom
-                </Button>
-                {showBatchField && (
-                  <>
-                    <input
-                      type="number"
-                      step="0.1"
-                      min="0"
-                      value={batchSize}
-                      onChange={(e) => setBatchSize(Number(e.target.value))}
-                      aria-label="Batch size in grams"
-                      autoFocus
-                      className="num w-20 text-right"
-                    />
-                    <span className="text-[10px] text-mute">g</span>
-                  </>
-                )}
+                  {showBatchField && (
+                    <>
+                      <input
+                        type="number"
+                        step="0.1"
+                        min="0"
+                        value={batchSize}
+                        onChange={(e) => setBatchSize(Number(e.target.value))}
+                        aria-label="Batch size in grams"
+                        autoFocus
+                        className="num w-20 text-right"
+                      />
+                      <span className="text-[10px] text-mute">g</span>
+                    </>
+                  )}
+                  <Button onClick={() => setWeighing(true)} disabled={components.length === 0}>
+                    Weigh batch
+                  </Button>
+                  <div className="mx-1 h-4 w-px bg-ink-700 hidden xl:block" />
+                  <div className="flex items-center rounded border border-ink-700 bg-ink-900/90 p-0.5 text-xs shadow-inner">
+                    <button
+                      type="button"
+                      onClick={() => setHoldNeat(true)}
+                      className={`flex items-center gap-1.5 rounded px-2.5 py-1 text-[11px] font-medium transition-all cursor-pointer ${
+                        holdNeat
+                          ? "bg-gold/20 text-gold shadow-sm border border-gold/40"
+                          : "text-mute hover:text-bright border border-transparent"
+                      }`}
+                      title="Keep relative% (weight adjusted · share held): Changing dilution adjusts solution weight so neat active share is held constant"
+                    >
+                      <span className={`inline-block h-1.5 w-1.5 rounded-full ${holdNeat ? "bg-gold" : "bg-ink-600"}`} />
+                      <span>Keep relative%</span>
+                      <span className="text-[10px] opacity-75 font-normal hidden xl:inline">(weight adjusted · share held)</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setHoldNeat(false)}
+                      className={`flex items-center gap-1.5 rounded px-2.5 py-1 text-[11px] font-medium transition-all cursor-pointer ${
+                        !holdNeat
+                          ? "bg-ink-800 text-bright shadow-sm border border-ink-600"
+                          : "text-mute hover:text-bright border border-transparent"
+                      }`}
+                      title="Keep weight (weigh stays · share shifts): Changing dilution keeps solution weight constant and lets neat active share shift"
+                    >
+                      <span className={`inline-block h-1.5 w-1.5 rounded-full ${!holdNeat ? "bg-cyan-400" : "bg-ink-600"}`} />
+                      <span>Keep weight</span>
+                      <span className="text-[10px] opacity-75 font-normal hidden xl:inline">(weigh stays · share shifts)</span>
+                    </button>
+                  </div>
+                </div>
               </div>
             }
           >
@@ -768,26 +707,6 @@ export function AccordBench({
               <TableWrap>
                 <thead>
                   <tr>
-                    {selecting && (
-                      <Th align="center" className="w-8">
-                        <input
-                          type="checkbox"
-                          checked={components.length > 0 && selected.size === components.length}
-                          ref={(el) => {
-                            if (el) el.indeterminate = selected.size > 0 && selected.size < components.length;
-                          }}
-                          onChange={() => {
-                            if (selected.size === components.length) {
-                              setSelected(new Set());
-                            } else {
-                              setSelected(new Set(components.map((_, i) => i)));
-                            }
-                          }}
-                          aria-label="Select all lines"
-                          className="h-3.5 w-3.5 align-middle"
-                        />
-                      </Th>
-                    )}
                     <Th>Component</Th>
                     <Th align="right">Parts</Th>
                     <Th align="right">Dil %</Th>
@@ -830,24 +749,6 @@ export function AccordBench({
                     return (
                       <Fragment key={`frag-${c.refId}-${idx}`}>
                         <Tr key={`${c.refId}-${idx}`}>
-                          {selecting && (
-                            <Td align="center" onClick={(e) => e.stopPropagation()}>
-                              <input
-                                type="checkbox"
-                                checked={selected.has(idx)}
-                                onChange={() => {
-                                  setSelected((prev) => {
-                                    const next = new Set(prev);
-                                    if (next.has(idx)) next.delete(idx);
-                                    else next.add(idx);
-                                    return next;
-                                  });
-                                }}
-                                aria-label={`Select ${nameOf(c)}`}
-                                className="h-3.5 w-3.5 align-middle"
-                              />
-                            </Td>
-                          )}
                           <Td>
                             <div className="flex items-center gap-1.5">
                               {c.kind === "accord" && (
@@ -952,7 +853,6 @@ export function AccordBench({
                               const subG = totalParts > 0 ? ((subLine.parts * share) / totalParts) * batchSize : 0;
                               return (
                                 <Tr key={`sub-${idx}-${subLine.ingredient.id}-${subK}`} className="bg-ink-900/50">
-                                  {selecting && <Td />}
                                   <Td className="pl-6 text-[11px]">
                                     <div className="flex items-center gap-1.5 pl-3">
                                       <span className="text-mute/60">↳</span>
@@ -977,7 +877,7 @@ export function AccordBench({
                             })
                           ) : (
                             <Tr className="bg-ink-900/30">
-                              <td colSpan={selecting ? 10 : 9} className="px-3 py-2 pl-10 text-[11px] text-mute italic">
+                              <td colSpan={9} className="px-3 py-2 pl-10 text-[11px] text-mute italic">
                                 No ingredients found in this accord.
                               </td>
                             </Tr>
@@ -987,7 +887,6 @@ export function AccordBench({
                     );
                   })}
                   <tr className="bg-ink-850 font-semibold">
-                    {selecting && <Td />}
                     <Td>Total</Td>
                     <Td align="right" mono>{n2(totalParts)}</Td>
                     <Td />
@@ -1205,62 +1104,6 @@ export function AccordBench({
           )}
         </div>
       </div>
-
-      {/* ------------------------------------------- bulk actions floating bar */}
-      {selecting && selected.size > 0 && (
-        <div className="fixed bottom-6 left-1/2 -translate-x-1/2 bg-ink-900 border border-ink-700 shadow-xl rounded-full px-6 py-3 flex items-center gap-6 z-50 animate-in fade-in slide-in-from-bottom-4 duration-150">
-          <span className="text-sm font-medium text-bright">{selected.size} selected</span>
-          <div className="flex gap-2">
-            <Button variant="default" onClick={() => setBulkEditOpen(true)}>Edit</Button>
-            <Button variant="default" onClick={handleBulkEnrich}>Auto-fill AI</Button>
-            <Button variant="danger" onClick={handleBulkDelete}>Delete</Button>
-            <Button variant="default" onClick={() => setSelected(new Set())}>Clear</Button>
-          </div>
-        </div>
-      )}
-
-      {enrichingProgress && (
-        <div className="fixed inset-0 bg-ink-950/80 backdrop-blur-sm z-50 flex items-center justify-center p-4">
-          <div className="bg-ink-900 border border-ink-700 rounded-lg p-6 max-w-sm w-full space-y-4 shadow-2xl">
-            <h3 className="font-semibold text-bright">Enriching Materials</h3>
-            <p className="text-xs text-mute">
-              Calling AI API... ({enrichingProgress.current} / {enrichingProgress.total})
-            </p>
-            <div className="w-full bg-ink-800 h-1.5 rounded-full overflow-hidden">
-              <div 
-                className="bg-gold h-full transition-all duration-300"
-                style={{ width: `${(enrichingProgress.current / enrichingProgress.total) * 100}%` }}
-              />
-            </div>
-          </div>
-        </div>
-      )}
-
-      {bulkEditOpen && (
-        <BulkEditModal
-          ids={selectedIngredientIds}
-          open={bulkEditOpen}
-          onClose={() => setBulkEditOpen(false)}
-          onComplete={(updates) => {
-            if (updates?.dilution !== undefined) {
-              const newDil = Number(updates.dilution);
-              if (!isNaN(newDil) && newDil > 0) {
-                mutate((d) =>
-                  d.map((c, i) => {
-                    if (selected.has(i) && c.kind === "ingredient") {
-                      return { ...c, dilution: newDil };
-                    }
-                    return c;
-                  })
-                );
-              }
-            }
-            setBulkEditOpen(false);
-            setSelected(new Set());
-            setSelecting(false);
-          }}
-        />
-      )}
     </div>
   );
 }

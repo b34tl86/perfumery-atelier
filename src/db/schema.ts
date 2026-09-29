@@ -159,6 +159,8 @@ export const accords = pgTable("accords", {
   version: integer("version").notNull().default(1),
   parentId: text("parent_id"),
   description: text("description"),
+  sourceName: text("source_name"),
+  sourceUrl: text("source_url"),
   components: jsonb("components").$type<Component[]>().notNull().default(sql`'[]'::jsonb`),
   notes: text("notes"),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
@@ -184,6 +186,8 @@ export const formulas = pgTable(
     concentration: doublePrecision("concentration").notNull().default(20),
     components: jsonb("components").$type<Component[]>().notNull().default(sql`'[]'::jsonb`),
     brief: text("brief"),
+    sourceName: text("source_name"),
+    sourceUrl: text("source_url"),
     /**
      * A reference image for the brief — a mood shot, a label sketch, a photo
      * of the bottle. Held inline as a downscaled data URL: a handful of

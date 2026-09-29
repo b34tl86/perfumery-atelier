@@ -45,6 +45,23 @@ export function AccordMeta({
             <Info label="Family">
               <span className="text-dim">{labelize(accord.family)}</span>
             </Info>
+            {(accord.sourceName || accord.sourceUrl) && (
+              <Info label="Source" span={2}>
+                <div className="flex flex-col">
+                  {accord.sourceName && <span>{accord.sourceName}</span>}
+                  {accord.sourceUrl && (
+                    <a
+                      href={accord.sourceUrl}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="text-gold hover:underline truncate"
+                    >
+                      {accord.sourceUrl}
+                    </a>
+                  )}
+                </div>
+              </Info>
+            )}
           </InfoGrid>
 
           <div className="border-t border-ink-700/60 pt-3">
@@ -90,6 +107,16 @@ export function AccordMeta({
                   </option>
                 ))}
               </select>
+            </div>
+          </div>
+          <div className="grid grid-cols-2 gap-2">
+            <div>
+              <label>Source name</label>
+              <input name="sourceName" defaultValue={accord.sourceName ?? ""} placeholder="e.g. Perfumer's Apprentice" />
+            </div>
+            <div>
+              <label>Source URL</label>
+              <input name="sourceUrl" defaultValue={accord.sourceUrl ?? ""} placeholder="https://..." />
             </div>
           </div>
           <div>
