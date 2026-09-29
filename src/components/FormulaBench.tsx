@@ -122,7 +122,7 @@ export function FormulaBench({
 }) {
   const [components, setComponents] = useState<Component[]>(formula.components);
   const [concentration, setConcentration] = useState(formula.concentration);
-  const [batchSize, setBatchSize] = useState(10);
+  const [batchSize, setBatchSize] = useState(100);
   const [dirty, setDirty] = useState(false);
   /**
    * With this on, changing a line's dilution keeps the neat material constant
@@ -679,7 +679,7 @@ export function FormulaBench({
             title="Formula sheet"
             right={
               <div className="flex flex-1 flex-wrap items-center justify-between gap-x-4 gap-y-2">
-                {/* left group: sorting, normalise, select, print */}
+                {/* left group: sorting, normalise */}
                 <div className="flex flex-wrap items-center gap-2">
                   <select
                     value={sortOption}
@@ -726,6 +726,10 @@ export function FormulaBench({
                     <option value="100">to 100%</option>
                     <option value="anchor">around a material…</option>
                   </select>
+                </div>
+
+                {/* right group: select, relative/weight toggle, batch sizes, print */}
+                <div className="flex flex-wrap items-center justify-end gap-2 ml-auto">
                   <Button
                     variant={selecting ? "primary" : "default"}
                     onClick={() => {
@@ -736,50 +740,9 @@ export function FormulaBench({
                   >
                     {selecting ? "Done selecting" : "Select"}
                   </Button>
-                  <Button onClick={() => window.print()}>Print sheet</Button>
-                </div>
-
-                {/* right group: batch sizes, weigh, relative/weight toggle */}
-                <div className="flex flex-wrap items-center justify-end gap-2 ml-auto">
-                  <span className="text-[10px] uppercase tracking-wide text-mute">Batch</span>
-                  {BATCH_PRESETS.map((size) => (
-                    <Button
-                      key={size}
-                      variant={!showBatchField && batchSize === size ? "primary" : "default"}
-                      onClick={() => {
-                        setBatchSize(size);
-                        setCustomBatch(false);
-                      }}
-                      title={`Weigh a ${size} g batch`}
-                    >
-                      {size} g
-                    </Button>
-                  ))}
-                  <Button
-                    variant={showBatchField ? "primary" : "default"}
-                    onClick={() => setCustomBatch(true)}
-                  >
-                    Custom
-                  </Button>
-                  {showBatchField && (
-                    <>
-                      <input
-                        type="number"
-                        step="0.1"
-                        min="0"
-                        value={batchSize}
-                        onChange={(e) => setBatchSize(Number(e.target.value))}
-                        aria-label="Batch size in grams"
-                        autoFocus
-                        className="num w-20 text-right"
-                      />
-                      <span className="text-[10px] text-mute">g</span>
-                    </>
-                  )}
-                  <Button onClick={() => setWeighing(true)} disabled={components.length === 0}>
-                    Weigh batch
-                  </Button>
+                  
                   <div className="mx-1 h-4 w-px bg-ink-700 hidden xl:block" />
+
                   <div className="flex items-center rounded border border-ink-700 bg-ink-900/90 p-0.5 text-xs shadow-inner">
                     <button
                       type="button"
@@ -789,11 +752,10 @@ export function FormulaBench({
                           ? "bg-gold/20 text-gold shadow-sm border border-gold/40"
                           : "text-mute hover:text-bright border border-transparent"
                       }`}
-                      title="Keep relative% (weight adjusted · share held): Changing dilution adjusts solution weight so neat active share is held constant"
+                      title="Lock Neat %: Changing a line's dilution will auto-adjust its parts so the final neat material amount remains exactly the same."
                     >
                       <span className={`inline-block h-1.5 w-1.5 rounded-full ${holdNeat ? "bg-gold" : "bg-ink-600"}`} />
-                      <span>Keep relative%</span>
-                      <span className="text-[10px] opacity-75 font-normal hidden xl:inline">(weight adjusted · share held)</span>
+                      <span>Lock Neat %</span>
                     </button>
                     <button
                       type="button"
@@ -803,13 +765,57 @@ export function FormulaBench({
                           ? "bg-ink-800 text-bright shadow-sm border border-ink-600"
                           : "text-mute hover:text-bright border border-transparent"
                       }`}
-                      title="Keep weight (weigh stays · share shifts): Changing dilution keeps solution weight constant and lets neat active share shift"
+                      title="Lock Line Weight: Changing a line's dilution will NOT adjust its parts. The line will weigh the same, but contain more/less neat material."
                     >
                       <span className={`inline-block h-1.5 w-1.5 rounded-full ${!holdNeat ? "bg-cyan-400" : "bg-ink-600"}`} />
-                      <span>Keep weight</span>
-                      <span className="text-[10px] opacity-75 font-normal hidden xl:inline">(weigh stays · share shifts)</span>
+                      <span>Lock Line Weight</span>
                     </button>
                   </div>
+
+                  <div className="mx-1 h-4 w-px bg-ink-700 hidden xl:block" />
+                  
+                  <div className="flex items-center gap-2">
+                    <span className="text-[10px] uppercase tracking-wide text-mute">Batch</span>
+                    <select
+                      value={!showBatchField ? batchSize : "custom"}
+                      onChange={(e) => {
+                        const val = e.target.value;
+                        if (val === "custom") {
+                          setCustomBatch(true);
+                        } else {
+                          setBatchSize(Number(val));
+                          setCustomBatch(false);
+                        }
+                      }}
+                      className="w-24"
+                    >
+                      {BATCH_PRESETS.map((size) => (
+                        <option key={size} value={size}>{size} g</option>
+                      ))}
+                      {!BATCH_PRESETS.includes(batchSize) && !showBatchField && (
+                        <option value={batchSize}>{batchSize} g</option>
+                      )}
+                      <option value="custom">Custom…</option>
+                    </select>
+                    {showBatchField && (
+                      <div className="flex items-center gap-1">
+                        <input
+                          type="number"
+                          step="0.1"
+                          min="0"
+                          value={batchSize}
+                          onChange={(e) => setBatchSize(Number(e.target.value))}
+                          aria-label="Batch size in grams"
+                          autoFocus
+                          className="num w-20 text-right"
+                        />
+                        <span className="text-[10px] text-mute">g</span>
+                      </div>
+                    )}
+                  </div>
+
+                  <div className="mx-1 h-4 w-px bg-ink-700 hidden xl:block" />
+                  <Button onClick={() => window.print()}>Print sheet</Button>
                 </div>
               </div>
             }
