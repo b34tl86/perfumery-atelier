@@ -700,6 +700,9 @@ export function AccordBench({
 
                   <div className="mx-1 h-4 w-px bg-ink-700 hidden xl:block" />
                   <Button onClick={() => window.print()}>Print sheet</Button>
+                  <Button variant="primary" onClick={() => setWeighing(true)} disabled={components.length === 0}>
+                    Weigh batch
+                  </Button>
                 </div>
               </div>
             }
