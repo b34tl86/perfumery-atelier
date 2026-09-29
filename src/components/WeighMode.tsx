@@ -107,7 +107,7 @@ export function WeighMode({
     <Modal
       open={open}
       onClose={onClose}
-      width="xl"
+      width="md"
       title={`Weighing — ${formulaName}`}
       subtitle={`${n1(batchSize)} g batch · ${done} of ${rows.length} lines · ${grams(totalWeighed)} in the vessel`}
       footer={
@@ -170,7 +170,14 @@ export function WeighMode({
       {rows.length === 0 ? (
         <Empty>Nothing to weigh.</Empty>
       ) : (
-        <ul className="divide-y divide-ink-800">
+        <div className="flex flex-col">
+          <div className="sticky top-0 bg-ink-950/90 backdrop-blur-sm border-b border-ink-800 z-10 px-4 py-2 flex items-center gap-3 text-[10px] uppercase tracking-wide text-mute font-medium shadow-sm">
+            <div className="w-5 shrink-0" />
+            <div className="min-w-0 flex-1">Material</div>
+            <div className="shrink-0 text-right w-16">Target (g)</div>
+            <div className="shrink-0 text-right w-20">Actual (g)</div>
+          </div>
+          <ul className="divide-y divide-ink-800">
           {rows.map((r) => {
             const ticked = doneKeys.has(r.key);
             return (
@@ -218,7 +225,7 @@ export function WeighMode({
                     type="number"
                     step="0.001"
                     value={actual[r.key] ?? ""}
-                    placeholder="actual"
+                    placeholder="—"
                     onChange={(e) =>
                       setActual((a) => {
                         const next = { ...a };
@@ -228,13 +235,14 @@ export function WeighMode({
                       })
                     }
                     aria-label={`Actual grams weighed for ${r.name}`}
-                    className="num w-20 rounded border border-ink-700 bg-ink-900 px-2 py-1 text-right text-[11px] text-bright outline-none focus:border-gold"
+                    className="num w-20 bg-transparent text-right text-[15px] font-medium text-bright outline-none placeholder:text-mute/30 focus:text-gold [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none"
                   />
                 </div>
               </li>
             );
           })}
         </ul>
+        </div>
       )}
     </Modal>
   );
