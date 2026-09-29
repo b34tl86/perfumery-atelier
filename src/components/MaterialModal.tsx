@@ -45,8 +45,8 @@ function Field({
 
 function Section({ title, children }: { title: string; children: React.ReactNode }) {
   return (
-    <section className="border-t border-ink-700 px-3 py-2 first:border-t-0">
-      <h3 className="mb-2 text-[9px] font-semibold uppercase tracking-[0.14em] text-mute">
+    <section className="border-t border-ink-700 px-3 py-1.5 first:border-t-0">
+      <h3 className="mb-1.5 text-[9px] font-semibold uppercase tracking-[0.14em] text-mute">
         {title}
       </h3>
       {children}
@@ -167,7 +167,7 @@ function MaterialView({
       <Section title="Costing">
         <InfoGrid>
           <Info label="Cost basis" mono>
-            {money(preferred?.pricePerG ?? i.pricePerG, { decimals: 4 })}
+            {money(preferred?.pricePerG ?? i.pricePerG, { decimals: 2 })}
             <span className="ml-1 text-[10px] text-mute">/ g</span>
           </Info>
           <Info label="Preferred supplier">
@@ -220,7 +220,7 @@ function MaterialView({
                       )}
                     </Td>
                     <Td align="right" mono>
-                      {amount(o.pricePerG, 4)}
+                      {amount(o.pricePerG, 2)}
                     </Td>
                     <Td align="right" mono>
                       {o.packSizeG ?? "—"}
@@ -993,7 +993,7 @@ export function MaterialModal({
         {/* ------------------------------------------------- purchasing */}
         <div hidden={tab !== "purchasing"}>
           <Section title="Stock">
-            <div className="grid grid-cols-2 gap-x-2 gap-y-2 sm:grid-cols-4">
+            <div className="grid grid-cols-2 gap-x-2 gap-y-1 sm:grid-cols-4">
               <Field label="Status" help="Wishlist clears stock to zero.">
                 <select name="owned" defaultValue={i ? (i.owned ? "1" : "0") : "1"}>
                   <option value="1">Owned</option>
@@ -1050,7 +1050,7 @@ export function MaterialModal({
           </Section>
 
           <Section title="Suppliers">
-            <div className="mb-2 flex items-center justify-between">
+            <div className="mb-1 flex items-center justify-between">
               <p className="text-[10px] text-mute">
                 Prices may be entered in any currency and are converted to AED on save.
                 {preferred && ` Costing uses ${preferred.name || "the preferred offer"}.`}

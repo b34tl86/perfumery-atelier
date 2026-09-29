@@ -36,6 +36,7 @@ export function MaterialImport({
   const [error, setError] = useState<string | null>(null);
   /** Only consulted for a bare list, where nothing says whether you own it. */
   const [listStatus, setListStatus] = useState<"owned" | "wishlist">("wishlist");
+  const [importPage, setImportPage] = useState(1);
   const [done, setDone] = useState<{ created: number; updated: number } | null>(null);
   const fileRef = useRef<HTMLInputElement>(null);
 
@@ -45,6 +46,7 @@ export function MaterialImport({
     setRaw(text);
     setFileName(from ?? null);
     setDone(null);
+    setImportPage(1);
     setReport(text.trim() ? readMaterials(text, library, status, rates) : null);
   }
 
@@ -266,67 +268,91 @@ export function MaterialImport({
               <Empty>
                 Nothing readable yet. One material name on a line is enough.
               </Empty>
-            ) : (
+            ) : (() => {
+              const PAGE = 20;
+              const totalPages = Math.ceil(rows.length / PAGE);
+              return (
               <div className="-mx-4">
-                <TableWrap>
-                  <thead>
-                    <tr>
-                      <Th>Material</Th>
-                      <Th>Action</Th>
-                      {report.mode === "table" && (
-                        <>
-                          <Th>Family</Th>
-                          <Th>Note</Th>
-                          <Th>Maker</Th>
-                          <Th align="right">AED/g</Th>
-                          <Th align="right">Stock</Th>
-                        </>
-                      )}
-                      {report.mode === "list" && <Th>Status</Th>}
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {rows.slice(0, 12).map((r) => (
-                      <Tr key={r.name}>
-                        <Td>
-                          <span className="text-bright">{r.name}</span>
-                        </Td>
-                        <Td>
-                          {r.id ? (
-                            <span className="text-gold">update</span>
-                          ) : (
-                            <span className="text-ok">new</span>
-                          )}
-                        </Td>
+                <div className="max-h-[340px] overflow-y-auto">
+                  <TableWrap>
+                    <thead className="sticky top-0 z-10 bg-ink-900">
+                      <tr>
+                        <Th>Material</Th>
+                        <Th>Action</Th>
                         {report.mode === "table" && (
                           <>
-                            <Td className="text-dim">{labelize(r.family)}</Td>
-                            <Td className="text-dim">{labelize(r.note)}</Td>
-                            <Td className="text-dim">{r.maker ?? "—"}</Td>
-                            <Td align="right" mono>
-                              {amount(r.pricePerG, 3)}
-                            </Td>
-                            <Td align="right" mono>
-                              {amount(r.stockG, 2)}
-                            </Td>
+                            <Th>Family</Th>
+                            <Th>Note</Th>
+                            <Th>Maker</Th>
+                            <Th align="right">AED/g</Th>
+                            <Th align="right">Stock</Th>
                           </>
                         )}
-                        {report.mode === "list" && (
-                          <Td className={r.owned ? "text-ok" : "text-warn"}>
-                            {r.owned ? "Owned" : "Wishlist"}
+                        {report.mode === "list" && <Th>Status</Th>}
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {rows.slice((importPage - 1) * PAGE, importPage * PAGE).map((r) => (
+                        <Tr key={r.name}>
+                          <Td>
+                            <span className="text-bright">{r.name}</span>
                           </Td>
-                        )}
-                      </Tr>
-                    ))}
-                  </tbody>
-                </TableWrap>
-                {rows.length > 12 && (
-                  <p className="px-4 pt-1.5 text-[10px] text-mute">
-                    Showing 12 of {rows.length}. All of them will be imported.
-                  </p>
+                          <Td>
+                            {r.id ? (
+                              <span className="text-gold">update</span>
+                            ) : (
+                              <span className="text-ok">new</span>
+                            )}
+                          </Td>
+                          {report.mode === "table" && (
+                            <>
+                              <Td className="text-dim">{labelize(r.family)}</Td>
+                              <Td className="text-dim">{labelize(r.note)}</Td>
+                              <Td className="text-dim">{r.maker ?? "—"}</Td>
+                              <Td align="right" mono>
+                                {amount(r.pricePerG, 2)}
+                              </Td>
+                              <Td align="right" mono>
+                                {amount(r.stockG, 2)}
+                              </Td>
+                            </>
+                          )}
+                          {report.mode === "list" && (
+                            <Td className={r.owned ? "text-ok" : "text-warn"}>
+                              {r.owned ? "Owned" : "Wishlist"}
+                            </Td>
+                          )}
+                        </Tr>
+                      ))}
+                    </tbody>
+                  </TableWrap>
+                </div>
+                {totalPages > 1 && (
+                  <div className="flex items-center justify-between px-4 pt-2">
+                    <span className="text-[10px] text-mute">
+                      Page {importPage} of {totalPages} · {rows.length} materials
+                    </span>
+                    <div className="flex items-center gap-1">
+                      <Button
+                        type="button"
+                        disabled={importPage <= 1}
+                        onClick={() => setImportPage((p) => Math.max(1, p - 1))}
+                      >
+                        ← Prev
+                      </Button>
+                      <Button
+                        type="button"
+                        disabled={importPage >= totalPages}
+                        onClick={() => setImportPage((p) => Math.min(totalPages, p + 1))}
+                      >
+                        Next →
+                      </Button>
+                    </div>
+                  </div>
                 )}
               </div>
-            )}
+              );
+            })()}
           </>
         )}
       </div>
