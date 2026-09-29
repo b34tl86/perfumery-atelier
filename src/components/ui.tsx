@@ -17,8 +17,8 @@ export function Panel({
       className={`min-w-0 rounded-md border border-ink-700 bg-ink-900 ${className}`}
     >
       {title && (
-        <header className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1.5 border-b border-ink-700 px-3 py-2">
-          <h2 className="min-w-0 text-[10px] font-semibold uppercase tracking-[0.12em] text-dim">
+        <header className="flex flex-wrap items-center justify-between gap-x-4 gap-y-3 border-b border-ink-700 px-4 py-3">
+          <h2 className="min-w-0 text-lg font-bold tracking-tight text-bright">
             {title}
           </h2>
           {right}
@@ -144,8 +144,8 @@ export function Info({
   const cls = { 1: "", 2: "sm:col-span-2", 3: "sm:col-span-3", 4: "sm:col-span-4" }[span];
   return (
     <div className={`min-w-0 ${cls}`}>
-      <dt className="text-[9px] font-semibold uppercase tracking-[0.12em] text-mute">{label}</dt>
-      <dd className={`mt-0.5 break-words text-[12px] text-dim ${mono ? "num" : ""}`}>{children}</dd>
+      <dt className="text-xs font-semibold text-mute">{label}</dt>
+      <dd className={`mt-0.5 break-words text-sm text-dim ${mono ? "num" : ""}`}>{children}</dd>
     </div>
   );
 }
@@ -196,14 +196,16 @@ export function Button({
 }) {
   const v = {
     default: "border-ink-600 bg-ink-800 text-dim hover:text-bright hover:border-ink-500",
-    primary: "border-gold-dim bg-gold/15 text-gold hover:bg-gold/25",
+    primary: "border-gold bg-gold text-ink-950 font-bold hover:bg-amber-400 shadow-sm",
     danger: "border-danger/30 bg-danger/10 text-danger hover:bg-danger/20",
   }[variant];
+  const sizeCls = variant === "primary" ? "px-4 py-2 text-sm" : "px-3 py-1.5 text-xs font-medium";
+
   return (
     <button
       ref={ref}
       {...props}
-      className={`rounded border px-2.5 py-1 text-[11px] font-medium transition-colors disabled:opacity-40 ${v} ${
+      className={`rounded border transition-colors disabled:opacity-40 ${sizeCls} ${v} ${
         props.className ?? ""
       }`}
     >
@@ -250,7 +252,7 @@ export function Th({
 }) {
   return (
     <th
-      className={`sticky top-0 z-10 whitespace-nowrap border-b border-ink-700 bg-ink-850 px-2.5 py-1.5 text-[10px] font-semibold uppercase tracking-[0.08em] text-mute ${ALIGN[align]} ${className}`}
+      className={`sticky top-0 z-10 whitespace-nowrap border-b border-ink-700 bg-ink-850 px-4 py-3 text-xs font-semibold text-dim ${ALIGN[align]} ${className}`}
     >
       {children}
     </th>
@@ -274,7 +276,7 @@ export function Td({
   return (
     <td
       onClick={onClick}
-      className={`whitespace-nowrap border-b border-ink-800 px-2.5 py-1.5 ${ALIGN[align]} ${
+      className={`whitespace-nowrap border-b border-ink-800 px-4 py-3 ${ALIGN[align]} ${
         mono ? "num" : ""
       } ${className}`}
     >
