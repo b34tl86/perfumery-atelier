@@ -680,15 +680,12 @@ export function FormulaBench({
             right={
               <div className="flex items-center gap-2">
                 <Button onClick={() => window.print()}>Print sheet</Button>
-                <button
-                  type="button"
-                  onClick={() => setWeighing(true)}
+                <Button 
+                  onClick={() => setWeighing(true)} 
                   disabled={components.length === 0}
-                  className="flex items-center gap-1.5 rounded px-2.5 py-1 text-[11px] font-medium transition-all bg-gold/20 text-gold shadow-sm border border-gold/40 hover:bg-gold/30 disabled:opacity-50"
                 >
-                  <span className="inline-block h-1.5 w-1.5 rounded-full bg-gold" />
-                  <span>Weigh batch</span>
-                </button>
+                  Weigh batch
+                </Button>
               </div>
             }
           >

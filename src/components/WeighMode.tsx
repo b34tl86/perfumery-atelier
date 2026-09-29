@@ -210,8 +210,10 @@ export function WeighMode({
                     balance {n2(r.before)} g → <span className="text-dim">{n2(r.after)} g</span>
                   </div>
                 </div>
-                <div className="shrink-0 text-right">
-                  <div className="num text-[15px] text-gold">{grams(r.targetG)}</div>
+                <div className="shrink-0 text-right w-16">
+                  <div className="num text-[15px] text-gold font-medium">{grams(r.targetG)}</div>
+                </div>
+                <div className="shrink-0">
                   <input
                     type="number"
                     step="0.001"
@@ -226,7 +228,7 @@ export function WeighMode({
                       })
                     }
                     aria-label={`Actual grams weighed for ${r.name}`}
-                    className="num mt-1 w-24 text-right text-[11px]"
+                    className="num w-20 rounded border border-ink-700 bg-ink-900 px-2 py-1 text-right text-[11px] text-bright outline-none focus:border-gold"
                   />
                 </div>
               </li>
