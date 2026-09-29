@@ -615,7 +615,24 @@ export function AccordBench({
         {/* ------------------------------------------------------ the sheet */}
         <div className="min-w-0 space-y-3">
           <Panel
-            title={
+            title="Accord sheet"
+            right={
+              <div className="flex items-center gap-2">
+                <Button onClick={() => window.print()}>Print sheet</Button>
+                <button
+                  type="button"
+                  onClick={() => setWeighing(true)}
+                  disabled={components.length === 0}
+                  className="flex items-center gap-1.5 rounded px-2.5 py-1 text-[11px] font-medium transition-all bg-gold/20 text-gold shadow-sm border border-gold/40 hover:bg-gold/30 disabled:opacity-50"
+                >
+                  <span className="inline-block h-1.5 w-1.5 rounded-full bg-gold" />
+                  <span>Weigh batch</span>
+                </button>
+              </div>
+            }
+          >
+            <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 border-b border-ink-800 bg-ink-850/50 px-4 py-2.5">
+              {/* left group: sorts */}
               <div className="flex flex-wrap items-center gap-2 font-normal text-sm tracking-normal">
                 <select
                   value={sortOption}
@@ -662,27 +679,6 @@ export function AccordBench({
                   <option value="100">to 100%</option>
                   <option value="anchor">around a material…</option>
                 </select>
-              </div>
-            }
-            right={
-              <div className="flex items-center gap-2">
-                <Button onClick={() => window.print()}>Print sheet</Button>
-                <button
-                  type="button"
-                  onClick={() => setWeighing(true)}
-                  disabled={components.length === 0}
-                  className="flex items-center gap-1.5 rounded px-2.5 py-1 text-[11px] font-medium transition-all bg-gold/20 text-gold shadow-sm border border-gold/40 hover:bg-gold/30 disabled:opacity-50"
-                >
-                  <span className="inline-block h-1.5 w-1.5 rounded-full bg-gold" />
-                  <span>Weigh batch</span>
-                </button>
-              </div>
-            }
-          >
-            <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 border-b border-ink-800 bg-ink-850/50 px-4 py-2.5">
-              {/* left group: title */}
-              <div className="flex flex-wrap items-center gap-2">
-                <h3 className="text-base font-bold tracking-tight text-bright uppercase">Accord sheet</h3>
               </div>
 
               {/* right group: lock toggles, batch sizes */}
