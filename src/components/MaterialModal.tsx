@@ -28,9 +28,15 @@ function Field({
   const cls = { 1: "", 2: "col-span-2", 3: "col-span-3", 4: "col-span-4" }[span];
   return (
     <div className={`flex flex-col gap-1 ${cls}`}>
-      <div className="flex items-center justify-between gap-2">
+      <div className="flex items-center gap-1.5">
         <label className="mb-0 text-[10px] font-semibold tracking-wide text-dim uppercase">{label}</label>
-        {help && <span className="text-[9px] text-mute truncate" title={help}>{help}</span>}
+        {help && (
+          <Tooltip label={help} side="top">
+            <span className="flex h-3.5 w-3.5 cursor-help items-center justify-center rounded-full bg-ink-800 text-[9px] font-bold text-mute transition-colors hover:bg-ink-700 hover:text-bright">
+              ?
+            </span>
+          </Tooltip>
+        )}
       </div>
       {children}
     </div>
