@@ -63,6 +63,7 @@ export function SettingsClient({
     { id: "profile", label: "Profile & Account" },
     { id: "bench", label: "Bench Defaults" },
     { id: "currency", label: "Currency & Rates" },
+    { id: "ai", label: "AI & Integrations" },
     { id: "security", label: "Security & System" },
   ];
 
@@ -213,30 +214,7 @@ export function SettingsClient({
                     <p className="mt-1.5 text-[10px] text-mute">Number of items to show in the small tables on the main dashboard.</p>
                   </div>
 
-                  <div>
-                    <label>AI Material Identification Model</label>
-                    <select name="aiModel" defaultValue={settings.aiModel} className="w-full bg-ink-950 border border-ink-700 rounded px-3 py-2 text-[12px] mt-1">
-                      <option value="gemini-3.8-flash">Gemini 3.8 Flash (Default - Fast)</option>
-                      <option value="gemini-3.8-pro">Gemini 3.8 Pro (Advanced reasoning)</option>
-                      <option value="claude-3.5-sonnet">Claude 3.5 Sonnet</option>
-                      <option value="claude-3.5-haiku">Claude 3.5 Haiku</option>
-                      <option value="gpt-4o">GPT-4o</option>
-                      <option value="gpt-4o-mini">GPT-4o Mini</option>
-                    </select>
-                    <p className="mt-1.5 text-[10px] text-mute">The AI model used for auto-identifying raw materials and CAS numbers.</p>
-                  </div>
 
-                  <div>
-                    <label>Google AI API Key (Gemini)</label>
-                    <input type="password" name="googleApiKey" defaultValue={settings.googleApiKey} className="w-full bg-ink-950 border border-ink-700 rounded px-3 py-2 text-[12px] mt-1" placeholder="AIzaSy..." />
-                    <p className="mt-1.5 text-[10px] text-mute">Required if you select a Gemini model.</p>
-                  </div>
-
-                  <div>
-                    <label>OpenAI API Key (ChatGPT)</label>
-                    <input type="password" name="openaiApiKey" defaultValue={settings.openaiApiKey} className="w-full bg-ink-950 border border-ink-700 rounded px-3 py-2 text-[12px] mt-1" placeholder="sk-..." />
-                    <p className="mt-1.5 text-[10px] text-mute">Required if you select a GPT model.</p>
-                  </div>
                 </div>
                 <div className="flex justify-end pt-2">
                   <Button type="submit" variant="primary" disabled={isPending}>
@@ -312,6 +290,46 @@ export function SettingsClient({
                 </TableWrap>
               </Panel>
             </>
+          )}
+          {activeTab === "ai" && (
+            <Panel title="AI & Integrations">
+              <form action={handleSaveDefaults} className="flex flex-col gap-4 p-4">
+                <div className="grid grid-cols-2 gap-4">
+                  <div className="col-span-2 md:col-span-1">
+                    <label>AI Material Identification Model</label>
+                    <select name="aiModel" defaultValue={settings.aiModel} className="w-full bg-ink-950 border border-ink-700 rounded px-3 py-2 text-[12px] mt-1">
+                      <option value="gemini-3.8-flash">Gemini 3.8 Flash (Default - Fast)</option>
+                      <option value="gemini-3.8-pro">Gemini 3.8 Pro (Advanced reasoning)</option>
+                      <option value="claude-3.5-sonnet">Claude 3.5 Sonnet</option>
+                      <option value="claude-3.5-haiku">Claude 3.5 Haiku</option>
+                      <option value="gpt-4o">GPT-4o</option>
+                      <option value="gpt-4o-mini">GPT-4o Mini</option>
+                    </select>
+                    <p className="mt-1.5 text-[10px] text-mute">The AI model used for auto-identifying raw materials and CAS numbers.</p>
+                  </div>
+                </div>
+                
+                <div className="grid grid-cols-2 gap-4">
+                  <div>
+                    <label>Google AI API Key (Gemini)</label>
+                    <input type="password" name="googleApiKey" defaultValue={settings.googleApiKey} className="w-full bg-ink-950 border border-ink-700 rounded px-3 py-2 text-[12px] mt-1" placeholder="AIzaSy..." />
+                    <p className="mt-1.5 text-[10px] text-mute">Required if you select a Gemini model.</p>
+                  </div>
+
+                  <div>
+                    <label>OpenAI API Key (ChatGPT)</label>
+                    <input type="password" name="openaiApiKey" defaultValue={settings.openaiApiKey} className="w-full bg-ink-950 border border-ink-700 rounded px-3 py-2 text-[12px] mt-1" placeholder="sk-..." />
+                    <p className="mt-1.5 text-[10px] text-mute">Required if you select a GPT model.</p>
+                  </div>
+                </div>
+
+                <div className="flex justify-end pt-2">
+                  <Button type="submit" variant="primary" disabled={isPending}>
+                    {isPending ? "Saving..." : "Save AI Settings"}
+                  </Button>
+                </div>
+              </form>
+            </Panel>
           )}
 
           {activeTab === "security" && (
