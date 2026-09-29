@@ -653,7 +653,7 @@ export function IngredientsClient({
         onClose={() => setDiluting(false)}
       />
 
-      <MaterialImport
+      <MaterialImport rates={rates}
         library={ingredients}
         open={importing}
         onClose={() => setImporting(false)}

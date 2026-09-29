@@ -234,6 +234,8 @@ export async function importIngredients(rows: ImportRow[], fields: string[]) {
   let created = 0;
   let updated = 0;
 
+  const rates = await getRates();
+
   for (const r of rows) {
     const base = {
       name: r.name,
@@ -249,6 +251,8 @@ export async function importIngredients(rows: ImportRow[], fields: string[]) {
       dilution: r.dilution,
       ifraLimit: r.ifraLimit,
       pricePerG: r.pricePerG,
+      priceOriginal: r.priceOriginal,
+      priceCurrency: r.priceCurrency,
       stockG: r.stockG,
       reorderG: r.reorderG,
       owned: r.owned,

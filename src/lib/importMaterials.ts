@@ -25,6 +25,9 @@ export interface ImportRow {
   dilution: number;
   ifraLimit: number | null;
   pricePerG: number;
+  priceOriginal?: number;
+  priceCurrency?: string;
+  packG?: number;
   stockG: number;
   reorderG: number;
   owned: boolean;
@@ -121,7 +124,9 @@ const FIELDS: Record<string, string[]> = {
   tenacity: ["tenacity", "tenacityh", "tenacityhours", "substantivity", "longevity"],
   dilution: ["dilution", "dilutionpercent", "workingdilution", "dilutionstrength"],
   ifraLimit: ["ifra", "ifrapercent", "ifralimit", "ifralimitpercent", "restriction"],
-  pricePerG: ["aedg", "pricepergram", "priceperg", "price", "unitprice", "cost", "aedpergram"],
+  priceOriginal: ["price", "unitprice", "cost"],
+  pricePerG: ["aedg", "pricepergram", "priceperg", "aedpergram"],
+  packG: ["pack", "packsize", "packg", "size", "packsizeg"],
   stockG: ["stockg", "stock", "qty", "quantity", "quantityavailable", "onhand", "grams"],
   reorderG: ["reorderatg", "reorder", "reorderg", "reorderlevel", "reorderthreshold"],
   owned: ["status", "owned", "ownership", "wishlist"],
@@ -181,6 +186,7 @@ export function readMaterials(
   raw: string,
   library: ExistingMaterial[],
   listStatus: "owned" | "wishlist" = "wishlist",
+  rates?: Record<string, number>,
 ): ImportReport {
   const table = parseDelimited(raw.trim(), sniffDelimiter(raw));
   const skipped: { line: number; reason: string }[] = [];
@@ -191,8 +197,26 @@ export function readMaterials(
   const header = table[0].map((h) => norm(h));
   const map = new Map<string, number>();
   const unknownColumns: string[] = [];
+  let detectedCurrency = "AED";
+
   header.forEach((h, idx) => {
-    const field = HEADER_TO_FIELD.get(h);
+    let field = HEADER_TO_FIELD.get(h);
+    
+    // Auto-detect currency from price-like columns if not exactly matched
+    if (!field && (h.includes("price") || h.includes("cost"))) {
+      const match = h.match(/([a-z]{3})/g);
+      if (match) {
+        for (const m of match) {
+          if (["usd", "eur", "gbp", "aed", "aud", "cad", "chf", "inr", "jpy"].includes(m)) {
+            field = h.includes("gram") || h.includes("per") ? "pricePerG" : "priceOriginal";
+            detectedCurrency = m.toUpperCase();
+            break;
+          }
+        }
+      }
+      if (!field) field = h.includes("gram") || h.includes("per") ? "pricePerG" : "priceOriginal";
+    }
+
     if (!field) {
       if (h) unknownColumns.push(table[0][idx].trim());
       return;
@@ -273,7 +297,19 @@ export function readMaterials(
       tenacity: num(at(cells, "tenacity"), 24),
       dilution: num(at(cells, "dilution"), 10),
       ifraLimit: ifraRaw === "" ? null : num(ifraRaw, 0),
-      pricePerG: num(at(cells, "pricePerG"), 0),
+      packG: num(at(cells, "packG"), 0),
+      priceOriginal: num(at(cells, "priceOriginal"), 0) || undefined,
+      priceCurrency: detectedCurrency,
+      pricePerG: (() => {
+        const pOriginal = num(at(cells, "priceOriginal"), 0);
+        const pPack = num(at(cells, "packG"), 0);
+        let pPerG = num(at(cells, "pricePerG"), 0) || (pOriginal && pPack ? pOriginal / pPack : 0);
+        
+        if (detectedCurrency && detectedCurrency !== "AED" && rates?.[detectedCurrency.toUpperCase()]) {
+          pPerG = pPerG * rates[detectedCurrency.toUpperCase()];
+        }
+        return pPerG;
+      })(),
       stockG: owned ? num(at(cells, "stockG"), 0) : 0,
       reorderG: num(at(cells, "reorderG"), 0),
       owned,
@@ -285,7 +321,14 @@ export function readMaterials(
     });
   });
 
-  return { rows, mode: "table", fields: [...map.keys()], skipped, unknownColumns, created, updated };
+  const finalFields = new Set(map.keys());
+  if (finalFields.has("priceOriginal") || finalFields.has("pricePerG")) {
+    finalFields.add("pricePerG");
+    finalFields.add("priceOriginal");
+    finalFields.add("priceCurrency");
+  }
+
+  return { rows, mode: "table", fields: [...finalFields], skipped, unknownColumns, created, updated };
 }
 
 /** Leading bullets and numbering, without touching a name like 2-Phenylethanol. */

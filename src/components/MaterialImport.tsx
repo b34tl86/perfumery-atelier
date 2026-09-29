@@ -22,10 +22,12 @@ export function MaterialImport({
   library,
   open,
   onClose,
+  rates,
 }: {
   library: Ingredient[];
   open: boolean;
   onClose: () => void;
+  rates?: Record<string, number>;
 }) {
   const [raw, setRaw] = useState("");
   const [report, setReport] = useState<ImportReport | null>(null);
@@ -43,12 +45,12 @@ export function MaterialImport({
     setRaw(text);
     setFileName(from ?? null);
     setDone(null);
-    setReport(text.trim() ? readMaterials(text, library, status) : null);
+    setReport(text.trim() ? readMaterials(text, library, status, rates) : null);
   }
 
   function changeListStatus(status: "owned" | "wishlist") {
     setListStatus(status);
-    if (raw.trim()) setReport(readMaterials(raw, library, status));
+    if (raw.trim()) setReport(readMaterials(raw, library, status, rates));
   }
 
   async function onFile(e: React.ChangeEvent<HTMLInputElement>) {
