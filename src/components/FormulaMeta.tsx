@@ -116,7 +116,7 @@ export function FormulaMeta({
                   No reference image
                 </div>
               )}
-              <InfoGrid cols={1}>
+              <InfoGrid cols={2}>
                 <Info label="Class">
                   {formula.classification || "Original"}
                 </Info>
@@ -235,23 +235,22 @@ export function FormulaMeta({
               {imageError && <p className="mt-1 text-[10px] text-danger">{imageError}</p>}
             </div>
 
-            <div>
-              <label>Classification</label>
-              <select name="classification" defaultValue={formula.classification ?? "Original"}>
-                {CLASSIFICATIONS.map((c) => (
-                  <option key={c} value={c}>
-                    {c}
-                  </option>
-                ))}
-              </select>
-            </div>
-            
-            <div className="space-y-2">
-              <div>
+            <div className="grid grid-cols-2 gap-3">
+              <div className="col-span-1">
+                <label>Classification</label>
+                <select name="classification" defaultValue={formula.classification ?? "Original"}>
+                  {CLASSIFICATIONS.map((c) => (
+                    <option key={c} value={c}>
+                      {c}
+                    </option>
+                  ))}
+                </select>
+              </div>
+              <div className="col-span-1">
                 <label>Source name</label>
                 <input name="sourceName" defaultValue={formula.sourceName ?? ""} placeholder="e.g. Perfumer's Apprentice" />
               </div>
-              <div>
+              <div className="col-span-2">
                 <label>Source URL</label>
                 <input name="sourceUrl" defaultValue={formula.sourceUrl ?? ""} placeholder="https://..." />
               </div>

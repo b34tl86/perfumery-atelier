@@ -8,6 +8,7 @@ import { Modal } from "./Modal";
 import { Button, Empty, TableWrap, Td, Th, Tr } from "./ui";
 import { amount } from "@/lib/currency";
 import { labelize } from "@/lib/format";
+import { extractFromDocument } from "@/app/actions/extract";
 
 /**
  * Brings a table of materials into the library — a supplier's price list, a
@@ -29,11 +30,14 @@ export function MaterialImport({
   const [raw, setRaw] = useState("");
   const [report, setReport] = useState<ImportReport | null>(null);
   const [fileName, setFileName] = useState<string | null>(null);
-  const [busy, setBusy] = useState(false);
+  const [busy, setBusy] = useState<string | boolean>(false);
+  const [error, setError] = useState<string | null>(null);
   /** Only consulted for a bare list, where nothing says whether you own it. */
   const [listStatus, setListStatus] = useState<"owned" | "wishlist">("wishlist");
   const [done, setDone] = useState<{ created: number; updated: number } | null>(null);
   const fileRef = useRef<HTMLInputElement>(null);
+
+  const MAX_BYTES = 4 * 1024 * 1024;
 
   function read(text: string, from?: string, status = listStatus) {
     setRaw(text);
@@ -47,12 +51,41 @@ export function MaterialImport({
     if (raw.trim()) setReport(readMaterials(raw, library, status));
   }
 
-  function onFile(e: React.ChangeEvent<HTMLInputElement>) {
+  async function onFile(e: React.ChangeEvent<HTMLInputElement>) {
     const file = e.target.files?.[0];
     if (!file) return;
-    const reader = new FileReader();
-    reader.onload = () => read(String(reader.result ?? ""), file.name);
-    reader.readAsText(file);
+    setError(null);
+    setBusy(`Reading ${file.name}…`);
+    
+    try {
+      const isDoc = file.type === "application/pdf" || file.type.startsWith("image/");
+      if (!isDoc) {
+        const content = await file.text();
+        read(content, file.name);
+        return;
+      }
+      
+      if (file.size > MAX_BYTES) {
+        setError(`${file.name} is ${(file.size / 1e6).toFixed(1)} MB. Images and PDFs must be under 4 MB.`);
+        return;
+      }
+      
+      setBusy(`Scanning ${file.name}…`);
+      const fd = new FormData();
+      fd.append("file", file);
+      const doc = await extractFromDocument(fd);
+      
+      // Convert extracted lines to a simple CSV text so `readMaterials` can parse it.
+      let csv = "Material,CAS\n";
+      for (const line of doc.lines) {
+        csv += `"${line.name.replace(/"/g, '""')}","${line.cas ?? ""}"\n`;
+      }
+      read(csv, file.name);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Could not read that file.");
+    } finally {
+      setBusy(false);
+    }
   }
 
   function reset() {
@@ -89,11 +122,11 @@ export function MaterialImport({
           <Button
             type="button"
             variant="primary"
-            disabled={rows.length === 0 || busy}
+            disabled={rows.length === 0 || !!busy}
             onClick={run}
           >
             {busy
-              ? "Importing…"
+              ? (typeof busy === "string" ? busy : "Importing…")
               : rows.length === 0
                 ? "Nothing to import"
                 : `Import ${rows.length} material${rows.length === 1 ? "" : "s"}`}
@@ -118,36 +151,57 @@ export function MaterialImport({
           </p>
         )}
 
-        <div className="flex flex-wrap items-center gap-2">
-          <input
-            ref={fileRef}
-            type="file"
-            accept=".csv,.tsv,.txt"
-            onChange={onFile}
-            className="text-[11px] text-mute file:mr-2 file:rounded file:border file:border-ink-600 file:bg-ink-800 file:px-2.5 file:py-1 file:text-[11px] file:text-dim"
-            aria-label="Choose a file of materials"
-          />
-          {fileName && <span className="text-[10px] text-mute">{fileName}</span>}
+        <div className="grid gap-4 sm:grid-cols-2">
+          {/* Left: Paste Area */}
+          <div className="flex flex-col gap-1.5">
+            <label htmlFor="import-paste" className="text-[11px] font-semibold uppercase tracking-wider text-mute">
+              Paste raw text, CSV or table
+            </label>
+            <textarea
+              id="import-paste"
+              rows={6}
+              value={raw}
+              onChange={(e) => read(e.target.value)}
+              placeholder={
+                "A table:\nMaterial,CAS,Maker,Family,Note,AED/g,Stock (g)\nIso E Super,54464-57-2,IFF,woody,base,0.42,250\n\nor just a list of names:\nIso E Super\nCashmeran\nJavanol"
+              }
+              className="font-mono text-[11px] leading-relaxed resize-none transition-colors border border-ink-700 bg-ink-900 rounded p-2 focus:border-gold focus:outline-none w-full"
+            />
+            <p className="text-[9px] text-mute leading-snug">
+              A table needs a header row. A file exported from this page imports back unchanged. A plain list of names works too.
+            </p>
+          </div>
+
+          {/* Right: Upload Area */}
+          <div className="flex flex-col gap-1.5">
+            <label className="text-[11px] font-semibold uppercase tracking-wider text-mute">
+              Or upload a document
+            </label>
+            <label className="group relative flex flex-1 cursor-pointer flex-col items-center justify-center gap-2 rounded border border-dashed border-ink-600 bg-ink-850 hover:bg-ink-800 transition-all hover:border-gold/50 min-h-[140px]">
+              <input
+                ref={fileRef}
+                type="file"
+                accept=".txt,.md,.csv,.pdf,image/*"
+                className="absolute inset-0 opacity-0 cursor-pointer"
+                onChange={onFile}
+              />
+              <div className="flex h-10 w-10 items-center justify-center rounded-full bg-ink-900 border border-ink-700 text-dim group-hover:text-gold group-hover:border-gold/30 transition-colors shadow-sm">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
+              </div>
+              <div className="text-center">
+                <span className="block text-[11px] font-medium text-bright group-hover:text-gold transition-colors">Choose file to upload</span>
+                <span className="mt-0.5 block text-[9px] text-mute">PDF, PNG, JPG, or CSV</span>
+                {fileName && <span className="mt-1 block text-[10px] text-ok font-mono">{fileName}</span>}
+              </div>
+            </label>
+          </div>
         </div>
 
-        <div>
-          <label htmlFor="import-paste">Or paste the table</label>
-          <textarea
-            id="import-paste"
-            rows={5}
-            value={raw}
-            onChange={(e) => read(e.target.value)}
-            placeholder={
-              "A table:\nMaterial,CAS,Maker,Family,Note,AED/g,Stock (g)\nIso E Super,54464-57-2,IFF,woody,base,0.42,250\n\nor just a list of names:\nIso E Super\nCashmeran\nJavanol"
-            }
-            className="font-mono text-[11px]"
-          />
-          <p className="mt-0.5 text-[10px] text-mute">
-            A table needs a header row, and a file exported from this page imports back
-            unchanged. A plain list of names works too — one per line, bullets and
-            numbering included.
+        {error && (
+          <p className="rounded border border-danger/30 bg-danger/10 px-3 py-2 text-[11px] text-danger">
+            {error}
           </p>
-        </div>
+        )}
 
         {report && (
           <>
