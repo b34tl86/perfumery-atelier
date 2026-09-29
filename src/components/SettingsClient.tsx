@@ -1,6 +1,26 @@
 "use client";
 import { useState, useTransition, useEffect } from "react";
 import { Button, Panel, TableWrap, Td, Th, Tr } from "@/components/ui";
+import { Tooltip } from "@/components/Tooltip";
+
+function Field({ label, help, children, span = 1 }: { label: string; help?: string; children: React.ReactNode; span?: 1 | 2 }) {
+  const cls = span === 2 ? "col-span-2" : "";
+  return (
+    <div className={`flex flex-col gap-1.5 ${cls}`}>
+      <div className="flex items-center gap-1.5 mb-0.5">
+        <label className="mb-0 text-[11px] font-semibold tracking-wide text-dim uppercase">{label}</label>
+        {help && (
+          <Tooltip label={help} side="top">
+            <span className="flex h-3.5 w-3.5 cursor-help items-center justify-center rounded-full bg-ink-800 text-[9px] font-bold text-mute transition-colors hover:bg-ink-700 hover:text-bright">
+              ?
+            </span>
+          </Tooltip>
+        )}
+      </div>
+      {children}
+    </div>
+  );
+}
 import { clearRateOverride, saveSettings, saveManualRate } from "@/app/actions";
 
 export function SettingsClient({
@@ -141,28 +161,19 @@ export function SettingsClient({
             <Panel title="Bench Defaults">
               <form action={handleSaveDefaults} className="flex flex-col gap-4 p-4">
                 <div className="grid grid-cols-2 gap-4">
-                  <div>
-                    <label>Ethanol price / g</label>
-                    <input type="number" step="0.01" name="alcoholPricePerG" defaultValue={settings.alcoholPricePerG} className="w-full bg-ink-950 border border-ink-700 rounded px-3 py-2 text-[12px] mt-1" />
-                    <p className="mt-1.5 text-[10px] text-mute">Used for finished product costing.</p>
-                  </div>
-                  <div>
-                    <label>Maceration days</label>
-                    <input type="number" step="1" name="macerationDays" defaultValue={settings.macerationDays} className="w-full bg-ink-950 border border-ink-700 rounded px-3 py-2 text-[12px] mt-1" />
-                    <p className="mt-1.5 text-[10px] text-mute">Default resting period for formulas.</p>
-                  </div>
-                  <div>
-                    <label>Lot Prefix</label>
-                    <input type="text" name="lotPrefix" defaultValue={settings.lotPrefix} className="w-full bg-ink-950 border border-ink-700 rounded px-3 py-2 text-[12px] mt-1" placeholder="LOT-" />
-                    <p className="mt-1.5 text-[10px] text-mute">Prefix for auto-generated lot codes.</p>
-                  </div>
-                  <div>
-                    <label>Lot Sequence Start</label>
-                    <input type="number" step="1" name="lotNextNumber" defaultValue={settings.lotNextNumber} className="w-full bg-ink-950 border border-ink-700 rounded px-3 py-2 text-[12px] mt-1" />
-                    <p className="mt-1.5 text-[10px] text-mute">The next numerical value to assign.</p>
-                  </div>
-                  <div>
-                    <label>Quick Add Fixatives</label>
+                  <Field label="Ethanol price / g" help="Used for finished product costing.">
+                    <input type="number" step="0.01" name="alcoholPricePerG" defaultValue={settings.alcoholPricePerG} className="w-full bg-ink-950 border border-ink-700 rounded px-3 py-2 text-[12px]" />
+                  </Field>
+                  <Field label="Maceration days" help="Default resting period for formulas.">
+                    <input type="number" step="1" name="macerationDays" defaultValue={settings.macerationDays} className="w-full bg-ink-950 border border-ink-700 rounded px-3 py-2 text-[12px]" />
+                  </Field>
+                  <Field label="Lot Prefix" help="Prefix for auto-generated lot codes.">
+                    <input type="text" name="lotPrefix" defaultValue={settings.lotPrefix} className="w-full bg-ink-950 border border-ink-700 rounded px-3 py-2 text-[12px]" placeholder="LOT-" />
+                  </Field>
+                  <Field label="Lot Sequence Start" help="The next numerical value to assign.">
+                    <input type="number" step="1" name="lotNextNumber" defaultValue={settings.lotNextNumber} className="w-full bg-ink-950 border border-ink-700 rounded px-3 py-2 text-[12px]" />
+                  </Field>
+                  <Field label="Quick Add Fixatives" span={2} help="Pick from your materials library. These will appear as quick-add buttons in the Inspired Oils Costing Dashboard.">
                     <input type="hidden" name="customFixatives" value={fixatives.join(", ")} />
                     
                     <div className="mt-2 flex flex-wrap gap-2">
@@ -199,20 +210,15 @@ export function SettingsClient({
                         </div>
                       )}
                     </div>
-                    <p className="mt-1.5 text-[10px] text-mute">Pick from your materials library. These will appear as quick-add buttons in the Inspired Oils Costing Dashboard.</p>
-                  </div>
+                  </Field>
 
-                  <div>
-                    <label>Table Rows per Page</label>
-                    <input type="number" step="1" min="5" max="1000" name="tableRowsPerPage" defaultValue={settings.tableRowsPerPage} className="w-full bg-ink-950 border border-ink-700 rounded px-3 py-2 text-[12px] mt-1" />
-                    <p className="mt-1.5 text-[10px] text-mute">Number of items to show on the Materials, Formulas, and Accords lists.</p>
-                  </div>
+                  <Field label="Table Rows per Page" help="Number of items to show on the Materials, Formulas, and Accords lists.">
+                    <input type="number" step="1" min="5" max="1000" name="tableRowsPerPage" defaultValue={settings.tableRowsPerPage} className="w-full bg-ink-950 border border-ink-700 rounded px-3 py-2 text-[12px]" />
+                  </Field>
 
-                  <div>
-                    <label>Bench Dashboard Rows per Page</label>
-                    <input type="number" step="1" min="5" max="1000" name="benchRowsPerPage" defaultValue={settings.benchRowsPerPage} className="w-full bg-ink-950 border border-ink-700 rounded px-3 py-2 text-[12px] mt-1" />
-                    <p className="mt-1.5 text-[10px] text-mute">Number of items to show in the small tables on the main dashboard.</p>
-                  </div>
+                  <Field label="Bench Dashboard Rows per Page" help="Number of items to show in the small tables on the main dashboard.">
+                    <input type="number" step="1" min="5" max="1000" name="benchRowsPerPage" defaultValue={settings.benchRowsPerPage} className="w-full bg-ink-950 border border-ink-700 rounded px-3 py-2 text-[12px]" />
+                  </Field>
 
 
                 </div>
@@ -295,9 +301,8 @@ export function SettingsClient({
             <Panel title="AI & Integrations">
               <form action={handleSaveDefaults} className="flex flex-col gap-4 p-4">
                 <div className="grid grid-cols-2 gap-4">
-                  <div className="col-span-2 md:col-span-1">
-                    <label>AI Material Identification Model</label>
-                    <select name="aiModel" defaultValue={settings.aiModel} className="w-full bg-ink-950 border border-ink-700 rounded px-3 py-2 text-[12px] mt-1">
+                  <Field label="AI Material Identification Model" help="The AI model used for auto-identifying raw materials and CAS numbers." span={2}>
+                    <select name="aiModel" defaultValue={settings.aiModel} className="w-full bg-ink-950 border border-ink-700 rounded px-3 py-2 text-[12px]">
                       <option value="gemini-3.8-flash">Gemini 3.8 Flash (Default - Fast)</option>
                       <option value="gemini-3.8-pro">Gemini 3.8 Pro (Advanced reasoning)</option>
                       <option value="claude-3.5-sonnet">Claude 3.5 Sonnet</option>
@@ -305,22 +310,17 @@ export function SettingsClient({
                       <option value="gpt-4o">GPT-4o</option>
                       <option value="gpt-4o-mini">GPT-4o Mini</option>
                     </select>
-                    <p className="mt-1.5 text-[10px] text-mute">The AI model used for auto-identifying raw materials and CAS numbers.</p>
-                  </div>
+                  </Field>
                 </div>
                 
                 <div className="grid grid-cols-2 gap-4">
-                  <div>
-                    <label>Google AI API Key (Gemini)</label>
-                    <input type="password" name="googleApiKey" defaultValue={settings.googleApiKey} className="w-full bg-ink-950 border border-ink-700 rounded px-3 py-2 text-[12px] mt-1" placeholder="AIzaSy..." />
-                    <p className="mt-1.5 text-[10px] text-mute">Required if you select a Gemini model.</p>
-                  </div>
+                  <Field label="Google AI API Key (Gemini)" help="Required if you select a Gemini model.">
+                    <input type="password" name="googleApiKey" defaultValue={settings.googleApiKey} className="w-full bg-ink-950 border border-ink-700 rounded px-3 py-2 text-[12px]" placeholder="AIzaSy..." />
+                  </Field>
 
-                  <div>
-                    <label>OpenAI API Key (ChatGPT)</label>
-                    <input type="password" name="openaiApiKey" defaultValue={settings.openaiApiKey} className="w-full bg-ink-950 border border-ink-700 rounded px-3 py-2 text-[12px] mt-1" placeholder="sk-..." />
-                    <p className="mt-1.5 text-[10px] text-mute">Required if you select a GPT model.</p>
-                  </div>
+                  <Field label="OpenAI API Key (ChatGPT)" help="Required if you select a GPT model.">
+                    <input type="password" name="openaiApiKey" defaultValue={settings.openaiApiKey} className="w-full bg-ink-950 border border-ink-700 rounded px-3 py-2 text-[12px]" placeholder="sk-..." />
+                  </Field>
                 </div>
 
                 <div className="flex justify-end pt-2">
