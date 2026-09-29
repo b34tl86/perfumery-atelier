@@ -11,6 +11,7 @@ import {
 } from "@/lib/parseFormula";
 import { extractFromDocument } from "@/app/actions/extract";
 import { createQuickIngredient, saveAccord, saveFormula } from "@/app/actions";
+import { ImportMaterialPicker } from "./ImportMaterialPicker";
 import { Button, Empty, Panel, TableWrap, Td, Th, Tr } from "./ui";
 
 type Target = "formula" | "accord";
@@ -390,30 +391,26 @@ export function ImportClient({
                           </div>
                         )}
                       </Td>
-                      <Td>
-                        <select
+                      <Td className="overflow-visible">
+                        <ImportMaterialPicker
+                          ingredients={ingredients}
                           value={r.refId}
-                          onChange={(e) => patch(i, { refId: e.target.value })}
-                          className={`w-64 text-xs ${
-                            isNewWishlist
-                              ? "border-indigo-700/60 bg-indigo-950/30 text-indigo-200"
-                              : ""
-                          }`}
-                        >
-                          <option value="__new__">
-                            + Create “{r.name}” (as Wishlist item)
-                          </option>
-                          <option value="">— drop this line —</option>
-                          <optgroup label="Library materials">
-                            {ingredients.map((ing) => (
-                              <option key={ing.id} value={ing.id}>
-                                {ing.name}
-                                {ing.cas ? ` [${ing.cas}]` : ""}
-                                {!ing.owned ? " (Wishlist)" : ""}
-                              </option>
-                            ))}
-                          </optgroup>
-                        </select>
+                          originalName={r.name}
+                          originalCas={r.cas}
+                          onChange={(newRefId, matchedIng) => {
+                            patch(i, {
+                              refId: newRefId,
+                              matchedName: matchedIng?.name,
+                              confidence: newRefId === "__new__" ? "none" : matchedIng ? "exact" : "none",
+                              matchReason:
+                                newRefId === "__new__"
+                                  ? "Will import to wishlist"
+                                  : matchedIng
+                                  ? "Manual selection"
+                                  : undefined,
+                            });
+                          }}
+                        />
                       </Td>
                       <Td align="right">
                         <input
