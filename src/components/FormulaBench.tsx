@@ -678,7 +678,7 @@ export function FormulaBench({
           <Panel
             title="Formula sheet"
             right={
-              <div className="flex w-full flex-wrap items-center justify-between gap-4 sm:w-auto sm:flex-1">
+              <div className="flex flex-1 flex-wrap items-center justify-between gap-x-4 gap-y-2">
                 {/* left group: sorting, normalise, select, print */}
                 <div className="flex flex-wrap items-center gap-2">
                   <select
