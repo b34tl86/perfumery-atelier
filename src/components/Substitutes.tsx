@@ -34,7 +34,7 @@ export function Substitutes({
     <div>
       <button
         onClick={() => setOpen((o) => !o)}
-        className="text-[10px] text-gold hover:underline"
+        className="text-[10px] text-jade hover:underline"
       >
         {open ? "hide" : `${subs.length} alternative${subs.length === 1 ? "" : "s"}`}
       </button>
@@ -44,7 +44,7 @@ export function Substitutes({
             <li key={s.ingredient.id} className="flex items-baseline gap-2">
               <Link
                 href={`/ingredients?open=${s.ingredient.id}`}
-                className={`text-[11px] ${s.inStock ? "text-bright" : "text-mute"} hover:text-gold`}
+                className={`text-[11px] ${s.inStock ? "text-bright" : "text-mute"} hover:text-jade`}
               >
                 {s.ingredient.name}
               </Link>
@@ -60,7 +60,7 @@ export function Substitutes({
                   type="button"
                   onClick={() => onSwap(s.ingredient.id)}
                   title={`Dose ${s.ingredient.name} in place of ${target.name}`}
-                  className="ml-auto shrink-0 rounded border border-ink-600 bg-ink-800 px-1.5 py-0.5 text-[10px] text-dim transition-colors hover:border-gold-dim hover:text-gold"
+                  className="ml-auto shrink-0 rounded border border-ink-600 bg-ink-800 px-1.5 py-0.5 text-[10px] text-dim transition-colors hover:border-jade-dim hover:text-jade"
                 >
                   swap
                 </button>

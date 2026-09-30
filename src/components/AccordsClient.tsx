@@ -228,7 +228,7 @@ function AccordEditor({
                     </Td>
                     <Td align="right" mono>{n2(pct)}</Td>
                     <Td className="w-28">
-                      <Meter value={pct} max={100} tone="gold" />
+                      <Meter value={pct} max={100} tone="jade" />
                     </Td>
                     <Td align="right" mono className="text-dim">
                       {money(line?.cost ?? 0)}

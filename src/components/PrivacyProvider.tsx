@@ -1,13 +1,10 @@
 
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect } from "react";
 
 export function PrivacyProvider() {
-  const [mounted, setMounted] = useState(false);
-
   useEffect(() => {
-    setMounted(true);
     const saved = localStorage.getItem("privacy_mode") === "true";
     if (saved) {
       document.body.classList.add("privacy-mode");
@@ -27,7 +24,7 @@ export function PrivacyProvider() {
     window.addEventListener("toggle-privacy", handleToggle as EventListener);
     
     // Obfuscate text nodes containing AED
-    const observer = new MutationObserver((mutations) => {
+    const observer = new MutationObserver(() => {
       if (!document.body.classList.contains("privacy-mode")) return;
       
       const walk = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT, null);

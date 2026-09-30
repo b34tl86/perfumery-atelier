@@ -1,6 +1,11 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
 
+/**
+ * Panel — a named section container.
+ * The default variant is borderless on the interior, framed with a subtle
+ * border. Use variant="inset" for nested panels (sub-sections within a panel).
+ */
 export function Panel({
   title,
   right,
@@ -14,11 +19,11 @@ export function Panel({
 }) {
   return (
     <section
-      className={`min-w-0 rounded-md border border-ink-700 bg-ink-900 ${className}`}
+      className={`min-w-0 rounded-lg border border-ink-700 bg-ink-900 ${className}`}
     >
       {title && (
-        <header className="flex flex-wrap items-center justify-between gap-x-4 gap-y-3 border-b border-ink-700 px-4 py-3">
-          <h2 className="min-w-0 text-lg font-bold tracking-tight text-bright">
+        <header className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 border-b border-ink-700 px-4 py-3">
+          <h2 className="min-w-0 text-[13px] font-semibold tracking-[-0.01em] text-bright">
             {title}
           </h2>
           {right}
@@ -47,24 +52,28 @@ export function Stat({
     ok: "text-ok",
   }[tone];
   return (
-    <div className="min-w-0 rounded-md border border-ink-700 bg-ink-900 px-3 py-2.5">
-      <div className="text-[10px] uppercase tracking-[0.1em] text-mute">{label}</div>
+    <div className="min-w-0 rounded-lg border border-ink-700 bg-ink-900 px-3 py-2.5">
+      <div className="text-[11px] font-medium text-mute">{label}</div>
       <div className={`num mt-1 text-xl leading-none ${toneClass}`}>{value}</div>
       {sub && <div className="mt-1 text-[11px] text-mute">{sub}</div>}
     </div>
   );
 }
 
+/*
+ * Note and status tags keep uppercase — they are genuine categorical labels
+ * (top / heart / base, concept / trial / approved) not decorative treatments.
+ */
 const NOTE_CLASS: Record<string, string> = {
-  top: "bg-top/15 text-top border-top/30",
-  heart: "bg-heart/15 text-heart border-heart/30",
-  base: "bg-base/15 text-base border-base/30",
+  top:   "bg-top/10 text-top border-top/25",
+  heart: "bg-heart/10 text-heart border-heart/25",
+  base:  "bg-base/10 text-base border-base/25",
 };
 
 export function NoteTag({ note }: { note: string }) {
   return (
     <span
-      className={`inline-block rounded border px-1.5 py-px text-[10px] uppercase tracking-wide ${
+      className={`inline-block rounded border px-1.5 py-px text-[10px] uppercase tracking-wide font-medium ${
         NOTE_CLASS[note] ?? "border-ink-600 bg-ink-800 text-dim"
       }`}
     >
@@ -74,17 +83,17 @@ export function NoteTag({ note }: { note: string }) {
 }
 
 const STATUS_CLASS: Record<string, string> = {
-  concept: "border-ink-600 bg-ink-800 text-dim",
-  trial: "border-top/30 bg-top/10 text-top",
-  refining: "border-warn/30 bg-warn/10 text-warn",
-  approved: "border-ok/30 bg-ok/10 text-ok",
+  concept:  "border-ink-600 bg-ink-800 text-dim",
+  trial:    "border-top/25 bg-top/10 text-top",
+  refining: "border-warn/25 bg-warn/10 text-warn",
+  approved: "border-ok/25 bg-ok/10 text-ok",
   archived: "border-ink-600 bg-ink-850 text-mute",
 };
 
 export function StatusTag({ status }: { status: string }) {
   return (
     <span
-      className={`inline-block rounded border px-1.5 py-px text-[10px] uppercase tracking-wide ${
+      className={`inline-block rounded border px-1.5 py-px text-[10px] uppercase tracking-wide font-medium ${
         STATUS_CLASS[status] ?? STATUS_CLASS.concept
       }`}
     >
@@ -124,7 +133,6 @@ export function PyramidBar({
   );
 }
 
-/** A single-value meter, used for stock levels and IFRA headroom. */
 /**
  * A label and its value, for read-only detail panels. The counterpart to a
  * form Field: same information, nothing editable, so a panel cannot be
@@ -144,7 +152,7 @@ export function Info({
   const cls = { 1: "", 2: "sm:col-span-2", 3: "sm:col-span-3", 4: "sm:col-span-4" }[span];
   return (
     <div className={`min-w-0 ${cls}`}>
-      <dt className="text-xs font-semibold text-mute">{label}</dt>
+      <dt className="text-[11px] font-medium text-mute">{label}</dt>
       <dd className={`mt-0.5 break-words text-sm text-dim ${mono ? "num" : ""}`}>{children}</dd>
     </div>
   );
@@ -153,7 +161,7 @@ export function Info({
 /** Lays Info items out in columns. */
 export function InfoGrid({ cols = 4, children }: { cols?: 1 | 2 | 3 | 4; children: ReactNode }) {
   const cls = { 1: "sm:grid-cols-1", 2: "sm:grid-cols-2", 3: "sm:grid-cols-3", 4: "sm:grid-cols-4" }[cols];
-  return <dl className={`grid ${cols === 1 ? 'grid-cols-1' : 'grid-cols-2'} gap-x-3 gap-y-2.5 ${cls}`}>{children}</dl>;
+  return <dl className={`grid ${cols === 1 ? "grid-cols-1" : "grid-cols-2"} gap-x-3 gap-y-2.5 ${cls}`}>{children}</dl>;
 }
 
 /** An absent value, so a blank never reads as a missing row. */
@@ -161,20 +169,21 @@ export function Unset() {
   return <span className="text-mute">—</span>;
 }
 
+/** A single-value meter, used for stock levels and IFRA headroom. */
 export function Meter({
   value,
   max,
-  tone = "gold",
+  tone = "jade",
 }: {
   value: number;
   max: number;
-  tone?: "gold" | "ok" | "warn" | "danger";
+  tone?: "jade" | "ok" | "warn" | "danger";
 }) {
   const pct = max > 0 ? Math.min(100, (value / max) * 100) : 0;
   const color = {
-    gold: "var(--color-gold)",
-    ok: "var(--color-ok)",
-    warn: "var(--color-warn)",
+    jade:   "var(--color-jade)",
+    ok:     "var(--color-ok)",
+    warn:   "var(--color-warn)",
     danger: "var(--color-danger)",
   }[tone];
   return (
@@ -196,8 +205,8 @@ export function Button({
 }) {
   const v = {
     default: "border-ink-600 bg-ink-800 text-dim hover:text-bright hover:border-ink-500",
-    primary: "border-gold bg-gold text-ink-950 font-bold hover:bg-amber-400 shadow-sm",
-    danger: "border-danger/30 bg-danger/10 text-danger hover:bg-danger/20",
+    primary: "border-jade-dim bg-jade text-ink-950 font-semibold hover:brightness-110 shadow-sm",
+    danger:  "border-danger/30 bg-danger/10 text-danger hover:bg-danger/20",
   }[variant];
   const sizeCls = variant === "primary" ? "px-4 py-2 text-sm" : "px-3 py-1.5 text-xs font-medium";
 
@@ -205,7 +214,7 @@ export function Button({
     <button
       ref={ref}
       {...props}
-      className={`rounded border transition-colors disabled:opacity-40 ${sizeCls} ${v} ${
+      className={`rounded-md border transition-colors disabled:opacity-40 ${sizeCls} ${v} ${
         props.className ?? ""
       }`}
     >
@@ -218,7 +227,7 @@ export function LinkButton({ href, children }: { href: string; children: ReactNo
   return (
     <Link
       href={href}
-      className="rounded border border-ink-600 bg-ink-800 px-2.5 py-1 text-[11px] font-medium text-dim transition-colors hover:border-ink-500 hover:text-bright"
+      className="rounded-md border border-ink-600 bg-ink-800 px-2.5 py-1 text-[11px] font-medium text-dim transition-colors hover:border-ink-500 hover:text-bright"
     >
       {children}
     </Link>
@@ -230,10 +239,18 @@ export function Empty({ children }: { children: ReactNode }) {
 }
 
 /** Table primitives — dense rows, sticky header, horizontal scroll on phones. */
-export function TableWrap({ children }: { children: ReactNode }) {
+export function TableWrap({
+  children,
+  fit = false,
+  className = "",
+}: {
+  children: ReactNode;
+  fit?: boolean;
+  className?: string;
+}) {
   return (
-    <div className="max-w-full overflow-auto max-h-[calc(100vh-160px)]">
-      <table className="w-full min-w-max border-collapse text-xs">{children}</table>
+    <div className={`max-w-full overflow-x-auto ${fit ? "overflow-y-visible" : "overflow-auto max-h-[calc(100vh-160px)]"} ${className}`}>
+      <table className={`w-full border-collapse text-xs ${fit ? "min-w-0" : "min-w-max"}`}>{children}</table>
     </div>
   );
 }
@@ -245,14 +262,18 @@ export function Th({
   children,
   align = "left",
   className = "",
+  dense = false,
 }: {
   children?: ReactNode;
   align?: "left" | "right" | "center";
   className?: string;
+  dense?: boolean;
 }) {
   return (
     <th
-      className={`sticky top-0 z-10 whitespace-nowrap border-b border-ink-700 bg-ink-850 px-4 py-3 text-xs font-semibold text-dim ${ALIGN[align]} ${className}`}
+      className={`sticky top-0 z-10 whitespace-nowrap border-b border-ink-700 bg-ink-850 ${
+        dense ? "px-2.5 py-1.5 text-[10px]" : "px-3.5 py-2 text-[11px]"
+      } font-medium text-dim ${ALIGN[align]} ${className}`}
     >
       {children}
     </th>
@@ -264,21 +285,22 @@ export function Td({
   align = "left",
   className = "",
   mono = false,
+  dense = false,
   onClick,
 }: {
   children?: ReactNode;
   align?: "left" | "right" | "center";
   className?: string;
   mono?: boolean;
-  /** Given a handler, the cell can stop a clickable row from also firing. */
+  dense?: boolean;
   onClick?: (e: React.MouseEvent<HTMLTableCellElement>) => void;
 }) {
   return (
     <td
       onClick={onClick}
-      className={`whitespace-nowrap border-b border-ink-800 px-4 py-3 ${ALIGN[align]} ${
-        mono ? "num" : ""
-      } ${className}`}
+      className={`border-b border-ink-800 ${
+        dense ? "px-2.5 py-1.5 text-[11px]" : "px-3.5 py-2 whitespace-nowrap"
+      } ${ALIGN[align]} ${mono ? "num" : ""} ${className}`}
     >
       {children}
     </td>

@@ -6,6 +6,10 @@ import { Button } from "./ui";
 import { FAMILIES, NOTES, TYPES, STATUSES, labelize } from "@/lib/format";
 import { bulkEditIngredients } from "@/app/actions";
 
+type BulkEditValue = string | number;
+type BulkEditMap = Record<string, BulkEditValue>;
+type BulkEditPayload = Record<string, BulkEditValue | boolean>;
+
 export function BulkEditModal({
   ids,
   open,
@@ -15,32 +19,40 @@ export function BulkEditModal({
   ids: string[];
   open: boolean;
   onClose: () => void;
-  onComplete: (updates?: any) => void;
+  onComplete: (updates?: BulkEditMap) => void;
 }) {
   const [loading, setLoading] = useState(false);
-  const [updates, setUpdates] = useState<any>({});
+  const [updates, setUpdates] = useState<BulkEditMap>({});
 
   const handleUpdate = (key: string, val: string) => {
-    setUpdates((prev: any) => {
-      const next = { ...prev };
+    setUpdates((prev: BulkEditMap) => {
+      const next: BulkEditMap = { ...prev };
       if (val === "") delete next[key];
+      else if (key === "dilution") next[key] = Number(val);
       else next[key] = val;
       return next;
     });
   };
 
+  const ownedValue = typeof updates.owned === "boolean"
+    ? updates.owned ? "1" : "0"
+    : typeof updates.owned === "number"
+      ? String(updates.owned)
+      : updates.owned ?? "";
+
   const handleSave = async () => {
     setLoading(true);
-    // If owned is set, we must cast it to boolean
-    const finalUpdates = { ...updates };
-    if (finalUpdates.owned === "1") finalUpdates.owned = true;
-    if (finalUpdates.owned === "0") finalUpdates.owned = false;
-    if (finalUpdates.dilution !== undefined && finalUpdates.dilution !== "") {
-      finalUpdates.dilution = Number(finalUpdates.dilution);
+    const finalUpdates: BulkEditMap = { ...updates };
+    const payload: BulkEditPayload = { ...finalUpdates };
+
+    if (payload.owned === "1") payload.owned = true;
+    if (payload.owned === "0") payload.owned = false;
+    if (payload.dilution !== undefined && payload.dilution !== "") {
+      payload.dilution = Number(payload.dilution);
     }
 
     if (ids.length > 0) {
-      await bulkEditIngredients(ids, finalUpdates);
+      await bulkEditIngredients(ids, payload);
     }
     setLoading(false);
     onComplete(finalUpdates);
@@ -63,7 +75,7 @@ export function BulkEditModal({
     >
       <div className="grid grid-cols-2 gap-4 p-4">
         <div className="flex flex-col gap-1">
-          <label className="text-[10px] font-semibold text-dim uppercase">Family</label>
+          <label className="text-[11px] font-medium text-mute">Family</label>
           <select value={updates.family ?? ""} onChange={(e) => handleUpdate("family", e.target.value)}>
             <option value="">— Keep existing —</option>
             {FAMILIES.map(f => <option key={f} value={f}>{labelize(f)}</option>)}
@@ -71,7 +83,7 @@ export function BulkEditModal({
         </div>
         
         <div className="flex flex-col gap-1">
-          <label className="text-[10px] font-semibold text-dim uppercase">Note</label>
+          <label className="text-[11px] font-medium text-mute">Note</label>
           <select value={updates.note ?? ""} onChange={(e) => handleUpdate("note", e.target.value)}>
             <option value="">— Keep existing —</option>
             {NOTES.map(n => <option key={n} value={n}>{labelize(n)}</option>)}
@@ -79,7 +91,7 @@ export function BulkEditModal({
         </div>
 
         <div className="flex flex-col gap-1">
-          <label className="text-[10px] font-semibold text-dim uppercase">Type</label>
+          <label className="text-[11px] font-medium text-mute">Type</label>
           <select value={updates.type ?? ""} onChange={(e) => handleUpdate("type", e.target.value)}>
             <option value="">— Keep existing —</option>
             {TYPES.map(t => <option key={t} value={t}>{labelize(t)}</option>)}
@@ -87,7 +99,7 @@ export function BulkEditModal({
         </div>
 
         <div className="flex flex-col gap-1">
-          <label className="text-[10px] font-semibold text-dim uppercase">Status</label>
+          <label className="text-[11px] font-medium text-mute">Status</label>
           <select value={updates.status ?? ""} onChange={(e) => handleUpdate("status", e.target.value)}>
             <option value="">— Keep existing —</option>
             {STATUSES.map(s => <option key={s} value={s}>{labelize(s)}</option>)}
@@ -95,7 +107,7 @@ export function BulkEditModal({
         </div>
 
         <div className="flex flex-col gap-1">
-          <label className="text-[10px] font-semibold text-dim uppercase">Dilution %</label>
+          <label className="text-[11px] font-medium text-mute">Dilution %</label>
           <input
             type="number"
             step="0.1"
@@ -109,8 +121,8 @@ export function BulkEditModal({
         </div>
 
         <div className="flex flex-col gap-1 col-span-2">
-          <label className="text-[10px] font-semibold text-dim uppercase">Inventory Status</label>
-          <select value={updates.owned ?? ""} onChange={(e) => handleUpdate("owned", e.target.value)}>
+          <label className="text-[11px] font-medium text-mute">Inventory Status</label>
+          <select value={ownedValue} onChange={(e) => handleUpdate("owned", e.target.value)}>
             <option value="">— Keep existing —</option>
             <option value="1">Owned (In Lab)</option>
             <option value="0">Wishlist (Not bought yet)</option>

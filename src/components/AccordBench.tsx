@@ -1,6 +1,6 @@
 "use client";
 
-import { Fragment, useEffect, useMemo, useState } from "react";
+import { Fragment, useMemo, useState } from "react";
 import type { Accord, Component, Ingredient } from "@/db/schema";
 import { analyseFormula, scaleToMass } from "@/lib/calc";
 import { addMaterialDilution, saveAccord, branchAccord, bulkEnrichIngredient } from "@/app/actions";
@@ -19,7 +19,6 @@ import {
   NoteTag,
   Panel,
   Stat,
-  StatusTag,
   TableWrap,
   Td,
   Th,
@@ -121,7 +120,7 @@ export function AccordBench({
   aside?: React.ReactNode;
 }) {
   const [components, setComponents] = useState<Component[]>(accord.components);
-  const [concentration, setConcentration] = useState(100);
+  const [concentration] = useState(100);
   const [batchSize, setBatchSize] = useState(100);
   const [dirty, setDirty] = useState(false);
   /**
@@ -130,6 +129,7 @@ export function AccordBench({
    * the same aromatic dose in a larger volume of solution.
    */
   const [holdNeat, setHoldNeat] = useState(false);
+  const [status, setStatus] = useState(accord.status);
   const [weighing, setWeighing] = useState(false);
   /** Index of the row a normalisation should pivot around, and its new parts. */
   const [anchor, setAnchor] = useState<{ idx: number; parts: number } | null>(null);
@@ -141,7 +141,11 @@ export function AccordBench({
   const [customBatch, setCustomBatch] = useState(false);
   const showBatchField = customBatch || !BATCH_PRESETS.includes(batchSize);
   const [saving, setSaving] = useState(false);
-  const [costQty, setCostQty] = useState(1);
+  const [costQty, setCostQty] = useState<number>(() => {
+    if (typeof window === "undefined") return 1;
+    const saved = window.localStorage.getItem("costQty");
+    return saved ? Number(saved) : 1;
+  });
   const [sortOption, setSortOption] = useState<string>("");
   const [normOption, setNormOption] = useState<string>("");
 
@@ -185,11 +189,6 @@ export function AccordBench({
     setSelected(new Set());
     setSelecting(false);
   };
-
-  useEffect(() => {
-    const saved = localStorage.getItem("costQty");
-    if (saved) setCostQty(Number(saved));
-  }, []);
 
   const analysis = useMemo(
     () => analyseFormula(components, ingredients, accords, { concentration, alcoholPricePerG }),
@@ -410,10 +409,10 @@ export function AccordBench({
         <span className="text-xs text-dim">{labelize(accord.family)}</span>
                 <div className="ml-auto flex items-center gap-2">
           <select
-            value={accord.status}
+            value={status}
             onChange={(e) => {
-              accord.status = e.target.value;
-              persist();
+              setStatus(e.target.value);
+              persist({ status: e.target.value });
             }}
             className="w-28"
           >
@@ -641,7 +640,7 @@ export function AccordBench({
                     sortComponents(choice);
                   }}
                   disabled={components.length === 0}
-                  className="w-32 rounded border border-ink-700 bg-ink-900 px-2 py-1 outline-none focus:border-gold"
+                  className="w-32 rounded border border-ink-700 bg-ink-900 px-2 py-1 outline-none focus:border-jade"
                 >
                   <option value="">Sort by…</option>
                   <option value="mass">Standard mixing order</option>
@@ -669,7 +668,7 @@ export function AccordBench({
                     normaliseTo(Number(choice));
                   }}
                   disabled={totalParts === 0}
-                  className="w-32 rounded border border-ink-700 bg-ink-900 px-2 py-1 outline-none focus:border-gold"
+                  className="w-32 rounded border border-ink-700 bg-ink-900 px-2 py-1 outline-none focus:border-jade"
                 >
                   <option value="">Normalise…</option>
                   <option value="1000">to 1000 parts</option>
@@ -686,12 +685,12 @@ export function AccordBench({
                     onClick={() => setHoldNeat(true)}
                     className={`flex items-center gap-1.5 rounded px-2.5 py-1 text-[11px] font-medium transition-all cursor-pointer ${
                       holdNeat
-                        ? "bg-gold/20 text-gold shadow-sm border border-gold/40"
+                        ? "bg-jade-muted text-jade shadow-sm border border-jade/40"
                         : "text-mute hover:text-bright border border-transparent"
                     }`}
                     title="Lock Neat %: Changing a line's dilution will auto-adjust its parts so the final neat material amount remains exactly the same."
                   >
-                    <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" className={holdNeat ? "text-gold" : "text-mute"}>
+                    <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" className={holdNeat ? "text-jade" : "text-mute"}>
                       <rect x="3" y="11" width="18" height="11" rx="2" ry="2"></rect>
                       <path d="M7 11V7a5 5 0 0 1 10 0v4"></path>
                     </svg>
@@ -702,12 +701,12 @@ export function AccordBench({
                     onClick={() => setHoldNeat(false)}
                     className={`flex items-center gap-1.5 rounded px-2.5 py-1 text-[11px] font-medium transition-all cursor-pointer ${
                       !holdNeat
-                        ? "bg-gold/20 text-gold shadow-sm border border-gold/40"
+                        ? "bg-jade-muted text-jade shadow-sm border border-jade/40"
                         : "text-mute hover:text-bright border border-transparent"
                     }`}
                     title="Lock Line Weight: Changing a line's dilution will NOT adjust its parts. The line will weigh the same, but contain more/less neat material."
                   >
-                    <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" className={!holdNeat ? "text-gold" : "text-mute"}>
+                    <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" className={!holdNeat ? "text-jade" : "text-mute"}>
                       <rect x="3" y="11" width="18" height="11" rx="2" ry="2"></rect>
                       <path d="M7 11V7a5 5 0 0 1 10 0v4"></path>
                     </svg>
@@ -718,7 +717,7 @@ export function AccordBench({
                 <div className="mx-1 h-4 w-px bg-ink-700 hidden xl:block" />
                 
                 <div className="flex items-center gap-2">
-                  <span className="text-[10px] uppercase tracking-wide text-mute">Batch</span>
+                  <span className="text-[11px] font-medium text-mute">Batch</span>
                   <select
                     value={!showBatchField ? batchSize : "custom"}
                     onChange={(e) => {
@@ -795,7 +794,7 @@ export function AccordBench({
                           disabled={components.length === 0}
                           title={selecting ? "Done selecting" : "Select rows"}
                           className={`flex h-5 w-5 items-center justify-center rounded transition-colors disabled:opacity-50 ${
-                            selecting ? "bg-gold text-ink-950" : "text-mute hover:bg-ink-800 hover:text-bright"
+                            selecting ? "bg-jade text-ink-950" : "text-mute hover:bg-ink-800 hover:text-bright"
                           }`}
                         >
                           <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
@@ -845,7 +844,7 @@ export function AccordBench({
                     const cost = matched.reduce((sum, l) => sum + l.cost, 0) * share * batchFactor;
                     return (
                       <Fragment key={`frag-${c.refId}-${idx}`}>
-                        <Tr key={`${c.refId}-${idx}`} className={selected.has(idx) ? "bg-gold/5" : undefined}>
+                        <Tr key={`${c.refId}-${idx}`} className={selected.has(idx) ? "bg-jade-muted" : undefined}>
                           {selecting && (
                             <Td align="center" onClick={(e) => e.stopPropagation()}>
                               <input
@@ -867,7 +866,7 @@ export function AccordBench({
                           <Td>
                             <div className="flex items-center gap-1.5">
                               {c.kind === "accord" && (
-                                <span className="rounded border border-gold-dim bg-gold/10 px-1 text-[9px] uppercase text-gold">
+                                <span className="rounded border border-jade-dim bg-jade-muted px-1 text-[9px] uppercase text-jade">
                                   acc
                                 </span>
                               )}
@@ -925,9 +924,9 @@ export function AccordBench({
                           </Td>
                           <Td align="right" mono>{n2(pct)}</Td>
                           <Td className="w-24">
-                            <Meter value={pct} max={100} tone="gold" />
+                            <Meter value={pct} max={100} tone="jade" />
                           </Td>
-                          <Td align="right" mono className="text-gold">{grams(g)}</Td>
+                          <Td align="right" mono className="text-jade">{grams(g)}</Td>
                           <Td align="right" mono className="text-dim">{money(cost)}</Td>
                           <Td>
                             <input
@@ -1009,7 +1008,7 @@ export function AccordBench({
                     <Td />
                     <Td align="right" mono>100.00</Td>
                     <Td />
-                    <Td align="right" mono className="text-gold">{grams(batchSize)}</Td>
+                    <Td align="right" mono className="text-jade">{grams(batchSize)}</Td>
                     <Td align="right" mono>
                       {money(analysis.costPerGCompound * batchSize)}
                     </Td>
@@ -1073,7 +1072,7 @@ export function AccordBench({
                       <Tr key={`${line.ingredient.id}-${k}`}>
                         <Td>
                           <MaterialHover material={line.ingredient} library={ingredients}>
-                            <span className="font-medium text-bright underline decoration-ink-600 decoration-dotted underline-offset-2 hover:text-gold cursor-pointer">
+                            <span className="font-medium text-bright underline decoration-ink-600 decoration-dotted underline-offset-2 hover:text-jade cursor-pointer">
                               {line.ingredient.name}
                             </span>
                           </MaterialHover>{" "}
@@ -1084,7 +1083,7 @@ export function AccordBench({
                         </Td>
                         <Td align="right" mono>{n2(line.pct)}</Td>
                         <Td align="right" mono className="text-dim">{n2(line.neatPct)}</Td>
-                        <Td align="right" mono className="text-gold">{grams(g)}</Td>
+                        <Td align="right" mono className="text-jade">{grams(g)}</Td>
                         <Td align="right" mono className="text-dim">{money(line.cost)}</Td>
                       </Tr>
                     ))}
@@ -1248,7 +1247,7 @@ export function AccordBench({
             </p>
             <div className="h-1 w-full bg-ink-800 rounded-full overflow-hidden">
               <div 
-                className="h-full bg-gold transition-all duration-300 ease-out" 
+                className="h-full bg-jade transition-all duration-300 ease-out" 
                 style={{ width: `${(enrichingProgress.current / enrichingProgress.total) * 100}%` }}
               />
             </div>

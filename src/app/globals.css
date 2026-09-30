@@ -5,60 +5,74 @@
 @source "../lib";
 
 @theme {
-  --color-ink-950: #08090b;
-  --color-ink-900: #0c0e11;
-  --color-ink-850: #111419;
-  --color-ink-800: #161a20;
-  --color-ink-700: #1e232b;
-  --color-ink-600: #2a313b;
-  --color-ink-500: #3a4350;
-  --color-mute: #79828f;
-  --color-dim: #9aa4b2;
-  --color-bright: #e8ecf1;
+  /* ── Surfaces ─────────────────────────────────────────────────── */
+  --color-ink-950: #07080a;   /* body background */
+  --color-ink-900: #0d1014;   /* card / panel surface */
+  --color-ink-850: #13181f;   /* nested surface, table header */
+  --color-ink-800: #1a2028;   /* hover surface */
+  --color-ink-700: #242d38;   /* border (primary) */
+  --color-ink-600: #2e3a47;   /* border (muted) */
+  --color-ink-500: #3c4d5c;   /* border (disabled / ghost) */
 
-  --color-gold: #d3a625;
-  --color-gold-dim: #8a6d18;
+  /* ── Text ─────────────────────────────────────────────────────── */
+  --color-bright: #dde4ed;    /* primary text */
+  --color-dim:    #8fa1b3;    /* secondary text */
+  --color-mute:   #5a6b7a;    /* tertiary / ghost labels */
 
-  /* Note positions read as one scale: volatile -> tenacious.
-     These are the UI/text steps — light enough to read as small tag labels. */
-  --color-top: #4cc9e8;
+  /* ── Accent — botanical jade (new primary accent) ─────────── */
+  --color-jade:        #5ec893;
+  --color-jade-dim:    #2e6147;
+  --color-jade-muted:  #1a3b2a;
+
+
+  /* ── Note positions — the visual identity of the app ─────────── *
+   * Reads as one volatility scale: top (volatile) → base (tenacious).
+   * Light enough to read as small tag labels on dark surfaces. */
+  --color-top:   #4cc9e8;
   --color-heart: #e8749b;
-  --color-base: #e0a458;
+  --color-base:  #e0a458;
 
-  /* Data-mark steps for the same three categories. Validated as a categorical
-     palette against the dark chart surface: lightness band, chroma floor, CVD
-     separation, normal-vision floor and contrast all pass. Do not hand-tune
-     these without re-running the validator. */
-  --color-mark-top: #2b9ab8;
+  /* Data-mark steps for charts. Validated as a categorical palette
+   * against the dark chart surface. Do not hand-tune without re-running
+   * the CVD/contrast validator. */
+  --color-mark-top:   #2b9ab8;
   --color-mark-heart: #cf4f7b;
-  --color-mark-base: #bb8639;
+  --color-mark-base:  #bb8639;
 
-  --color-ok: #3fb950;
-  --color-warn: #d29922;
+  /* ── Semantic status ──────────────────────────────────────────── */
+  --color-ok:     #3fb950;
+  --color-warn:   #d29922;
   --color-danger: #f85149;
 
-  --font-mono: ui-monospace, "SF Mono", "JetBrains Mono", Menlo, monospace;
+  /* ── Typography ───────────────────────────────────────────────── */
+  --font-sans: var(--font-sans, ui-sans-serif, system-ui, sans-serif);
+  --font-mono: var(--font-mono, ui-monospace, "SF Mono", "JetBrains Mono", Menlo, monospace);
 }
 
+/* ── Entry animations ─────────────────────────────────────────────── */
 @keyframes fade {
   from { opacity: 0; }
-  to { opacity: 1; }
+  to   { opacity: 1; }
 }
 
 @keyframes pop {
-  from { opacity: 0; transform: translateY(6px) scale(0.985); }
-  to { opacity: 1; transform: none; }
+  from { opacity: 0; transform: translateY(5px) scale(0.988); }
+  to   { opacity: 1; transform: none; }
 }
 
+/* ── Base ─────────────────────────────────────────────────────────── */
 @layer base {
   html {
     color-scheme: dark;
+    font-family: var(--font-sans);
   }
 
   body {
     background: var(--color-ink-950);
     color: var(--color-bright);
     font-size: 13px;
+    font-weight: 400;
+    line-height: 1.55;
     -webkit-font-smoothing: antialiased;
     /* Home-screen installs sit under the status bar without this. */
     padding: env(safe-area-inset-top) env(safe-area-inset-right)
@@ -67,24 +81,14 @@
 
   /* Tabular figures everywhere numbers are compared down a column. */
   .num {
-    font-variant-numeric: tabular-nums;
     font-family: var(--font-mono);
+    font-variant-numeric: tabular-nums;
   }
 
-  ::-webkit-scrollbar {
-    width: 10px;
-    height: 10px;
-  }
-  ::-webkit-scrollbar-track {
-    background: var(--color-ink-900);
-  }
-  ::-webkit-scrollbar-thumb {
-    background: var(--color-ink-600);
-    border-radius: 5px;
-  }
-  ::-webkit-scrollbar-thumb:hover {
-    background: var(--color-ink-500);
-  }
+  ::-webkit-scrollbar        { width: 8px; height: 8px; }
+  ::-webkit-scrollbar-track  { background: var(--color-ink-900); }
+  ::-webkit-scrollbar-thumb  { background: var(--color-ink-700); border-radius: 4px; }
+  ::-webkit-scrollbar-thumb:hover { background: var(--color-ink-600); }
 
   input,
   select,
@@ -96,36 +100,37 @@
     color: var(--color-bright);
     width: 100%;
     font-size: 12px;
+    font-family: var(--font-sans);
   }
   input:focus,
   select:focus,
   textarea:focus {
     outline: none;
-    border-color: var(--color-gold-dim);
+    border-color: var(--color-jade-dim);
   }
+
+  /* Labels: sentence-case, medium weight, no uppercase transform */
   label {
     display: block;
-    font-size: 10px;
-    text-transform: uppercase;
-    letter-spacing: 0.08em;
-    color: var(--color-mute);
+    font-size: 11px;
+    font-weight: 500;
+    color: var(--color-dim);
     margin-bottom: 3px;
   }
 }
 
-/*
- * A batch sheet goes to paper, and paper is white. The dark token set is a
- * screen affordance: printed, it wastes ink and reads badly under bench
- * lighting, so print gets black on white, no chrome, and the rules a compounder
- * needs to follow a table by eye.
- */
+/* ── Print ────────────────────────────────────────────────────────── *
+ * A batch sheet goes to paper, and paper is white. The dark token set
+ * is a screen affordance: printed, it wastes ink and reads badly under
+ * bench lighting, so print gets black on white, no chrome, and the
+ * rules a compounder needs to follow a table by eye.               */
 @media print {
   :root {
     --color-bright: #000;
-    --color-dim: #1a1a1a;
-    --color-mute: #4a4a4a;
-    --color-gold: #000;
-    --color-gold-dim: #666;
+    --color-dim:    #1a1a1a;
+    --color-mute:   #4a4a4a;
+    --color-jade:      #000;
+    --color-jade-dim:  #666;
     --color-ink-950: #fff;
     --color-ink-900: #fff;
     --color-ink-850: #fff;
@@ -134,9 +139,7 @@
     --color-ink-600: #666;
   }
 
-  html {
-    color-scheme: light;
-  }
+  html { color-scheme: light; }
 
   body {
     background: #fff !important;
@@ -155,9 +158,7 @@
   }
 
   /* The sidebar offset is meaningless without the sidebar. */
-  body * {
-    padding-left: revert;
-  }
+  body * { padding-left: revert; }
 
   main {
     max-width: none !important;
@@ -200,13 +201,11 @@
     break-inside: avoid;
   }
 
-  a[href]::after {
-    content: "";
-  }
+  a[href]::after { content: ""; }
 }
 
 
-/* Privacy Mode */
+/* ── Privacy Mode ─────────────────────────────────────────────────── */
 body.privacy-mode .obfuscated {
   filter: blur(5px);
   opacity: 0.5;

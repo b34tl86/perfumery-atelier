@@ -1,10 +1,9 @@
 "use server";
 
 import { generateText, Output } from "ai";
-import { google } from "@ai-sdk/google";
 import { z } from "zod";
 import { getSettings } from "@/db/queries";
-import { getAIAgent } from "@/lib/aiWrapper";import {
+import { getAIAgent, getAIAgentModelName } from "@/lib/aiWrapper";import {
   type ParsedDoc,
   extractInlineCas,
   extractDilution,
@@ -76,12 +75,15 @@ export async function extractFromDocument(
   
   const settings = await getSettings();
   const modelId = settings.aiModel || "gemini-3.8-flash";
-  const model = getAIAgent(modelId, { googleKey: settings.googleApiKey, openaiKey: settings.openaiApiKey });
+  const model = getAIAgent(modelId, {
+    googleKey: settings.googleApiKey,
+    openaiKey: settings.openaiApiKey,
+  }) as Parameters<typeof generateText>[0]["model"];
 
   let output: z.infer<typeof Extracted>;
   try {
     ({ output } = await generateText({
-      model: model as any,
+      model,
       system: SYSTEM,
       output: Output.object({ schema: Extracted }),
       messages: [
@@ -137,6 +139,6 @@ export async function extractFromDocument(
     }),
     skipped: [],
     unreadable: output.unreadable ?? [],
-    model: modelId,
+    model: getAIAgentModelName(modelId),
   };
 }

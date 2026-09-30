@@ -174,7 +174,7 @@ export function ComponentPicker({
                   <span className="text-[12px] text-bright">
                     {c.name}
                     {c.kind === "accord" && (
-                      <span className="ml-1.5 rounded border border-gold-dim bg-gold/10 px-1 text-[9px] uppercase text-gold">
+                      <span className="ml-1.5 rounded border border-jade-dim bg-jade-muted px-1 text-[9px] uppercase text-jade">
                         acc
                       </span>
                     )}

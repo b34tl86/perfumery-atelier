@@ -308,8 +308,6 @@ export function costBatch(
  * temperature and the rest of the blend. It is calibrated to be useful for
  * comparing two drafts of the same formula, not to predict wear time.
  */
-const DECAY = Math.log(20);
-
 export interface ArcPoint {
   hour: number;
   u: number;

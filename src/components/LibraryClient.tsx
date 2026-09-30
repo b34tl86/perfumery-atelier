@@ -1,8 +1,7 @@
 "use client";
 
-import { useState, useMemo, useEffect } from "react";
+import { useState, useMemo } from "react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
 import { Modal } from "./Modal";
 import { OdourProfile } from "./FormulaVisuals";
 import { ImportClient } from "./ImportClient";
@@ -14,8 +13,6 @@ import {
   Button,
   Empty,
   LinkButton,
-  Meter,
-  NoteTag,
   Panel,
   PyramidBar,
   StatusTag,
@@ -24,8 +21,8 @@ import {
   Th,
   Tr,
 } from "./ui";
-import { CLASSIFICATIONS, FAMILIES, STATUSES, labelize, n1, n2 } from "@/lib/format";
-import { SYMBOL, money, amount } from "@/lib/currency";
+import { CLASSIFICATIONS, FAMILIES, STATUSES, labelize, n1 } from "@/lib/format";
+import { amount } from "@/lib/currency";
 
 type Tab = "all" | "formulas" | "accords" | "inspired";
 type ItemType = "formula" | "accord" | "inspired";
@@ -91,6 +88,13 @@ const EXPORT_COLUMNS = [
   { key: "Base %", header: "Base %", value: (r: LibraryItem) => r.analysis.pyramid.base },
 ];
 
+type InspiredOilSummary = {
+  id: string;
+  name: string;
+  price: number;
+  quantity: number;
+};
+
 export function LibraryClient({
   formulas,
   accords,
@@ -100,20 +104,17 @@ export function LibraryClient({
   initialTab = "all",
   startNew = false,
   tableRowsPerPage = 25,
-  rates,
 }: {
   formulas: Formula[];
   accords: Accord[];
-  inspiredOils?: any[];
+  inspiredOils?: InspiredOilSummary[];
   ingredients: Ingredient[];
   alcoholPricePerG: number;
   initialTab?: Tab;
   tableRowsPerPage?: number;
-  rates?: any;
   startNew?: boolean;
 }) {
-  const router = useRouter();
-  const [tab, setTab] = useState<Tab>(initialTab);
+  const [tab] = useState<Tab>(initialTab);
   const [search, setSearch] = useState("");
   const [page, setPage] = useState(1);
   const PAGE_SIZE = tableRowsPerPage;
@@ -220,8 +221,6 @@ export function LibraryClient({
     return [...f, ...a].sort((x, y) => y.updatedAt.getTime() - x.updatedAt.getTime());
   }, [formulas, accords, ingredients, alcoholPricePerG]);
 
-  useEffect(() => { setPage(1); }, [search, classification, family, status, availability, tab]);
-
   const filtered = items.filter((item) => {
     if (tab === "formulas" && item.type !== "formula") return false;
     if (tab === "accords" && item.type !== "accord") return false;
@@ -251,27 +250,27 @@ export function LibraryClient({
           <input type="hidden" name="components" value="[]" />
           <input type="hidden" name="version" value="1" />
           <div className="col-span-2">
-            <label className="text-[10px] uppercase tracking-wider text-mute block mb-1">New Formula Name</label>
+            <label className="text-[11px] font-medium text-mute block mb-1">New Formula Name</label>
             <input name="name" required autoFocus placeholder="Fougère Study" className="w-full bg-ink-900 border border-ink-700 rounded px-2 py-1.5 text-bright" />
           </div>
           <div>
-            <label className="text-[10px] uppercase tracking-wider text-mute block mb-1">Code</label>
+            <label className="text-[11px] font-medium text-mute block mb-1">Code</label>
             <input name="code" placeholder="FG-01" className="w-full bg-ink-900 border border-ink-700 rounded px-2 py-1.5 text-bright" />
           </div>
           <div>
-            <label className="text-[10px] uppercase tracking-wider text-mute block mb-1">Class</label>
+            <label className="text-[11px] font-medium text-mute block mb-1">Class</label>
             <select name="classification" defaultValue="Original" className="w-full bg-ink-900 border border-ink-700 rounded px-2 py-1.5 text-bright text-sm">
               {CLASSIFICATIONS.map((c) => <option key={c} value={c}>{c}</option>)}
             </select>
           </div>
           <div>
-            <label className="text-[10px] uppercase tracking-wider text-mute block mb-1">Status</label>
+            <label className="text-[11px] font-medium text-mute block mb-1">Status</label>
             <select name="status" defaultValue="concept" className="w-full bg-ink-900 border border-ink-700 rounded px-2 py-1.5 text-bright text-sm">
               {STATUSES.map((s) => <option key={s} value={s}>{labelize(s)}</option>)}
             </select>
           </div>
           <div>
-            <label className="text-[10px] uppercase tracking-wider text-mute block mb-1">Conc %</label>
+            <label className="text-[11px] font-medium text-mute block mb-1">Conc %</label>
             <input type="number" step="0.5" name="concentration" defaultValue={20} className="w-full bg-ink-900 border border-ink-700 rounded px-2 py-1.5 text-bright" />
           </div>
           <div className="col-span-2 sm:col-span-6 flex gap-2 pt-1">
@@ -286,17 +285,17 @@ export function LibraryClient({
         <form action={saveAccord} className="grid grid-cols-2 gap-2.5 bg-ink-950 border-b border-ink-800 p-4 sm:grid-cols-6">
           <input type="hidden" name="components" value="[]" />
           <div className="col-span-2">
-            <label className="text-[10px] uppercase tracking-wider text-mute block mb-1">New Accord Name</label>
+            <label className="text-[11px] font-medium text-mute block mb-1">New Accord Name</label>
             <input name="name" required autoFocus placeholder="New Accord" className="w-full bg-ink-900 border border-ink-700 rounded px-2 py-1.5 text-bright" />
           </div>
           <div className="col-span-2">
-            <label className="text-[10px] uppercase tracking-wider text-mute block mb-1">Family</label>
+            <label className="text-[11px] font-medium text-mute block mb-1">Family</label>
             <select name="family" defaultValue="woody" className="w-full bg-ink-900 border border-ink-700 rounded px-2 py-1.5 text-bright text-sm">
               {FAMILIES.map((f) => <option key={f} value={f}>{labelize(f)}</option>)}
             </select>
           </div>
           <div className="col-span-2">
-            <label className="text-[10px] uppercase tracking-wider text-mute block mb-1">Class</label>
+            <label className="text-[11px] font-medium text-mute block mb-1">Class</label>
             <select name="classification" defaultValue="Original" className="w-full bg-ink-900 border border-ink-700 rounded px-2 py-1.5 text-bright text-sm">
               {CLASSIFICATIONS.map((c) => <option key={c} value={c}>{c}</option>)}
             </select>
@@ -362,12 +361,12 @@ export function LibraryClient({
               </button>
               
               <div className="absolute right-0 top-full mt-1 w-48 bg-ink-900 border border-ink-700 rounded-md shadow-xl opacity-0 invisible group-hover:opacity-100 group-hover:visible transition-all z-20 flex flex-col py-1">
-                <div className="px-3 py-1.5 text-[10px] uppercase text-mute font-semibold tracking-wider">Import</div>
+                <div className="px-3 py-1.5 text-[11px] font-medium text-mute font-semibold tracking-wider">Import</div>
                                 <button onClick={() => setImporting(true)} className="text-left px-3 py-1.5 text-[12px] hover:bg-ink-800 text-ink-300 hover:text-bright">From CSV / TXT...</button>
                 <button onClick={() => setImporting(true)} className="text-left px-3 py-1.5 text-[12px] hover:bg-ink-800 text-ink-300 hover:text-bright">Import from image</button>
                 <button onClick={() => setImporting(true)} className="text-left px-3 py-1.5 text-[12px] hover:bg-ink-800 text-ink-300 hover:text-bright">Import from PDF</button>
                 <div className="my-1 border-t border-ink-700"></div>
-                <div className="px-3 py-1.5 text-[10px] uppercase text-mute font-semibold tracking-wider">Export</div>
+                <div className="px-3 py-1.5 text-[11px] font-medium text-mute font-semibold tracking-wider">Export</div>
                 <button onClick={() => runExport("csv")} className="text-left px-3 py-1.5 text-[12px] hover:bg-ink-800 text-ink-300 hover:text-bright">To CSV</button>
                 <button onClick={() => runExport("txt")} className="text-left px-3 py-1.5 text-[12px] hover:bg-ink-800 text-ink-300 hover:text-bright">To TXT</button>
                 <button onClick={() => runExport("md")} className="text-left px-3 py-1.5 text-[12px] hover:bg-ink-800 text-ink-300 hover:text-bright">To Markdown</button>
@@ -388,14 +387,20 @@ export function LibraryClient({
             <label>Search</label>
             <input
               value={search}
-              onChange={(e) => setSearch(e.target.value)}
+              onChange={(e) => {
+                setSearch(e.target.value);
+                setPage(1);
+              }}
               placeholder={`Search ${tab}...`}
             />
           </div>
           {tab === "formulas" && (
             <div className="w-32">
               <label>Classes</label>
-              <select value={classification} onChange={(e) => setClassification(e.target.value)}>
+              <select value={classification} onChange={(e) => {
+                setClassification(e.target.value);
+                setPage(1);
+              }}>
                 <option value="">All</option>
                 {CLASSIFICATIONS.map((c) => <option key={c} value={c}>{c}</option>)}
               </select>
@@ -405,14 +410,20 @@ export function LibraryClient({
             <>
               <div className="w-32">
                 <label>Classes</label>
-                <select value={classification} onChange={(e) => setClassification(e.target.value)}>
+                <select value={classification} onChange={(e) => {
+                  setClassification(e.target.value);
+                  setPage(1);
+                }}>
                   <option value="">All</option>
                   {CLASSIFICATIONS.map((c) => <option key={c} value={c}>{c}</option>)}
                 </select>
               </div>
               <div className="w-32">
                 <label>Families</label>
-                <select value={family} onChange={(e) => setFamily(e.target.value)}>
+                <select value={family} onChange={(e) => {
+                  setFamily(e.target.value);
+                  setPage(1);
+                }}>
                   <option value="">All</option>
                   {FAMILIES.map((f) => <option key={f} value={f}>{labelize(f)}</option>)}
                 </select>
@@ -421,14 +432,20 @@ export function LibraryClient({
           )}
           <div className="w-32">
             <label>Status</label>
-            <select value={status} onChange={(e) => setStatus(e.target.value)}>
+            <select value={status} onChange={(e) => {
+              setStatus(e.target.value);
+              setPage(1);
+            }}>
               <option value="">All</option>
               {STATUSES.map((s) => <option key={s} value={s}>{labelize(s)}</option>)}
             </select>
           </div>
           <div className="w-36">
             <label>Availability</label>
-            <select value={availability} onChange={(e) => setAvailability(e.target.value)}>
+            <select value={availability} onChange={(e) => {
+              setAvailability(e.target.value);
+              setPage(1);
+            }}>
               <option value="">All</option>
               <option value="ready">Ready</option>
               <option value="missing">Missing materials</option>
@@ -458,7 +475,7 @@ export function LibraryClient({
                       onChange={toggleAllShown}
                       disabled={filtered.length === 0}
                       aria-label={allShown ? "Clear selection" : "Select every item shown"}
-                      className="h-3.5 w-3.5 align-middle accent-gold"
+                      className="h-3.5 w-3.5 align-middle accent-jade"
                     />
                   </Th>
                 )}
@@ -490,7 +507,7 @@ export function LibraryClient({
                           checked={selected.has(r.id)}
                           onChange={() => toggleOne(r.id)}
                           aria-label={`Select ${r.name}`}
-                          className="h-3.5 w-3.5 align-middle accent-gold"
+                          className="h-3.5 w-3.5 align-middle accent-jade"
                         />
                       </Td>
                     )}
@@ -500,13 +517,13 @@ export function LibraryClient({
                           <Link
                             href={`/${r.type}s/${r.id}`}
                             onClick={(e) => e.stopPropagation()}
-                            className="font-medium text-bright hover:text-gold transition-colors truncate"
+                            className="font-medium text-bright hover:text-jade transition-colors truncate"
                           >
                             {r.name}
                           </Link>
-                          {r.code && <span className="text-[10px] text-mute font-mono">{r.code}</span>}
+                          {r.code && <span className="num text-[10px] text-mute">{r.code}</span>}
                           {tab === "all" && (
-                            <span className={`text-[9px] px-1 py-0.5 rounded border uppercase tracking-wider ${r.type === 'formula' ? 'text-gold border-gold/30' : 'text-blue-400 border-blue-400/30'}`}>
+                            <span className={`text-[9px] px-1 py-0.5 rounded border uppercase tracking-wider font-medium ${r.type === 'formula' ? 'text-jade border-jade-dim bg-jade-muted' : 'text-top border-top/30 bg-top/10'}`}>
                               {r.type === 'formula' ? 'F' : 'A'}
                             </span>
                           )}
@@ -519,23 +536,19 @@ export function LibraryClient({
                       </div>
                     </Td>
                     <Td>
-                      {r.status ? (
-                        <span className="inline-flex items-center px-1.5 py-0.5 rounded text-[9px] font-semibold uppercase tracking-wider border border-cyan-900/50 bg-cyan-950 text-cyan-400">
-                          {r.status}
-                        </span>
-                      ) : <span className="text-ink-700">—</span>}
+                      {r.status ? <StatusTag status={r.status} /> : <span className="text-mute">—</span>}
                     </Td>
-                    <Td align="right" mono className="text-bright">{r.version || <span className="text-ink-700">—</span>}</Td>
-                    <Td align="right" mono className="text-bright">{r.concentration ? n1(r.concentration) : <span className="text-ink-700">—</span>}</Td>
+                    <Td align="right" mono className="text-bright">{r.version || <span className="text-mute">—</span>}</Td>
+                    <Td align="right" mono className="text-bright">{r.concentration ? n1(r.concentration) : <span className="text-mute">—</span>}</Td>
                     <Td align="right" mono className="text-bright">{r.analysis.lines.length}</Td>
                     <Td className="w-40">
                       <div className="flex flex-col gap-1">
                         <PyramidBar pyramid={r.analysis.pyramid} height={4} />
-                        <div className="flex gap-1.5 text-[9px] text-mute font-mono tracking-tighter">
+                        <div className="num flex gap-1.5 text-[9px] text-mute">
                           <span>{n1(r.analysis.pyramid.top)}</span>
-                          <span className="text-ink-700">/</span>
+                          <span className="text-mute/40">/</span>
                           <span>{n1(r.analysis.pyramid.heart)}</span>
-                          <span className="text-ink-700">/</span>
+                          <span className="text-mute/40">/</span>
                           <span>{n1(r.analysis.pyramid.base)}</span>
                         </div>
                       </div>
@@ -546,12 +559,12 @@ export function LibraryClient({
                     </Td>
                     <Td align="right">
                       {breaches > 0 ? (
-                        <span className="text-danger text-[11px] font-mono">{breaches} over</span>
+                        <span className="num text-danger text-[11px]">{breaches} over</span>
                       ) : (
-                        <span className="text-ink-700">—</span>
+                        <span className="text-mute">—</span>
                       )}
                     </Td>
-                    <Td className="text-[11px] text-mute font-mono">
+                    <Td className="num text-[11px] text-mute">
                       {new Date(r.updatedAt).toISOString().split('T')[0]}
                     </Td>
                     <Td align="right">
@@ -581,7 +594,7 @@ export function LibraryClient({
       {undoToast && (
         <div className="fixed bottom-6 right-6 bg-ink-900 border border-ink-700 shadow-xl rounded-lg p-4 flex items-center gap-4 z-50">
           <span className="text-sm text-bright">{undoToast.message}</span>
-          <button onClick={handleUndo} className="text-sm font-semibold text-gold hover:text-bright">Undo</button>
+          <button onClick={handleUndo} className="text-sm font-semibold text-jade hover:text-bright">Undo</button>
           <button onClick={() => setUndoToast(null)} className="text-sm text-mute hover:text-bright">✕</button>
         </div>
       )}
@@ -600,7 +613,7 @@ export function LibraryClient({
       
       {/* Import Modal */}
       <Modal open={importing} onClose={() => setImporting(false)} title="Import" width="xl">
-        <ImportClient ingredients={ingredients} accords={accords} onClose={() => setImporting(false)} />
+        <ImportClient ingredients={ingredients} onClose={() => setImporting(false)} />
       </Modal>
 
       {previewItem && (
@@ -608,7 +621,7 @@ export function LibraryClient({
           <div className="px-5 py-4 border-b border-ink-800 flex items-center justify-between bg-ink-950">
             <div className="flex items-center gap-3">
               <span className={`inline-flex items-center justify-center w-8 h-8 rounded text-[12px] font-bold ${
-                previewItem.type === "formula" ? "bg-gold/10 text-gold border border-gold/20" : "bg-blue-500/10 text-blue-400 border border-blue-500/20"
+                previewItem.type === "formula" ? "bg-jade-muted text-jade border border-jade/20" : "bg-blue-500/10 text-blue-400 border border-blue-500/20"
               }`}>
                 {previewItem.type === "formula" ? "F" : "A"}
               </span>
@@ -627,15 +640,15 @@ export function LibraryClient({
             {/* Meta */}
             <div className="grid grid-cols-2 gap-4">
               <div>
-                <span className="block text-[10px] uppercase text-mute tracking-wider mb-1">Class</span>
+                <span className="block text-[11px] font-medium text-mute tracking-wider mb-1">Class</span>
                 <span className="text-bright">{previewItem.classification || "—"}</span>
               </div>
               <div>
-                <span className="block text-[10px] uppercase text-mute tracking-wider mb-1">Status</span>
+                <span className="block text-[11px] font-medium text-mute tracking-wider mb-1">Status</span>
                 <span className="text-bright">{previewItem.status ? labelize(previewItem.status) : "—"}</span>
               </div>
               <div className="col-span-2">
-                <span className="block text-[10px] uppercase text-mute tracking-wider mb-1">Brief / Notes</span>
+                <span className="block text-[11px] font-medium text-mute tracking-wider mb-1">Brief / Notes</span>
                 <span className="text-dim leading-relaxed">{previewItem.brief || previewItem.notes || "—"}</span>
               </div>
             </div>
@@ -644,7 +657,7 @@ export function LibraryClient({
 
             {/* Stats */}
             <div>
-              <span className="block text-[10px] uppercase text-mute tracking-wider mb-3">Composition Overview</span>
+              <span className="block text-[11px] font-medium text-mute tracking-wider mb-3">Composition Overview</span>
               <div className="mb-4 bg-ink-900 border border-ink-800 p-3 rounded">
                 <PyramidBar pyramid={previewItem.analysis.pyramid} height={8} />
                 <div className="flex justify-between text-[10px] text-mute mt-2 font-mono">
@@ -654,17 +667,17 @@ export function LibraryClient({
                 </div>
               </div>
 
-              <span className="block text-[10px] uppercase text-mute tracking-wider mb-3 mt-6">Odour Profile</span>
+              <span className="block text-[11px] font-medium text-mute tracking-wider mb-3 mt-6">Odour Profile</span>
               <div className="mb-4 bg-ink-900 border border-ink-800 rounded">
                 <OdourProfile families={previewItem.analysis.families} />
               </div>
               <div className="grid grid-cols-2 gap-4">
                 <div>
-                  <span className="block text-[10px] uppercase text-mute tracking-wider mb-1">Total Lines</span>
+                  <span className="block text-[11px] font-medium text-mute tracking-wider mb-1">Total Lines</span>
                   <span className="text-bright font-mono text-lg">{previewItem.analysis.lines.length}</span>
                 </div>
                 <div>
-                  <span className="block text-[10px] uppercase text-mute tracking-wider mb-1">Cost / g</span>
+                  <span className="block text-[11px] font-medium text-mute tracking-wider mb-1">Cost / g</span>
                   <div className="font-mono text-lg text-bright">
                     <span className="text-[10px] text-mute mr-1">AED</span>
                     {amount(previewItem.analysis.costPerGCompound, 3)}
@@ -677,7 +690,7 @@ export function LibraryClient({
 
             {/* Quick Actions */}
             <div>
-              <span className="block text-[10px] uppercase text-mute tracking-wider mb-2">Actions</span>
+              <span className="block text-[11px] font-medium text-mute tracking-wider mb-2">Actions</span>
               <div className="flex flex-col gap-2">
                 <LinkButton href={`/${previewItem.type}s/${previewItem.id}`}>
                   Edit on Bench

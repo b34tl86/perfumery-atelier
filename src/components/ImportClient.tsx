@@ -2,7 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import { useState } from "react";
-import type { Accord, Component, Ingredient } from "@/db/schema";
+import type { Component, Ingredient } from "@/db/schema";
 import {
   matchIngredient,
   parseFormulaText,
@@ -29,13 +29,11 @@ const MAX_BYTES = 4 * 1024 * 1024;
 
 export function ImportClient({
   ingredients,
-  accords,
   onClose,
   initialTarget = "formula",
   initialName = "",
 }: {
   ingredients: Ingredient[];
-  accords: Accord[];
   onClose?: () => void;
   initialTarget?: Target;
   initialName?: string;
@@ -181,7 +179,7 @@ export function ImportClient({
           Paste text or upload a file to import a formula or accord.
         </p>
         <div className="flex items-center gap-2">
-          <span className="text-[11px] font-semibold uppercase tracking-wider text-dim">
+          <span className="text-[11px] font-medium text-dim">
             Import as
           </span>
           <select
@@ -198,14 +196,14 @@ export function ImportClient({
       <div className="grid gap-6 lg:grid-cols-2">
         {/* Left: Paste Area */}
         <div className="flex flex-col gap-2">
-          <label className="text-[11px] font-semibold uppercase tracking-wider text-mute">
+          <label className="text-[11px] font-medium text-mute">
             Paste raw text, CSV or table
           </label>
           <textarea
             value={text}
             onChange={(e) => setText(e.target.value)}
             rows={7}
-            className="font-mono text-[11px] leading-relaxed resize-none transition-colors border border-ink-700 bg-ink-900 rounded p-2 focus:border-gold focus:outline-none"
+            className="font-mono text-[11px] leading-relaxed resize-none transition-colors border border-ink-700 bg-ink-900 rounded p-2 focus:border-jade focus:outline-none"
             placeholder={
               "# Chypre Trial\n\n| Material | CAS# | Parts |\n|---|---|---|\n| Bergamot | 8007-75-8 | 18 |\n| Hedion | 24851-98-7 | 40 |\n| Oakmoss 10% | | 4 |"
             }
@@ -219,10 +217,10 @@ export function ImportClient({
 
         {/* Right: Upload Area */}
         <div className="flex flex-col gap-2">
-          <label className="text-[11px] font-semibold uppercase tracking-wider text-mute">
+          <label className="text-[11px] font-medium text-mute">
             Or upload a document
           </label>
-          <label className="group relative flex flex-1 cursor-pointer flex-col items-center justify-center gap-3 rounded border border-dashed border-ink-600 bg-ink-850 hover:bg-ink-800 transition-all hover:border-gold/50">
+          <label className="group relative flex flex-1 cursor-pointer flex-col items-center justify-center gap-3 rounded border border-dashed border-ink-600 bg-ink-850 hover:bg-ink-800 transition-all hover:border-jade/50">
             <input
               type="file"
               accept=".txt,.md,.csv,.pdf,image/*"
@@ -233,7 +231,7 @@ export function ImportClient({
                 e.target.value = "";
               }}
             />
-            <div className="flex h-10 w-10 items-center justify-center rounded-full bg-ink-900 border border-ink-700 text-dim group-hover:text-gold group-hover:border-gold/30 transition-colors shadow-sm">
+            <div className="flex h-10 w-10 items-center justify-center rounded-full bg-ink-900 border border-ink-700 text-dim group-hover:text-jade group-hover:border-jade/30 transition-colors shadow-sm">
               <svg
                 width="18"
                 height="18"
@@ -250,7 +248,7 @@ export function ImportClient({
               </svg>
             </div>
             <div className="text-center px-4">
-              <span className="block text-[12px] font-medium text-bright group-hover:text-gold transition-colors">
+              <span className="block text-[12px] font-medium text-bright group-hover:text-jade transition-colors">
                 {busy ?? "Click to browse or drag and drop"}
               </span>
               <span className="mt-1 block text-[10px] text-mute">
@@ -448,7 +446,7 @@ export function ImportClient({
 
           {notes.length > 0 && (
             <div className="border-t border-ink-700 px-3 py-2">
-              <div className="text-[10px] uppercase tracking-wide text-mute">
+              <div className="text-[11px] font-medium text-mute">
                 Not imported — {notes.length}
               </div>
               <ul className="mt-1 space-y-0.5">

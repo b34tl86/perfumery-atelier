@@ -69,14 +69,14 @@ export function extractDilution(s: string): {
   dilution?: number;
   carrier?: string;
 } {
-  let str = s.trim();
+  const value = s.trim();
 
   // 1. Explicit neat / pure / undiluted keyword
-  const neatMatch = str.match(
+  const neatMatch = value.match(
     /(?:^|[\s(:–—\[,/])(?:@\s*|at\s+)?(neat|pure|undiluted)(?:$|[\s):–—\],/])/i,
   );
   if (neatMatch) {
-    const clean = str
+    const clean = value
       .replace(
         new RegExp(
           String.raw`(?:\(\s*)?(?:@\s*|at\s+)?(?:neat|pure|undiluted)(?:\s*\))?`,
@@ -100,7 +100,7 @@ export function extractDilution(s: string): {
       String.raw`(?:\s*(?:in\s+([a-zA-Z0-9/]+)|\((?:in\s+)?([a-zA-Z0-9/]+)\)|\b(${KNOWN_SOLVENTS})\b))?[\])>]?$`,
     "i",
   );
-  const pureMatch = str.match(pureRegex);
+  const pureMatch = value.match(pureRegex);
   if (pureMatch) {
     const val = parseFloat(pureMatch[1].replace(",", "."));
     if (Number.isFinite(val) && val > 0 && val <= 100) {
@@ -129,7 +129,7 @@ export function extractDilution(s: string): {
       String.raw`[\])>]?\s*[-:•–—/,]?\s+(.+)$`,
     "i",
   );
-  const leadMatch = str.match(leadRegex);
+  const leadMatch = value.match(leadRegex);
   if (leadMatch) {
     const candidateName = leadMatch[5].trim();
     if (!isPureCarrier(candidateName)) {
@@ -158,7 +158,7 @@ export function extractDilution(s: string): {
       String.raw`(?:\s*(?:in\s+([a-zA-Z0-9/]+)|\((?:in\s+)?([a-zA-Z0-9/]+)\)|\b(${KNOWN_SOLVENTS})\b))?(?:\s*\))?`,
     "i",
   );
-  const inlineMatch = str.match(inlineRegex);
+  const inlineMatch = value.match(inlineRegex);
   if (inlineMatch) {
     const val = parseFloat(inlineMatch[1].replace(",", "."));
     if (Number.isFinite(val) && val > 0 && val <= 100) {
@@ -169,7 +169,7 @@ export function extractDilution(s: string): {
           ? carrierRaw
           : `in ${carrierRaw.toUpperCase()}`;
       }
-      const clean = str
+      const clean = value
         .replace(inlineMatch[0], "")
         .replace(/@|at\s*$/i, "")
         .replace(/^[\s(:–—\[,/\-]+|[\s):–—\],/\-]+$/g, "")
@@ -183,7 +183,7 @@ export function extractDilution(s: string): {
     }
   }
 
-  return { cleanText: str };
+  return { cleanText: value };
 }
 
 const clean = (s: string) =>

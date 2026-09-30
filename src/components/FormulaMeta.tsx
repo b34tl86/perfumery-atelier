@@ -79,7 +79,7 @@ export function FormulaMeta({
       title="Brief & lineage"
       right={
         editing ? (
-          <span className="rounded-full border border-gold-dim bg-gold/15 px-2 py-0.5 text-[9px] uppercase tracking-[0.12em] text-gold">
+          <span className="rounded-full border border-jade-dim bg-jade-muted px-2 py-0.5 text-[11px] font-medium text-jade">
             Editing
           </span>
         ) : (
@@ -129,7 +129,7 @@ export function FormulaMeta({
                           href={formula.sourceUrl}
                           target="_blank"
                           rel="noreferrer"
-                          className="text-gold hover:underline truncate"
+                          className="text-jade hover:underline truncate"
                         >
                           {formula.sourceUrl}
                         </a>
@@ -216,7 +216,7 @@ export function FormulaMeta({
                 <button
                   type="button"
                   onClick={() => fileRef.current?.click()}
-                  className="flex aspect-square w-full flex-col items-center justify-center gap-1 rounded border border-dashed border-ink-600 bg-ink-850 text-[11px] text-mute transition-colors hover:border-gold-dim hover:text-dim"
+                  className="flex aspect-square w-full flex-col items-center justify-center gap-1 rounded border border-dashed border-ink-600 bg-ink-850 text-[11px] text-mute transition-colors hover:border-jade-dim hover:text-dim"
                 >
                   <span className="text-lg leading-none">+</span>
                   Add a reference image
@@ -305,12 +305,12 @@ export function FormulaMeta({
           {parent && (
             <div className="text-mute">
               Branched from{" "}
-              <Link href={`/formulas/${parent.id}`} className="text-gold hover:underline">
+              <Link href={`/formulas/${parent.id}`} className="text-jade hover:underline">
                 {parent.name} v{parent.version}
               </Link>{" "}
               <Link
                 href={`/formulas/compare?a=${parent.id}&b=${formula.id}`}
-                className="text-mute hover:text-gold"
+                className="text-mute hover:text-jade"
               >
                 (compare)
               </Link>
@@ -322,7 +322,7 @@ export function FormulaMeta({
               {children.map((c, i) => (
                 <span key={c.id}>
                   {i > 0 && ", "}
-                  <Link href={`/formulas/${c.id}`} className="text-gold hover:underline">
+                  <Link href={`/formulas/${c.id}`} className="text-jade hover:underline">
                     v{c.version}
                   </Link>
                 </span>

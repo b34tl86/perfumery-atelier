@@ -1,4 +1,5 @@
 import type { Metadata, Viewport } from "next";
+import { DM_Sans, DM_Mono } from "next/font/google";
 import { Sidebar, type NavCounts } from "@/components/Sidebar";
 import { getNavCounts } from "@/db/queries";
 import { PaletteProvider } from "@/components/PaletteProvider";
@@ -6,6 +7,20 @@ import { Shell } from "@/components/Shell";
 import { PWARegister } from "@/components/PWARegister";
 import { PrivacyProvider } from "@/components/PrivacyProvider";
 import "./globals.css";
+
+const dmSans = DM_Sans({
+  subsets: ["latin"],
+  weight: ["300", "400", "500", "600"],
+  variable: "--font-sans",
+  display: "swap",
+});
+
+const dmMono = DM_Mono({
+  subsets: ["latin"],
+  weight: ["400", "500"],
+  variable: "--font-mono",
+  display: "swap",
+});
 
 export const metadata: Metadata = {
   title: "Atelier — Perfumery Bench",
@@ -17,7 +32,7 @@ export const metadata: Metadata = {
 };
 
 export const viewport: Viewport = {
-  themeColor: "#08090b",
+  themeColor: "#07080a",
   viewportFit: "cover",
   width: "device-width",
   initialScale: 1,
@@ -35,7 +50,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
   }
 
   return (
-    <html lang="en">
+    <html lang="en" className={`${dmSans.variable} ${dmMono.variable}`}>
       <body className="min-h-dvh">
         <Sidebar counts={counts} />
         <Shell>{children}</Shell>

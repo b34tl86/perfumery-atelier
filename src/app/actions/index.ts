@@ -91,8 +91,6 @@ export async function saveIngredient(formData: FormData) {
       .split(",")
       .map((d) => d.trim())
       .filter(Boolean);
-  const ifraRaw = str(formData.get("ifraLimit"));
-
   // Money is normalised once, here, so nothing downstream converts anything.
   const rates = await getRates();
   const priceCurrency = (str(formData.get("priceCurrency")) || "AED").toUpperCase();
@@ -233,8 +231,6 @@ export async function importIngredients(rows: ImportRow[], fields: string[]) {
   const db = getDb();
   let created = 0;
   let updated = 0;
-
-  const rates = await getRates();
 
   for (const r of rows) {
     const base = {
@@ -664,7 +660,7 @@ import { enrichMaterial } from "./enrich";
 export async function bulkEditIngredients(ids: string[], updates: Partial<typeof ingredients.$inferInsert>) {
   const db = getDb();
   // Filter out undefined values to only update what was provided
-  const cleanUpdates = Object.fromEntries(Object.entries(updates).filter(([_, v]) => v !== undefined));
+  const cleanUpdates = Object.fromEntries(Object.entries(updates).filter(([, v]) => v !== undefined));
   if (Object.keys(cleanUpdates).length === 0) return;
   
   for (const id of ids) {
@@ -682,8 +678,8 @@ export async function bulkEnrichIngredient(id: string) {
   if (!res.ok || !res.suggestion) return { ok: false, error: res.error };
   
   const s = res.suggestion;
-  const updates: any = {};
-  
+  const updates: Partial<typeof ingredients.$inferInsert> = {};
+
   if (s.synonym) updates.synonym = s.synonym;
   if (s.maker) updates.maker = s.maker;
   if (s.cas) updates.cas = s.cas;

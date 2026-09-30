@@ -158,7 +158,7 @@ export function MaterialImport({
         <div className="grid gap-4 sm:grid-cols-2">
           {/* Left: Paste Area */}
           <div className="flex flex-col gap-1.5">
-            <label htmlFor="import-paste" className="text-[11px] font-semibold uppercase tracking-wider text-mute">
+            <label htmlFor="import-paste" className="text-[11px] font-medium text-mute">
               Paste raw text, CSV or table
             </label>
             <textarea
@@ -169,7 +169,7 @@ export function MaterialImport({
               placeholder={
                 "A table:\nMaterial,CAS,Maker,Family,Note,AED/g,Stock (g)\nIso E Super,54464-57-2,IFF,woody,base,0.42,250\n\nor just a list of names:\nIso E Super\nCashmeran\nJavanol"
               }
-              className="font-mono text-[11px] leading-relaxed resize-none transition-colors border border-ink-700 bg-ink-900 rounded p-2 focus:border-gold focus:outline-none w-full"
+              className="font-mono text-[11px] leading-relaxed resize-none transition-colors border border-ink-700 bg-ink-900 rounded p-2 focus:border-jade focus:outline-none w-full"
             />
             <p className="text-[9px] text-mute leading-snug">
               A table needs a header row. A file exported from this page imports back unchanged. A plain list of names works too.
@@ -178,10 +178,10 @@ export function MaterialImport({
 
           {/* Right: Upload Area */}
           <div className="flex flex-col gap-1.5">
-            <label className="text-[11px] font-semibold uppercase tracking-wider text-mute">
+            <label className="text-[11px] font-medium text-mute">
               Or upload a document
             </label>
-            <label className="group relative flex flex-1 cursor-pointer flex-col items-center justify-center gap-2 rounded border border-dashed border-ink-600 bg-ink-850 hover:bg-ink-800 transition-all hover:border-gold/50 min-h-[140px]">
+            <label className="group relative flex flex-1 cursor-pointer flex-col items-center justify-center gap-2 rounded border border-dashed border-ink-600 bg-ink-850 hover:bg-ink-800 transition-all hover:border-jade/50 min-h-[140px]">
               <input
                 ref={fileRef}
                 type="file"
@@ -189,11 +189,11 @@ export function MaterialImport({
                 className="absolute inset-0 opacity-0 cursor-pointer"
                 onChange={onFile}
               />
-              <div className="flex h-10 w-10 items-center justify-center rounded-full bg-ink-900 border border-ink-700 text-dim group-hover:text-gold group-hover:border-gold/30 transition-colors shadow-sm">
+              <div className="flex h-10 w-10 items-center justify-center rounded-full bg-ink-900 border border-ink-700 text-dim group-hover:text-jade group-hover:border-jade/30 transition-colors shadow-sm">
                 <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
               </div>
               <div className="text-center">
-                <span className="block text-[11px] font-medium text-bright group-hover:text-gold transition-colors">Choose file to upload</span>
+                <span className="block text-[11px] font-medium text-bright group-hover:text-jade transition-colors">Choose file to upload</span>
                 <span className="mt-0.5 block text-[9px] text-mute">PDF, PNG, JPG, or CSV</span>
                 {fileName && <span className="mt-1 block text-[10px] text-ok font-mono">{fileName}</span>}
               </div>
@@ -235,7 +235,7 @@ export function MaterialImport({
                 <span className="text-mute">to create</span>
               </span>
               <span>
-                <span className="num text-gold">{report.updated}</span>{" "}
+                <span className="num text-jade">{report.updated}</span>{" "}
                 <span className="text-mute">to update</span>
               </span>
               {report.skipped.length > 0 && (
@@ -299,7 +299,7 @@ export function MaterialImport({
                           </Td>
                           <Td>
                             {r.id ? (
-                              <span className="text-gold">update</span>
+                              <span className="text-jade">update</span>
                             ) : (
                               <span className="text-ok">new</span>
                             )}

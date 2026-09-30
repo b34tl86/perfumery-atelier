@@ -1,32 +1,34 @@
 "use server";
 
-import { getSettings } from "@/db/queries";import { generateText, Output } from "ai";
-import { getAIAgent } from "@/lib/aiWrapper";
+import { getSettings } from "@/db/queries";
+import { generateText } from "ai";
+import { getAIAgent, getAIAgentModelName } from "@/lib/aiWrapper";
 import { z } from "zod";
 import { FAMILIES, NOTES, TYPES } from "@/lib/format";
 
 const Suggested = z.object({
-  synonym: z.string().nullable().describe("Common trade or alternative name"),
+  synonym: z.string().nullable().catch(null).describe("Common trade or alternative name"),
   maker: z
     .string()
     .nullable()
+    .catch(null)
     .describe("Who manufactures it — Firmenich, Givaudan, Symrise, a named distiller. Not a reseller"),
-  cas: z.string().nullable().describe("CAS registry number, digits and hyphens only"),
-  type: z.enum(TYPES).nullable(),
-  family: z.enum(FAMILIES).nullable(),
-  note: z.enum(NOTES).nullable(),
-  origin: z.string().nullable().describe("Botanical source or producing region"),
-  colour: z.string().nullable().describe("Typical colour and physical appearance"),
-  solubility: z.string().nullable().describe("What it dissolves in"),
-  description: z.string().nullable().describe("Two or three sentences on odour and behaviour"),
-  descriptors: z.array(z.string()).describe("Short odour descriptors, lower case"),
-  usageNotes: z.string().nullable().describe("Typical dosage and handling at the bench"),
-  safetyNotes: z.string().nullable().describe("Restrictions, sensitisers, phototoxicity"),
-  ifraLimit: z.number().nullable().describe("IFRA limit as percent of finished product, if well established"),
-  tenacity: z.number().nullable().describe("Typical substantivity in hours"),
-  impact: z.number().nullable().describe("Odour strength from 1 to 10"),
-  confidence: z.enum(["high", "medium", "low"]).describe("How certain the identification is"),
-  notesForUser: z.string().nullable().describe("Anything ambiguous the user should check"),
+  cas: z.string().nullable().catch(null).describe("CAS registry number, digits and hyphens only"),
+  type: z.enum(TYPES).nullable().catch(null),
+  family: z.enum(FAMILIES).nullable().catch(null),
+  note: z.enum(NOTES).nullable().catch(null),
+  origin: z.string().nullable().catch(null).describe("Botanical source or producing region"),
+  colour: z.string().nullable().catch(null).describe("Typical colour and physical appearance"),
+  solubility: z.string().nullable().catch(null).describe("What it dissolves in"),
+  description: z.string().nullable().catch(null).describe("Two or three sentences on odour and behaviour"),
+  descriptors: z.array(z.string()).catch([]).describe("Short odour descriptors, lower case"),
+  usageNotes: z.string().nullable().catch(null).describe("Typical dosage and handling at the bench"),
+  safetyNotes: z.string().nullable().catch(null).describe("Restrictions, sensitisers, phototoxicity"),
+  ifraLimit: z.number().nullable().catch(null).describe("IFRA limit as percent of finished product, if well established"),
+  tenacity: z.number().nullable().catch(null).describe("Typical substantivity in hours"),
+  impact: z.number().nullable().catch(null).describe("Odour strength from 1 to 10"),
+  confidence: z.enum(["high", "medium", "low"]).catch("medium").describe("How certain the identification is"),
+  notesForUser: z.string().nullable().catch(null).describe("Anything ambiguous the user should check"),
 });
 
 export type SuggestedMaterial = z.infer<typeof Suggested>;
@@ -53,6 +55,41 @@ Rules:
   a restriction is well known, and say so in notesForUser.
 - Leave a field null rather than guessing. Partial data is expected and fine.`;
 
+function extractAndParseJson(text: string): unknown {
+  const clean = text.trim();
+  // 1. Direct JSON parse
+  try {
+    return JSON.parse(clean);
+  } catch {}
+
+  // 2. Extract from markdown code fence ```json ... ``` or ``` ... ```
+  const fenceMatch = clean.match(/```(?:json)?\s*([\s\S]*?)\s*```/);
+  if (fenceMatch) {
+    try {
+      return JSON.parse(fenceMatch[1].trim());
+    } catch {}
+  }
+
+  // 3. Find outermost { ... }
+  const firstBrace = clean.indexOf("{");
+  const lastBrace = clean.lastIndexOf("}");
+  if (firstBrace !== -1 && lastBrace > firstBrace) {
+    const candidate = clean.slice(firstBrace, lastBrace + 1);
+    try {
+      return JSON.parse(candidate);
+    } catch {}
+  }
+
+  throw new Error("Could not parse JSON from model response.");
+}
+
+function normalizeEnum<T extends readonly string[]>(val: unknown, allowed: T): T[number] | null {
+  if (typeof val !== "string") return null;
+  const clean = val.trim().toLowerCase().replace(/\s+/g, "-");
+  if ((allowed as readonly string[]).includes(clean)) return clean as T[number];
+  return null;
+}
+
 export async function enrichMaterial(name: string, hint?: string): Promise<EnrichResult> {
   const subject = name.trim();
   if (!subject) return { ok: false, error: "Enter a material name first." };
@@ -60,15 +97,51 @@ export async function enrichMaterial(name: string, hint?: string): Promise<Enric
   try {
     const settings = await getSettings();
     const modelId = settings.aiModel || "gemini-3.8-flash";
-    const { output } = await generateText({
+    const { text } = await generateText({
       model: getAIAgent(modelId, { googleKey: settings.googleApiKey, openaiKey: settings.openaiApiKey }),
-      system: SYSTEM,
-      output: Output.object({ schema: Suggested }),
+      system: `${SYSTEM}\n\nIMPORTANT: You MUST reply with ONLY a single raw JSON object matching the requested schema. Do not output markdown fences, conversational commentary, or text outside the JSON object.`,
       prompt: `Perfumery raw material: "${subject}".${
         hint ? ` Additional context from the user: ${hint}.` : ""
-      }\n\nReturn reference information for a perfumer's material database.`,
+      }\n\nReturn reference information as a valid JSON object matching these schema keys:
+{
+  "synonym": string or null,
+  "maker": string or null,
+  "cas": string or null,
+  "type": "essential-oil" | "absolute" | "aroma-chemical" | "resinoid" | "tincture" | "co2-extract" | "base" | "solvent" | null,
+  "family": "citrus" | "floral" | "green" | "herbal" | "spicy" | "woody" | "resinous" | "balsamic" | "amber" | "musk" | "animalic" | "gourmand" | "aldehydic" | "marine" | "earthy" | "fruity" | "leather" | "tobacco" | null,
+  "note": "top" | "heart" | "base" | null,
+  "origin": string or null,
+  "colour": string or null,
+  "solubility": string or null,
+  "description": string or null,
+  "descriptors": string[],
+  "usageNotes": string or null,
+  "safetyNotes": string or null,
+  "ifraLimit": number or null,
+  "tenacity": number or null,
+  "impact": number or null,
+  "confidence": "high" | "medium" | "low",
+  "notesForUser": string or null
+}`,
     });
-    return { ok: true, suggestion: output, model: modelId };
+
+    const parsed = extractAndParseJson(text);
+    if (parsed && typeof parsed === "object") {
+      const r = parsed as Record<string, unknown>;
+      r.type = normalizeEnum(r.type, TYPES);
+      r.family = normalizeEnum(r.family, FAMILIES);
+      r.note = normalizeEnum(r.note, NOTES);
+      if (r.descriptors && !Array.isArray(r.descriptors)) {
+        if (typeof r.descriptors === "string") {
+          r.descriptors = (r.descriptors as string).split(/[,;]\s*/).filter(Boolean);
+        } else {
+          r.descriptors = [];
+        }
+      }
+    }
+
+    const validated = Suggested.parse(parsed);
+    return { ok: true, suggestion: validated, model: getAIAgentModelName(modelId) };
   } catch (err) {
     const msg = err instanceof Error ? err.message : String(err);
     return { ok: false, error: `Lookup failed: ${msg}` };

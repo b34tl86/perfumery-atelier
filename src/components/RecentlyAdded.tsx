@@ -7,7 +7,7 @@ type Kind = "material" | "accord" | "formula";
 
 const KIND_STYLE: Record<Kind, string> = {
   material: "border-ink-600 bg-ink-800 text-dim",
-  accord: "border-gold-dim bg-gold/10 text-gold",
+  accord: "border-jade-dim bg-jade-muted text-jade",
   formula: "border-top/30 bg-top/10 text-top",
 };
 

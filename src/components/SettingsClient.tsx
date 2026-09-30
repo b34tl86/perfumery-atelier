@@ -1,5 +1,5 @@
 "use client";
-import { useState, useTransition, useEffect } from "react";
+import { useState, useTransition } from "react";
 import { Button, Panel, TableWrap, Td, Th, Tr } from "@/components/ui";
 import { Tooltip } from "@/components/Tooltip";
 
@@ -8,7 +8,7 @@ function Field({ label, help, children, span = 1 }: { label: string; help?: stri
   return (
     <div className={`flex flex-col gap-1.5 ${cls}`}>
       <div className="flex items-center gap-1.5 mb-0.5">
-        <label className="mb-0 text-[11px] font-semibold tracking-wide text-dim uppercase">{label}</label>
+        <label className="mb-0 text-[11px] font-medium text-mute">{label}</label>
         {help && (
           <Tooltip label={help} side="top">
             <span className="flex h-3.5 w-3.5 cursor-help items-center justify-center rounded-full bg-ink-800 text-[9px] font-bold text-mute transition-colors hover:bg-ink-700 hover:text-bright">
@@ -23,27 +23,35 @@ function Field({ label, help, children, span = 1 }: { label: string; help?: stri
 }
 import { clearRateOverride, saveSettings, saveManualRate } from "@/app/actions";
 
+type SettingsRecord = Record<string, string | number | boolean | null | undefined>;
+type RateEntry = { code: string; label: string; rate: number; manual?: boolean };
+
 export function SettingsClient({
   settings,
   entries,
   aiGatewayConnected,
   ingredients = []
 }: {
-  settings: any;
-  entries: any[];
+  settings: SettingsRecord;
+  entries: RateEntry[];
   aiGatewayConnected: boolean;
-  ingredients?: any[];
+  ingredients?: Array<{ id: string; name: string }>;
 }) {
   const [isPending, startTransition] = useTransition();
   const [toast, setToast] = useState<string | null>(null);
   const [activeTab, setActiveTab] = useState("profile");
-  const [privacy, setPrivacy] = useState(false);
-  const [fixatives, setFixatives] = useState<string[]>((settings.customFixatives || "Iso E Super, Ambroxan, Ambrocenide, Javanol, Galaxolide, Ethylene Brassylate, Fixateur 505").split(",").map((s: string) => s.trim()).filter(Boolean));
+  const [privacy, setPrivacy] = useState<boolean>(() => {
+    if (typeof window === "undefined") return false;
+    return localStorage.getItem("privacy_mode") === "true";
+  });
+  const [fixatives, setFixatives] = useState<string[]>(() => {
+    const raw = typeof settings.customFixatives === "string"
+      ? settings.customFixatives
+      : "Iso E Super, Ambroxan, Ambrocenide, Javanol, Galaxolide, Ethylene Brassylate, Fixateur 505";
+    return raw.split(",").map((s: string) => s.trim()).filter(Boolean);
+  });
   const [fixativeSearch, setFixativeSearch] = useState("");
-
-  useEffect(() => {
-    setPrivacy(localStorage.getItem("privacy_mode") === "true");
-  }, []);
+  const valueText = (value: SettingsRecord[string]) => value == null ? "" : String(value);
 
   const showToast = (msg: string) => {
     setToast(msg);
@@ -121,19 +129,19 @@ export function SettingsClient({
                 <div className="grid grid-cols-2 gap-4">
                   <div>
                     <label>Name</label>
-                    <input type="text" name="profileName" defaultValue={settings.profileName} className="w-full bg-ink-950 border border-ink-700 rounded px-3 py-2 text-[12px] mt-1" placeholder="Master Perfumer" />
+                    <input type="text" name="profileName" defaultValue={valueText(settings.profileName)} className="w-full bg-ink-950 border border-ink-700 rounded px-3 py-2 text-[12px] mt-1" placeholder="Master Perfumer" />
                   </div>
                   <div>
                     <label>Email</label>
-                    <input type="email" name="profileEmail" defaultValue={settings.profileEmail} className="w-full bg-ink-950 border border-ink-700 rounded px-3 py-2 text-[12px] mt-1" placeholder="hello@example.com" />
+                    <input type="email" name="profileEmail" defaultValue={valueText(settings.profileEmail)} className="w-full bg-ink-950 border border-ink-700 rounded px-3 py-2 text-[12px] mt-1" placeholder="hello@example.com" />
                   </div>
                   <div>
                     <label>Phone</label>
-                    <input type="tel" name="profilePhone" defaultValue={settings.profilePhone} className="w-full bg-ink-950 border border-ink-700 rounded px-3 py-2 text-[12px] mt-1" placeholder="+1234567890" />
+                    <input type="tel" name="profilePhone" defaultValue={valueText(settings.profilePhone)} className="w-full bg-ink-950 border border-ink-700 rounded px-3 py-2 text-[12px] mt-1" placeholder="+1234567890" />
                   </div>
                   <div>
                     <label>Language</label>
-                    <select name="profileLanguage" defaultValue={settings.profileLanguage} className="w-full bg-ink-950 border border-ink-700 rounded px-3 py-2 text-[12px] mt-1">
+                    <select name="profileLanguage" defaultValue={valueText(settings.profileLanguage)} className="w-full bg-ink-950 border border-ink-700 rounded px-3 py-2 text-[12px] mt-1">
                       <option value="en">English</option>
                       <option value="ar">Arabic</option>
                       <option value="fr">French</option>
@@ -141,11 +149,11 @@ export function SettingsClient({
                   </div>
                   <div>
                     <label>Timezone</label>
-                    <input type="text" name="profileTimezone" defaultValue={settings.profileTimezone} className="w-full bg-ink-950 border border-ink-700 rounded px-3 py-2 text-[12px] mt-1" placeholder="Asia/Dubai" />
+                    <input type="text" name="profileTimezone" defaultValue={valueText(settings.profileTimezone)} className="w-full bg-ink-950 border border-ink-700 rounded px-3 py-2 text-[12px] mt-1" placeholder="Asia/Dubai" />
                   </div>
                   <div>
                     <label>Avatar URL</label>
-                    <input type="url" name="profileAvatar" defaultValue={settings.profileAvatar} className="w-full bg-ink-950 border border-ink-700 rounded px-3 py-2 text-[12px] mt-1" placeholder="https://..." />
+                    <input type="url" name="profileAvatar" defaultValue={valueText(settings.profileAvatar)} className="w-full bg-ink-950 border border-ink-700 rounded px-3 py-2 text-[12px] mt-1" placeholder="https://..." />
                   </div>
                 </div>
                 <div className="flex justify-end pt-2">
@@ -162,16 +170,16 @@ export function SettingsClient({
               <form action={handleSaveDefaults} className="flex flex-col gap-4 p-4">
                 <div className="grid grid-cols-2 gap-4">
                   <Field label="Ethanol price / g" help="Used for finished product costing.">
-                    <input type="number" step="0.01" name="alcoholPricePerG" defaultValue={settings.alcoholPricePerG} className="w-full bg-ink-950 border border-ink-700 rounded px-3 py-2 text-[12px]" />
+                    <input type="number" step="0.01" name="alcoholPricePerG" defaultValue={valueText(settings.alcoholPricePerG)} className="w-full bg-ink-950 border border-ink-700 rounded px-3 py-2 text-[12px]" />
                   </Field>
                   <Field label="Maceration days" help="Default resting period for formulas.">
-                    <input type="number" step="1" name="macerationDays" defaultValue={settings.macerationDays} className="w-full bg-ink-950 border border-ink-700 rounded px-3 py-2 text-[12px]" />
+                    <input type="number" step="1" name="macerationDays" defaultValue={valueText(settings.macerationDays)} className="w-full bg-ink-950 border border-ink-700 rounded px-3 py-2 text-[12px]" />
                   </Field>
                   <Field label="Lot Prefix" help="Prefix for auto-generated lot codes.">
-                    <input type="text" name="lotPrefix" defaultValue={settings.lotPrefix} className="w-full bg-ink-950 border border-ink-700 rounded px-3 py-2 text-[12px]" placeholder="LOT-" />
+                    <input type="text" name="lotPrefix" defaultValue={valueText(settings.lotPrefix)} className="w-full bg-ink-950 border border-ink-700 rounded px-3 py-2 text-[12px]" placeholder="LOT-" />
                   </Field>
                   <Field label="Lot Sequence Start" help="The next numerical value to assign.">
-                    <input type="number" step="1" name="lotNextNumber" defaultValue={settings.lotNextNumber} className="w-full bg-ink-950 border border-ink-700 rounded px-3 py-2 text-[12px]" />
+                    <input type="number" step="1" name="lotNextNumber" defaultValue={valueText(settings.lotNextNumber)} className="w-full bg-ink-950 border border-ink-700 rounded px-3 py-2 text-[12px]" />
                   </Field>
                   <Field label="Quick Add Fixatives" span={2} help="Pick from your materials library. These will appear as quick-add buttons in the Inspired Oils Costing Dashboard.">
                     <input type="hidden" name="customFixatives" value={fixatives.join(", ")} />
@@ -195,7 +203,7 @@ export function SettingsClient({
                       />
                       {fixativeSearch && (
                         <div className="absolute top-full left-0 right-0 mt-1 bg-ink-900 border border-ink-700 rounded shadow-xl z-20 max-h-48 overflow-y-auto">
-                          {ingredients.filter((i: any) => i.name.toLowerCase().includes(fixativeSearch.toLowerCase()) && !fixatives.includes(i.name)).slice(0, 10).map((i: any) => (
+                          {ingredients.filter((i) => i.name.toLowerCase().includes(fixativeSearch.toLowerCase()) && !fixatives.includes(i.name)).slice(0, 10).map((i) => (
                             <div 
                               key={i.id} 
                               onClick={() => { setFixatives([...fixatives, i.name]); setFixativeSearch(""); }}
@@ -204,7 +212,7 @@ export function SettingsClient({
                               {i.name}
                             </div>
                           ))}
-                          {ingredients.filter((i: any) => i.name.toLowerCase().includes(fixativeSearch.toLowerCase()) && !fixatives.includes(i.name)).length === 0 && (
+                          {ingredients.filter((i) => i.name.toLowerCase().includes(fixativeSearch.toLowerCase()) && !fixatives.includes(i.name)).length === 0 && (
                             <div className="p-2 text-xs text-dim">No matching materials found.</div>
                           )}
                         </div>
@@ -213,11 +221,11 @@ export function SettingsClient({
                   </Field>
 
                   <Field label="Table Rows per Page" help="Number of items to show on the Materials, Formulas, and Accords lists.">
-                    <input type="number" step="1" min="5" max="1000" name="tableRowsPerPage" defaultValue={settings.tableRowsPerPage} className="w-full bg-ink-950 border border-ink-700 rounded px-3 py-2 text-[12px]" />
+                    <input type="number" step="1" min="5" max="1000" name="tableRowsPerPage" defaultValue={valueText(settings.tableRowsPerPage)} className="w-full bg-ink-950 border border-ink-700 rounded px-3 py-2 text-[12px]" />
                   </Field>
 
                   <Field label="Bench Dashboard Rows per Page" help="Number of items to show in the small tables on the main dashboard.">
-                    <input type="number" step="1" min="5" max="1000" name="benchRowsPerPage" defaultValue={settings.benchRowsPerPage} className="w-full bg-ink-950 border border-ink-700 rounded px-3 py-2 text-[12px]" />
+                    <input type="number" step="1" min="5" max="1000" name="benchRowsPerPage" defaultValue={valueText(settings.benchRowsPerPage)} className="w-full bg-ink-950 border border-ink-700 rounded px-3 py-2 text-[12px]" />
                   </Field>
 
 
@@ -255,7 +263,7 @@ export function SettingsClient({
                     </tr>
                   </thead>
                   <tbody>
-                    {entries.map((e: any) => (
+                    {entries.map((e) => (
                       <Tr key={e.code}>
                         <Td>
                           <span className="font-semibold">{e.code}</span>{" "}
@@ -302,7 +310,7 @@ export function SettingsClient({
               <form action={handleSaveDefaults} className="flex flex-col gap-4 p-4">
                 <div className="grid grid-cols-2 gap-4">
                   <Field label="AI Material Identification Model" help="The AI model used for auto-identifying raw materials and CAS numbers." span={2}>
-                    <select name="aiModel" defaultValue={settings.aiModel} className="w-full bg-ink-950 border border-ink-700 rounded px-3 py-2 text-[12px]">
+                    <select name="aiModel" defaultValue={valueText(settings.aiModel)} className="w-full bg-ink-950 border border-ink-700 rounded px-3 py-2 text-[12px]">
                       <option value="gemini-3.8-flash">Gemini 3.8 Flash (Default - Fast)</option>
                       <option value="gemini-3.8-pro">Gemini 3.8 Pro (Advanced reasoning)</option>
                       <option value="claude-3.5-sonnet">Claude 3.5 Sonnet</option>
@@ -315,11 +323,11 @@ export function SettingsClient({
                 
                 <div className="grid grid-cols-2 gap-4">
                   <Field label="Google AI API Key (Gemini)" help="Required if you select a Gemini model.">
-                    <input type="password" name="googleApiKey" defaultValue={settings.googleApiKey} className="w-full bg-ink-950 border border-ink-700 rounded px-3 py-2 text-[12px]" placeholder="AIzaSy..." />
+                    <input type="password" name="googleApiKey" defaultValue={valueText(settings.googleApiKey)} className="w-full bg-ink-950 border border-ink-700 rounded px-3 py-2 text-[12px]" placeholder="AIzaSy..." />
                   </Field>
 
                   <Field label="OpenAI API Key (ChatGPT)" help="Required if you select a GPT model.">
-                    <input type="password" name="openaiApiKey" defaultValue={settings.openaiApiKey} className="w-full bg-ink-950 border border-ink-700 rounded px-3 py-2 text-[12px]" placeholder="sk-..." />
+                    <input type="password" name="openaiApiKey" defaultValue={valueText(settings.openaiApiKey)} className="w-full bg-ink-950 border border-ink-700 rounded px-3 py-2 text-[12px]" placeholder="sk-..." />
                   </Field>
                 </div>
 
@@ -344,8 +352,8 @@ export function SettingsClient({
                   </div>
                   <button
                     onClick={togglePrivacy}
-                    className={`relative inline-flex h-6 w-11 items-center rounded-full transition-colors focus:outline-none focus:ring-2 focus:ring-gold/50 ${
-                      privacy ? "bg-gold" : "bg-ink-700"
+                    className={`relative inline-flex h-6 w-11 items-center rounded-full transition-colors focus:outline-none focus:ring-2 focus:ring-jade/50 ${
+                      privacy ? "bg-jade" : "bg-ink-700"
                     }`}
                   >
                     <span className={`inline-block h-4 w-4 transform rounded-full bg-ink-950 transition-transform ${
@@ -358,9 +366,9 @@ export function SettingsClient({
               <Panel title="System Status">
                 <div className="flex items-center justify-between p-4">
                   <div>
-                    <span className="text-[13px] font-semibold text-bright block mb-1">AI Gateway Integration</span>
+                    <span className="text-[13px] font-semibold text-bright block mb-1">AI Provider</span>
                     <p className="text-[11px] text-mute max-w-sm">
-                      Required for multimodal extraction algorithms and automated note matching.
+                      Uses OmniRoute when configured; otherwise uses the saved direct provider key.
                     </p>
                   </div>
                   <div className="flex items-center gap-2">
@@ -368,7 +376,7 @@ export function SettingsClient({
                       {aiGatewayConnected && <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-green-400 opacity-75"></span>}
                       <span className={`relative inline-flex rounded-full h-2.5 w-2.5 ${aiGatewayConnected ? 'bg-green-500' : 'bg-red-500'}`}></span>
                     </span>
-                    <span className="text-[11px] font-semibold tracking-wide uppercase">
+                    <span className="text-[11px] font-medium text-mute">
                       {aiGatewayConnected ? "Connected" : "Disconnected"}
                     </span>
                   </div>
@@ -381,7 +389,7 @@ export function SettingsClient({
                     <strong className="text-dim">Storage.</strong> Everything lives in a Neon Postgres database.
                   </p>
                   <p>
-                    <strong className="text-dim">AI Gateway.</strong> DeepMind models are accessed via direct SDK connection to Google Gemini.
+                    <strong className="text-dim">AI provider.</strong> Requests use OmniRoute when configured, with direct Google or OpenAI access as fallback.
                   </p>
                   <p>
                     <strong className="text-dim">Version.</strong> v0.1.0 (Developer Mode)
@@ -395,7 +403,7 @@ export function SettingsClient({
       </div>
 
       {toast && (
-        <div className="fixed bottom-4 right-4 z-50 rounded bg-gold px-4 py-2 text-[12px] font-semibold text-ink-950 shadow-lg animate-in fade-in slide-in-from-bottom-4">
+        <div className="fixed bottom-4 right-4 z-50 rounded bg-jade px-4 py-2 text-[12px] font-semibold text-ink-950 shadow-lg animate-in fade-in slide-in-from-bottom-4">
           {toast}
         </div>
       )}

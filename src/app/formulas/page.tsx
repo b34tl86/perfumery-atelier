@@ -24,7 +24,6 @@ export default async function FormulasPage({
       accords={accords}
       alcoholPricePerG={settings.alcoholPricePerG}
       tableRowsPerPage={settings.tableRowsPerPage}
-      rates={rates}
     />
   );
 }

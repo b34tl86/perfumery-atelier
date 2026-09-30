@@ -59,6 +59,19 @@ npm run db:seed    # optional starter palette: 30 materials, 2 accords, 1 formul
 npm run dev
 ```
 
+To route AI requests through a local OmniRoute instance, add its API key to
+`.env.local` before starting Next.js:
+
+```dotenv
+OMNIROUTE_API_KEY=your-omniroute-api-key
+OMNIROUTE_BASE_URL=http://127.0.0.1:20128/v1
+OMNIROUTE_MODEL=auto
+```
+
+`OMNIROUTE_BASE_URL` and `OMNIROUTE_MODEL` are optional; the defaults shown are
+for a local OmniRoute server. When `OMNIROUTE_API_KEY` is set, OmniRoute takes
+priority over the direct Google/OpenAI keys saved in Settings.
+
 The seed refuses to run if the materials table is not empty, so it can never
 overwrite your library.
 

@@ -1,10 +1,10 @@
 "use client";
 
 import Link from "next/link";
-import { useMemo, useState } from "react";
+import { useMemo, useState, useRef, useEffect } from "react";
 import type { Accord, Formula, Ingredient } from "@/db/schema";
 import { analyseFormula, scaleToMass } from "@/lib/calc";
-import { Empty, Panel, Stat, TableWrap, Td, Th, Tr } from "./ui";
+import { Stat } from "./ui";
 import { grams } from "@/lib/format";
 import { ExportMenu } from "./ExportMenu";
 import { amount } from "@/lib/currency";
@@ -14,36 +14,310 @@ import { MaterialModal } from "./MaterialModal";
 
 interface Need {
   ingredient: Ingredient;
-  /** Neat grams required by the selected plan. */
   required: number;
-  /** Neat grams short of stock. */
   shortfall: number;
   reasons: string[];
 }
 
+type SupplierFilter = "all" | "with" | "without" | "skipped";
+type ExportFormat = "text" | "csv" | "markdown";
+
+// ─── Order list popup ──────────────────────────────────────────────────────────
+function OrderListModal({
+  needs,
+  bySupplier,
+  total,
+  onClose,
+}: {
+  needs: (Need & { packs: number; buyG: number; cost: number; supplier: string })[];
+  bySupplier: { supplier: string; lines: (Need & { packs: number; buyG: number; cost: number })[] }[];
+  total: number;
+  onClose: () => void;
+}) {
+  const [format, setFormat] = useState<ExportFormat>("text");
+  const textRef = useRef<HTMLPreElement>(null);
+
+  const plainText = useMemo(() => {
+    const lines: string[] = [];
+    for (const g of bySupplier) {
+      lines.push(g.supplier);
+      lines.push("─".repeat(Math.min(g.supplier.length + 2, 40)));
+      for (const l of g.lines) {
+        const packNote = l.packs ? ` (${l.packs} pack${l.packs > 1 ? "s" : ""})` : "";
+        lines.push(`  ${l.ingredient.name}  ·  ${grams(l.buyG)}${packNote}`);
+      }
+      lines.push("");
+    }
+    if (total > 0) lines.push(`Total: ${money(total)}`);
+    return lines.join("\n");
+  }, [bySupplier, total]);
+
+  const csvText = useMemo(() => {
+    const header = "Supplier,Material,Shortfall (g),Order (g),Packs,Cost,Reasons";
+    const rows = bySupplier.flatMap((g) =>
+      g.lines.map((l) =>
+        [
+          `"${g.supplier}"`,
+          `"${l.ingredient.name}"`,
+          amount(l.shortfall),
+          amount(l.buyG),
+          l.packs || "",
+          amount(l.cost),
+          `"${l.reasons.join("; ")}"`,
+        ].join(",")
+      )
+    );
+    return [header, ...rows].join("\n");
+  }, [bySupplier]);
+
+  const markdownText = useMemo(() => {
+    const lines: string[] = ["# Purchase Order", ""];
+    for (const g of bySupplier) {
+      const subtotal = g.lines.reduce((s, l) => s + l.cost, 0);
+      lines.push(`## ${g.supplier} — ${money(subtotal)}`);
+      lines.push("");
+      lines.push("| Material | Shortfall | Order | Packs | Cost |");
+      lines.push("|---|---:|---:|---:|---:|");
+      for (const l of g.lines) {
+        lines.push(
+          `| ${l.ingredient.name} | ${grams(l.shortfall)} | ${grams(l.buyG)} | ${l.packs || "—"} | ${money(l.cost)} |`
+        );
+      }
+      lines.push("");
+    }
+    lines.push(`**Total: ${money(total)}**`);
+    return lines.join("\n");
+  }, [bySupplier, total]);
+
+  const text = format === "csv" ? csvText : format === "markdown" ? markdownText : plainText;
+  const filename = format === "csv" ? "purchase-order.csv" : format === "markdown" ? "purchase-order.md" : "purchase-order.txt";
+
+  const handleCopy = () => {
+    navigator.clipboard.writeText(text);
+  };
+
+  const handleDownload = () => {
+    const blob = new Blob([text], { type: "text/plain" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = filename;
+    a.click();
+    URL.revokeObjectURL(url);
+  };
+
+  return (
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
+      <div className="absolute inset-0 bg-black/60 backdrop-blur-sm" onClick={onClose} />
+      <div className="relative z-10 w-full max-w-2xl rounded border border-ink-700 bg-ink-950 shadow-2xl flex flex-col max-h-[85vh]">
+        {/* Modal header */}
+        <div className="flex items-center justify-between px-4 py-3 border-b border-ink-800 shrink-0">
+          <h2 className="text-[13px] font-semibold text-bright">Export order list</h2>
+          <div className="flex items-center gap-3">
+            {/* Format toggle */}
+            <div className="inline-flex items-center rounded border border-ink-700 bg-ink-900 p-0.5 text-[11px]">
+              {(
+                [
+                  { key: "text", label: "Text" },
+                  { key: "csv", label: "CSV" },
+                  { key: "markdown", label: "Markdown" },
+                ] as { key: ExportFormat; label: string }[]
+              ).map((f) => (
+                <button
+                  key={f.key}
+                  type="button"
+                  onClick={() => setFormat(f.key)}
+                  className={`rounded px-2.5 py-1 transition-colors font-medium ${
+                    format === f.key
+                      ? "bg-ink-700 text-bright"
+                      : "text-mute hover:text-dim"
+                  }`}
+                >
+                  {f.label}
+                </button>
+              ))}
+            </div>
+            <button
+              onClick={onClose}
+              className="text-mute hover:text-bright text-lg leading-none px-1 transition-colors"
+              aria-label="Close"
+            >
+              ×
+            </button>
+          </div>
+        </div>
+
+        {/* Preview */}
+        <pre
+          ref={textRef}
+          className="flex-1 overflow-auto p-4 text-[11px] font-mono leading-relaxed text-dim bg-ink-950 whitespace-pre"
+        >
+          {text}
+        </pre>
+
+        {/* Actions */}
+        <div className="flex items-center justify-between gap-2 px-4 py-3 border-t border-ink-800 bg-ink-900/60 shrink-0">
+          <span className="text-[10px] text-mute">
+            {bySupplier.reduce((s, g) => s + g.lines.length, 0)} items · {bySupplier.length} supplier{bySupplier.length !== 1 ? "s" : ""}
+          </span>
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              onClick={handleCopy}
+              className="flex items-center gap-1.5 rounded border border-ink-700 bg-ink-800 px-3 py-1.5 text-[11px] font-medium text-bright hover:border-jade hover:text-jade transition-colors"
+            >
+              Copy
+            </button>
+            <button
+              type="button"
+              onClick={handleDownload}
+              className="flex items-center gap-1.5 rounded bg-jade px-3 py-1.5 text-[11px] font-medium text-ink-950 hover:brightness-110 transition-all"
+            >
+              Download {format === "csv" ? ".csv" : ".md"}
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+// ─── Main component ──────────────────────────────────────────────────────────
 export function ShoppingClient({
   formulas,
   accords,
   ingredients,
   alcoholPricePerG,
+  rates,
 }: {
   formulas: Formula[];
   accords: Accord[];
   ingredients: Ingredient[];
   alcoholPricePerG: number;
+  rates?: Record<string, number>;
 }) {
-  const [plan, setPlan] = useState<Record<string, number>>({});
+  // Batch plan state — maps id → {mass, type}
+  const [plan, setPlan] = useState<Record<string, { mass: number; type: "formula" | "accord" }>>({});
   const [includeLow, setIncludeLow] = useState(true);
   const [editingMaterial, setEditingMaterial] = useState<Ingredient | null>(null);
   const [selectedSuppliers, setSelectedSuppliers] = useState<Record<string, string>>({});
+  const [skippedIds, setSkippedIds] = useState<Set<string>>(new Set());
+  const [history, setHistory] = useState<Array<{ id: string; label: string; undo: () => void }>>([]);
+  const [lastToast, setLastToast] = useState<{ id: string; message: string; undo: () => void } | null>(null);
+  const [supplierFilter, setSupplierFilter] = useState<SupplierFilter>("all");
+  const [supplierNameFilter, setSupplierNameFilter] = useState<string>("all");
+  const [sortField, setSortField] = useState<"name" | "shortfall" | "order" | "supplier">("shortfall");
+  const [sortDir, setSortDir] = useState<"asc" | "desc">("desc");
+  const [showOrderModal, setShowOrderModal] = useState(false);
+  const [batchSearch, setBatchSearch] = useState("");
 
+  // ─── Undo management ──────────────────────────────────────────────────────
+  const handleUndo = () => {
+    if (history.length === 0) return;
+    const last = history[history.length - 1];
+    last.undo();
+    setHistory((prev) => prev.slice(0, -1));
+    setLastToast(null);
+  };
+
+  useEffect(() => {
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "z" && !e.shiftKey) {
+        if (history.length > 0) {
+          e.preventDefault();
+          handleUndo();
+        }
+      }
+    };
+    window.addEventListener("keydown", handleKeyDown);
+    return () => window.removeEventListener("keydown", handleKeyDown);
+  }, [history]);
+
+  useEffect(() => {
+    if (!lastToast) return;
+    const timer = setTimeout(() => setLastToast(null), 4500);
+    return () => clearTimeout(timer);
+  }, [lastToast]);
+
+  const handleToggleSkip = (id: string, name: string) => {
+    const isCurrentlySkipped = skippedIds.has(id);
+    if (!isCurrentlySkipped) {
+      setSkippedIds((prev) => new Set(prev).add(id));
+      const action = {
+        id: Math.random().toString(),
+        label: `Skipped ${name}`,
+        undo: () => {
+          setSkippedIds((prev) => {
+            const next = new Set(prev);
+            next.delete(id);
+            return next;
+          });
+        },
+      };
+      setHistory((h) => [...h, action]);
+      setLastToast({ id: action.id, message: `Skipped ${name}`, undo: action.undo });
+    } else {
+      setSkippedIds((prev) => {
+        const next = new Set(prev);
+        next.delete(id);
+        return next;
+      });
+      const action = {
+        id: Math.random().toString(),
+        label: `Restored ${name}`,
+        undo: () => {
+          setSkippedIds((prev) => new Set(prev).add(id));
+        },
+      };
+      setHistory((h) => [...h, action]);
+      setLastToast({ id: action.id, message: `Restored ${name}`, undo: action.undo });
+    }
+  };
+
+  const handleRemoveBatchItem = (id: string, name: string) => {
+    const existing = plan[id];
+    if (!existing) return;
+    setPlan((p) => {
+      const next = { ...p };
+      delete next[id];
+      return next;
+    });
+    const action = {
+      id: Math.random().toString(),
+      label: `Removed ${name}`,
+      undo: () => {
+        setPlan((p) => ({ ...p, [id]: existing }));
+      },
+    };
+    setHistory((h) => [...h, action]);
+    setLastToast({ id: action.id, message: `Removed ${name} from plan`, undo: action.undo });
+  };
+
+  const handleSupplierChange = (ingredientId: string, ingredientName: string, newSupplier: string) => {
+    const prev = selectedSuppliers[ingredientId];
+    setSelectedSuppliers((p) => ({ ...p, [ingredientId]: newSupplier }));
+    const action = {
+      id: Math.random().toString(),
+      label: `Supplier for ${ingredientName}`,
+      undo: () => {
+        setSelectedSuppliers((p) => {
+          const next = { ...p };
+          if (prev !== undefined) next[ingredientId] = prev;
+          else delete next[ingredientId];
+          return next;
+        });
+      },
+    };
+    setHistory((h) => [...h, action]);
+  };
+
+  // ─── Needs computation ───────────────────────────────────────────────────
   const needs = useMemo(() => {
     const acc = new Map<string, Need>();
     const touch = (ing: Ingredient) =>
       acc.get(ing.id) ??
       acc.set(ing.id, { ingredient: ing, required: 0, shortfall: 0, reasons: [] }).get(ing.id)!;
 
-    // Everything on the shopping list goes straight in.
     if (includeLow) {
       for (const i of ingredients) {
         if (!i.owned) {
@@ -57,29 +331,38 @@ export function ShoppingClient({
       }
     }
 
-    // Now stack all the planned compounding on top.
-    for (const [id, mass] of Object.entries(plan)) {
+    for (const [id, { mass, type }] of Object.entries(plan)) {
       if (!mass) continue;
-      const f = formulas.find((f) => f.id === id);
-      if (!f) continue;
-      const analysis = analyseFormula(f.components, ingredients, accords, {
-        concentration: f.concentration,
+      let components: import("@/db/schema").Component[];
+      let concentration: number;
+      let label: string;
+
+      if (type === "formula") {
+        const f = formulas.find((f) => f.id === id);
+        if (!f) continue;
+        components = f.components;
+        concentration = f.concentration;
+        label = f.name;
+      } else {
+        const a = accords.find((a) => a.id === id);
+        if (!a) continue;
+        components = a.components;
+        concentration = 100;
+        label = a.name;
+      }
+
+      const analysis = analyseFormula(components, ingredients, accords, {
+        concentration,
         alcoholPricePerG,
       });
       for (const { line, grams: g } of scaleToMass(analysis, mass)) {
         const n = touch(line.ingredient);
         n.required += (g * line.dilution) / 100;
-        if (!n.reasons.includes(f.name)) n.reasons.push(f.name);
+        if (!n.reasons.includes(label)) n.reasons.push(label);
       }
     }
 
-    // Finally compute the gap. Some materials don't come in sizes smaller
-    // than a kilo, so the required amount is rounded up to the nearest pack
-    // in the supplier grouping. Here we just compute the raw grams missing.
     for (const n of acc.values()) {
-      // If we are replacing an existing stock item, we want to buy at least
-      // the reorder point. If it's a new item, we only want the amount for the
-      // purchase, so fall back to its pack size or a nominal 10 g.
       const floor = n.ingredient.owned
         ? n.ingredient.reorderG
         : Math.max(n.ingredient.reorderG, n.ingredient.suppliers[0]?.packSizeG ?? 10);
@@ -90,23 +373,20 @@ export function ShoppingClient({
     return [...acc.values()].filter((n) => n.shortfall > 0);
   }, [plan, includeLow, formulas, accords, ingredients, alcoholPricePerG]);
 
-  /** Grouped by the offer that will actually be used to buy each material. */
   const bySupplier = useMemo(() => {
     const groups = new Map<
       string,
       { supplier: string; lines: (Need & { packs: number; buyG: number; cost: number })[] }
     >();
     for (const n of needs) {
+      if (skippedIds.has(n.ingredient.id)) continue;
       const explicit = selectedSuppliers[n.ingredient.id];
-      if (explicit === 'SKIP') continue;
-      
-      const offer = explicit 
+      if (explicit === "SKIP") continue;
+      const offer = explicit
         ? n.ingredient.suppliers.find((o) => o.name === explicit)
         : (n.ingredient.suppliers.find((o) => o.preferred) ?? n.ingredient.suppliers[0]);
-        
-      const key = offer?.name || "· no supplier recorded ·";
+      const key = offer?.name || "· no supplier ·";
       const pack = offer?.packSizeG;
-      // With a known pack size you cannot buy a fraction of one.
       const packs = pack && pack > 0 ? Math.ceil(n.shortfall / pack) : 0;
       const buyG = packs > 0 ? packs * pack! : n.shortfall;
       const price = offer?.pricePerG ?? n.ingredient.pricePerG;
@@ -115,36 +395,112 @@ export function ShoppingClient({
       groups.set(key, g);
     }
     return [...groups.values()].sort((a, b) => a.supplier.localeCompare(b.supplier));
-  }, [needs]);
+  }, [needs, selectedSuppliers, skippedIds]);
 
-  const total = bySupplier.reduce(
-    (s, g) => s + g.lines.reduce((t, l) => t + l.cost, 0),
-    0,
-  );
-  const selected = Object.values(plan).filter((v) => v > 0).length;
+  const total = bySupplier.reduce((s, g) => s + g.lines.reduce((t, l) => t + l.cost, 0), 0);
+  const maxShortfall = Math.max(...needs.map((n) => n.shortfall), 1);
 
-  type OrderLine = (typeof bySupplier)[number]["lines"][number] & { supplier: string };
-  const orderRows: OrderLine[] = bySupplier.flatMap((g) =>
-    g.lines.map((l) => ({ ...l, supplier: g.supplier })),
+  // Supplier filter counts
+  const unskippedNeeds = needs.filter((n) => !skippedIds.has(n.ingredient.id));
+  const withSupplier = unskippedNeeds.filter((n) => n.ingredient.suppliers.length > 0).length;
+  const withoutSupplier = unskippedNeeds.filter((n) => n.ingredient.suppliers.length === 0).length;
+  const skippedCount = needs.filter((n) => skippedIds.has(n.ingredient.id)).length;
+
+  // Filtered + sorted needs for the materials list
+  const filteredNeeds = useMemo(() => {
+    let list = [...needs];
+
+    // Supplier type filter
+    if (supplierFilter === "with") list = list.filter((n) => !skippedIds.has(n.ingredient.id) && n.ingredient.suppliers.length > 0);
+    if (supplierFilter === "without") list = list.filter((n) => !skippedIds.has(n.ingredient.id) && n.ingredient.suppliers.length === 0);
+    if (supplierFilter === "skipped") list = list.filter((n) => skippedIds.has(n.ingredient.id));
+
+    // Specific supplier name filter
+    if (supplierNameFilter !== "all") {
+      list = list.filter((n) => {
+        const explicit = selectedSuppliers[n.ingredient.id];
+        const offer = explicit
+          ? n.ingredient.suppliers.find((o) => o.name === explicit)
+          : (n.ingredient.suppliers.find((o) => o.preferred) ?? n.ingredient.suppliers[0]);
+        return (offer?.name ?? "· no supplier ·") === supplierNameFilter;
+      });
+    }
+
+    // Sort
+    list.sort((a, b) => {
+      let cmp = 0;
+      if (sortField === "name") {
+        cmp = a.ingredient.name.localeCompare(b.ingredient.name);
+      } else if (sortField === "shortfall") {
+        cmp = a.shortfall - b.shortfall;
+      } else if (sortField === "order") {
+        const getOrder = (n: Need) => {
+          const exp = selectedSuppliers[n.ingredient.id];
+          const offer = exp
+            ? n.ingredient.suppliers.find((o) => o.name === exp)
+            : (n.ingredient.suppliers.find((o) => o.preferred) ?? n.ingredient.suppliers[0]);
+          const pack = offer?.packSizeG;
+          const packs = pack && pack > 0 ? Math.ceil(n.shortfall / pack) : 0;
+          return packs > 0 ? packs * pack! : n.shortfall;
+        };
+        cmp = getOrder(a) - getOrder(b);
+      } else if (sortField === "supplier") {
+        const getName = (n: Need) => {
+          const exp = selectedSuppliers[n.ingredient.id];
+          const offer = exp
+            ? n.ingredient.suppliers.find((o) => o.name === exp)
+            : (n.ingredient.suppliers.find((o) => o.preferred) ?? n.ingredient.suppliers[0]);
+          return offer?.name ?? "zzz";
+        };
+        cmp = getName(a).localeCompare(getName(b));
+      }
+      return sortDir === "asc" ? cmp : -cmp;
+    });
+
+    return list;
+  }, [needs, supplierFilter, supplierNameFilter, sortField, sortDir, selectedSuppliers, skippedIds]);
+
+  // Batch plan helpers
+  const plannedIds = new Set(Object.keys(plan).filter((id) => plan[id]?.mass > 0));
+  const formulaOptions = formulas.filter(
+    (f) =>
+      !plannedIds.has(f.id) &&
+      (!batchSearch || f.name.toLowerCase().includes(batchSearch.toLowerCase()))
   );
-  const orderColumns: Column<OrderLine>[] = [
+  const accordOptions = accords.filter(
+    (a) =>
+      !plannedIds.has(a.id) &&
+      (!batchSearch || a.name.toLowerCase().includes(batchSearch.toLowerCase()))
+  );
+
+  const plannedItems = [
+    ...formulas
+      .filter((f) => plannedIds.has(f.id))
+      .map((f) => ({ id: f.id, name: f.name, sub: `v${f.version}`, type: "formula" as const })),
+    ...accords
+      .filter((a) => plannedIds.has(a.id))
+      .map((a) => ({ id: a.id, name: a.name, sub: a.family, type: "accord" as const })),
+  ];
+
+  const [batchPickerOpen, setBatchPickerOpen] = useState(false);
+
+  const orderRows = bySupplier.flatMap((g) =>
+    g.lines.map((l) => ({ ...l, supplier: g.supplier }))
+  );
+
+  type ExportLine = typeof orderRows[number];
+  const orderColumns: Column<ExportLine>[] = [
     { key: "supplier", header: "Supplier", value: (l) => l.supplier },
     { key: "material", header: "Material", value: (l) => l.ingredient.name },
-    { key: "required", header: "Required (g)", value: (l) => amount(l.required), align: "right" },
-    { key: "stock", header: "In stock (g)", value: (l) => amount(l.ingredient.stockG), align: "right" },
     { key: "short", header: "Short (g)", value: (l) => amount(l.shortfall), align: "right" },
-    { key: "packs", header: "Packs", value: (l) => l.packs || "", align: "right" },
     { key: "order", header: "Order (g)", value: (l) => amount(l.buyG), align: "right" },
-    { key: "cost", header: "Cost AED", value: (l) => amount(l.cost), align: "right" },
+    { key: "packs", header: "Packs", value: (l) => l.packs || "", align: "right" },
+    { key: "cost", header: "Cost", value: (l) => amount(l.cost), align: "right" },
     { key: "why", header: "Reason", value: (l) => l.reasons.join("; ") },
   ];
 
-  // For the dropdown
-  const unselectedFormulas = formulas.filter(f => !(plan[f.id] > 0));
-  const plannedFormulas = formulas.filter(f => plan[f.id] > 0);
-
   return (
-    <div className="space-y-4">
+    <div className="space-y-3 pb-8">
       {editingMaterial && (
         <MaterialModal
           material={editingMaterial}
@@ -153,69 +509,161 @@ export function ShoppingClient({
           onClose={() => setEditingMaterial(null)}
           defaultTab="purchasing"
           shoppingMode={true}
+          rates={rates}
         />
       )}
 
-      <div className="flex justify-between items-center mb-6">
+      {showOrderModal && bySupplier.length > 0 && (
+        <OrderListModal
+          needs={orderRows}
+          bySupplier={bySupplier}
+          total={total}
+          onClose={() => setShowOrderModal(false)}
+        />
+      )}
+
+      {/* ── Page header ── */}
+      <div className="flex items-center justify-between">
         <div>
-          <h1 className="text-xl font-semibold text-bright tracking-tight">Shopping list</h1>
-          <p className="text-xs text-mute mt-1">Plan batches and restock your lab inventory.</p>
+          <h1 className="text-lg font-semibold text-bright tracking-tight">Purchase order</h1>
+          <p className="text-[11px] text-mute mt-0.5">Plan batch runs · restock inventory</p>
         </div>
-        <ExportMenu rows={orderRows} columns={orderColumns} title="Purchase order" />
+        <div className="flex items-center gap-2">
+          {history.length > 0 && (
+            <button
+              type="button"
+              onClick={handleUndo}
+              className="flex items-center gap-1.5 rounded border border-ink-700 bg-ink-900 px-2.5 py-1.5 text-[11px] font-medium text-dim hover:border-jade hover:text-jade transition-colors"
+              title={`Undo: ${history[history.length - 1]?.label} (⌘Z)`}
+            >
+              <svg width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round">
+                <path d="M4 7h7a4 4 0 0 1 4 4v1" />
+                <path d="M7 4L4 7l3 3" />
+              </svg>
+              <span>Undo</span>
+              <span className="text-[9px] text-mute font-mono">({history.length})</span>
+            </button>
+          )}
+          {bySupplier.length > 0 && (
+            <button
+              type="button"
+              onClick={() => setShowOrderModal(true)}
+              className="rounded border border-ink-700 bg-ink-900 px-3 py-1.5 text-[11px] font-medium text-dim hover:border-jade hover:text-jade transition-colors"
+            >
+              Export list
+            </button>
+          )}
+          <ExportMenu rows={orderRows} columns={orderColumns} title="Purchase order" />
+        </div>
       </div>
 
-      <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-        <Stat label="Formulas planned" value={selected} />
-        <Stat label="Materials to buy" value={needs.length} tone={needs.length ? "warn" : "ok"} />
-        <Stat label="Suppliers" value={bySupplier.length} />
-        <Stat label="Estimated cost" value={money(total)} sub="at recorded prices" />
+      {/* ── Stats ── */}
+      <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+        <Stat label="Items in plan" value={plannedItems.length} />
+        <Stat
+          label="Materials needed"
+          value={unskippedNeeds.length}
+          sub={skippedCount > 0 ? `${skippedCount} skipped (session)` : undefined}
+          tone={unskippedNeeds.length ? "warn" : "ok"}
+        />
+        <Stat
+          label="Missing supplier"
+          value={withoutSupplier}
+          tone={withoutSupplier ? "warn" : "ok"}
+        />
+        <Stat label="Est. cost" value={money(total)} sub="at recorded prices" />
       </div>
 
-      <Panel
-        title="Plan batches"
-        right={
-          <label className="flex cursor-pointer items-center gap-1.5 normal-case tracking-normal">
-            <input
-              type="checkbox"
-              checked={includeLow}
-              onChange={(e) => setIncludeLow(e.target.checked)}
-              className="h-3.5 w-3.5 accent-gold"
-            />
-            <span className="text-[11px] text-dim">
-              Auto-include low stock and wishlist items
-            </span>
-          </label>
-        }
-      >
-        <div className="p-3">
-          {plannedFormulas.length === 0 ? (
-            <Empty>No formulas added to plan yet.</Empty>
+      {/* ── Batch plan panel ── */}
+      <div className="rounded border border-ink-800 bg-ink-950">
+        {/* Panel header */}
+        <div className="flex items-center justify-between px-3 py-2 border-b border-ink-800">
+          <span className="text-[11px] font-medium text-bright">Batch plan</span>
+          <div className="flex items-center gap-2">
+            {/* Low stock toggle button */}
+            <button
+              type="button"
+              onClick={() => setIncludeLow((v) => !v)}
+              className={`flex items-center gap-1.5 rounded border px-2.5 py-1 text-[10px] font-medium transition-colors ${
+                includeLow
+                  ? "border-jade/40 bg-jade-muted/20 text-jade"
+                  : "border-ink-700 bg-ink-900 text-mute hover:text-dim hover:border-ink-600"
+              }`}
+              aria-pressed={includeLow}
+              title="Include low stock and wishlist materials in the order"
+            >
+              <svg
+                width="10" height="10" viewBox="0 0 12 12" fill="none"
+                stroke="currentColor" strokeWidth="2" strokeLinecap="round"
+                className={includeLow ? "text-jade" : "text-mute"}
+              >
+                <path d="M2 6l3 3 5-5" />
+              </svg>
+              Low stock + wishlist
+            </button>
+
+            {/* Add to plan button */}
+            <button
+              type="button"
+              onClick={() => setBatchPickerOpen(true)}
+              className="flex items-center gap-1.5 rounded border border-ink-700 bg-ink-900 px-2.5 py-1 text-[10px] font-medium text-dim hover:border-jade hover:text-jade transition-colors"
+              aria-label="Add formula or accord to batch plan"
+            >
+              <svg width="10" height="10" viewBox="0 0 12 12" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round">
+                <path d="M6 2v8M2 6h8" />
+              </svg>
+              Add to plan
+            </button>
+          </div>
+        </div>
+
+        {/* Selected pills */}
+        <div className="px-3 py-2.5 min-h-[44px]">
+          {plannedItems.length === 0 ? (
+            <p className="text-[11px] text-mute/60 italic">
+              No items planned yet — add formulas or accords above.
+            </p>
           ) : (
-            <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3 mb-4">
-              {plannedFormulas.map((f) => (
-                <div key={f.id} className="flex items-center gap-2 rounded border border-ink-700 bg-ink-850 px-3 py-2">
-                  <div className="flex-1 min-w-0">
-                    <Link href={`/formulas/${f.id}`} className="truncate block text-[12px] font-medium text-bright hover:text-gold">
-                      {f.name}
-                    </Link>
-                    <span className="text-[10px] text-mute">v{f.version}</span>
-                  </div>
-                  <div className="flex items-center gap-1">
-                    <input
-                      type="number"
-                      min="0"
-                      step="10"
-                      value={plan[f.id] ?? ""}
-                      onChange={(e) => setPlan((p) => ({ ...p, [f.id]: Number(e.target.value) }))}
-                      className="num w-16 text-right bg-ink-950 border border-ink-700 rounded px-1.5 py-1 text-[12px]"
-                      placeholder="0"
-                    />
-                    <span className="text-[10px] text-mute">g</span>
-                  </div>
-                  <button 
-                    onClick={() => setPlan(p => ({ ...p, [f.id]: 0 }))}
-                    className="text-mute hover:text-danger ml-1 p-1"
-                    title="Remove from plan"
+            <div className="flex flex-wrap gap-1.5">
+              {plannedItems.map((item) => (
+                <div
+                  key={item.id}
+                  className="inline-flex items-center gap-1 rounded border border-ink-700 bg-ink-900 pl-2 pr-1 py-1"
+                >
+                  <span
+                    className={`shrink-0 text-[9px] font-medium px-1 py-0.5 rounded ${
+                      item.type === "accord"
+                        ? "bg-ink-700 text-jade"
+                        : "bg-ink-700 text-dim"
+                    }`}
+                  >
+                    {item.type === "accord" ? "ACC" : "FML"}
+                  </span>
+                  <span className="text-[11px] font-medium text-bright whitespace-nowrap">
+                    {item.name}
+                  </span>
+                  <input
+                    type="number"
+                    min="0"
+                    step="10"
+                    value={plan[item.id]?.mass ?? ""}
+                    onChange={(e) =>
+                      setPlan((p) => ({
+                        ...p,
+                        [item.id]: { ...p[item.id], mass: Number(e.target.value) },
+                      }))
+                    }
+                    className="num w-11 text-right bg-ink-800 border border-ink-700 rounded px-1 py-0.5 text-[11px] focus:border-jade outline-none ml-1"
+                    placeholder="g"
+                    aria-label={`${item.name} batch size in grams`}
+                  />
+                  <span className="text-[9px] text-mute shrink-0">g</span>
+                  <button
+                    type="button"
+                    onClick={() => handleRemoveBatchItem(item.id, item.name)}
+                    className="text-ink-600 hover:text-danger transition-colors leading-none px-0.5"
+                    title={`Remove ${item.name}`}
+                    aria-label={`Remove ${item.name}`}
                   >
                     ×
                   </button>
@@ -223,151 +671,463 @@ export function ShoppingClient({
               ))}
             </div>
           )}
+        </div>
+      </div>
 
-          <div className="flex items-center gap-2 mt-2 pt-2 border-t border-ink-800">
-            <select 
-              className="bg-ink-950 border border-ink-700 rounded px-3 py-1.5 text-[11px] text-dim w-64"
-              onChange={(e) => {
-                const val = e.target.value;
-                if (val) {
-                  setPlan(p => ({ ...p, [val]: 100 }));
-                }
-              }}
-              value=""
+      {/* ── Add to plan modal ── */}
+      {batchPickerOpen && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
+          <div
+            className="absolute inset-0 bg-black/60 backdrop-blur-sm"
+            onClick={() => { setBatchPickerOpen(false); setBatchSearch(""); }}
+          />
+          <div className="relative z-10 w-full max-w-md rounded border border-ink-700 bg-ink-950 shadow-2xl flex flex-col max-h-[80vh]">
+            {/* Modal header */}
+            <div className="flex items-center justify-between px-4 py-3 border-b border-ink-800 shrink-0">
+              <h2 className="text-[13px] font-semibold text-bright">Add to batch plan</h2>
+              <button
+                type="button"
+                onClick={() => { setBatchPickerOpen(false); setBatchSearch(""); }}
+                className="text-mute hover:text-bright text-lg leading-none px-1 transition-colors"
+                aria-label="Close"
+              >
+                ×
+              </button>
+            </div>
+
+            {/* Search input */}
+            <div className="px-4 py-2.5 border-b border-ink-800 shrink-0">
+              <div className="flex items-center gap-2 rounded border border-ink-700 bg-ink-900 px-3 py-2 focus-within:border-jade transition-colors">
+                <svg width="12" height="12" viewBox="0 0 12 12" fill="none" className="text-mute shrink-0">
+                  <circle cx="5" cy="5" r="3.5" stroke="currentColor" strokeWidth="1.5"/>
+                  <path d="M8 8l2.5 2.5" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round"/>
+                </svg>
+                <input
+                  autoFocus
+                  type="text"
+                  value={batchSearch}
+                  onChange={(e) => setBatchSearch(e.target.value)}
+                  placeholder="Search formulas and accords…"
+                  className="flex-1 bg-transparent outline-none text-[12px] text-bright placeholder:text-mute"
+                  aria-label="Search formulas and accords"
+                />
+                {batchSearch && (
+                  <button
+                    type="button"
+                    onClick={() => setBatchSearch("")}
+                    className="text-mute hover:text-dim transition-colors text-xs leading-none"
+                    aria-label="Clear search"
+                  >
+                    ×
+                  </button>
+                )}
+              </div>
+            </div>
+
+            {/* Results list */}
+            <div className="flex-1 overflow-y-auto">
+              {formulaOptions.length === 0 && accordOptions.length === 0 ? (
+                <div className="px-4 py-10 text-center text-[12px] text-mute">
+                  {batchSearch ? `No results for "${batchSearch}"` : "All items are already in the plan."}
+                </div>
+              ) : null}
+
+              {formulaOptions.length > 0 && (
+                <div>
+                  <div className="sticky top-0 px-4 py-1.5 text-[9px] font-semibold text-mute bg-ink-950/90 backdrop-blur-sm border-b border-ink-800/50 tracking-wide">
+                    FORMULAS — {formulaOptions.length}
+                  </div>
+                  {formulaOptions.map((f) => {
+                    const inPlan = plannedIds.has(f.id);
+                    return (
+                      <button
+                        key={f.id}
+                        type="button"
+                        disabled={inPlan}
+                        className="w-full flex items-center justify-between px-4 py-2.5 text-left hover:bg-ink-900 transition-colors border-b border-ink-800/30 last:border-0 group disabled:opacity-40"
+                        onClick={() => {
+                          setPlan((p) => ({ ...p, [f.id]: { mass: 100, type: "formula" } }));
+                        }}
+                      >
+                        <div>
+                          <span className="text-[12px] font-medium text-bright group-hover:text-jade transition-colors">
+                            {f.name}
+                          </span>
+                          <span className="text-[10px] text-mute ml-2">v{f.version}</span>
+                        </div>
+                        {inPlan ? (
+                          <span className="text-[9px] text-jade">Added</span>
+                        ) : (
+                          <svg width="12" height="12" viewBox="0 0 12 12" fill="none" className="text-ink-600 group-hover:text-jade transition-colors">
+                            <path d="M6 2v8M2 6h8" stroke="currentColor" strokeWidth="2" strokeLinecap="round"/>
+                          </svg>
+                        )}
+                      </button>
+                    );
+                  })}
+                </div>
+              )}
+
+              {accordOptions.length > 0 && (
+                <div>
+                  <div className="sticky top-0 px-4 py-1.5 text-[9px] font-semibold text-mute bg-ink-950/90 backdrop-blur-sm border-b border-ink-800/50 tracking-wide">
+                    ACCORDS — {accordOptions.length}
+                  </div>
+                  {accordOptions.map((a) => {
+                    const inPlan = plannedIds.has(a.id);
+                    return (
+                      <button
+                        key={a.id}
+                        type="button"
+                        disabled={inPlan}
+                        className="w-full flex items-center justify-between px-4 py-2.5 text-left hover:bg-ink-900 transition-colors border-b border-ink-800/30 last:border-0 group disabled:opacity-40"
+                        onClick={() => {
+                          setPlan((p) => ({ ...p, [a.id]: { mass: 100, type: "accord" } }));
+                        }}
+                      >
+                        <div>
+                          <span className="text-[12px] font-medium text-bright group-hover:text-jade transition-colors">
+                            {a.name}
+                          </span>
+                          <span className="text-[10px] text-mute ml-2">{a.family}</span>
+                        </div>
+                        {inPlan ? (
+                          <span className="text-[9px] text-jade">Added</span>
+                        ) : (
+                          <svg width="12" height="12" viewBox="0 0 12 12" fill="none" className="text-ink-600 group-hover:text-jade transition-colors">
+                            <path d="M6 2v8M2 6h8" stroke="currentColor" strokeWidth="2" strokeLinecap="round"/>
+                          </svg>
+                        )}
+                      </button>
+                    );
+                  })}
+                </div>
+              )}
+            </div>
+
+            {/* Modal footer */}
+            <div className="flex items-center justify-between px-4 py-3 border-t border-ink-800 bg-ink-900/60 shrink-0">
+              <span className="text-[10px] text-mute">
+                {plannedItems.length} item{plannedItems.length !== 1 ? "s" : ""} in plan
+              </span>
+              <button
+                type="button"
+                onClick={() => { setBatchPickerOpen(false); setBatchSearch(""); }}
+                className="rounded border border-ink-700 bg-ink-800 px-3 py-1.5 text-[11px] font-medium text-bright hover:border-jade hover:text-jade transition-colors"
+              >
+                Done
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* ── Materials order list ── */}
+      <div className="rounded border border-ink-800 overflow-hidden">
+        {/* Single compact filter bar */}
+        <div className="flex items-center gap-2 px-3 py-2 bg-ink-900/60 border-b border-ink-800">
+          {/* Left: supplier type pills */}
+          <div className="flex items-center gap-0.5">
+            {(
+              [
+                { key: "all", label: "All", count: needs.length },
+                { key: "with", label: "With supplier", count: withSupplier },
+                { key: "without", label: "No supplier", count: withoutSupplier },
+                ...(skippedCount > 0 ? [{ key: "skipped" as SupplierFilter, label: "Skipped", count: skippedCount }] : []),
+              ] as { key: SupplierFilter; label: string; count: number }[]
+            ).map((opt) => (
+              <button
+                key={opt.key}
+                type="button"
+                onClick={() => setSupplierFilter(opt.key)}
+                className={`flex items-center gap-1 rounded px-2 py-1 text-[10px] transition-colors ${
+                  supplierFilter === opt.key
+                    ? "bg-ink-700 text-bright font-medium"
+                    : "text-mute hover:text-dim"
+                }`}
+              >
+                {opt.label}
+                <span
+                  className={`rounded px-1 py-0.5 text-[9px] leading-none ${
+                    opt.key === "without" && opt.count > 0
+                      ? "bg-danger/20 text-danger"
+                      : opt.key === "skipped"
+                      ? "bg-amber-500/20 text-amber-400"
+                      : "bg-ink-800 text-mute"
+                  }`}
+                >
+                  {opt.count}
+                </span>
+              </button>
+            ))}
+          </div>
+
+          {/* Right: supplier name filter + count */}
+          <div className="flex items-center gap-2 ml-auto">
+            <span className="text-[10px] text-mute tabular-nums">{filteredNeeds.length}/{needs.length}</span>
+            <select
+              className="bg-ink-900 border border-ink-700 rounded px-2 py-1 text-[10px] text-dim focus:border-jade outline-none"
+              value={supplierNameFilter}
+              onChange={(e) => setSupplierNameFilter(e.target.value)}
+              aria-label="Filter by supplier"
             >
-              <option value="" disabled>+ Add formula to plan...</option>
-              {unselectedFormulas.map(f => (
-                <option key={f.id} value={f.id}>{f.name} (v{f.version})</option>
+              <option value="all">All suppliers</option>
+              {bySupplier.map((g) => (
+                <option key={g.supplier} value={g.supplier}>
+                  {g.supplier} ({g.lines.length})
+                </option>
               ))}
             </select>
           </div>
         </div>
-      </Panel>
 
-      {needs.length > 0 && (
-        <Panel title="Unified Materials List">
-          <TableWrap>
-            <thead>
-              <tr>
-                <Th>Material</Th>
-                <Th align="right">Shortfall (g)</Th>
-                <Th>Buy From</Th>
-                <Th>Reasons</Th>
-              </tr>
-            </thead>
-            <tbody>
-              {needs.sort((a,b) => b.shortfall - a.shortfall).map((n) => (
-                <Tr key={n.ingredient.id}>
-                  <Td>
-                    <button
-                      onClick={() => setEditingMaterial(n.ingredient)}
-                      className="font-medium text-bright hover:text-gold text-left underline decoration-dotted underline-offset-2"
-                      title="Edit purchasing details"
-                    >
-                      {n.ingredient.name}
-                    </button>
-                  </Td>
-                  <Td align="right" mono className="text-warn">{grams(n.shortfall)}</Td>
-                  <Td>
-                    {n.ingredient.suppliers.length === 0 ? (
-                      <div className="flex items-center gap-2">
-                        <span className="text-[10px] text-danger">No supplier</span>
-                        <select
-                          className="bg-transparent border border-ink-700 rounded px-1 py-0.5 text-[9px] text-dim w-16"
-                          value={selectedSuppliers[n.ingredient.id] ?? ""}
-                          onChange={(e) => setSelectedSuppliers(prev => ({ ...prev, [n.ingredient.id]: e.target.value }))}
-                        >
-                          <option value="" disabled>Action</option>
-                          <option value="SKIP">Skip</option>
-                        </select>
-                      </div>
-                    ) : (
-                      <select 
-                        className="bg-ink-950 border border-ink-700 rounded px-1.5 py-1 text-[10px] text-dim max-w-[140px]"
-                        value={selectedSuppliers[n.ingredient.id] ?? (n.ingredient.suppliers.find(o => o.preferred)?.name ?? n.ingredient.suppliers[0].name)}
-                        onChange={(e) => setSelectedSuppliers(prev => ({ ...prev, [n.ingredient.id]: e.target.value }))}
-                      >
-                        {n.ingredient.suppliers.map(s => (
-                          <option key={s.name} value={s.name}>{s.name} ({money(s.pricePerG)}/g)</option>
-                        ))}
-                        <option value="SKIP">Skip (Do not order)</option>
-                      </select>
-                    )}
-                  </Td>
-                  <Td className="text-[10px] text-mute">{n.reasons.join(", ")}</Td>
-                </Tr>
-              ))}
-            </tbody>
-          </TableWrap>
-        </Panel>
-      )}
+        {/* Sortable column headers */}
+        {filteredNeeds.length > 0 && (() => {
+          const col = (
+            field: typeof sortField,
+            label: string,
+            align: "left" | "right" = "left"
+          ) => {
+            const active = sortField === field;
+            const nextDir = active && sortDir === "desc" ? "asc" : "desc";
+            return (
+              <button
+                type="button"
+                onClick={() => {
+                  if (active) setSortDir(nextDir);
+                  else { setSortField(field); setSortDir("desc"); }
+                }}
+                className={`flex items-center gap-1 text-[10px] font-medium transition-colors select-none ${
+                  align === "right" ? "ml-auto flex-row-reverse" : ""
+                } ${active ? "text-bright" : "text-mute hover:text-dim"}`}
+                aria-label={`Sort by ${label}`}
+              >
+                {label}
+                <span className={`text-[9px] ${active ? "text-jade" : "opacity-0"}`}>
+                  {active && sortDir === "asc" ? "↑" : "↓"}
+                </span>
+              </button>
+            );
+          };
 
-      {bySupplier.length > 0 && (
-        <div className="pt-4 border-t border-ink-800 mt-6">
-          <h2 className="text-sm font-medium text-dim uppercase tracking-widest mb-3 pl-1">Supplier Breakdown</h2>
-          <div className="grid gap-3">
-            {bySupplier.map((g) => {
-              const subtotal = g.lines.reduce((s, l) => s + l.cost, 0);
+          return (
+            <div className="flex items-center gap-3 px-3 py-1.5 border-b border-ink-800/60 bg-ink-950/40 text-[10px]">
+              <div className="w-0.5 shrink-0" />
+              <div className="flex-1 min-w-0">{col("name", "Material")}</div>
+              <div className="shrink-0 w-24 text-right">{col("shortfall", "Short", "right")}</div>
+              <div className="shrink-0 w-24 text-right">{col("order", "Order", "right")}</div>
+              <div className="shrink-0 w-36">{col("supplier", "Supplier")}</div>
+              <div className="shrink-0 w-7 text-right text-mute/60">Skip</div>
+            </div>
+          );
+        })()}
+
+        {filteredNeeds.length === 0 ? (
+          <div className="px-4 py-10 text-center">
+            <p className="text-xs text-mute">
+              {needs.length === 0
+                ? "Nothing to order. Add items to the batch plan above."
+                : "No materials match the current filter."}
+            </p>
+          </div>
+        ) : (
+          <div className="divide-y divide-ink-800/40">
+            {filteredNeeds.map((n) => {
+              const urgency = n.shortfall / maxShortfall;
+              const barColor =
+                urgency > 0.66
+                  ? "var(--color-danger)"
+                  : urgency > 0.33
+                  ? "var(--color-warn)"
+                  : "var(--color-jade)";
+
+              const isSkipped = skippedIds.has(n.ingredient.id);
+              const explicit = selectedSuppliers[n.ingredient.id];
+              const offer = explicit
+                ? n.ingredient.suppliers.find((o) => o.name === explicit)
+                : (n.ingredient.suppliers.find((o) => o.preferred) ?? n.ingredient.suppliers[0]);
+              const buyG = (() => {
+                const pack = offer?.packSizeG;
+                const packs = pack && pack > 0 ? Math.ceil(n.shortfall / pack) : 0;
+                return packs > 0 ? packs * pack! : n.shortfall;
+              })();
+              const packs = (() => {
+                const pack = offer?.packSizeG;
+                return pack && pack > 0 ? Math.ceil(n.shortfall / pack) : 0;
+              })();
+              const noSupplier = n.ingredient.suppliers.length === 0;
+
               return (
-                <Panel
-                  key={g.supplier}
-                  title={g.supplier}
-                  right={<span className="num text-[11px] text-bright">{money(subtotal)}</span>}
+                <div
+                  key={n.ingredient.id}
+                  className={`flex items-stretch hover:bg-ink-900/30 transition-colors group ${
+                    isSkipped ? "opacity-40 bg-ink-950/50" : ""
+                  }`}
                 >
-                  <TableWrap>
-                    <thead>
-                      <tr>
-                        <Th>Material</Th>
-                        <Th align="right">Order</Th>
-                        <Th align="right">Cost</Th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {g.lines.map((l) => (
-                        <Tr key={l.ingredient.id}>
-                          <Td>
-                            <button
-                              onClick={() => setEditingMaterial(l.ingredient)}
-                              className="font-medium text-bright hover:text-gold text-left"
-                            >
-                              {l.ingredient.name}
-                            </button>
-                          </Td>
-                          <Td align="right" mono className="text-gold">
-                            {grams(l.buyG)}
-                            {l.packs ? <span className="text-mute block text-[9px] mt-0.5">{l.packs} pk</span> : null}
-                          </Td>
-                          <Td align="right" mono>{money(l.cost)}</Td>
-                        </Tr>
-                      ))}
-                    </tbody>
-                  </TableWrap>
-                </Panel>
+                  {/* Urgency bar */}
+                  <div
+                    className="w-0.5 shrink-0"
+                    style={{
+                      backgroundColor: isSkipped ? "var(--color-ink-700)" : noSupplier ? "var(--color-danger)" : barColor,
+                      opacity: isSkipped ? 0.3 : 0.7,
+                    }}
+                  />
+
+                  {/* Main content */}
+                  <div className="flex flex-1 items-center gap-3 px-3 py-2 min-w-0">
+                    {/* Name + meta */}
+                    <div className="flex-1 min-w-0">
+                      <div className="flex items-center gap-2">
+                        <button
+                          type="button"
+                          onClick={() => setEditingMaterial(n.ingredient)}
+                          className={`text-[12px] font-medium text-left leading-tight transition-colors truncate max-w-full ${
+                            isSkipped ? "line-through text-mute" : "text-bright hover:text-jade"
+                          }`}
+                        >
+                          {n.ingredient.name}
+                        </button>
+                        {isSkipped && (
+                          <span className="text-[9px] px-1 py-0.5 rounded bg-ink-800 text-mute">
+                            Skipped
+                          </span>
+                        )}
+                      </div>
+                      <div className="flex items-center gap-2 mt-0.5 flex-wrap">
+                        {noSupplier ? (
+                          <span className="text-[9px] text-danger font-medium">No supplier</span>
+                        ) : (
+                          <span className="text-[10px] text-mute truncate">
+                            {offer?.name ?? n.ingredient.suppliers[0]?.name}
+                          </span>
+                        )}
+                        {n.reasons.map((r) => (
+                          <span key={r} className="text-[9px] text-mute/60">
+                            {r}
+                          </span>
+                        ))}
+                      </div>
+                    </div>
+
+                    {/* Shortfall */}
+                    <div className="text-right shrink-0 w-24">
+                      <div
+                        className={`text-[11px] num font-medium ${isSkipped ? "line-through text-mute" : ""}`}
+                        style={!isSkipped ? { color: barColor } : undefined}
+                      >
+                        −{grams(n.shortfall)}
+                      </div>
+                      <div className="text-[9px] text-mute">short</div>
+                    </div>
+
+                    {/* Order amount */}
+                    <div className="text-right shrink-0 w-24">
+                      <div className={`text-[12px] font-medium num ${isSkipped ? "line-through text-mute" : "text-jade"}`}>
+                        {grams(buyG)}
+                      </div>
+                      {packs > 0 && (
+                        <div className="text-[9px] text-mute">{packs} pk</div>
+                      )}
+                    </div>
+
+                    {/* Supplier picker */}
+                    <div className="shrink-0 w-36">
+                      {noSupplier ? (
+                        <button
+                          type="button"
+                          onClick={() => setEditingMaterial(n.ingredient)}
+                          className="text-[10px] text-jade hover:underline flex items-center gap-1"
+                        >
+                          + Add supplier
+                        </button>
+                      ) : (
+                        <select
+                          disabled={isSkipped}
+                          className="w-full bg-ink-900 border border-ink-700 rounded px-1.5 py-1 text-[10px] text-dim focus:border-jade outline-none disabled:opacity-40"
+                          value={explicit ?? (offer?.name ?? "")}
+                          onChange={(e) => handleSupplierChange(n.ingredient.id, n.ingredient.name, e.target.value)}
+                          aria-label={`Supplier for ${n.ingredient.name}`}
+                        >
+                          {n.ingredient.suppliers.map((s) => (
+                            <option key={s.name} value={s.name}>
+                              {s.name}
+                            </option>
+                          ))}
+                        </select>
+                      )}
+                    </div>
+
+                    {/* Skip / Undo button */}
+                    <div className="shrink-0 w-7 flex justify-end">
+                      {isSkipped ? (
+                        <button
+                          type="button"
+                          onClick={() => handleToggleSkip(n.ingredient.id, n.ingredient.name)}
+                          className="rounded px-1.5 py-0.5 text-[10px] font-medium text-jade hover:bg-jade/10 border border-jade/30 transition-colors"
+                          title="Restore material to order"
+                          aria-label={`Restore ${n.ingredient.name}`}
+                        >
+                          Undo
+                        </button>
+                      ) : (
+                        <button
+                          type="button"
+                          onClick={() => handleToggleSkip(n.ingredient.id, n.ingredient.name)}
+                          className="h-6 w-6 flex items-center justify-center rounded text-mute hover:text-danger hover:bg-danger/10 transition-colors text-sm font-medium leading-none"
+                          title="Skip this material (session only)"
+                          aria-label={`Skip ${n.ingredient.name}`}
+                        >
+                          ×
+                        </button>
+                      )}
+                    </div>
+                  </div>
+                </div>
               );
             })}
           </div>
-        </div>
-      )}
+        )}
 
-      {bySupplier.length > 0 && (
-        <Panel title="Copy as plain text" className="mt-8">
-          <pre className="overflow-x-auto p-3 text-[11px] leading-relaxed text-dim">
-{bySupplier
-  .map(
-    (g) =>
-      `${g.supplier}\n` +
-      g.lines
-        .map(
-          (l) =>
-            `  ${l.ingredient.name} — ${grams(l.buyG)}${
-              l.packs ? ` (${l.packs} pack${l.packs > 1 ? "s" : ""})` : ""
-            }`,
-        )
-        .join("\n"),
-  )
-  .join("\n\n")}
-          </pre>
-        </Panel>
+        {/* Table footer total */}
+        {needs.length > 0 && (
+          <div className="flex items-center justify-between px-3 py-2 border-t border-ink-700 bg-ink-900/60">
+            <span className="text-[10px] text-mute">
+              {withoutSupplier > 0 && (
+                <span className="text-danger mr-2">
+                  {withoutSupplier} missing supplier
+                </span>
+              )}
+              {unskippedNeeds.length} active materials
+              {skippedCount > 0 && ` · ${skippedCount} skipped`}
+            </span>
+            <span className="num text-[13px] font-semibold text-bright">{money(total)}</span>
+          </div>
+        )}
+      </div>
+
+      {/* ── Floating Undo Toast ── */}
+      {lastToast && (
+        <div className="fixed bottom-6 right-6 z-50 flex items-center gap-3 rounded-lg border border-ink-700 bg-ink-900/95 px-3.5 py-2 shadow-xl backdrop-blur-sm">
+          <span className="text-[11px] text-bright">{lastToast.message}</span>
+          <button
+            type="button"
+            onClick={() => {
+              lastToast.undo();
+              setLastToast(null);
+              setHistory((h) => h.slice(0, -1));
+            }}
+            className="rounded bg-jade/15 px-2 py-0.5 text-[10px] font-semibold text-jade hover:bg-jade/25 transition-colors"
+          >
+            Undo
+          </button>
+          <button
+            type="button"
+            onClick={() => setLastToast(null)}
+            className="text-mute hover:text-bright text-xs ml-1"
+          >
+            ×
+          </button>
+        </div>
       )}
     </div>
   );

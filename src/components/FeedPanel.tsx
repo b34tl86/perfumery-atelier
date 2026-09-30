@@ -24,7 +24,7 @@ export function FeedPanel({ items }: { items: FeedItemRow[] }) {
       {items.length === 0 ? (
         <Empty>
           No sources yet. Add a blog or a YouTube channel in{" "}
-          <Link href="/feeds" className="text-gold hover:underline">
+          <Link href="/feeds" className="text-jade hover:underline">
             Feeds
           </Link>
           .

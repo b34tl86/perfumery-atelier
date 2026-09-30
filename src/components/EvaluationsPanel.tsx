@@ -14,7 +14,7 @@ function RatingBar({ value }: { value: number }) {
         <i
           key={i}
           className={`inline-block h-2.5 w-1 rounded-px ${
-            i < value ? "bg-gold" : "bg-ink-700"
+            i < value ? "bg-jade" : "bg-ink-700"
           }`}
         />
       ))}
@@ -114,7 +114,7 @@ export function EvaluationsPanel({
                   <span className="num ml-1.5 text-mute">{e.rating}</span>
                 </Td>
                 <Td className="max-w-[320px] whitespace-normal">{e.impression}</Td>
-                <Td className="max-w-[220px] whitespace-normal text-gold">{e.action ?? "—"}</Td>
+                <Td className="max-w-[220px] whitespace-normal text-jade">{e.action ?? "—"}</Td>
                 <Td align="right">
                   <form action={deleteEvaluation}>
                     <input type="hidden" name="id" value={e.id} />

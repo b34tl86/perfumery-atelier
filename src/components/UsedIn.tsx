@@ -62,7 +62,7 @@ export function UsedIn({
 
       {used.formulas.length > 0 && (
         <div>
-          <div className="mb-1 text-[9px] uppercase tracking-[0.12em] text-mute">Formulas</div>
+          <div className="mb-1 text-[11px] font-medium text-mute">Formulas</div>
           <div className="flex flex-wrap gap-1.5">
             {used.formulas.map((f) => (
               <Link
@@ -81,13 +81,13 @@ export function UsedIn({
 
       {used.accords.length > 0 && (
         <div>
-          <div className="mb-1 text-[9px] uppercase tracking-[0.12em] text-mute">Accords</div>
+          <div className="mb-1 text-[11px] font-medium text-mute">Accords</div>
           <div className="flex flex-wrap gap-1.5">
             {used.accords.map((a) => (
               <Link
                 key={a.id}
                 href={`/accords?open=${a.id}`}
-                className="rounded border border-gold-dim bg-gold/10 px-1.5 py-0.5 text-[10px] text-gold hover:bg-gold/20"
+                className="rounded border border-jade-dim bg-jade-muted px-1.5 py-0.5 text-[10px] text-jade hover:bg-jade-muted"
               >
                 {a.name}
               </Link>
@@ -98,7 +98,7 @@ export function UsedIn({
 
       {used.batches.length > 0 && (
         <div>
-          <div className="mb-1 text-[9px] uppercase tracking-[0.12em] text-mute">
+          <div className="mb-1 text-[11px] font-medium text-mute">
             Production history
           </div>
           <ul className="space-y-0.5">
@@ -106,7 +106,7 @@ export function UsedIn({
               <li key={b.id} className="flex items-baseline gap-2 text-[11px]">
                 <span className="num text-mute">{b.date}</span>
                 <span className="flex-1 truncate text-dim">{b.code}</span>
-                <span className="num text-gold">{grams(b.grams)}</span>
+                <span className="num text-jade">{grams(b.grams)}</span>
               </li>
             ))}
           </ul>
@@ -115,7 +115,7 @@ export function UsedIn({
 
       {subs.length > 0 && (
         <div>
-          <div className="mb-1 text-[9px] uppercase tracking-[0.12em] text-mute">
+          <div className="mb-1 text-[11px] font-medium text-mute">
             Possible substitutes
           </div>
           <div className="flex flex-wrap gap-1.5">

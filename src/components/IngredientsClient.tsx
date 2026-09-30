@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState, useEffect, useTransition } from "react";
+import { useMemo, useState, useTransition } from "react";
 import type { Ingredient } from "@/db/schema";
 import { MaterialModal } from "./MaterialModal";
 import { MaterialImport } from "./MaterialImport";
@@ -51,7 +51,7 @@ function SortTh({
         {leftAccessory}
         <button type="button" onClick={() => onSort(k)} className="uppercase hover:text-bright flex items-center gap-1">
           {children}
-          {sort === k && <span className="text-gold">{desc ? "▼" : "▲"}</span>}
+          {sort === k && <span className="text-jade">{desc ? "▼" : "▲"}</span>}
         </button>
       </div>
     </Th>
@@ -164,7 +164,7 @@ export function IngredientsClient({
   /** Deep link: ?own=owned|wishlist preselects the ownership filter. */
   startOwnership?: string;
   tableRowsPerPage?: number;
-  rates?: any;
+  rates?: Record<string, number>;
 }) {
   const [q, setQ] = useState("");
   const [family, setFamily] = useState("");
@@ -233,7 +233,25 @@ export function IngredientsClient({
   );
   const [creating, setCreating] = useState(startNew);
 
-  useEffect(() => { setPage(1); }, [q, family, note, type, startOwnership, segment]);
+  const handleSearchChange = (value: string) => {
+    setQ(value);
+    setPage(1);
+  };
+
+  const handleFamilyChange = (value: string) => {
+    setFamily(value);
+    setPage(1);
+  };
+
+  const handleNoteChange = (value: string) => {
+    setNote(value);
+    setPage(1);
+  };
+
+  const handleTypeChange = (value: string) => {
+    setType(value);
+    setPage(1);
+  };
 
   const rows = useMemo(() => {
     const needle = q.toLowerCase();
@@ -338,7 +356,7 @@ export function IngredientsClient({
           <div className="flex items-center gap-2">
             {selecting && (
               <span className="flex items-center gap-1.5 text-[10px] text-mute">
-                <span className="num text-gold">{picked.length}</span> selected
+                <span className="num text-jade">{picked.length}</span> selected
               </span>
             )}
             <Button onClick={() => setImporting(true)}>Import</Button>
@@ -366,13 +384,13 @@ export function IngredientsClient({
             <label>Search</label>
             <input
               value={q}
-              onChange={(e) => setQ(e.target.value)}
+              onChange={(e) => handleSearchChange(e.target.value)}
               placeholder="name, CAS, supplier, origin, tag, descriptor…"
             />
           </div>
           <div className="w-32">
             <label>Family</label>
-            <select value={family} onChange={(e) => setFamily(e.target.value)}>
+            <select value={family} onChange={(e) => handleFamilyChange(e.target.value)}>
               <option value="">All</option>
               {FAMILIES.map((f) => (
                 <option key={f} value={f}>
@@ -383,7 +401,7 @@ export function IngredientsClient({
           </div>
           <div className="w-28">
             <label>Note</label>
-            <select value={note} onChange={(e) => setNote(e.target.value)}>
+            <select value={note} onChange={(e) => handleNoteChange(e.target.value)}>
               <option value="">All</option>
               {NOTES.map((nt) => (
                 <option key={nt} value={nt}>
@@ -394,7 +412,7 @@ export function IngredientsClient({
           </div>
           <div className="w-36">
             <label>Type</label>
-            <select value={type} onChange={(e) => setType(e.target.value)}>
+            <select value={type} onChange={(e) => handleTypeChange(e.target.value)}>
               <option value="">All</option>
               {TYPES.map((t) => (
                 <option key={t} value={t}>
@@ -419,12 +437,12 @@ export function IngredientsClient({
                 disabled={count === 0 && !active}
                 className={`rounded-full border px-2.5 py-1 text-[11px] transition-colors disabled:opacity-30 ${
                   active
-                    ? "border-gold-dim bg-gold/15 text-gold"
+                    ? "border-jade-dim bg-jade-muted text-jade"
                     : "border-ink-600 bg-ink-800 text-mute hover:text-bright"
                 }`}
               >
                 {sg.label}
-                <span className={`num ml-1.5 ${active ? "text-gold/70" : "text-mute"}`}>
+                <span className={`num ml-1.5 ${active ? "text-jade/70" : "text-mute"}`}>
                   {count}
                 </span>
               </button>
@@ -469,7 +487,7 @@ export function IngredientsClient({
                       disabled={rows.length === 0}
                       title={selecting ? "Done selecting" : "Select rows"}
                       className={`flex h-5 w-5 items-center justify-center rounded transition-colors disabled:opacity-50 ${
-                        selecting ? "bg-gold text-ink-950" : "text-mute hover:bg-ink-800 hover:text-bright"
+                        selecting ? "bg-jade text-ink-950" : "text-mute hover:bg-ink-800 hover:text-bright"
                       }`}
                     >
                       <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
@@ -624,7 +642,7 @@ export function IngredientsClient({
             </p>
             <div className="w-full bg-ink-800 h-1.5 rounded-full overflow-hidden">
               <div 
-                className="bg-gold h-full transition-all duration-300"
+                className="bg-jade h-full transition-all duration-300"
                 style={{ width: `${(enrichingProgress.current / enrichingProgress.total) * 100}%` }}
               />
             </div>
@@ -648,7 +666,7 @@ export function IngredientsClient({
       {undoToast && (
         <div className="fixed bottom-6 right-6 bg-ink-900 border border-ink-700 shadow-xl rounded-lg p-4 flex items-center gap-4 z-50">
           <span className="text-sm text-bright">{undoToast.message}</span>
-          <button onClick={handleUndo} className="text-sm font-semibold text-gold hover:text-bright">Undo</button>
+          <button onClick={handleUndo} className="text-sm font-semibold text-jade hover:text-bright">Undo</button>
           <button onClick={() => setUndoToast(null)} className="text-sm text-mute hover:text-bright">✕</button>
         </div>
       )}

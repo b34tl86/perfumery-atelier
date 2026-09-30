@@ -4,17 +4,10 @@ import { useMemo, useState, useId } from "react";
 import type { FormulaAnalysis } from "@/lib/calc";
 import { temporalArc } from "@/lib/calc";
 import { Panel } from "./ui";
-import { WaveChart } from "./WaveChart";
 import {
   ResponsiveContainer,
-  BarChart,
-  Bar,
-  XAxis,
-  YAxis,
+  PieChart, Pie, Cell,
   Tooltip as RechartsTooltip,
-  PieChart,
-  Pie,
-  Cell,
 } from "recharts";
 import { Tooltip } from "./Tooltip";
 import { labelize, n1 } from "@/lib/format";
@@ -95,44 +88,41 @@ function Legend({ active }: { active?: Position | null }) {
   );
 }
 
-/* ------------------------------------------------------------ pyramid balance */
 
-export function BalanceBar({
+
+export function BalanceDonut({
   label,
   values,
 }: {
   label: string;
   values: Record<Position, number>;
 }) {
-  const data = [
-    {
-      name: "Balance",
-      top: values.top,
-      heart: values.heart,
-      base: values.base,
-    },
-  ];
+  const data = POSITIONS.map((p) => ({
+    name: labelize(p),
+    value: values[p],
+    fill: MARK[p],
+  }));
 
   return (
-    <div className="mb-2">
-      <div className="mb-1 flex items-baseline justify-between">
-        <span className="text-[10px] uppercase tracking-wide text-mute">{label}</span>
-        <span className="num text-[10px] text-mute">
-          {POSITIONS.map((p) => n1(values[p])).join(" / ")}
-        </span>
-      </div>
-      <div className="h-6 w-full">
+    <div className="flex flex-1 flex-col items-center">
+      <div className="relative h-36 w-36">
         <ResponsiveContainer width="100%" height="100%">
-          <BarChart
-            layout="vertical"
-            data={data}
-            stackOffset="expand"
-            margin={{ top: 0, right: 0, bottom: 0, left: 0 }}
-          >
-            <XAxis type="number" hide />
-            <YAxis type="category" dataKey="name" hide />
+          <PieChart>
+            <Pie
+              data={data}
+              innerRadius="65%"
+              outerRadius="90%"
+              paddingAngle={3}
+              dataKey="value"
+              stroke="none"
+              isAnimationActive={true}
+              animationDuration={800}
+            >
+              {data.map((entry, index) => (
+                <Cell key={`cell-${index}`} fill={entry.fill} />
+              ))}
+            </Pie>
             <RechartsTooltip
-              cursor={{ fill: "transparent" }}
               contentStyle={{
                 backgroundColor: "var(--color-ink-900)",
                 border: "1px solid var(--color-ink-700)",
@@ -142,48 +132,33 @@ export function BalanceBar({
                 padding: "4px 8px",
               }}
               itemStyle={{ color: "var(--color-bright)", padding: 0 }}
-              formatter={(value: any, name: any) => [`${n1(value)}%`, labelize(name)]}
+              formatter={(value: number | string | readonly (number | string)[] | undefined) => {
+                const raw = Array.isArray(value) ? value[0] : value;
+                return [`${n1(Number(raw ?? 0))}%`, ""];
+              }}
             />
-            {POSITIONS.map((p) => (
-              <Bar key={p} dataKey={p} stackId="a" fill={MARK[p]} isAnimationActive={false} />
-            ))}
-          </BarChart>
+          </PieChart>
         </ResponsiveContainer>
+      </div>
+      <div className="mt-2 text-center text-[10px] font-medium text-mute hidden">
+        {label}
       </div>
     </div>
   );
 }
 
-function verdict(mass: Record<Position, number>) {
-  const { top, base } = mass;
-  if (top > 55) return "Top-heavy — bright opening, but it may collapse early.";
-  if (base > 55) return "Base-heavy — slow to open, long on the skin.";
-  if (Math.abs(top - base) < 12) return "Evenly balanced across the arc.";
-  return top > base ? "Leans fresh." : "Leans deep.";
-}
 
-/* -------------------------------------------------------------- odour profile */
-
-const SLICE_COLOURS = [
-  "var(--color-mark-heart)",
-  "var(--color-mark-top)",
-  "var(--color-mark-base)",
-  "var(--color-gold)",
-  "color-mix(in oklab, var(--color-mark-top) 55%, var(--color-mark-base))",
-  "color-mix(in oklab, var(--color-mark-heart) 50%, var(--color-mark-base))",
-];
 const OTHER_COLOUR = "var(--color-ink-600)";
 const TOP_SLICES = 6;
 
 export function OdourProfile({
+
   families,
 }: {
   families: { family: string; pct: number }[];
 }) {
-  const [viewMode, setViewMode] = useState<"donut" | "wave">("donut");
-
   if (families.length === 0)
-    return <div className="px-3 py-8 text-center text-xs text-mute">No materials dosed.</div>;
+    return <div className="px-3 py-8 text-center text-[11px] text-mute">No materials dosed.</div>;
 
   const ranked = [...families].sort((a, b) => b.pct - a.pct);
   const head = ranked.slice(0, TOP_SLICES);
@@ -196,7 +171,6 @@ export function OdourProfile({
       return {
         key: f.family,
         name: labelize(f.family),
-        label: labelize(f.family),
         value: f.pct,
         color: col.stroke,
       };
@@ -206,7 +180,6 @@ export function OdourProfile({
           {
             key: "_other",
             name: `${tail.length} more`,
-            label: `${tail.length} more`,
             value: tailPct,
             color: OTHER_COLOUR,
           },
@@ -215,95 +188,119 @@ export function OdourProfile({
   ];
 
   return (
-    <div className="flex h-full flex-col p-2">
-      {/* View Switcher Header */}
-      <div className="mb-1 flex items-center justify-end px-1">
-        <div className="inline-flex rounded-md border border-ink-800 bg-ink-900/60 p-0.5 text-[9px]">
-          <button
-            type="button"
-            onClick={() => setViewMode("donut")}
-            className={`rounded px-1.5 py-0.5 transition-colors ${
-              viewMode === "donut"
-                ? "bg-ink-700 font-medium text-bright"
-                : "text-mute hover:text-dim"
-            }`}
-          >
-            Donut
-          </button>
-          <button
-            type="button"
-            onClick={() => setViewMode("wave")}
-            className={`rounded px-1.5 py-0.5 transition-colors ${
-              viewMode === "wave"
-                ? "bg-ink-700 font-medium text-bright"
-                : "text-mute hover:text-dim"
-            }`}
-          >
-            Wave
-          </button>
-        </div>
-      </div>
-
-      {viewMode === "wave" ? (
-        <WaveChart slices={data} height={140} />
-      ) : (
-        <div className="flex flex-1 items-center gap-2">
-          {/* Donut Ring with Entry Animations */}
-          <div className="relative h-[140px] w-1/2">
-            <ResponsiveContainer width="100%" height="100%">
-              <PieChart>
-                <Pie
-                  data={data}
-                  innerRadius="65%"
-                  outerRadius="90%"
-                  paddingAngle={2}
-                  dataKey="value"
-                  stroke="none"
-                  isAnimationActive={true}
-                  animationDuration={800}
-                >
-                  {data.map((entry, index) => (
-                    <Cell key={`cell-${index}`} fill={entry.color} />
-                  ))}
-                </Pie>
-                <RechartsTooltip
-                  contentStyle={{
-                    backgroundColor: "var(--color-ink-900)",
-                    border: "1px solid var(--color-ink-700)",
-                    borderRadius: "4px",
-                    fontSize: "11px",
-                    color: "var(--color-bright)",
-                  }}
-                  itemStyle={{ color: "var(--color-bright)" }}
-                  formatter={(value: any) => [`${n1(value)}%`, "Share"]}
-                />
-              </PieChart>
-            </ResponsiveContainer>
-            {data[0] && (
-              <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center text-center">
-                <span className="text-[11px] font-medium text-bright">{data[0].name}</span>
-                <span className="num font-mono text-[9px] text-mute">{n1(data[0].value)}%</span>
-              </div>
-            )}
-          </div>
-
-          {/* Slices legend */}
-          <div className="flex w-1/2 flex-col justify-center gap-1.5 overflow-y-auto pl-1">
-            {data.map((entry) => (
-              <div key={entry.name} className="flex items-center gap-1.5 text-[10px]">
-                <span
-                  className="h-2 w-2 shrink-0 rounded-full"
-                  style={{ background: entry.color }}
-                />
-                <span className="truncate flex-1 text-dim hover:text-bright">{entry.name}</span>
-                <span className="num font-mono text-mute">{n1(entry.value)}%</span>
-              </div>
-            ))}
+    <div className="flex flex-col gap-1.5 p-2.5">
+      {data.map((entry) => (
+        <div 
+          key={entry.key} 
+          className="relative flex h-7 items-center overflow-hidden rounded bg-ink-950 border border-ink-800/50 shadow-inner"
+        >
+          {/* Subtle background fill representing the percentage */}
+          <div 
+            className="absolute inset-y-0 left-0 transition-all duration-700 ease-out"
+            style={{ 
+              width: `${entry.value}%`, 
+              backgroundColor: entry.color,
+              opacity: 0.15 
+            }}
+          />
+          {/* Left accent border */}
+          <div 
+            className="absolute inset-y-0 left-0 w-1 opacity-80"
+            style={{ backgroundColor: entry.color }}
+          />
+          {/* Text content */}
+          <div className="relative flex w-full items-center justify-between px-3 text-[11px]">
+            <span className="font-medium text-bright">{entry.name}</span>
+            <span className="num font-medium text-mute">{n1(entry.value)}%</span>
           </div>
         </div>
-      )}
+      ))}
     </div>
   );
+}
+
+/* ------------------------------------------------------------ pyramid balance */
+
+export function BalanceFlask({
+  label,
+  values,
+}: {
+  label: string;
+  values: Record<Position, number>;
+}) {
+  const uid = useId();
+  const { top, heart, base } = values;
+  const total = top + heart + base || 100;
+  
+  // Linear heights representing percentages (filling from bottom y=98 to top y=5 -> total height 93)
+  const totalH = 93;
+  const hBase = totalH * (base / total);
+  const hHeart = totalH * (heart / total);
+  const hTop = totalH * (top / total);
+  
+  const yBase = 98 - hBase;
+  const yHeart = yBase - hHeart;
+  const yTop = yHeart - hTop;
+
+  // Erlenmeyer Flask silhouette path
+  const flaskPath = "M 42 5 L 58 5 L 58 40 L 85 85 Q 90 95 80 98 L 20 98 Q 10 95 15 85 L 42 40 Z";
+
+  return (
+    <div className="flex flex-1 flex-col items-center justify-center pt-2">
+      <div className="relative h-32 w-32 group cursor-crosshair">
+        <svg viewBox="0 0 100 100" className="w-full h-full drop-shadow-md overflow-visible">
+          <defs>
+            <clipPath id={`${uid}-flask-clip`}>
+              <path d={flaskPath} />
+            </clipPath>
+          </defs>
+          
+          {/* Empty Flask Background */}
+          <path d={flaskPath} fill="var(--color-ink-950)" />
+
+          {/* Liquid Layers Masked to Flask Shape */}
+          <g clipPath={`url(#${uid}-flask-clip)`}>
+            {/* Top Layer */}
+            <rect x="0" y={yTop} width="100" height={hTop} fill={MARK.top} className="transition-all duration-700" />
+            {/* Heart Layer */}
+            <rect x="0" y={yHeart} width="100" height={hHeart} fill={MARK.heart} className="transition-all duration-700" />
+            {/* Base Layer */}
+            <rect x="0" y={yBase} width="100" height={hBase} fill={MARK.base} className="transition-all duration-700" />
+            
+            {/* Internal Volumetric Glass Shading */}
+            <path d={flaskPath} fill="transparent" stroke="rgba(0,0,0,0.5)" strokeWidth="6" />
+            
+            {/* Glass Highlights (Left & Right curves) */}
+            <path d="M 45 10 L 45 38 L 23 75" stroke="rgba(255,255,255,0.25)" strokeWidth="3" strokeLinecap="round" fill="none" className="blur-[1px]" />
+            <path d="M 55 15 L 55 38 L 77 75" stroke="rgba(255,255,255,0.08)" strokeWidth="2" strokeLinecap="round" fill="none" />
+          </g>
+          
+          {/* Crisp Outer Glass Edge */}
+          <path d={flaskPath} fill="none" stroke="var(--color-ink-700)" strokeWidth="1.5" />
+          {/* Flask Rim / Lip */}
+          <path d="M 38 5 L 62 5" stroke="var(--color-ink-400)" strokeWidth="3" strokeLinecap="round" />
+        </svg>
+
+        {/* Hover Tooltips Overlay */}
+        <div className="absolute inset-0 opacity-0 group-hover:opacity-100 transition-opacity duration-200 pointer-events-none flex flex-col items-center justify-center text-center backdrop-blur-[1px] bg-ink-900/40 rounded-md">
+          <div className="text-[10px] text-bright font-medium">{n1(top)}% Top</div>
+          <div className="text-[10px] text-bright font-medium">{n1(heart)}% Heart</div>
+          <div className="text-[10px] text-bright font-medium">{n1(base)}% Base</div>
+        </div>
+      </div>
+      <div className="mt-2 text-center text-[10px] font-medium text-mute hidden">
+        {label}
+      </div>
+    </div>
+  );
+}
+
+function verdict(mass: Record<Position, number>) {
+  const { top, base } = mass;
+  if (top > 55) return "Top-heavy — bright opening, but it may collapse early.";
+  if (base > 55) return "Base-heavy — slow to open, long on the skin.";
+  if (Math.abs(top - base) < 12) return "Evenly balanced across the arc.";
+  return top > base ? "Leans fresh." : "Leans deep.";
 }
 
 /* ---------------------------------------------------------------- temporal arc */
@@ -338,6 +335,66 @@ interface TemporalHoverState {
   color: string;
 }
 
+type ParticlePoint = {
+  id: number;
+  x: number;
+  y: number;
+  size: number;
+  dur: number;
+  del: number;
+  op: number;
+};
+
+const createParticles = () =>
+  Array.from({ length: 40 }, (_, i): ParticlePoint => ({
+    id: i,
+    x: Math.random() * 100,
+    y: 10 + Math.random() * 90,
+    size: Math.random() * 3 + 1,
+    dur: Math.random() * 20 + 10,
+    del: Math.random() * 20,
+    op: Math.random() * 0.3 + 0.05,
+  }));
+
+function ScentParticles() {
+  const [particles] = useState<ParticlePoint[]>(() => createParticles());
+
+  return (
+    <div className="pointer-events-none absolute inset-0 z-0 overflow-hidden opacity-50 mix-blend-screen">
+      <style dangerouslySetInnerHTML={{
+        __html: `
+          @keyframes drift-up {
+            0% { transform: translateY(20px) translateX(0) scale(0.8); opacity: 0; }
+            30% { opacity: 1; }
+            70% { opacity: 1; }
+            100% { transform: translateY(-120px) translateX(30px) scale(1.5); opacity: 0; }
+          }
+          .particle {
+            animation: drift-up linear infinite;
+          }
+        `
+      }} />
+      {particles.map((p) => (
+        <div
+          key={p.id}
+          className="particle absolute rounded-full bg-jade"
+          style={{
+            left: `${p.x}%`,
+            top: `${p.y}%`,
+            width: `${p.size}px`,
+            height: `${p.size}px`,
+            opacity: p.op,
+            animationDuration: `${p.dur}s`,
+            animationDelay: `-${p.del}s`,
+            boxShadow: `0 0 ${p.size * 2.5}px var(--color-jade)`,
+            filter: "blur(0.5px)",
+          }}
+        />
+      ))}
+    </div>
+  );
+}
+
 export function TemporalArcCard({ analysis }: { analysis: FormulaAnalysis }) {
   const uid = useId();
   const [collapsed, setCollapsed] = useState(false);
@@ -347,8 +404,8 @@ export function TemporalArcCard({ analysis }: { analysis: FormulaAnalysis }) {
 
   // Scaled to 70% height
   const W = 640;
-  const H = 182;
-  const PAD = { l: 24, r: 24, t: 16, b: 32 };
+  const H = 140;
+  const PAD = useMemo(() => ({ l: 24, r: 24, t: 16, b: 32 }), []);
   const plotW = W - PAD.l - PAD.r;
   const plotH = H - PAD.t - PAD.b;
   const baselineY = PAD.t + plotH;
@@ -395,7 +452,7 @@ export function TemporalArcCard({ analysis }: { analysis: FormulaAnalysis }) {
     // Render highest curves in background (first) and smaller curves in foreground (later)
     // so strokes and fills of all lower curves remain crisp and visible
     return curves.sort((a, b) => b.maxIntensity - a.maxIntensity);
-  }, [topFamilies, arc.points, plotW, plotH, baselineY]);
+  }, [topFamilies, arc.points, plotW, plotH, baselineY, PAD]);
 
   const activeFam = hoverPoint?.fam ?? hoverLegendFam;
 
@@ -468,16 +525,16 @@ export function TemporalArcCard({ analysis }: { analysis: FormulaAnalysis }) {
   );
 
   return (
-    <section className="min-w-0 rounded-md border border-ink-700 bg-ink-900 shadow-sm flex flex-col overflow-hidden">
+    <section className="min-w-0 rounded-md border border-ink-700 bg-ink-900 shadow-sm flex flex-col overflow-hidden h-full">
       {/* Header: ⌵ TEMPORAL ARC ⓘ with collapsible toggle */}
       <header className="flex items-center justify-between border-b border-ink-800 px-4 py-2.5 bg-ink-850/50">
         <button
           type="button"
           onClick={() => setCollapsed((v) => !v)}
-          className="flex items-center gap-2 text-xs font-semibold uppercase tracking-[0.14em] text-bright transition-colors hover:text-gold cursor-pointer select-none group"
+          className="flex items-center gap-2 text-xs font-medium text-bright transition-colors hover:text-jade cursor-pointer select-none group"
         >
           <svg
-            className={`h-3 w-3 text-mute transition-transform duration-200 group-hover:text-gold ${
+            className={`h-3 w-3 text-mute transition-transform duration-200 group-hover:text-jade ${
               collapsed ? "-rotate-90" : "rotate-0"
             }`}
             viewBox="0 0 12 12"
@@ -489,7 +546,7 @@ export function TemporalArcCard({ analysis }: { analysis: FormulaAnalysis }) {
           >
             <path d="M2.5 4.5L6 8L9.5 4.5" />
           </svg>
-          <span>TEMPORAL ARC</span>
+          <span>Temporal arc</span>
           <Tooltip label="Simulates the olfactory evolution and evaporation profile of each fragrance family from the opening Top notes, through the Heart blend, into the deep Base dry-down.">
             <span
               className="inline-flex h-3.5 w-3.5 items-center justify-center rounded-full border border-ink-600 font-serif text-[10px] text-mute hover:border-ink-400 hover:text-bright"
@@ -514,10 +571,13 @@ export function TemporalArcCard({ analysis }: { analysis: FormulaAnalysis }) {
             No materials dosed yet. Add materials to see the temporal arc.
           </div>
         ) : (
-          <div className="flex flex-col md:flex-row min-h-[210px]">
+          <div className="flex flex-col md:flex-row min-h-[160px] relative">
+            {/* Scent Particles Background Effect */}
+            <ScentParticles />
+            
             {/* Left: Wave Chart Canvas + Single-line Legend */}
-            <div className="flex flex-1 flex-col min-w-0">
-              <div className="relative min-h-[182px] w-full flex-1 p-1.5">
+            <div className="flex flex-1 flex-col min-w-0 z-10">
+              <div className="relative min-h-[140px] w-full flex-1 p-1.5">
                 <svg
                   viewBox={`0 0 ${W} ${H}`}
                   preserveAspectRatio="none"
@@ -723,7 +783,7 @@ export function TemporalArcCard({ analysis }: { analysis: FormulaAnalysis }) {
             <div className="w-full md:w-52 shrink-0 flex flex-col justify-between border-t md:border-t-0 md:border-l border-ink-800 bg-ink-950/40 p-3 gap-2.5">
               {/* 1. Opening Dominant */}
               <div className="space-y-0.5">
-                <div className="text-[9.5px] font-semibold uppercase tracking-[0.14em] text-mute">
+                <div className="text-[11px] font-medium text-mute">
                   Opening Dominant
                 </div>
                 {openingLeader ? (
@@ -751,7 +811,7 @@ export function TemporalArcCard({ analysis }: { analysis: FormulaAnalysis }) {
 
               {/* 2. Tenacity Horizon */}
               <div className="border-t border-ink-800/80 pt-2 space-y-0.5">
-                <div className="text-[9.5px] font-semibold uppercase tracking-[0.14em] text-mute">
+                <div className="text-[11px] font-medium text-mute">
                   Tenacity Horizon
                 </div>
                 <div className="flex items-baseline gap-1.5 pt-0.5">
@@ -769,11 +829,11 @@ export function TemporalArcCard({ analysis }: { analysis: FormulaAnalysis }) {
 
               {/* 3. 10% Fade Threshold */}
               <div className="border-t border-ink-800/80 pt-2 space-y-0.5">
-                <div className="text-[9.5px] font-semibold uppercase tracking-[0.14em] text-mute">
+                <div className="text-[11px] font-medium text-mute">
                   10% Fade Threshold
                 </div>
                 <div className="flex items-baseline gap-1.5 pt-0.5">
-                  <span className="text-base font-bold text-gold font-mono">
+                  <span className="text-base font-bold text-jade font-mono">
                     {arc.fadeHour >= 24 ? `${n1(arc.fadeHour / 24)}` : `${n1(arc.fadeHour)}`}
                   </span>
                   <span className="text-xs text-mute font-mono">
@@ -795,27 +855,62 @@ export function TemporalArcCard({ analysis }: { analysis: FormulaAnalysis }) {
 /* --------------------------------------------------------------------- export */
 
 export function FormulaVisuals({ analysis }: { analysis: FormulaAnalysis }) {
+  const [balanceMode, setBalanceMode] = useState<"mass" | "impact">("mass");
+
   return (
-    <div className="grid gap-3.5 lg:grid-cols-2 xl:grid-cols-4">
-      <div className="xl:col-span-2">
+    <div className="grid gap-3.5 lg:grid-cols-2 xl:grid-cols-4 items-stretch">
+      <div className="xl:col-span-2 flex flex-col">
         <TemporalArcCard analysis={analysis} />
       </div>
 
-      <Panel title="Pyramid balance" className="xl:col-span-1">
-        <div className="flex flex-col justify-between h-full space-y-3 p-3.5">
-          <div className="space-y-3">
-            <BalanceBar label="By mass" values={analysis.pyramid} />
-            <BalanceBar label="Impact weighted" values={analysis.perceivedPyramid} />
+            <Panel 
+        title="Pyramid balance" 
+        className="xl:col-span-1 flex flex-col h-full"
+        right={
+          <div className="inline-flex rounded-md border border-ink-800 bg-ink-900/60 p-0.5 text-[9px]">
+            <button
+              type="button"
+              onClick={() => setBalanceMode("mass")}
+              className={`rounded px-1.5 py-0.5 transition-colors ${
+                balanceMode === "mass"
+                  ? "bg-ink-700 font-medium text-bright"
+                  : "text-mute hover:text-dim"
+              }`}
+            >
+              By mass
+            </button>
+            <button
+              type="button"
+              onClick={() => setBalanceMode("impact")}
+              className={`rounded px-1.5 py-0.5 transition-colors ${
+                balanceMode === "impact"
+                  ? "bg-ink-700 font-medium text-bright"
+                  : "text-mute hover:text-dim"
+              }`}
+            >
+              Impact
+            </button>
+          </div>
+        }
+      >
+        <div className="flex flex-col justify-between flex-1 space-y-1 p-2">
+          <div className="flex justify-center items-center py-1">
+            <BalanceDonut 
+              label={balanceMode === "mass" ? "By mass" : "Impact weighted"} 
+              values={balanceMode === "mass" ? analysis.pyramid : analysis.perceivedPyramid} 
+            />
+          </div>
+          <div className="flex justify-center pt-1">
             <Legend />
           </div>
-          <p className="border-t border-ink-700 pt-2.5 text-[11px] text-dim leading-relaxed">
+          <p className="border-t border-ink-700 pt-2 text-[11px] text-dim leading-relaxed">
             {verdict(analysis.pyramid)}
           </p>
         </div>
       </Panel>
 
-      <Panel title="Odour profile" className="lg:col-span-2 xl:col-span-1">
-        <div className="h-full min-h-[220px]">
+      <Panel title="Odour profile" className="lg:col-span-2 xl:col-span-1 flex flex-col">
+        <div className="h-full min-h-[160px] flex-1">
           <OdourProfile families={analysis.families} />
         </div>
       </Panel>

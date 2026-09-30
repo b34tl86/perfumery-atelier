@@ -110,35 +110,37 @@ export default async function Dashboard() {
           {lowStock.length === 0 ? (
             <Empty>Everything is above its reorder threshold.</Empty>
           ) : (
-            <TableWrap>
+            <TableWrap fit>
               <thead>
                 <tr>
-                  <Th>Material</Th>
-                  <Th>Supplier</Th>
-                  <Th align="right">Stock</Th>
-                  <Th align="right">Reorder at</Th>
-                  <Th>Level</Th>
-                  <Th align="right">{SYMBOL}/g</Th>
+                  <Th dense>Material</Th>
+                  <Th dense className="hidden sm:table-cell">Supplier</Th>
+                  <Th dense align="right">Stock</Th>
+                  <Th dense align="right" className="hidden md:table-cell">Reorder</Th>
+                  <Th dense className="hidden sm:table-cell w-16">Level</Th>
+                  <Th dense align="right">{SYMBOL}/g</Th>
                 </tr>
               </thead>
               <tbody>
                 {lowStock.slice(0, 12).map((i) => (
                   <Tr key={i.id}>
-                    <Td>
-                      <span className="font-medium text-bright">{i.name}</span>{" "}
-                      <NoteTag note={i.note} />
+                    <Td dense className="min-w-0 max-w-[140px] sm:max-w-none">
+                      <div className="flex items-center gap-1.5 min-w-0">
+                        <span className="font-medium text-bright truncate">{i.name}</span>
+                        <NoteTag note={i.note} />
+                      </div>
                     </Td>
-                    <Td className="text-dim">{i.supplier ?? "—"}</Td>
-                    <Td align="right" mono className="text-warn">{grams(i.stockG)}</Td>
-                    <Td align="right" mono className="text-mute">{grams(i.reorderG)}</Td>
-                    <Td className="w-24">
+                    <Td dense className="text-dim hidden sm:table-cell truncate max-w-[90px]">{i.supplier ?? "—"}</Td>
+                    <Td dense align="right" mono className="text-warn whitespace-nowrap">{grams(i.stockG)}</Td>
+                    <Td dense align="right" mono className="text-mute hidden md:table-cell whitespace-nowrap">{grams(i.reorderG)}</Td>
+                    <Td dense className="w-16 hidden sm:table-cell">
                       <Meter
                         value={i.stockG}
                         max={Math.max(i.reorderG * 2, 1)}
                         tone={i.stockG === 0 ? "danger" : "warn"}
                       />
                     </Td>
-                    <Td align="right" mono>{money(i.pricePerG, { decimals: 3 })}</Td>
+                    <Td dense align="right" mono className="whitespace-nowrap">{money(i.pricePerG, { decimals: 2 })}</Td>
                   </Tr>
                 ))}
               </tbody>
@@ -162,37 +164,39 @@ export default async function Dashboard() {
           {analysed.length === 0 ? (
             <Empty>No formulas yet.</Empty>
           ) : (
-            <TableWrap>
+            <TableWrap fit>
               <thead>
                 <tr>
-                  <Th>Formula</Th>
-                  <Th>Status</Th>
-                  <Th align="right">Lines</Th>
-                  <Th>Structure</Th>
-                  <Th align="right">{SYMBOL}/g</Th>
+                  <Th dense>Formula</Th>
+                  <Th dense>Status</Th>
+                  <Th dense align="right" className="hidden sm:table-cell">Lines</Th>
+                  <Th dense className="hidden md:table-cell w-24">Structure</Th>
+                  <Th dense align="right">{SYMBOL}/g</Th>
                 </tr>
               </thead>
               <tbody>
                 {analysed.slice(0, 10).map(({ formula: f, analysis: a }) => {
                   return (
                     <Tr key={f.id}>
-                      <Td>
-                        <Link
-                          href={`/formulas/${f.id}`}
-                          className="font-medium text-bright hover:text-gold"
-                        >
-                          {f.name}
-                        </Link>
-                        <span className="num ml-1.5 text-[10px] text-mute">v{f.version}</span>
+                      <Td dense className="min-w-0 max-w-[140px] sm:max-w-none">
+                        <div className="flex items-center gap-1.5 min-w-0">
+                          <Link
+                            href={`/formulas/${f.id}`}
+                            className="font-medium text-bright hover:text-jade truncate"
+                          >
+                            {f.name}
+                          </Link>
+                          <span className="num text-[10px] text-mute shrink-0">v{f.version}</span>
+                        </div>
                       </Td>
-                      <Td>
+                      <Td dense className="whitespace-nowrap">
                         <StatusTag status={f.status} />
                       </Td>
-                      <Td align="right" mono>{a.lines.length}</Td>
-                      <Td className="w-36">
+                      <Td dense align="right" mono className="hidden sm:table-cell whitespace-nowrap">{a.lines.length}</Td>
+                      <Td dense className="w-24 hidden md:table-cell">
                         <PyramidBar pyramid={a.pyramid} height={6} />
                       </Td>
-                      <Td align="right" mono>{money(a.costPerGCompound, { decimals: 3 })}</Td>
+                      <Td dense align="right" mono className="whitespace-nowrap">{money(a.costPerGCompound, { decimals: 2 })}</Td>
                     </Tr>
                   );
                 })}
@@ -213,14 +217,14 @@ export default async function Dashboard() {
           {recentEvals.length === 0 ? (
             <Empty>Nothing assessed yet.</Empty>
           ) : (
-            <TableWrap>
+            <TableWrap fit>
               <thead>
                 <tr>
-                  <Th>Date</Th>
-                  <Th>Formula</Th>
-                  <Th align="right">+h</Th>
-                  <Th align="right">Rating</Th>
-                  <Th>Impression</Th>
+                  <Th dense>Date</Th>
+                  <Th dense>Formula</Th>
+                  <Th dense align="right">+h</Th>
+                  <Th dense align="right">Rating</Th>
+                  <Th dense>Impression</Th>
                 </tr>
               </thead>
               <tbody>
@@ -228,25 +232,26 @@ export default async function Dashboard() {
                   const f = formulas.find((x) => x.id === e.formulaId);
                   return (
                     <Tr key={e.id}>
-                      <Td mono className="text-dim">{e.date}</Td>
-                      <Td>
+                      <Td dense mono className="text-dim whitespace-nowrap">{e.date}</Td>
+                      <Td dense className="min-w-0 max-w-[120px] sm:max-w-none">
                         {f ? (
-                          <Link href={`/formulas/${f.id}`} className="text-bright hover:text-gold">
+                          <Link href={`/formulas/${f.id}`} className="text-bright hover:text-jade truncate block">
                             {f.name}
                           </Link>
                         ) : (
                           <span className="text-danger">· deleted ·</span>
                         )}
                       </Td>
-                      <Td align="right" mono>{e.timepoint}</Td>
+                      <Td dense align="right" mono className="whitespace-nowrap">{e.timepoint}</Td>
                       <Td
+                        dense
                         align="right"
                         mono
-                        className={e.rating >= 8 ? "text-ok" : e.rating <= 4 ? "text-danger" : ""}
+                        className={`whitespace-nowrap ${e.rating >= 8 ? "text-ok" : e.rating <= 4 ? "text-danger" : ""}`}
                       >
                         {e.rating}
                       </Td>
-                      <Td className="max-w-[380px] truncate">{e.impression}</Td>
+                      <Td dense className="truncate max-w-[180px] sm:max-w-[280px]">{e.impression}</Td>
                     </Tr>
                   );
                 })}
@@ -260,22 +265,22 @@ export default async function Dashboard() {
           {batches.length === 0 ? (
             <Empty>No batches recorded.</Empty>
           ) : (
-            <TableWrap>
+            <TableWrap fit>
               <thead>
                 <tr>
-                  <Th>Batch</Th>
-                  <Th>Date</Th>
-                  <Th align="right">Units</Th>
-                  <Th align="right">Vol</Th>
+                  <Th dense>Batch</Th>
+                  <Th dense>Date</Th>
+                  <Th dense align="right">Units</Th>
+                  <Th dense align="right">Vol</Th>
                 </tr>
               </thead>
               <tbody>
                 {batches.slice(0, 8).map((b) => (
                   <Tr key={b.id}>
-                    <Td mono className="text-bright">{b.code}</Td>
-                    <Td mono className="text-mute">{b.date}</Td>
-                    <Td align="right" mono>{b.units}</Td>
-                    <Td align="right" mono>{n1(b.volumeMl)} ml</Td>
+                    <Td dense mono className="text-bright whitespace-nowrap">{b.code}</Td>
+                    <Td dense mono className="text-mute whitespace-nowrap">{b.date}</Td>
+                    <Td dense align="right" mono className="whitespace-nowrap">{b.units}</Td>
+                    <Td dense align="right" mono className="whitespace-nowrap">{n1(b.volumeMl)} ml</Td>
                   </Tr>
                 ))}
               </tbody>

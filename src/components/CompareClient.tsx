@@ -124,7 +124,7 @@ export function CompareClient({
             {aFormula && (
               <div className="mt-1 flex items-center gap-2 text-[10px] text-mute">
                 <StatusTag status={aFormula.status} />
-                <Link href={`/formulas/${aFormula.id}`} className="hover:text-gold">
+                <Link href={`/formulas/${aFormula.id}`} className="hover:text-jade">
                   open
                 </Link>
                 {ra && <span className="num">mean {n1(ra.mean)} over {ra.count}</span>}
@@ -137,7 +137,7 @@ export function CompareClient({
             {bFormula && (
               <div className="mt-1 flex items-center gap-2 text-[10px] text-mute">
                 <StatusTag status={bFormula.status} />
-                <Link href={`/formulas/${bFormula.id}`} className="hover:text-gold">
+                <Link href={`/formulas/${bFormula.id}`} className="hover:text-jade">
                   open
                 </Link>
                 {rb && <span className="num">mean {n1(rb.mean)} over {rb.count}</span>}
@@ -231,17 +231,17 @@ export function CompareClient({
               <Panel title="Structure">
                 <div className="space-y-3 p-3">
                   <div>
-                    <div className="mb-1 text-[10px] uppercase tracking-wide text-mute">A</div>
+                    <div className="mb-1 text-[11px] font-medium text-mute">A</div>
                     <PyramidBar pyramid={A.pyramid} />
                   </div>
                   <div>
-                    <div className="mb-1 text-[10px] uppercase tracking-wide text-mute">B</div>
+                    <div className="mb-1 text-[11px] font-medium text-mute">B</div>
                     <PyramidBar pyramid={B.pyramid} />
                   </div>
                   <div className="grid grid-cols-3 gap-2 border-t border-ink-700 pt-2 text-center">
                     {(["top", "heart", "base"] as const).map((p) => (
                       <div key={p}>
-                        <div className="text-[10px] uppercase tracking-wide text-mute">{p}</div>
+                        <div className="text-[11px] font-medium text-mute">{p}</div>
                         <Delta v={diff.pyramid[p]} places={1} />
                       </div>
                     ))}

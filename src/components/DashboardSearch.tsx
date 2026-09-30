@@ -106,7 +106,7 @@ function MoreRow({
         {expanded ? `showing all ${total}` : `${total - shown} more not shown`}
       </span>
       <span className="flex items-center gap-3">
-        <button onClick={onToggle} className="text-[11px] text-gold hover:underline">
+        <button onClick={onToggle} className="text-[11px] text-jade hover:underline">
           {expanded ? `show first ${pageSize}` : `show all ${total}`}
         </button>
         <Link href={href} className="text-[11px] text-mute hover:text-dim">
@@ -216,48 +216,54 @@ export function CompositionsPanel({
       {shown.length === 0 ? (
         <Empty>Nothing matches that search.</Empty>
       ) : (
-        <TableWrap>
+        <TableWrap fit>
           <thead>
             <tr>
-              <Th>Name</Th>
-              <Th>Kind</Th>
-              <Th align="right">Materials</Th>
-              <Th>Structure</Th>
-              <Th align="right">{SYMBOL}/g</Th>
+              <Th dense>Name</Th>
+              <Th dense>Kind</Th>
+              <Th dense align="right" className="hidden sm:table-cell">Lines</Th>
+              <Th dense className="hidden md:table-cell w-24">Structure</Th>
+              <Th dense align="right">{SYMBOL}/g</Th>
             </tr>
           </thead>
           <tbody>
             {shown.map((r) => (
               <ClickRow key={`${r.kind}-${r.id}`} href={r.href}>
-                <Td>
-                  <Link
-                    href={r.href}
-                    onClick={(e) => e.stopPropagation()}
-                    className="font-medium text-bright hover:text-gold"
-                  >
-                    {r.name}
-                  </Link>
-                  {r.version != null && (
-                    <span className="num ml-1.5 text-[10px] text-mute">v{r.version}</span>
-                  )}
+                <Td dense className="min-w-0 max-w-[140px] sm:max-w-none">
+                  <div className="flex items-center gap-1.5 min-w-0">
+                    <Link
+                      href={r.href}
+                      onClick={(e) => e.stopPropagation()}
+                      className="truncate font-medium text-bright hover:text-jade"
+                    >
+                      {r.name}
+                    </Link>
+                    {r.version != null && (
+                      <span className="num text-[10px] text-mute shrink-0">v{r.version}</span>
+                    )}
+                  </div>
                   {r.blurb && (
-                    <div className="max-w-[320px] truncate text-[10px] text-mute">{r.blurb}</div>
+                    <div className="truncate text-[10px] text-mute max-w-[180px] sm:max-w-[260px]">{r.blurb}</div>
                   )}
                 </Td>
-                <Td>
+                <Td dense className="whitespace-nowrap">
                   {r.kind === "formula" ? (
                     <StatusTag status={r.status!} />
                   ) : (
-                    <span className="rounded border border-gold-dim bg-gold/10 px-1.5 py-px text-[10px] uppercase tracking-wide text-gold">
+                    <span className="rounded border border-jade-dim bg-jade-muted px-1.5 py-px text-[10px] uppercase tracking-wide text-jade">
                       accord
                     </span>
                   )}
                 </Td>
-                <Td align="right" mono>{r.analysis.lines.length}</Td>
-                <Td className="w-32">
+                <Td dense align="right" mono className="hidden sm:table-cell whitespace-nowrap">
+                  {r.analysis.lines.length}
+                </Td>
+                <Td dense className="w-24 hidden md:table-cell">
                   <PyramidBar pyramid={r.analysis.pyramid} height={6} />
                 </Td>
-                <Td align="right" mono>{money(r.analysis.costPerGCompound, { decimals: 3 })}</Td>
+                <Td dense align="right" mono className="whitespace-nowrap">
+                  {money(r.analysis.costPerGCompound, { decimals: 2 })}
+                </Td>
               </ClickRow>
             ))}
           </tbody>
@@ -374,16 +380,15 @@ export function MaterialsPanel({
         {shown.length === 0 ? (
           <Empty>Nothing matches that search.</Empty>
         ) : (
-          <TableWrap>
+          <TableWrap fit>
             <thead>
               <tr>
-                <Th>Material</Th>
-                <Th>Note</Th>
-                <Th>Family</Th>
-                <Th align="right">Stock</Th>
-                <Th>Level</Th>
-                <Th align="right">Used in</Th>
-                <Th align="right">{SYMBOL}/g</Th>
+                <Th dense>Material</Th>
+                <Th dense className="hidden md:table-cell">Family</Th>
+                <Th dense align="right">Stock</Th>
+                <Th dense className="hidden sm:table-cell w-16">Level</Th>
+                <Th dense align="right" className="hidden lg:table-cell">Used</Th>
+                <Th dense align="right">{SYMBOL}/g</Th>
               </tr>
             </thead>
             <tbody>
@@ -396,41 +401,45 @@ export function MaterialsPanel({
                     onClick={() => setSelectedMaterial(i)}
                     className="cursor-pointer transition-colors hover:bg-ink-850"
                   >
-                    <Td>
-                      <button
-                        type="button"
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          setSelectedMaterial(i);
-                        }}
-                        className="text-left font-medium text-bright hover:text-gold"
-                      >
-                        {i.name}
-                      </button>
+                    <Td dense className="min-w-0 max-w-[140px] sm:max-w-none">
+                      <div className="flex items-center gap-1.5 min-w-0">
+                        <button
+                          type="button"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            setSelectedMaterial(i);
+                          }}
+                          className="truncate font-medium text-bright hover:text-jade text-left"
+                        >
+                          {i.name}
+                        </button>
+                        <NoteTag note={i.note} />
+                      </div>
                       {i.synonym && (
-                        <div className="max-w-[220px] truncate text-[10px] text-mute">
+                        <div className="truncate text-[10px] text-mute max-w-[160px] sm:max-w-[220px]">
                           {i.synonym}
                         </div>
                       )}
                     </Td>
-                    <Td>
-                      <NoteTag note={i.note} />
+                    <Td dense className="text-dim hidden md:table-cell truncate max-w-[90px]">
+                      {labelize(i.family)}
                     </Td>
-                    <Td className="text-dim">{labelize(i.family)}</Td>
-                    <Td align="right" mono className={out ? "text-danger" : low ? "text-warn" : ""}>
+                    <Td dense align="right" mono className={`whitespace-nowrap ${out ? "text-danger" : low ? "text-warn" : ""}`}>
                       {grams(i.stockG)}
                     </Td>
-                    <Td className="w-20">
+                    <Td dense className="w-16 hidden sm:table-cell">
                       <Meter
                         value={i.stockG}
                         max={Math.max(i.reorderG * 3, i.stockG, 1)}
                         tone={out ? "danger" : low ? "warn" : "ok"}
                       />
                     </Td>
-                    <Td align="right" mono className="text-dim">
+                    <Td dense align="right" mono className="text-dim hidden lg:table-cell whitespace-nowrap">
                       {usageCount.get(i.id) ?? 0}
                     </Td>
-                    <Td align="right" mono>{money(i.pricePerG, { decimals: 3 })}</Td>
+                    <Td dense align="right" mono className="whitespace-nowrap">
+                      {money(i.pricePerG, { decimals: 2 })}
+                    </Td>
                   </tr>
                 );
               })}

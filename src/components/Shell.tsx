@@ -10,8 +10,9 @@ import { getServerSnapshot, getSnapshot, subscribe } from "./nav-store";
 export function Shell({ children }: { children: React.ReactNode }) {
   const collapsed = useSyncExternalStore(subscribe, getSnapshot, getServerSnapshot);
   return (
-    <div className={collapsed ? "lg:pl-14" : "lg:pl-52"}>
-      <main className="mx-auto max-w-[1600px] px-3 py-3">{children}</main>
+    <div className={collapsed ? "lg:pl-[56px]" : "lg:pl-[200px]"}>
+      <main className="mx-auto max-w-[1600px] px-4 py-4">{children}</main>
     </div>
   );
 }
+

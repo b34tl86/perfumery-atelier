@@ -33,19 +33,32 @@ export interface WaveSeries {
 
 /* ─────────── tooltip ─────────── */
 
-function WaveTooltip({ active, payload, label }: any) {
+type TooltipItem = {
+  dataKey?: string;
+  color?: string;
+  name?: string;
+  value?: number;
+};
+
+type WaveTooltipProps = {
+  active?: boolean;
+  payload?: TooltipItem[];
+  label?: string | number;
+};
+
+function WaveTooltip({ active, payload, label }: WaveTooltipProps) {
   if (!active || !payload?.length) return null;
   return (
     <div className="rounded border border-ink-700 bg-ink-900 px-2 py-1.5 text-[11px] shadow-lg">
       <p className="mb-1 font-medium text-bright">{label}</p>
-      {payload.map((p: any) => (
+      {payload.map((p) => (
         <div key={p.dataKey} className="flex items-center gap-2 text-dim">
           <span
             className="inline-block h-2 w-2 rounded-full"
             style={{ background: p.color }}
           />
           <span className="flex-1">{p.name}</span>
-          <span className="num text-bright">{n1(p.value)}%</span>
+          <span className="num text-bright">{n1(p.value ?? 0)}%</span>
         </div>
       ))}
     </div>
@@ -56,12 +69,19 @@ function WaveTooltip({ active, payload, label }: any) {
  * Tooltip for WaveChartCompact — shows each family's name, count and share.
  * Uses the original slice data (not the synthetic wave values) for accuracy.
  */
+type CompactTooltipProps = {
+  active?: boolean;
+  payload?: TooltipItem[];
+  sortedSlices?: WaveSeries[];
+  total?: number;
+};
+
 function CompactTooltip({
   active,
   payload,
   sortedSlices,
-  total,
-}: any) {
+  total = 0,
+}: CompactTooltipProps) {
   if (!active || !payload?.length || !sortedSlices) return null;
   return (
     <div className="rounded border border-ink-700 bg-ink-900 px-2.5 py-2 text-[11px] shadow-lg min-w-[140px]">

@@ -133,7 +133,7 @@ export function CommandPalette({ items }: { items: PaletteItem[] }) {
               return (
                 <div key={it.id}>
                   {header && (
-                    <div className="px-4 pb-1 pt-2 text-[9px] uppercase tracking-[0.12em] text-mute">
+                    <div className="px-4 pb-1 pt-2 text-[11px] font-medium text-mute">
                       {header}
                     </div>
                   )}

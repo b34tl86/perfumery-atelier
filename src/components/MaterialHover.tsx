@@ -62,7 +62,7 @@ export function MaterialHover({
             setShown(false);
             setModalOpen(true);
           }}
-          className="cursor-pointer outline-none hover:text-gold focus-visible:text-gold text-left"
+          className="cursor-pointer outline-none hover:text-jade focus-visible:text-jade text-left"
           title={`Open ${material.name} details`}
         >
           {children}
@@ -73,7 +73,7 @@ export function MaterialHover({
             className="pointer-events-none absolute left-0 top-full z-50 mt-1 w-72 whitespace-normal rounded-md border border-ink-600 bg-ink-850 p-2.5 text-left shadow-2xl"
           >
             <span className="block text-[12px] font-medium text-bright">{material.name}</span>
-            <span className="mt-0.5 block text-[10px] uppercase tracking-wide text-mute">
+            <span className="mt-0.5 block text-[11px] font-medium text-mute">
               {labelize(material.type)} · {labelize(material.note)} · impact {material.impact}
             </span>
             <span className="mt-1.5 block space-y-1">

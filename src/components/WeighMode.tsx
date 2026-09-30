@@ -128,8 +128,9 @@ export function WeighMode({
         </div>
       }
     >
-      <div className="flex flex-wrap items-center gap-2 border-b border-ink-700 px-4 py-2">
-        <span className="text-[10px] uppercase tracking-wide text-mute">Order</span>
+      {/* Sort controls — buttons are self-labelling, no uppercase eyebrow needed */}
+      <div className="flex flex-wrap items-center gap-2 border-b border-ink-700 px-4 py-2.5">
+        <span className="text-[11px] font-medium text-mute">Sort:</span>
         <Button onClick={() => setOrder("note")} variant={order === "note" ? "primary" : "default"}>
           Base → top
         </Button>
@@ -139,8 +140,8 @@ export function WeighMode({
         >
           Heaviest first
         </Button>
-        <span className="ml-auto text-[10px] text-mute">
-          Tick a line as it goes in. Type what the balance actually read if it overshot.
+        <span className="ml-auto max-w-[200px] text-right text-[11px] text-mute">
+          Tick each line as it goes in. Type the balance reading if it overshot.
         </span>
       </div>
 
@@ -171,77 +172,101 @@ export function WeighMode({
         <Empty>Nothing to weigh.</Empty>
       ) : (
         <div className="flex flex-col">
-          <div className="sticky top-0 bg-ink-950/90 backdrop-blur-sm border-b border-ink-800 z-10 px-4 py-2 flex items-center gap-3 text-[10px] uppercase tracking-wide text-mute font-medium shadow-sm">
+          {/* ── Column header ── */}
+          <div className="sticky top-0 z-10 flex items-center border-b border-ink-800 bg-ink-950/95 px-4 py-2 backdrop-blur-sm shadow-sm">
+            {/* checkbox spacer */}
             <div className="w-5 shrink-0" />
-            <div className="min-w-0 flex-1">Material</div>
-            <div className="shrink-0 text-right w-16">Target (g)</div>
-            <div className="shrink-0 text-right w-20">Actual (g)</div>
+            {/* material name */}
+            <div className="min-w-0 flex-1 pl-3 text-[11px] font-medium text-mute">Material</div>
+            {/* target — fixed width that fits "Target (g)" on one line */}
+            <div className="w-20 shrink-0 text-right text-[11px] font-medium text-mute whitespace-nowrap">
+              Target (g)
+            </div>
+            {/* actual — fixed width */}
+            <div className="w-20 shrink-0 text-right text-[11px] font-medium text-mute whitespace-nowrap">
+              Actual (g)
+            </div>
           </div>
+
+          {/* ── Rows ── */}
           <ul className="divide-y divide-ink-800">
-          {rows.map((r) => {
-            const ticked = doneKeys.has(r.key);
-            return (
-              <li
-                key={r.key}
-                className={`flex flex-wrap items-center gap-3 px-4 py-2.5 ${
-                  ticked ? "bg-ink-850/60" : ""
-                }`}
-              >
-                <input
-                  type="checkbox"
-                  checked={ticked}
-                  onChange={() => toggle(r.key)}
-                  aria-label={`Weighed ${r.name}`}
-                  className="h-5 w-5 shrink-0"
-                />
-                <div className="min-w-0 flex-1">
-                  <div className="flex flex-wrap items-center gap-1.5">
-                    <span
-                      className={`text-[13px] font-medium ${
-                        ticked ? "text-mute line-through" : "text-bright"
+            {rows.map((r) => {
+              const ticked = doneKeys.has(r.key);
+              return (
+                <li
+                  key={r.key}
+                  className={`flex items-center gap-3 px-4 py-3 ${
+                    ticked ? "bg-ink-850/60" : ""
+                  }`}
+                >
+                  <input
+                    type="checkbox"
+                    checked={ticked}
+                    onChange={() => toggle(r.key)}
+                    aria-label={`Weighed ${r.name}`}
+                    className="h-5 w-5 shrink-0 cursor-pointer accent-jade"
+                  />
+
+                  {/* Material info */}
+                  <div className="min-w-0 flex-1">
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      <span
+                        className={`text-[13px] font-medium ${
+                          ticked ? "text-mute line-through" : "text-bright"
+                        }`}
+                      >
+                        {r.name}
+                      </span>
+                      {r.isAccord && (
+                        <span className="rounded border border-jade-dim bg-jade-muted px-1 text-[9px] uppercase text-jade font-medium">
+                          acc
+                        </span>
+                      )}
+                      {r.note && <NoteTag note={r.note} />}
+                      {r.dilution != null && r.dilution < 100 && (
+                        <span className="num text-[10px] text-mute">{n1(r.dilution)}%</span>
+                      )}
+                    </div>
+                    <div className="num mt-0.5 text-[10px] text-mute">
+                      balance {n2(r.before)} g →{" "}
+                      <span className="text-dim">{n2(r.after)} g</span>
+                    </div>
+                  </div>
+
+                  {/* Target weight — primary action number, jade accent */}
+                  <div className="w-20 shrink-0 text-right">
+                    <div
+                      className={`num text-[15px] font-medium leading-none ${
+                        ticked ? "text-mute" : "text-jade"
                       }`}
                     >
-                      {r.name}
-                    </span>
-                    {r.isAccord && (
-                      <span className="rounded border border-gold-dim bg-gold/10 px-1 text-[9px] uppercase text-gold">
-                        acc
-                      </span>
-                    )}
-                    {r.note && <NoteTag note={r.note} />}
-                    {r.dilution != null && r.dilution < 100 && (
-                      <span className="num text-[10px] text-mute">{n1(r.dilution)}%</span>
-                    )}
+                      {grams(r.targetG)}
+                    </div>
                   </div>
-                  <div className="num mt-0.5 text-[10px] text-mute">
-                    balance {n2(r.before)} g → <span className="text-dim">{n2(r.after)} g</span>
+
+                  {/* Actual weight input */}
+                  <div className="w-20 shrink-0">
+                    <input
+                      type="number"
+                      step="0.001"
+                      value={actual[r.key] ?? ""}
+                      placeholder="—"
+                      onChange={(e) =>
+                        setActual((a) => {
+                          const next = { ...a };
+                          if (e.target.value === "") delete next[r.key];
+                          else next[r.key] = Number(e.target.value);
+                          return next;
+                        })
+                      }
+                      aria-label={`Actual grams weighed for ${r.name}`}
+                      className="num w-full bg-transparent text-right text-[15px] font-medium text-bright outline-none placeholder:text-mute/30 focus:text-jade [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none"
+                    />
                   </div>
-                </div>
-                <div className="shrink-0 text-right w-16">
-                  <div className="num text-[15px] text-gold font-medium">{grams(r.targetG)}</div>
-                </div>
-                <div className="shrink-0">
-                  <input
-                    type="number"
-                    step="0.001"
-                    value={actual[r.key] ?? ""}
-                    placeholder="—"
-                    onChange={(e) =>
-                      setActual((a) => {
-                        const next = { ...a };
-                        if (e.target.value === "") delete next[r.key];
-                        else next[r.key] = Number(e.target.value);
-                        return next;
-                      })
-                    }
-                    aria-label={`Actual grams weighed for ${r.name}`}
-                    className="num w-20 bg-transparent text-right text-[15px] font-medium text-bright outline-none placeholder:text-mute/30 focus:text-gold [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none"
-                  />
-                </div>
-              </li>
-            );
-          })}
-        </ul>
+                </li>
+              );
+            })}
+          </ul>
         </div>
       )}
     </Modal>

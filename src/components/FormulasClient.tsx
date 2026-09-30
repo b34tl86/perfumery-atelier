@@ -238,7 +238,7 @@ export function FormulasClient({
                     <Td>
                       <Link
                         href={`/formulas/${f.id}`}
-                        className="font-medium text-bright hover:text-gold"
+                        className="font-medium text-bright hover:text-jade"
                       >
                         {f.name}
                       </Link>

@@ -1,28 +1,81 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useState } from "react";
 import { saveInspiredOil, deleteInspiredOil } from "@/app/actions";
 import { Button, Panel, TableWrap, Th, Tr, Td } from "./ui";
-import { SYMBOL, money, amount } from "@/lib/currency";
+import { SYMBOL, money } from "@/lib/currency";
 import { n2 } from "@/lib/format";
 import { Modal } from "./Modal";
 
-export function InspiredOilsClient({ oils, ingredients, settings }: any) {
-  const [selectedOil, setSelectedOil] = useState<any>(null);
+type IngredientLike = {
+  id: string;
+  type?: string;
+  name: string;
+  family?: string;
+  pricePerG?: number | null;
+  supplier?: string | null;
+};
+
+type Additive = {
+  ingredientId: string;
+  percentage: number;
+};
+
+type InspiredOil = {
+  id?: string;
+  name: string;
+  supplier?: string | null;
+  description?: string | null;
+  quantity: number;
+  price: number;
+  targetVolume?: number;
+  concentratePercent?: number;
+  bottleCost?: number;
+  boxCost?: number;
+  laborCost?: number;
+  overheadPercent?: number;
+  targetMargin?: number;
+  additives?: Additive[];
+};
+
+export function InspiredOilsClient({
+  oils,
+  ingredients,
+  settings,
+}: {
+  oils: InspiredOil[];
+  ingredients: IngredientLike[];
+  settings?: {
+    tableRowsPerPage?: number;
+    alcoholPricePerG?: number;
+    customFixatives?: string;
+  };
+}) {
+  const [selectedOil, setSelectedOil] = useState<InspiredOil | null>(null);
   const [creating, setCreating] = useState(false);
   const [search, setSearch] = useState("");
   const [page, setPage] = useState(1);
   const PAGE_SIZE = settings?.tableRowsPerPage || 25;
 
-  useEffect(() => { setPage(1); }, [search]);
-  
-  const filtered = oils.filter((o: any) => search ? o.name.toLowerCase().includes(search.toLowerCase()) || (o.supplier || "").toLowerCase().includes(search.toLowerCase()) : true);
+  const handleSearchChange = (value: string) => {
+    setSearch(value);
+    setPage(1);
+  };
+
+  const filtered = oils.filter((o) =>
+    search
+      ? o.name.toLowerCase().includes(search.toLowerCase()) ||
+          (o.supplier || "").toLowerCase().includes(search.toLowerCase())
+      : true,
+  );
   const totalPages = Math.ceil(filtered.length / PAGE_SIZE);
   const paginatedRows = filtered.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE);
 
-  
-  const alcohol = ingredients.find((i: any) => i.type === "solvent" || i.name.toLowerCase().includes("alcohol"));
-  const alcoholPrice = alcohol ? alcohol.pricePerG : settings.alcoholPricePerG;
+  const alcohol = ingredients.find(
+    (i) => i.type === "solvent" || i.name.toLowerCase().includes("alcohol"),
+  );
+  const alcoholPrice = alcohol ? alcohol.pricePerG ?? settings?.alcoholPricePerG ?? 0 : settings?.alcoholPricePerG ?? 0;
+  const safeAlcoholPrice = alcoholPrice ?? 0;
 
   return (
     <div className="flex h-screen bg-ink-950">
@@ -34,9 +87,9 @@ export function InspiredOilsClient({ oils, ingredients, settings }: any) {
                 <input
                   type="search"
                   value={search}
-                  onChange={(e) => setSearch(e.target.value)}
+                  onChange={(e) => handleSearchChange(e.target.value)}
                   placeholder="Search inspired oils..."
-                  className="w-full bg-ink-950 border border-ink-700 rounded-full px-3 pr-3 py-1.5 text-xs text-bright focus:border-gold outline-none transition-colors"
+                  className="w-full bg-ink-950 border border-ink-700 rounded-full px-3 pr-3 py-1.5 text-xs text-bright focus:border-jade outline-none transition-colors"
                 />
               </div>
             </div>
@@ -54,7 +107,7 @@ export function InspiredOilsClient({ oils, ingredients, settings }: any) {
               </tr>
             </thead>
             <tbody>
-              {paginatedRows.map((o: any) => (
+              {paginatedRows.map((o) => (
                 <Tr 
                   key={o.id} 
                   className="group cursor-pointer hover:bg-ink-900/40 transition-colors" 
@@ -63,7 +116,7 @@ export function InspiredOilsClient({ oils, ingredients, settings }: any) {
                   <Td className="max-w-[320px]">
                     <div className="flex flex-col">
                       <div className="flex items-center gap-2">
-                        <span className="font-medium text-bright group-hover:text-gold transition-colors truncate">
+                        <span className="font-medium text-bright group-hover:text-jade transition-colors truncate">
                           {o.name}
                         </span>
                         {o.description && <span className="text-mute truncate text-[11px] font-normal">— {o.description}</span>}
@@ -81,7 +134,7 @@ export function InspiredOilsClient({ oils, ingredients, settings }: any) {
                   <Td align="right">
                     <div className="text-bright">{o.quantity} ml</div>
                   </Td>
-                  <Td align="right" className="text-gold font-medium">
+                  <Td align="right" className="text-jade font-medium">
                     {money(o.quantity > 0 ? o.price / o.quantity : 0)}
                   </Td>
                 </Tr>
@@ -112,24 +165,24 @@ export function InspiredOilsClient({ oils, ingredients, settings }: any) {
           }}>
             <div className="space-y-4 p-4">
               <div>
-                <label className="text-xs uppercase text-mute mb-1 block">Name</label>
+                <label className="text-[11px] font-medium text-mute mb-1 block">Name</label>
                 <input name="name" required className="w-full bg-ink-900 border border-ink-700 rounded p-2 text-bright" placeholder="e.g. Baccarat Clone" />
               </div>
               <div>
-                <label className="text-xs uppercase text-mute mb-1 block">Supplier</label>
+                <label className="text-[11px] font-medium text-mute mb-1 block">Supplier</label>
                 <input name="supplier" className="w-full bg-ink-900 border border-ink-700 rounded p-2 text-bright" placeholder="e.g. Luzi" />
               </div>
               <div>
-                <label className="text-xs uppercase text-mute mb-1 block">Description</label>
+                <label className="text-[11px] font-medium text-mute mb-1 block">Description</label>
                 <input name="description" className="w-full bg-ink-900 border border-ink-700 rounded p-2 text-bright" placeholder="e.g. Sweet, amber, floral..." />
               </div>
               <div className="grid grid-cols-2 gap-4">
                 <div>
-                  <label className="text-xs uppercase text-mute mb-1 block">Quantity (ml)</label>
+                  <label className="text-[11px] font-medium text-mute mb-1 block">Quantity (ml)</label>
                   <input name="quantity" type="number" step="0.01" required className="w-full bg-ink-900 border border-ink-700 rounded p-2 text-bright" />
                 </div>
                 <div>
-                  <label className="text-xs uppercase text-mute mb-1 block">Price Paid ({SYMBOL})</label>
+                  <label className="text-[11px] font-medium text-mute mb-1 block">Price Paid ({SYMBOL})</label>
                   <input name="price" type="number" step="0.01" required className="w-full bg-ink-900 border border-ink-700 rounded p-2 text-bright" />
                 </div>
               </div>
@@ -148,6 +201,7 @@ export function InspiredOilsClient({ oils, ingredients, settings }: any) {
           oil={selectedOil} 
           ingredients={ingredients}
           alcoholPrice={alcoholPrice}
+          settings={settings}
           onClose={() => setSelectedOil(null)} 
         />
       )}
@@ -155,8 +209,22 @@ export function InspiredOilsClient({ oils, ingredients, settings }: any) {
   );
 }
 
-function CostingDashboard({ oil, ingredients, alcoholPrice, onClose, settings }: any) {
-  const [targetVolume, setTargetVolume] = useState(oil.targetVolume);
+function CostingDashboard({
+  oil,
+  ingredients,
+  alcoholPrice,
+  onClose,
+  settings,
+}: {
+  oil: InspiredOil;
+  ingredients: IngredientLike[];
+  alcoholPrice?: number;
+  onClose: () => void;
+  settings?: {
+    customFixatives?: string;
+  };
+}) {
+  const [targetVolume, setTargetVolume] = useState(oil.targetVolume ?? 100);
   const [name, setName] = useState(oil.name);
   const [supplier, setSupplier] = useState(oil.supplier || "");
   const [description, setDescription] = useState(oil.description || "");
@@ -164,13 +232,13 @@ function CostingDashboard({ oil, ingredients, alcoholPrice, onClose, settings }:
   const [price, setPrice] = useState(oil.price);
   const [isEditingBase, setIsEditingBase] = useState(false);
 
-  const [concentratePercent, setConcentratePercent] = useState(oil.concentratePercent);
-  const [bottleCost, setBottleCost] = useState(oil.bottleCost);
-  const [boxCost, setBoxCost] = useState(oil.boxCost);
-  const [laborCost, setLaborCost] = useState(oil.laborCost);
-  const [overheadPercent, setOverheadPercent] = useState(oil.overheadPercent);
-  const [targetMargin, setTargetMargin] = useState(oil.targetMargin === 50 ? 70 : oil.targetMargin);
-  const [additives, setAdditives] = useState<any[]>(oil.additives || []);
+  const [concentratePercent, setConcentratePercent] = useState(oil.concentratePercent ?? 20);
+  const [bottleCost, setBottleCost] = useState(oil.bottleCost ?? 0);
+  const [boxCost, setBoxCost] = useState(oil.boxCost ?? 0);
+  const [laborCost, setLaborCost] = useState(oil.laborCost ?? 0);
+  const [overheadPercent, setOverheadPercent] = useState(oil.overheadPercent ?? 0);
+  const [targetMargin, setTargetMargin] = useState(oil.targetMargin === 50 ? 70 : (oil.targetMargin ?? 70));
+  const [additives, setAdditives] = useState<Additive[]>(oil.additives || []);
   const [selectedAdditiveId, setSelectedAdditiveId] = useState("");
   const [additiveDose, setAdditiveDose] = useState("");
   const [additiveSearch, setAdditiveSearch] = useState("");
@@ -188,10 +256,10 @@ function CostingDashboard({ oil, ingredients, alcoholPrice, onClose, settings }:
 
   const saveConfiguration = async () => {
     const fd = new FormData();
-    fd.append("id", oil.id);
+    fd.append("id", oil.id ?? "");
     fd.append("name", name);
-    fd.append("supplier", supplier);
-    fd.append("description", description);
+    fd.append("supplier", supplier ?? "");
+    fd.append("description", description ?? "");
     fd.append("quantity", String(quantity));
     fd.append("price", String(price));
     
@@ -213,22 +281,22 @@ function CostingDashboard({ oil, ingredients, alcoholPrice, onClose, settings }:
   const oilWeight = targetVolume * (concentratePercent / 100);
   const oilLineCost = oilWeight * oilCostPerMl;
 
-  let totalAdditivePercent = 0;
-  let additiveLineCost = 0;
   const additiveRows = additives.map((a, i) => {
-    const ing = ingredients.find((ing: any) => ing.id === a.ingredientId);
+    const ing = ingredients.find((ing) => ing.id === a.ingredientId);
     const pct = Number(a.percentage) || 0;
     const weight = targetVolume * (pct / 100);
     const costPerG = ing?.pricePerG || 0;
     const lineCost = weight * costPerG;
-    totalAdditivePercent += pct;
-    additiveLineCost += lineCost;
     return { ...a, percentage: pct, ing, weight, costPerG, lineCost, index: i };
   });
 
+  const totalAdditivePercent = additiveRows.reduce((sum, row) => sum + (Number(row.percentage) || 0), 0);
+  const additiveLineCost = additiveRows.reduce((sum, row) => sum + (row.lineCost || 0), 0);
+  const safeAlcoholPrice = alcoholPrice ?? 0;
+
   const alcoholPercent = Math.max(0, 100 - concentratePercent - totalAdditivePercent);
   const alcoholWeight = targetVolume * (alcoholPercent / 100);
-  const alcoholLineCost = alcoholWeight * alcoholPrice;
+  const alcoholLineCost = alcoholWeight * safeAlcoholPrice;
 
   const coreMaterialCost = oilLineCost + additiveLineCost + alcoholLineCost;
   const packagingCost = bottleCost + boxCost + laborCost;
@@ -249,7 +317,7 @@ function CostingDashboard({ oil, ingredients, alcoholPrice, onClose, settings }:
         <div className="flex w-full justify-between">
           <Button variant="danger" onClick={async () => {
             if (confirm("Delete this oil completely?")) {
-              await deleteInspiredOil(oil.id);
+              await deleteInspiredOil(oil.id ?? "");
               onClose();
             }
           }}>Delete Oil</Button>
@@ -267,30 +335,30 @@ function CostingDashboard({ oil, ingredients, alcoholPrice, onClose, settings }:
         <div className="space-y-6">
           <Panel 
             title="Base Oil Identity" 
-            right={<button onClick={() => setIsEditingBase(!isEditingBase)} className="text-[10px] uppercase font-semibold text-gold hover:text-bright transition-colors">{isEditingBase ? "Done" : "Edit"}</button>}
+            right={<button onClick={() => setIsEditingBase(!isEditingBase)} className="text-[11px] font-medium text-jade hover:text-bright transition-colors">{isEditingBase ? "Done" : "Edit"}</button>}
           >
             <div className="space-y-4 p-4">
               {!isEditingBase ? (
                 <div className="space-y-3">
                   <div>
-                    <label className="text-[10px] uppercase text-mute mb-1 block">Name</label>
+                    <label className="text-[11px] font-medium text-mute mb-1 block">Name</label>
                     <div className="text-bright font-medium">{name}</div>
                   </div>
                   <div>
-                    <label className="text-[10px] uppercase text-mute mb-1 block">Supplier</label>
+                    <label className="text-[11px] font-medium text-mute mb-1 block">Supplier</label>
                     <div className="text-bright">{supplier || <span className="text-dim">—</span>}</div>
                   </div>
                   <div>
-                    <label className="text-[10px] uppercase text-mute mb-1 block">Description</label>
+                    <label className="text-[11px] font-medium text-mute mb-1 block">Description</label>
                     <div className="text-bright">{description || <span className="text-dim">—</span>}</div>
                   </div>
                   <div className="grid grid-cols-2 gap-4">
                     <div>
-                      <label className="text-[10px] uppercase text-mute mb-1 block">Batch Vol (ML)</label>
+                      <label className="text-[11px] font-medium text-mute mb-1 block">Batch Vol (ML)</label>
                       <div className="text-bright">{n2(quantity)}</div>
                     </div>
                     <div>
-                      <label className="text-[10px] uppercase text-mute mb-1 block">Batch Cost</label>
+                      <label className="text-[11px] font-medium text-mute mb-1 block">Batch Cost</label>
                       <div className="text-bright">{SYMBOL} {money(price)}</div>
                     </div>
                   </div>
@@ -298,24 +366,24 @@ function CostingDashboard({ oil, ingredients, alcoholPrice, onClose, settings }:
               ) : (
                 <>
                   <div>
-                    <label className="text-[10px] uppercase text-mute mb-1 block">Name</label>
+                    <label className="text-[11px] font-medium text-mute mb-1 block">Name</label>
                     <input value={name} onChange={e => setName(e.target.value)} className="w-full bg-ink-900 border border-ink-700 rounded p-2 text-bright text-sm" />
                   </div>
                   <div>
-                    <label className="text-[10px] uppercase text-mute mb-1 block">Supplier</label>
+                    <label className="text-[11px] font-medium text-mute mb-1 block">Supplier</label>
                     <input value={supplier} onChange={e => setSupplier(e.target.value)} className="w-full bg-ink-900 border border-ink-700 rounded p-2 text-bright text-sm" />
                   </div>
                   <div>
-                    <label className="text-[10px] uppercase text-mute mb-1 block">Description</label>
+                    <label className="text-[11px] font-medium text-mute mb-1 block">Description</label>
                     <input value={description} onChange={e => setDescription(e.target.value)} className="w-full bg-ink-900 border border-ink-700 rounded p-2 text-bright text-sm" />
                   </div>
                   <div className="grid grid-cols-2 gap-4">
                     <div>
-                      <label className="text-[10px] uppercase text-mute mb-1 block">Batch Vol (ML)</label>
+                      <label className="text-[11px] font-medium text-mute mb-1 block">Batch Vol (ML)</label>
                       <input type="number" step="0.01" value={quantity} onChange={e => setQuantity(Number(e.target.value))} className="w-full bg-ink-900 border border-ink-700 rounded p-2 text-bright text-sm" />
                     </div>
                     <div>
-                      <label className="text-[10px] uppercase text-mute mb-1 block">Batch Cost ({SYMBOL})</label>
+                      <label className="text-[11px] font-medium text-mute mb-1 block">Batch Cost ({SYMBOL})</label>
                       <input type="number" step="0.01" value={price} onChange={e => setPrice(Number(e.target.value))} className="w-full bg-ink-900 border border-ink-700 rounded p-2 text-bright text-sm" />
                     </div>
                   </div>
@@ -333,35 +401,35 @@ function CostingDashboard({ oil, ingredients, alcoholPrice, onClose, settings }:
               
               <div className="grid grid-cols-2 gap-4">
                 <div>
-                  <label className="text-[10px] uppercase text-mute mb-1 block">Total Volume (ML)</label>
+                  <label className="text-[11px] font-medium text-mute mb-1 block">Total Volume (ML)</label>
                   <input type="number" value={targetVolume} onChange={e => setTargetVolume(Number(e.target.value))} className="w-full bg-ink-900 border border-ink-700 rounded p-2 text-bright text-sm" />
                 </div>
                 <div>
-                  <label className="text-[10px] uppercase text-mute mb-1 block">Concentrate (%)</label>
+                  <label className="text-[11px] font-medium text-mute mb-1 block">Concentrate (%)</label>
                   <input type="number" value={concentratePercent} onChange={e => setConcentratePercent(Number(e.target.value))} className="w-full bg-ink-900 border border-ink-700 rounded p-2 text-bright text-sm" />
                 </div>
                 
                 <div>
-                  <label className="text-[10px] uppercase text-mute mb-1 block">Bottle + Cap ({SYMBOL})</label>
+                  <label className="text-[11px] font-medium text-mute mb-1 block">Bottle + Cap ({SYMBOL})</label>
                   <input type="number" step="0.01" value={bottleCost} onChange={e => setBottleCost(Number(e.target.value))} className="w-full bg-ink-900 border border-ink-700 rounded p-2 text-bright text-sm" />
                 </div>
                 <div>
-                  <label className="text-[10px] uppercase text-mute mb-1 block">Box + Label ({SYMBOL})</label>
+                  <label className="text-[11px] font-medium text-mute mb-1 block">Box + Label ({SYMBOL})</label>
                   <input type="number" step="0.01" value={boxCost} onChange={e => setBoxCost(Number(e.target.value))} className="w-full bg-ink-900 border border-ink-700 rounded p-2 text-bright text-sm" />
                 </div>
                 
                 <div>
-                  <label className="text-[10px] uppercase text-mute mb-1 block">Labor ({SYMBOL})</label>
+                  <label className="text-[11px] font-medium text-mute mb-1 block">Labor ({SYMBOL})</label>
                   <input type="number" step="0.01" value={laborCost} onChange={e => setLaborCost(Number(e.target.value))} className="w-full bg-ink-900 border border-ink-700 rounded p-2 text-bright text-sm" />
                 </div>
                 <div>
-                  <label className="text-[10px] uppercase text-mute mb-1 block">Overhead (%)</label>
+                  <label className="text-[11px] font-medium text-mute mb-1 block">Overhead (%)</label>
                   <input type="number" value={overheadPercent} onChange={e => setOverheadPercent(Number(e.target.value))} className="w-full bg-ink-900 border border-ink-700 rounded p-2 text-bright text-sm" />
                 </div>
                 
                 <div className="col-span-2">
-                  <label className="text-[10px] uppercase text-mute mb-1 block text-gold">Target Margin (%)</label>
-                  <input type="number" value={targetMargin} onChange={e => setTargetMargin(Number(e.target.value))} className="w-full bg-ink-900 border border-gold/30 rounded p-2 text-gold text-sm" />
+                  <label className="text-[11px] font-medium text-mute mb-1 block text-jade">Target Margin (%)</label>
+                  <input type="number" value={targetMargin} onChange={e => setTargetMargin(Number(e.target.value))} className="w-full bg-ink-900 border border-jade/30 rounded p-2 text-jade text-sm" />
                 </div>
               </div>
             </div>
@@ -381,10 +449,10 @@ function CostingDashboard({ oil, ingredients, alcoholPrice, onClose, settings }:
               <div className="space-y-3 border-b border-ink-800 pb-6">
                 <div className="flex gap-2 items-start">
                   <div className="flex-1 relative">
-                    <label className="text-[10px] uppercase text-mute mb-1 block">Search Additive:</label>
+                    <label className="text-[11px] font-medium text-mute mb-1 block">Search Additive:</label>
                     <input 
                       type="text" 
-                      value={selectedAdditiveId ? (ingredients.find((i: any) => i.id === selectedAdditiveId)?.name || "") : additiveSearch}
+                      value={selectedAdditiveId ? (ingredients.find((i) => i.id === selectedAdditiveId)?.name || "") : additiveSearch}
                       onChange={e => {
                         setSelectedAdditiveId("");
                         setAdditiveSearch(e.target.value);
@@ -395,17 +463,17 @@ function CostingDashboard({ oil, ingredients, alcoholPrice, onClose, settings }:
                     
                     {!selectedAdditiveId && additiveSearch && (
                       <div className="absolute top-full left-0 right-0 mt-1 bg-ink-900 border border-ink-700 rounded shadow-xl z-20 max-h-48 overflow-y-auto">
-                        {ingredients.filter((i: any) => i.name.toLowerCase().includes(additiveSearch.toLowerCase())).slice(0, 10).map((i: any) => (
+                        {ingredients.filter((i) => i.name.toLowerCase().includes(additiveSearch.toLowerCase())).slice(0, 10).map((i) => (
                           <div 
                             key={i.id} 
                             onClick={() => { setSelectedAdditiveId(i.id); setAdditiveSearch(""); }}
                             className="p-2 hover:bg-ink-800 cursor-pointer text-sm flex justify-between"
                           >
                             <span className="text-bright">{i.name}</span>
-                            <span className="text-mute">{money(i.pricePerG)}/g</span>
+                            <span className="text-mute">{money(i.pricePerG ?? 0)}/g</span>
                           </div>
                         ))}
-                        {ingredients.filter((i: any) => i.name.toLowerCase().includes(additiveSearch.toLowerCase())).length === 0 && (
+                        {ingredients.filter((i) => i.name.toLowerCase().includes(additiveSearch.toLowerCase())).length === 0 && (
                           <div className="p-2 text-sm text-dim">No materials found. Add to Library first.</div>
                         )}
                       </div>
@@ -413,7 +481,7 @@ function CostingDashboard({ oil, ingredients, alcoholPrice, onClose, settings }:
                   </div>
                   
                   <div className="w-24">
-                    <label className="text-[10px] uppercase text-mute mb-1 block">Dose (%)</label>
+                    <label className="text-[11px] font-medium text-mute mb-1 block">Dose (%)</label>
                     <input type="number" step="0.01" value={additiveDose} onChange={e => setAdditiveDose(e.target.value)} className="w-full bg-ink-900 border border-ink-700 rounded p-2 text-bright text-sm" placeholder="1.50" />
                   </div>
                   <div className="pt-5">
@@ -423,11 +491,11 @@ function CostingDashboard({ oil, ingredients, alcoholPrice, onClose, settings }:
                 
                 {/* Quick Add Fixatives */}
                 <div>
-                  <div className="text-[10px] uppercase text-mute mb-1.5 font-medium">Quick Select Fixatives:</div>
+                  <div className="text-[11px] font-medium text-mute mb-1.5 font-medium">Quick Select Fixatives:</div>
                   <div className="flex flex-wrap gap-2">
                     {(settings?.customFixatives || "Iso E Super, Ambroxan, Ambrocenide, Javanol, Galaxolide, Ethylene Brassylate, Fixateur 505").split(",").map((f: string) => f.trim()).filter(Boolean).map((f: string) => {
                       // Check if it exists in their library
-                      const ing = ingredients.find((i: any) => i.name.toLowerCase() === f.toLowerCase() || i.name.toLowerCase().includes(f.toLowerCase()));
+                      const ing = ingredients.find((i) => i.name.toLowerCase() === f.toLowerCase() || i.name.toLowerCase().includes(f.toLowerCase()));
                       if (!ing) return null;
                       return (
                         <button 
@@ -450,24 +518,24 @@ function CostingDashboard({ oil, ingredients, alcoholPrice, onClose, settings }:
               {/* Summary Cards */}
               <div className="grid grid-cols-4 gap-4">
                 <div className="bg-ink-900 border border-ink-700 rounded p-4">
-                  <div className="text-[10px] uppercase text-mute font-semibold mb-1">MATERIAL COST</div>
+                  <div className="text-[11px] font-medium text-mute font-semibold mb-1">MATERIAL COST</div>
                   <div className="text-xl text-bright font-medium">{money(coreMaterialCost)}</div>
                 </div>
                 <div className="bg-ink-900 border border-ink-700 rounded p-4">
-                  <div className="text-[10px] uppercase text-mute font-semibold mb-1">OVERHEAD</div>
+                  <div className="text-[11px] font-medium text-mute font-semibold mb-1">OVERHEAD</div>
                   <div className="text-xl text-bright font-medium">{money(overheadCost)}</div>
                 </div>
                 <div className="bg-ink-900 border border-ink-700 rounded p-4">
-                  <div className="text-[10px] uppercase text-mute font-semibold mb-1">TOTAL BOTTLE COST</div>
+                  <div className="text-[11px] font-medium text-mute font-semibold mb-1">TOTAL BOTTLE COST</div>
                   <div className="text-xl text-bright font-medium">{money(totalBottleCost)}</div>
                 </div>
-                <div className="bg-ink-900 border border-gold/30 rounded p-4">
-                  <div className="text-[10px] uppercase text-gold font-semibold mb-1">TARGET SELL PRICE</div>
-                  <div className="text-xl text-gold font-medium">{money(targetSellPrice)}</div>
+                <div className="bg-ink-900 border border-jade/30 rounded p-4">
+                  <div className="text-[11px] font-medium text-jade mb-1">TARGET SELL PRICE</div>
+                  <div className="text-xl text-jade font-medium">{money(targetSellPrice)}</div>
                 </div>
               </div>
 
-              <div className="text-[10px] text-mute uppercase tracking-wide">
+              <div className="text-[11px] font-medium text-mute">
                 Fixed additives: {n2(totalAdditivePercent)}% • Alcohol: {n2(alcoholPercent)}% • Ingredients shown: {2 + additives.length} • Estimated gross profit at target price: {money(targetSellPrice - totalBottleCost)}
               </div>
 
@@ -515,7 +583,7 @@ function CostingDashboard({ oil, ingredients, alcoholPrice, onClose, settings }:
                     <Td>Solvent</Td>
                     <Td align="right">{n2(alcoholPercent)}</Td>
                     <Td align="right">{n2(alcoholWeight)}</Td>
-                    <Td align="right" className="bg-ink-900">{money(alcoholPrice)}</Td>
+                    <Td align="right" className="bg-ink-900">{money(safeAlcoholPrice)}</Td>
                     <Td align="right" className="text-bright">{money(alcoholLineCost)}</Td>
                   </Tr>
                 </tbody>

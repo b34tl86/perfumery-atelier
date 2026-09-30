@@ -11,7 +11,7 @@ import { PyramidBadge, PyramidPicker } from "./PyramidPicker";
 import { UsedIn } from "./UsedIn";
 import { Button, Info, InfoGrid, NoteTag, Tag, TableWrap, Td, Th, Tr, Unset } from "./ui";
 import { FAMILIES, NOTES, TYPES, grams, labelize, n1 } from "@/lib/format";
-import { CURRENCIES, amount, auditNote, money } from "@/lib/currency";
+import { CURRENCIES, amount, auditNote, money, convertToAed } from "@/lib/currency";
 
 /** A labelled field with optional helper text, used for every input here. */
 function Field({
@@ -29,7 +29,7 @@ function Field({
   return (
     <div className={`flex flex-col gap-1 ${cls}`}>
       <div className="flex items-center gap-1.5">
-        <label className="mb-0 text-[10px] font-semibold tracking-wide text-dim uppercase">{label}</label>
+        <label className="mb-0 text-[11px] font-medium text-mute">{label}</label>
         {help && (
           <Tooltip label={help} side="top">
             <span className="flex h-3.5 w-3.5 cursor-help items-center justify-center rounded-full bg-ink-800 text-[9px] font-bold text-mute transition-colors hover:bg-ink-700 hover:text-bright">
@@ -46,7 +46,7 @@ function Field({
 function Section({ title, children }: { title: string; children: React.ReactNode }) {
   return (
     <section className="border-t border-ink-700 px-3 py-1.5 first:border-t-0">
-      <h3 className="mb-1.5 text-[9px] font-semibold uppercase tracking-[0.14em] text-mute">
+      <h3 className="mb-1.5 text-[9px] font-medium text-mute">
         {title}
       </h3>
       {children}
@@ -204,7 +204,7 @@ function MaterialView({
                           href={o.url}
                           target="_blank"
                           rel="noreferrer noopener"
-                          className="text-bright underline decoration-ink-600 underline-offset-2 hover:text-gold"
+                          className="text-bright underline decoration-ink-600 underline-offset-2 hover:text-jade"
                           title={o.url}
                         >
                           {o.name || o.url}
@@ -214,7 +214,7 @@ function MaterialView({
                         o.name || <Unset />
                       )}
                       {o.preferred && (
-                        <span className="ml-1.5 text-[9px] uppercase tracking-wide text-gold">
+                        <span className="ml-1.5 text-[9px] uppercase tracking-wide text-jade">
                           cost basis
                         </span>
                       )}
@@ -338,13 +338,12 @@ export function MaterialModal({
   onClose: () => void;
   defaultTab?: "properties" | "purchasing";
   shoppingMode?: boolean;
-  rates?: any;
+  rates?: Record<string, number>;
 }) {
   const i = material;
   // A new material has nothing to view, so it opens ready to fill in.
   const [mode, setMode] = useState<Mode>(shoppingMode ? "edit" : (material ? "view" : "edit"));
   const [tab, setTab] = useState<Tab>(defaultTab);
-  useEffect(() => { if (open) setTab(defaultTab); }, [open, defaultTab]);
   /** Bumped on cancel: remounting the form restores every defaultValue. */
   const [editSession, setEditSession] = useState(0);
   const nameRef = useRef<HTMLInputElement>(null);
@@ -455,7 +454,7 @@ export function MaterialModal({
     setSuppliers((d) => d.map((o, k) => ({ ...o, preferred: k === idx })));
   const preferredRaw = suppliers.find((o) => o.preferred) ?? suppliers[0];
   const preferred = preferredRaw ? (() => {
-    let raw = preferredRaw.sourceAmount ?? preferredRaw.pricePerG;
+    const raw = preferredRaw.sourceAmount ?? preferredRaw.pricePerG;
     const cur = preferredRaw.sourceCurrency || "AED";
     let aed = raw;
     if (rates && cur !== "AED" && rates[cur]) {
@@ -596,7 +595,7 @@ export function MaterialModal({
             aria-current={tab === t.key}
             className={`rounded-t border-b-2 px-3 py-1.5 text-[11px] uppercase tracking-wide transition-colors ${
               tab === t.key
-                ? "border-gold text-bright"
+                ? "border-jade text-bright"
                 : "border-transparent text-mute hover:text-dim"
             }`}
           >
@@ -604,10 +603,10 @@ export function MaterialModal({
             </button>
           ))}
         <span
-          className={`mb-1.5 ml-auto rounded-full border px-2 py-0.5 text-[9px] uppercase tracking-[0.12em] ${
+          className={`mb-1.5 ml-auto rounded-full border px-2 py-0.5 text-[11px] font-medium ${
             mode === "view"
               ? "border-ink-600 bg-ink-800 text-mute"
-              : "border-gold-dim bg-gold/15 text-gold"
+              : "border-jade-dim bg-jade-muted text-jade"
           }`}
         >
           {mode === "view" ? "Viewing" : "Editing"}
@@ -886,7 +885,7 @@ export function MaterialModal({
             {suggestion && (
               <div className="mt-2 rounded border border-ink-700 bg-ink-850">
                 <div className="flex flex-wrap items-center justify-between gap-2 border-b border-ink-700 px-3 py-1.5">
-                  <span className="text-[10px] uppercase tracking-wide text-mute">
+                  <span className="text-[11px] font-medium text-mute">
                     {offered.length} suggestion{offered.length === 1 ? "" : "s"} · confidence{" "}
                     <span
                       className={
@@ -937,7 +936,7 @@ export function MaterialModal({
                     const isAccepted = accepted[f.key] === String(f.value);
                     return (
                       <li key={f.key} className="flex items-start gap-2 px-3 py-1.5">
-                        <span className="w-24 shrink-0 text-[10px] uppercase tracking-wide text-mute">
+                        <span className="w-24 shrink-0 text-[11px] font-medium text-mute">
                           {f.label}
                         </span>
                         <span className="min-w-0 flex-1 text-[11px] text-dim">{String(f.value)}</span>
@@ -1050,10 +1049,10 @@ export function MaterialModal({
           </Section>
 
           <Section title="Suppliers">
-            <div className="mb-1 flex items-center justify-between">
+            <div className="mb-2 flex items-center justify-between">
               <p className="text-[10px] text-mute">
-                Prices may be entered in any currency and are converted to AED on save.
-                {preferred && ` Costing uses ${preferred.name || "the preferred offer"}.`}
+                Prices converted to AED on save.
+                {preferred && ` Primary cost basis: ${preferred.name || "selected offer"}.`}
               </p>
               <Button
                 type="button"
@@ -1073,61 +1072,70 @@ export function MaterialModal({
                 No suppliers recorded. Add one so cost and reordering have a source.
               </div>
             ) : (
-              <div className="overflow-x-auto rounded border border-ink-700">
-                <TableWrap>
-                  <thead>
-                    <tr>
-                      <Th>Use</Th>
-                      <Th>Supplier</Th>
-                      <Th align="right">Pack Price</Th>
-                      <Th>Currency</Th>
-                      <Th align="right">Per Gram</Th>
-                      <Th align="right">Pack (g)</Th>
-                      <Th>SKU</Th>
-                      <Th align="right">Lead (d)</Th>
-                      <Th>Link</Th>
-                      <Th />
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {suppliers.map((o, idx) => (
-                      <Tr key={idx}>
-                        <Td align="center">
-                          <Tooltip label="Use this offer as the cost basis">
+              <div className="space-y-2">
+                {suppliers.map((o, idx) => {
+                  const rawAmount = o.sourceAmount ?? o.pricePerG ?? 0;
+                  const cur = o.sourceCurrency || "AED";
+                  const isForeign = cur !== "AED";
+                  const originalPerG = o.packSizeG && o.packSizeG > 0 ? rawAmount / o.packSizeG : rawAmount;
+                  const conv = convertToAed(rawAmount, cur, rates || {});
+                  const aedPerG = o.packSizeG && o.packSizeG > 0 ? conv.aed / o.packSizeG : conv.aed;
+
+                  return (
+                    <div
+                      key={idx}
+                      className={`rounded-lg border p-2.5 transition-colors ${
+                        o.preferred
+                          ? "border-jade/40 bg-ink-950/80 shadow-sm"
+                          : "border-ink-800 bg-ink-950/40 hover:border-ink-700"
+                      }`}
+                    >
+                      {/* Primary Row: Name, Price, Pack, Unit Cost in AED, and Primary selector */}
+                      <div className="flex flex-wrap items-center gap-2">
+                        {/* Primary / Cost Basis Radio */}
+                        <Tooltip label="Use this supplier as default cost basis">
+                          <label className="flex items-center gap-1.5 cursor-pointer shrink-0 select-none">
                             <input
                               type="radio"
                               name="preferredSupplier"
                               checked={!!o.preferred}
                               onChange={() => prefer(idx)}
-                              className="h-3.5 w-3.5"
+                              className="h-3.5 w-3.5 accent-jade cursor-pointer"
                               aria-label={`Use ${o.name || "this supplier"} as the cost basis`}
                             />
-                          </Tooltip>
-                        </Td>
-                        <Td>
+                            <span className={`text-[10px] font-medium ${o.preferred ? "text-jade" : "text-mute"}`}>
+                              {o.preferred ? "Primary" : "Use"}
+                            </span>
+                          </label>
+                        </Tooltip>
+
+                        {/* Supplier Name */}
+                        <div className="flex-1 min-w-[130px]">
                           <input
                             value={o.name}
                             onChange={(e) => patch(idx, { name: e.target.value })}
-                            className="w-36"
-                            placeholder="Scent-DNA"
+                            className="w-full bg-ink-900 border border-ink-700 rounded px-2 py-1 text-[11px] text-bright placeholder:text-mute focus:border-jade outline-none"
+                            placeholder="Supplier name (e.g. Scent-DNA, Pell Wall)"
                             aria-label="Supplier name"
                           />
-                        </Td>
-                        <Td align="right">
+                        </div>
+
+                        {/* Pack Price + Currency */}
+                        <div className="flex items-center gap-1 shrink-0">
+                          <span className="text-[10px] text-mute">Price</span>
                           <input
                             type="number"
                             step="0.01"
                             value={o.sourceAmount ?? o.pricePerG}
                             onChange={(e) => patch(idx, { sourceAmount: Number(e.target.value) })}
-                            className="num w-24 text-right"
+                            className="num w-20 text-right bg-ink-900 border border-ink-700 rounded px-1.5 py-1 text-[11px] text-bright focus:border-jade outline-none"
                             aria-label="Pack Price"
+                            placeholder="0.00"
                           />
-                        </Td>
-                        <Td>
                           <select
                             value={o.sourceCurrency ?? "AED"}
                             onChange={(e) => patch(idx, { sourceCurrency: e.target.value })}
-                            className="w-20"
+                            className="bg-ink-900 border border-ink-700 rounded px-1.5 py-1 text-[10px] text-dim focus:border-jade outline-none cursor-pointer"
                             aria-label="Currency"
                           >
                             {CURRENCIES.map((c) => (
@@ -1136,13 +1144,11 @@ export function MaterialModal({
                               </option>
                             ))}
                           </select>
-                        </Td>
-                        <Td align="right" mono className="text-mute text-[10px]">
-                          {(o.sourceAmount && o.packSizeG && o.packSizeG > 0)
-                            ? `${(o.sourceAmount / o.packSizeG).toFixed(2)} /g`
-                            : ((o.sourceCurrency ?? "AED") === "AED" ? "—" : "on save")}
-                        </Td>
-                        <Td align="right">
+                        </div>
+
+                        {/* Pack Size */}
+                        <div className="flex items-center gap-1 shrink-0">
+                          <span className="text-[10px] text-mute">Pack</span>
                           <input
                             type="number"
                             step="1"
@@ -1152,66 +1158,106 @@ export function MaterialModal({
                                 packSizeG: e.target.value === "" ? undefined : Number(e.target.value),
                               })
                             }
-                            className="num w-20 text-right"
+                            className="num w-16 text-right bg-ink-900 border border-ink-700 rounded px-1.5 py-1 text-[11px] text-bright focus:border-jade outline-none"
                             placeholder="—"
                             aria-label="Pack size in grams"
                           />
-                        </Td>
-                        <Td>
-                          <input
-                            value={o.sku ?? ""}
-                            onChange={(e) => patch(idx, { sku: e.target.value })}
-                            className="w-24"
-                            placeholder="—"
-                            aria-label="SKU"
-                          />
-                        </Td>
-                        <Td align="right">
-                          <input
-                            type="number"
-                            step="1"
-                            value={o.leadTimeDays ?? ""}
-                            onChange={(e) =>
-                              patch(idx, {
-                                leadTimeDays:
-                                  e.target.value === "" ? undefined : Number(e.target.value),
-                              })
-                            }
-                            className="num w-16 text-right"
-                            placeholder="—"
-                            aria-label="Lead time in days"
-                          />
-                        </Td>
-                        <Td>
-                          <input
-                            type="url"
-                            value={o.url ?? ""}
-                            onChange={(e) => patch(idx, { url: e.target.value || undefined })}
-                            className="w-44"
-                            placeholder="https://"
-                            aria-label="Supplier product page"
-                          />
-                        </Td>
-                        <Td align="right">
-                          <Button
-                            type="button"
-                            variant="danger"
-                            onClick={() => setSuppliers((d) => d.filter((_, k) => k !== idx))}
+                          <span className="text-[10px] text-mute">g</span>
+                        </div>
+
+                        {/* Dedicated space: Converted Unit Price in AED / g */}
+                        <div className="flex items-center rounded border border-ink-700 bg-ink-900/90 px-2 py-1 shrink-0 min-w-[95px] justify-end">
+                          <div className="flex flex-col text-right">
+                            <div className="flex items-baseline justify-end gap-1">
+                              <span className="text-[12px] font-semibold text-jade num">
+                                {aedPerG > 0 ? (aedPerG < 0.1 ? aedPerG.toFixed(4) : aedPerG.toFixed(2)) : "—"}
+                              </span>
+                              <span className="text-[9px] font-medium text-mute">AED/g</span>
+                            </div>
+                            {isForeign && originalPerG > 0 && (
+                              <span className="text-[9px] text-mute font-mono leading-none">
+                                {cur} {originalPerG.toFixed(2)}/g
+                              </span>
+                            )}
+                          </div>
+                        </div>
+
+                        {/* Remove Button */}
+                        <button
+                          type="button"
+                          onClick={() => setSuppliers((d) => d.filter((_, k) => k !== idx))}
+                          className="h-6 w-6 flex items-center justify-center rounded text-mute hover:text-danger hover:bg-danger/10 transition-colors text-sm font-medium leading-none shrink-0"
+                          title="Remove supplier"
+                          aria-label={`Remove supplier ${o.name || idx + 1}`}
+                        >
+                          ×
+                        </button>
+                      </div>
+
+                    {/* Secondary Row: SKU, Lead Time, Link */}
+                    <div className="flex flex-wrap items-center gap-3 pt-2 mt-1 border-t border-ink-800/60 text-[10px]">
+                      <div className="flex items-center gap-1.5 shrink-0">
+                        <span className="text-mute">SKU:</span>
+                        <input
+                          value={o.sku ?? ""}
+                          onChange={(e) => patch(idx, { sku: e.target.value })}
+                          className="w-24 bg-ink-900 border border-ink-700/70 rounded px-1.5 py-0.5 text-[10px] text-dim focus:border-jade outline-none"
+                          placeholder="Optional SKU"
+                          aria-label="SKU"
+                        />
+                      </div>
+
+                      <div className="flex items-center gap-1.5 shrink-0">
+                        <span className="text-mute">Lead time:</span>
+                        <input
+                          type="number"
+                          step="1"
+                          value={o.leadTimeDays ?? ""}
+                          onChange={(e) =>
+                            patch(idx, {
+                              leadTimeDays:
+                                e.target.value === "" ? undefined : Number(e.target.value),
+                            })
+                          }
+                          className="num w-14 text-right bg-ink-900 border border-ink-700/70 rounded px-1.5 py-0.5 text-[10px] text-dim focus:border-jade outline-none"
+                          placeholder="—"
+                          aria-label="Lead time in days"
+                        />
+                        <span className="text-mute">days</span>
+                      </div>
+
+                      <div className="flex items-center gap-1.5 flex-1 min-w-[200px]">
+                        <span className="text-mute shrink-0">Product URL:</span>
+                        <input
+                          type="url"
+                          value={o.url ?? ""}
+                          onChange={(e) => patch(idx, { url: e.target.value || undefined })}
+                          className="w-full bg-ink-900 border border-ink-700/70 rounded px-2 py-0.5 text-[10px] text-dim placeholder:text-mute/30 focus:border-jade outline-none"
+                          placeholder="https://supplier.com/item"
+                          aria-label="Supplier product page"
+                        />
+                        {o.url && (
+                          <a
+                            href={o.url}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="text-jade hover:underline text-[10px] shrink-0 px-1"
+                            title="Open supplier link in new tab"
                           >
-                            Remove
-                          </Button>
-                        </Td>
-                      </Tr>
-                    ))}
-                  </tbody>
-                </TableWrap>
+                            Open ↗
+                          </a>
+                        )}
+                      </div>
+                    </div>
+                  </div>
+                );
+              })}
               </div>
             )}
           </Section>
         </div>
       </form>
       )}
-
     </Modal>
   );
 }

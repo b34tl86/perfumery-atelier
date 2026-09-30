@@ -11,7 +11,7 @@ function highlightMatch(text: string, query: string) {
   return (
     <>
       {text.slice(0, idx)}
-      <mark className="bg-gold/30 text-gold font-semibold rounded px-0.5">{text.slice(idx, idx + query.length)}</mark>
+      <mark className="bg-jade-muted text-jade font-semibold rounded px-0.5">{text.slice(idx, idx + query.length)}</mark>
       {text.slice(idx + query.length)}
     </>
   );
@@ -97,7 +97,7 @@ export function ImportMaterialPicker({
       type: "new",
       id: "__new__",
       label: `+ Create “${query.trim() || originalName}”`,
-      sub: "Import as zero-stock Wishlist item",
+      sub: originalCas ? `CAS ${originalCas} · wishlist item` : "Import as zero-stock Wishlist item",
     });
 
     // If query is empty and we have a current selection, show it
@@ -199,7 +199,7 @@ export function ImportMaterialPicker({
               ? "border-indigo-700/60 bg-indigo-950/40 text-indigo-200 placeholder:text-indigo-400/50"
               : isDropped
               ? "border-ink-700 bg-ink-900/60 text-mute italic"
-              : "border-ink-700 bg-ink-850 text-bright hover:border-ink-600 focus:border-gold"
+              : "border-ink-700 bg-ink-850 text-bright hover:border-ink-600 focus:border-jade"
           }`}
         />
         {/* Dropdown Indicator or Clear */}
@@ -239,7 +239,7 @@ export function ImportMaterialPicker({
           ) : (
             <div className="border-b border-ink-800 bg-ink-950/80 px-3 py-1.5 text-[10px] text-mute flex items-center justify-between">
               <span>
-                Filtered for <strong className="text-bright font-mono">"{query}"</strong>
+                Filtered for <strong className="text-bright font-mono">&quot;{query}&quot;</strong>
               </span>
               <span className="font-mono text-[9px] text-ink-500">
                 {filteredIngredients.length} shown
@@ -262,7 +262,7 @@ export function ImportMaterialPicker({
                   onMouseEnter={() => setHighlightIdx(idx)}
                   className={`flex cursor-pointer flex-col px-3 py-1.5 transition-colors border-b border-ink-800/40 last:border-0 ${
                     isHighlighted ? "bg-ink-800 text-bright" : "text-dim hover:bg-ink-800/60"
-                  } ${isCurrent ? "font-semibold text-gold" : ""}`}
+                  } ${isCurrent ? "font-semibold text-jade" : ""}`}
                 >
                   <div className="flex items-center justify-between gap-1.5">
                     <span className="truncate">
@@ -298,9 +298,9 @@ export function ImportMaterialPicker({
 
             {needle && filteredIngredients.length === 0 && (
               <li className="px-3 py-2 text-[11px] text-mute italic text-center">
-                No materials in library matching "{query}".
+                No materials in library matching &quot;{query}&quot;.
                 <div className="mt-0.5 text-[10px] text-dim">
-                  Click "+ Create" above to import as a wishlist item.
+                  Click &quot;+ Create&quot; above to import as a wishlist item.
                 </div>
               </li>
             )}

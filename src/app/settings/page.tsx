@@ -20,7 +20,12 @@ export default async function SettingsPage() {
     };
   });
 
-  const aiGatewayConnected = !!process.env.GOOGLE_GENERATIVE_AI_API_KEY;
+  const aiGatewayConnected = !!(
+    process.env.OMNIROUTE_API_KEY ||
+    process.env.GOOGLE_GENERATIVE_AI_API_KEY ||
+    settings.googleApiKey ||
+    settings.openaiApiKey
+  );
 
   return (
     <SettingsClient 

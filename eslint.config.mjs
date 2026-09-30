@@ -12,6 +12,8 @@ const eslintConfig = defineConfig([
     "out/**",
     "build/**",
     "next-env.d.ts",
+    // Root-level utility scripts use CommonJS and are not part of the app bundle.
+    "*.js",
   ]),
 ]);
 

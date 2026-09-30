@@ -18,7 +18,7 @@ export function AccordMeta({
       title="Accord details"
       right={
         editing ? (
-          <span className="rounded-full border border-gold-dim bg-gold/15 px-2 py-0.5 text-[9px] uppercase tracking-[0.12em] text-gold">
+          <span className="rounded-full border border-jade-dim bg-jade-muted px-2 py-0.5 text-[11px] font-medium text-jade">
             Editing
           </span>
         ) : (
@@ -54,7 +54,7 @@ export function AccordMeta({
                       href={accord.sourceUrl}
                       target="_blank"
                       rel="noreferrer"
-                      className="text-gold hover:underline truncate"
+                      className="text-jade hover:underline truncate"
                     >
                       {accord.sourceUrl}
                     </a>

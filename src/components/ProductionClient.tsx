@@ -134,7 +134,7 @@ export function ProductionClient({
                     <Td mono className="font-medium text-bright">{b.code}</Td>
                     <Td>
                       {f ? (
-                        <Link href={`/formulas/${f.id}`} className="text-dim hover:text-gold">
+                        <Link href={`/formulas/${f.id}`} className="text-dim hover:text-jade">
                           {f.name} v{f.version}
                         </Link>
                       ) : (
@@ -145,7 +145,7 @@ export function ProductionClient({
                     <Td align="right" mono>{n1(b.volumeMl)} ml</Td>
                     <Td align="right" mono>{n1(b.concentration)}%</Td>
                     <Td align="right" mono>{b.units}</Td>
-                    <Td align="right" mono className="text-gold">{grams(c.batchCompoundG)}</Td>
+                    <Td align="right" mono className="text-jade">{grams(c.batchCompoundG)}</Td>
                     <Td align="right" mono>{money(c.compoundCost)}</Td>
                     <Td align="right" mono className="text-dim">{money(c.alcoholCost)}</Td>
                     <Td align="right" mono className="text-dim">{money(c.packagingCost)}</Td>
@@ -349,7 +349,7 @@ function BatchForm({
       {formula && (
         <div className="border-t border-ink-700 px-3 py-2">
           <div className="mb-1.5 flex flex-wrap items-center justify-between gap-2">
-            <span className="text-[10px] uppercase tracking-[0.1em] text-mute">
+            <span className="text-[11px] font-medium text-mute">
               Will draw from stock — {grams(compoundG)} of compound across {draw.length}{" "}
               materials
             </span>
@@ -391,7 +391,7 @@ function BatchForm({
                     <Td className={d.short ? "text-warn" : "text-bright"}>
                       {d.ingredient.name}
                     </Td>
-                    <Td align="right" mono className="text-gold">{grams(d.needed)}</Td>
+                    <Td align="right" mono className="text-jade">{grams(d.needed)}</Td>
                     <Td align="right" mono className="text-dim">
                       {grams(d.ingredient.stockG)}
                     </Td>

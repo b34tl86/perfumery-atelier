@@ -10,7 +10,7 @@ export default async function AccordsPage({
 }: {
   searchParams: Promise<{ open?: string; new?: string }>;
 }) {
-  const [{ formulas, accords, ingredients, settings }, rates, { open, new: isNew }] = await Promise.all([
+  const [{ formulas, accords, ingredients, settings }, rates, { new: isNew }] = await Promise.all([
     getBenchData(),
     getRates(),
     searchParams,
@@ -24,7 +24,6 @@ export default async function AccordsPage({
       ingredients={ingredients}
       alcoholPricePerG={settings.alcoholPricePerG}
       tableRowsPerPage={settings.tableRowsPerPage}
-      rates={rates}
     />
   );
 }

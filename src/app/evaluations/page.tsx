@@ -52,7 +52,7 @@ export default async function EvaluationsPage() {
                     <Td mono className="text-dim">{e.date}</Td>
                     <Td>
                       {f ? (
-                        <Link href={`/formulas/${f.id}`} className="text-bright hover:text-gold">
+                        <Link href={`/formulas/${f.id}`} className="text-bright hover:text-jade">
                           {f.name} v{f.version}
                         </Link>
                       ) : (
@@ -69,7 +69,7 @@ export default async function EvaluationsPage() {
                       {e.rating}
                     </Td>
                     <Td className="max-w-[420px] whitespace-normal">{e.impression}</Td>
-                    <Td className="max-w-[260px] whitespace-normal text-gold">{e.action ?? "—"}</Td>
+                    <Td className="max-w-[260px] whitespace-normal text-jade">{e.action ?? "—"}</Td>
                   </Tr>
                 );
               })}

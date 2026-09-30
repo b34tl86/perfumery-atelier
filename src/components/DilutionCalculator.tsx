@@ -190,7 +190,7 @@ export function DilutionCalculator({
         <div className="rounded border border-ink-700 bg-ink-850 px-3 py-2.5">
           <InfoGrid cols={3}>
             <Info label={material ? material.name : "Material"} mono>
-              <span className={short ? "text-danger" : "text-gold"}>{grams(neatG)}</span>
+              <span className={short ? "text-danger" : "text-jade"}>{grams(neatG)}</span>
             </Info>
             <Info label={solvent ? solvent.name : "Solvent"} mono>
               <span className={solventShort ? "text-warn" : "text-dim"}>{grams(solventG)}</span>
