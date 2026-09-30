@@ -7,10 +7,10 @@ import { analyseFormula, scaleToMass } from "@/lib/calc";
 import { Stat } from "./ui";
 import { grams } from "@/lib/format";
 import { ExportMenu } from "./ExportMenu";
-import { amount } from "@/lib/currency";
+import { amount, money } from "@/lib/currency";
 import type { Column } from "@/lib/export";
-import { money } from "@/lib/currency";
 import { MaterialModal } from "./MaterialModal";
+import { receiveOrder, adjustStock } from "@/app/actions";
 
 interface Need {
   ingredient: Ingredient;
@@ -19,7 +19,7 @@ interface Need {
   reasons: string[];
 }
 
-type SupplierFilter = "all" | "with" | "without" | "skipped";
+type SupplierFilter = "all" | "with" | "without" | "ordered" | "skipped";
 type ExportFormat = "text" | "csv" | "markdown";
 
 // ─── Order list popup ──────────────────────────────────────────────────────────
@@ -210,6 +210,104 @@ export function ShoppingClient({
   const [sortDir, setSortDir] = useState<"asc" | "desc">("desc");
   const [showOrderModal, setShowOrderModal] = useState(false);
   const [batchSearch, setBatchSearch] = useState("");
+  const [receivingIds, setReceivingIds] = useState<Set<string>>(new Set());
+  const [orderedIds, setOrderedIds] = useState<Set<string>>(() => {
+    if (typeof window !== "undefined") {
+      try {
+        const stored = localStorage.getItem("perfumery_ordered_materials");
+        if (stored) return new Set(JSON.parse(stored));
+      } catch {}
+    }
+    return new Set();
+  });
+
+  useEffect(() => {
+    try {
+      localStorage.setItem("perfumery_ordered_materials", JSON.stringify([...orderedIds]));
+    } catch {}
+  }, [orderedIds]);
+
+  // ─── Mark as Ordered Handler ──────────────────────────────────────────────
+  const handleToggleOrdered = (id: string, name: string) => {
+    const isNowOrdered = !orderedIds.has(id);
+    setOrderedIds((prev) => {
+      const next = new Set(prev);
+      if (isNowOrdered) next.add(id);
+      else next.delete(id);
+      return next;
+    });
+
+    const action = {
+      id: Math.random().toString(),
+      label: isNowOrdered ? `Marked ${name} as Ordered` : `Unmarked ${name} as Ordered`,
+      undo: () => {
+        setOrderedIds((prev) => {
+          const next = new Set(prev);
+          if (isNowOrdered) next.delete(id);
+          else next.add(id);
+          return next;
+        });
+      },
+    };
+    setHistory((h) => [...h, action]);
+    setLastToast({
+      id: action.id,
+      message: isNowOrdered ? `Marked ${name} as Ordered (pending delivery)` : `Unmarked ${name} as Ordered`,
+      undo: action.undo,
+    });
+  };
+
+  // ─── Order Received Handler (Propagates to DB and Stock) ──────────────────
+  const handleReceiveOrder = async (id: string, name: string, buyG: number) => {
+    if (receivingIds.has(id) || buyG <= 0) return;
+    setReceivingIds((prev) => new Set(prev).add(id));
+    const wasOrdered = orderedIds.has(id);
+    try {
+      const res = await receiveOrder(id, buyG);
+      if (res.ok) {
+        // Clear ordered status
+        if (wasOrdered) {
+          setOrderedIds((prev) => {
+            const next = new Set(prev);
+            next.delete(id);
+            return next;
+          });
+        }
+        // Also skip it from the current order list since it is now delivered
+        setSkippedIds((prev) => new Set(prev).add(id));
+        const action = {
+          id: Math.random().toString(),
+          label: `Received ${grams(buyG)} of ${name} (Added to stock)`,
+          undo: async () => {
+            const fd = new FormData();
+            fd.set("id", id);
+            fd.set("delta", String(-buyG));
+            await adjustStock(fd);
+            if (wasOrdered) {
+              setOrderedIds((prev) => new Set(prev).add(id));
+            }
+            setSkippedIds((prev) => {
+              const next = new Set(prev);
+              next.delete(id);
+              return next;
+            });
+          },
+        };
+        setHistory((h) => [...h, action]);
+        setLastToast({
+          id: action.id,
+          message: `Received ${grams(buyG)} of ${name} · Stock updated to ${grams(res.newStock ?? 0)}`,
+          undo: action.undo,
+        });
+      }
+    } finally {
+      setReceivingIds((prev) => {
+        const next = new Set(prev);
+        next.delete(id);
+        return next;
+      });
+    }
+  };
 
   // ─── Undo management ──────────────────────────────────────────────────────
   const handleUndo = () => {
@@ -363,11 +461,18 @@ export function ShoppingClient({
     }
 
     for (const n of acc.values()) {
-      const floor = n.ingredient.owned
-        ? n.ingredient.reorderG
-        : Math.max(n.ingredient.reorderG, n.ingredient.suppliers[0]?.packSizeG ?? 10);
-      const target = Math.max(n.required, floor);
-      n.shortfall = Math.max(0, target - n.ingredient.stockG);
+      if (!n.ingredient.owned) {
+        // Wishlist / removed-from-library items always need purchasing.
+        // Use the required amount if it's planned, or 1g minimum so the item
+        // always surfaces in the shopping list with a meaningful shortfall.
+        const floor = Math.max(n.ingredient.reorderG, n.ingredient.suppliers[0]?.packSizeG ?? 1);
+        const target = Math.max(n.required, floor);
+        n.shortfall = Math.max(target, 1);
+      } else {
+        const floor = n.ingredient.reorderG;
+        const target = Math.max(n.required, floor);
+        n.shortfall = Math.max(0, target - n.ingredient.stockG);
+      }
     }
 
     return [...acc.values()].filter((n) => n.shortfall > 0);
@@ -404,6 +509,7 @@ export function ShoppingClient({
   const unskippedNeeds = needs.filter((n) => !skippedIds.has(n.ingredient.id));
   const withSupplier = unskippedNeeds.filter((n) => n.ingredient.suppliers.length > 0).length;
   const withoutSupplier = unskippedNeeds.filter((n) => n.ingredient.suppliers.length === 0).length;
+  const orderedCount = unskippedNeeds.filter((n) => orderedIds.has(n.ingredient.id)).length;
   const skippedCount = needs.filter((n) => skippedIds.has(n.ingredient.id)).length;
 
   // Filtered + sorted needs for the materials list
@@ -413,6 +519,7 @@ export function ShoppingClient({
     // Supplier type filter
     if (supplierFilter === "with") list = list.filter((n) => !skippedIds.has(n.ingredient.id) && n.ingredient.suppliers.length > 0);
     if (supplierFilter === "without") list = list.filter((n) => !skippedIds.has(n.ingredient.id) && n.ingredient.suppliers.length === 0);
+    if (supplierFilter === "ordered") list = list.filter((n) => !skippedIds.has(n.ingredient.id) && orderedIds.has(n.ingredient.id));
     if (supplierFilter === "skipped") list = list.filter((n) => skippedIds.has(n.ingredient.id));
 
     // Specific supplier name filter
@@ -458,7 +565,7 @@ export function ShoppingClient({
     });
 
     return list;
-  }, [needs, supplierFilter, supplierNameFilter, sortField, sortDir, selectedSuppliers, skippedIds]);
+  }, [needs, supplierFilter, supplierNameFilter, sortField, sortDir, selectedSuppliers, skippedIds, orderedIds]);
 
   // Batch plan helpers
   const plannedIds = new Set(Object.keys(plan).filter((id) => plan[id]?.mass > 0));
@@ -833,6 +940,7 @@ export function ShoppingClient({
                 { key: "all", label: "All", count: needs.length },
                 { key: "with", label: "With supplier", count: withSupplier },
                 { key: "without", label: "No supplier", count: withoutSupplier },
+                ...(orderedCount > 0 ? [{ key: "ordered" as SupplierFilter, label: "Ordered", count: orderedCount }] : []),
                 ...(skippedCount > 0 ? [{ key: "skipped" as SupplierFilter, label: "Skipped", count: skippedCount }] : []),
               ] as { key: SupplierFilter; label: string; count: number }[]
             ).map((opt) => (
@@ -851,8 +959,10 @@ export function ShoppingClient({
                   className={`rounded px-1 py-0.5 text-[9px] leading-none ${
                     opt.key === "without" && opt.count > 0
                       ? "bg-danger/20 text-danger"
+                      : opt.key === "ordered"
+                      ? "bg-amber-500/20 text-amber-400 font-medium"
                       : opt.key === "skipped"
-                      ? "bg-amber-500/20 text-amber-400"
+                      ? "bg-ink-700 text-mute"
                       : "bg-ink-800 text-mute"
                   }`}
                 >
@@ -917,7 +1027,7 @@ export function ShoppingClient({
               <div className="shrink-0 w-24 text-right">{col("shortfall", "Short", "right")}</div>
               <div className="shrink-0 w-24 text-right">{col("order", "Order", "right")}</div>
               <div className="shrink-0 w-36">{col("supplier", "Supplier")}</div>
-              <div className="shrink-0 w-7 text-right text-mute/60">Skip</div>
+              <div className="shrink-0 w-36 text-right text-mute/70">Action</div>
             </div>
           );
         })()}
@@ -942,6 +1052,8 @@ export function ShoppingClient({
                   : "var(--color-jade)";
 
               const isSkipped = skippedIds.has(n.ingredient.id);
+              const isOrdered = orderedIds.has(n.ingredient.id);
+              const isReceiving = receivingIds.has(n.ingredient.id);
               const explicit = selectedSuppliers[n.ingredient.id];
               const offer = explicit
                 ? n.ingredient.suppliers.find((o) => o.name === explicit)
@@ -968,7 +1080,7 @@ export function ShoppingClient({
                   <div
                     className="w-0.5 shrink-0"
                     style={{
-                      backgroundColor: isSkipped ? "var(--color-ink-700)" : noSupplier ? "var(--color-danger)" : barColor,
+                      backgroundColor: isSkipped ? "var(--color-ink-700)" : isOrdered ? "var(--color-warn)" : noSupplier ? "var(--color-danger)" : barColor,
                       opacity: isSkipped ? 0.3 : 0.7,
                     }}
                   />
@@ -987,6 +1099,11 @@ export function ShoppingClient({
                         >
                           {n.ingredient.name}
                         </button>
+                        {isOrdered && !isSkipped && (
+                          <span className="text-[9px] px-1.5 py-0.5 rounded border border-amber-500/40 bg-amber-500/15 text-amber-300 font-semibold tracking-wide uppercase">
+                            Ordered
+                          </span>
+                        )}
                         {isSkipped && (
                           <span className="text-[9px] px-1 py-0.5 rounded bg-ink-800 text-mute">
                             Skipped
@@ -1057,8 +1174,35 @@ export function ShoppingClient({
                       )}
                     </div>
 
-                    {/* Skip / Undo button */}
-                    <div className="shrink-0 w-7 flex justify-end">
+                    {/* Action buttons: Ordered / Received + Skip / Undo */}
+                    <div className="shrink-0 w-36 flex items-center justify-end gap-1.5">
+                      {!isSkipped && (
+                        <>
+                          <button
+                            type="button"
+                            onClick={() => handleToggleOrdered(n.ingredient.id, n.ingredient.name)}
+                            className={`rounded px-2 py-0.5 text-[10px] font-medium transition-colors ${
+                              isOrdered
+                                ? "border border-amber-500/50 bg-amber-500/20 text-amber-300 hover:bg-amber-500/30"
+                                : "border border-ink-700 bg-ink-900 text-mute hover:text-dim hover:border-ink-600"
+                            }`}
+                            title={isOrdered ? "Click to unmark as ordered" : "Mark as ordered with supplier (pending delivery)"}
+                          >
+                            {isOrdered ? "Ordered" : "Order"}
+                          </button>
+
+                          <button
+                            type="button"
+                            disabled={isReceiving}
+                            onClick={() => handleReceiveOrder(n.ingredient.id, n.ingredient.name, buyG)}
+                            className="rounded border border-jade/40 bg-jade/10 px-2 py-0.5 text-[10px] font-medium text-jade hover:bg-jade/20 hover:border-jade transition-colors disabled:opacity-50"
+                            title={`Mark ${grams(buyG)} received and propagate directly into laboratory stock`}
+                          >
+                            {isReceiving ? "…" : "Received"}
+                          </button>
+                        </>
+                      )}
+
                       {isSkipped ? (
                         <button
                           type="button"

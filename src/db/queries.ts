@@ -222,9 +222,10 @@ export async function getNavCounts() {
 
 /** Everything the dashboard and the formula bench need, in one round trip. */
 export async function getBenchData() {
+  const db = getDb();
   const [ing, acc, forms, settingsRow] = await Promise.all([
-    listIngredients(),
-    listAccords(),
+    db.select().from(ingredients).orderBy(asc(ingredients.name)),
+    db.select().from(accords).orderBy(asc(accords.name)),
     listFormulas(),
     getSettings(),
   ]);

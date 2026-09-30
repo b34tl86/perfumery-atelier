@@ -186,9 +186,13 @@ export async function deleteIngredient(formData: FormData) {
   const id = str(formData.get("id"));
   if (!id) return { ok: false as const, blockedBy: null };
 
+  const used = await whereUsedQuery(id);
+  const isUsed = used.formulas.length > 0 || used.accords.length > 0;
+
+  // Always ask for confirmation first, regardless of whether the material is in use.
   if (str(formData.get("confirm")) !== "1") {
-    const used = await whereUsedQuery(id);
-    if (used.formulas.length > 0 || used.accords.length > 0) {
+    if (isUsed) {
+      // Used in formulas/accords — surface the list so the user understands the impact.
       return {
         ok: false as const,
         blockedBy: {
@@ -197,9 +201,17 @@ export async function deleteIngredient(formData: FormData) {
         },
       };
     }
+    // Not used anywhere — still ask for confirmation (handled by the first remove() call without confirm).
+    // Fall through to wishlist conversion below.
   }
 
-  await getDb().update(ingredients).set({ deletedAt: new Date() }).where(eq(ingredients.id, id));
+  // Whether the material is used or not, we never hard-delete it.
+  // Demote it to wishlist: unowned, zero stock. It stays resolved in every formula.
+  await getDb()
+    .update(ingredients)
+    .set({ owned: false, stockG: 0 })
+    .where(eq(ingredients.id, id));
+
   revalidateAll();
   return { ok: true as const, blockedBy: null };
 }
@@ -211,11 +223,36 @@ export async function adjustStock(formData: FormData) {
   const db = getDb();
   const rows = await db.select().from(ingredients).where(eq(ingredients.id, id));
   if (!rows[0]) return;
+  const newStock = Math.max(0, rows[0].stockG + delta);
   await db
     .update(ingredients)
-    .set({ stockG: Math.max(0, rows[0].stockG + delta), updatedAt: new Date() })
+    .set({
+      stockG: newStock,
+      owned: newStock > 0 ? true : rows[0].owned,
+      updatedAt: new Date(),
+    })
     .where(eq(ingredients.id, id));
   revalidateAll();
+  return { ok: true, stockG: newStock };
+}
+
+/** Receives an order delivery for a material, adding the ordered grams to stock. */
+export async function receiveOrder(id: string, gramsToAdd: number) {
+  if (!id || gramsToAdd <= 0) return { ok: false };
+  const db = getDb();
+  const rows = await db.select().from(ingredients).where(eq(ingredients.id, id));
+  if (!rows[0]) return { ok: false };
+  const newStock = rows[0].stockG + gramsToAdd;
+  await db
+    .update(ingredients)
+    .set({
+      stockG: newStock,
+      owned: true,
+      updatedAt: new Date(),
+    })
+    .where(eq(ingredients.id, id));
+  revalidateAll();
+  return { ok: true, newStock };
 }
 
 /**

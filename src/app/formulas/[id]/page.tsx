@@ -26,8 +26,8 @@ export default async function FormulaPage({
         ingredients={bench.ingredients}
         accords={bench.accords}
         alcoholPricePerG={bench.settings.alcoholPricePerG}
-        asideLead={<FormulaMeta formula={formula} formulas={bench.formulas} />}
-        aside={<EvaluationsPanel formulaId={formula.id} evaluations={evals} />}
+        asideLead={<FormulaMeta key="meta" formula={formula} formulas={bench.formulas} />}
+        aside={<EvaluationsPanel key="evals" formulaId={formula.id} evaluations={evals} />}
       />
     </div>
   );

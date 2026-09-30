@@ -56,10 +56,6 @@ export const ingredients = pgTable(
     /** essential-oil | absolute | aroma-chemical | resinoid | tincture | co2-extract | base | solvent */
     type: text("type").notNull().default("aroma-chemical"),
     family: text("family").notNull().default("woody"),
-  classification: text("classification").default("Original"),
-  status: text("status").notNull().default("concept"),
-  version: integer("version").notNull().default(1),
-  parentId: text("parent_id"),
     /** top | heart | base */
     note: text("note").notNull().default("heart"),
     /** Perceived odour strength 1-10; drives the impact-weighted pyramid. */

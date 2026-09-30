@@ -854,8 +854,74 @@ export function TemporalArcCard({ analysis }: { analysis: FormulaAnalysis }) {
 
 /* --------------------------------------------------------------------- export */
 
-export function FormulaVisuals({ analysis }: { analysis: FormulaAnalysis }) {
+export function FormulaVisuals({
+  analysis,
+  meta,
+}: {
+  analysis: FormulaAnalysis;
+  meta?: React.ReactNode;
+}) {
   const [balanceMode, setBalanceMode] = useState<"mass" | "impact">("mass");
+
+  if (meta) {
+    return (
+      <div className="grid gap-3.5 grid-cols-1 xl:grid-cols-[minmax(0,1.5fr)_minmax(0,2fr)_minmax(0,1fr)] items-stretch">
+        <div className="flex flex-col min-w-0 h-full">
+          {meta}
+        </div>
+
+        <div className="flex flex-col min-w-0 h-full">
+          <TemporalArcCard analysis={analysis} />
+        </div>
+
+        <Panel 
+          title="Pyramid balance" 
+          className="flex flex-col h-full min-w-0"
+          right={
+            <div className="inline-flex rounded-md border border-ink-800 bg-ink-900/60 p-0.5 text-[9px]">
+              <button
+                type="button"
+                onClick={() => setBalanceMode("mass")}
+                className={`rounded px-1.5 py-0.5 transition-colors ${
+                  balanceMode === "mass"
+                    ? "bg-ink-700 font-medium text-bright"
+                    : "text-mute hover:text-dim"
+                }`}
+              >
+                By mass
+              </button>
+              <button
+                type="button"
+                onClick={() => setBalanceMode("impact")}
+                className={`rounded px-1.5 py-0.5 transition-colors ${
+                  balanceMode === "impact"
+                    ? "bg-ink-700 font-medium text-bright"
+                    : "text-mute hover:text-dim"
+                }`}
+              >
+                Impact
+              </button>
+            </div>
+          }
+        >
+          <div className="flex flex-col justify-between flex-1 space-y-1 p-2">
+            <div className="flex justify-center items-center py-1">
+              <BalanceDonut 
+                label={balanceMode === "mass" ? "By mass" : "Impact weighted"} 
+                values={balanceMode === "mass" ? analysis.pyramid : analysis.perceivedPyramid} 
+              />
+            </div>
+            <div className="flex justify-center pt-1">
+              <Legend />
+            </div>
+            <p className="border-t border-ink-700 pt-2 text-[11px] text-dim leading-relaxed">
+              {verdict(analysis.pyramid)}
+            </p>
+          </div>
+        </Panel>
+      </div>
+    );
+  }
 
   return (
     <div className="grid gap-3.5 lg:grid-cols-2 xl:grid-cols-4 items-stretch">
@@ -863,7 +929,7 @@ export function FormulaVisuals({ analysis }: { analysis: FormulaAnalysis }) {
         <TemporalArcCard analysis={analysis} />
       </div>
 
-            <Panel 
+      <Panel 
         title="Pyramid balance" 
         className="xl:col-span-1 flex flex-col h-full"
         right={

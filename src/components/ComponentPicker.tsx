@@ -28,6 +28,7 @@ export function ComponentPicker({
   ingredients,
   accords,
   onAdd,
+  onCreateWishlist,
 }: {
   ingredients: Ingredient[];
   accords: Accord[];
@@ -37,6 +38,7 @@ export function ComponentPicker({
     parts: number;
     dilution?: number;
   }) => void;
+  onCreateWishlist?: (name: string) => Promise<Ingredient>;
 }) {
   const [query, setQuery] = useState("");
   const [open, setOpen] = useState(false);
@@ -53,24 +55,28 @@ export function ComponentPicker({
         .filter((d) => Number.isFinite(d) && d > 0 && d <= 100)
         .sort((a, b) => b - a);
     return [
-      ...accords.map((a) => ({
-        kind: "accord" as const,
-        id: a.id,
-        name: a.name,
-        detail: `accord · ${labelize(a.family)}`,
-        strengths: [],
-        defaultDilution: null,
-      })),
-      ...ingredients.map((i) => ({
-        kind: "ingredient" as const,
-        id: i.id,
-        name: i.name,
-        detail: [i.cas, labelize(i.note), labelize(i.family), i.maker]
-          .filter(Boolean)
-          .join(" · "),
-        strengths: strengthsOf(i),
-        defaultDilution: 100,
-      })),
+      ...accords
+        .filter((a) => !a.deletedAt)
+        .map((a) => ({
+          kind: "accord" as const,
+          id: a.id,
+          name: a.name,
+          detail: `accord · ${labelize(a.family)}`,
+          strengths: [],
+          defaultDilution: null,
+        })),
+      ...ingredients
+        .filter((i) => !i.deletedAt)
+        .map((i) => ({
+          kind: "ingredient" as const,
+          id: i.id,
+          name: i.name,
+          detail: [i.cas, labelize(i.note), labelize(i.family), i.maker]
+            .filter(Boolean)
+            .join(" · "),
+          strengths: strengthsOf(i),
+          defaultDilution: 100,
+        })),
     ];
   }, [ingredients, accords]);
 
@@ -138,14 +144,31 @@ export function ComponentPicker({
             if (e.key === "ArrowDown") {
               e.preventDefault();
               setOpen(true);
-              setCursor((c) => Math.min(c + 1, results.length - 1));
+              const maxCursor = results.length + (onCreateWishlist && query.trim() !== "" ? 0 : -1);
+              setCursor((c) => Math.min(c + 1, Math.max(0, maxCursor)));
             } else if (e.key === "ArrowUp") {
               e.preventDefault();
               setCursor((c) => Math.max(c - 1, 0));
             } else if (e.key === "Enter") {
               e.preventDefault();
-              if (open && results[cursor]) choose(results[cursor]);
-              else if (chosen) add();
+              if (open) {
+                if (cursor < results.length && results[cursor]) {
+                  choose(results[cursor]);
+                } else if (cursor === results.length && onCreateWishlist && query.trim() !== "") {
+                  onCreateWishlist(query.trim()).then((newIng) => {
+                    choose({
+                      kind: "ingredient",
+                      id: newIng.id,
+                      name: newIng.name,
+                      detail: "Wishlist item",
+                      strengths: [100],
+                      defaultDilution: 100
+                    });
+                  });
+                }
+              } else if (chosen) {
+                add();
+              }
             }
           }}
         />
@@ -155,7 +178,7 @@ export function ComponentPicker({
             role="listbox"
             className="absolute left-0 right-0 top-full z-40 mt-1 max-h-64 overflow-y-auto rounded-md border border-ink-600 bg-ink-900 shadow-2xl"
           >
-            {results.length === 0 && (
+            {results.length === 0 && !onCreateWishlist && (
               <li className="px-3 py-2 text-[11px] text-mute">Nothing matches that.</li>
             )}
             {results.map((c, k) => (
@@ -183,6 +206,35 @@ export function ComponentPicker({
                 </button>
               </li>
             ))}
+            {onCreateWishlist && query.trim() !== "" && (
+              <li role="option" aria-selected={results.length === cursor} className="border-t border-ink-700/50 mt-1 pt-1">
+                <button
+                  type="button"
+                  onMouseEnter={() => setCursor(results.length)}
+                  onMouseDown={async (e) => {
+                    e.preventDefault();
+                    const newIng = await onCreateWishlist(query.trim());
+                    choose({
+                      kind: "ingredient",
+                      id: newIng.id,
+                      name: newIng.name,
+                      detail: "Wishlist item",
+                      strengths: [100],
+                      defaultDilution: 100
+                    });
+                  }}
+                  className={`flex w-full items-center gap-2 px-3 py-2 text-left transition-colors ${
+                    results.length === cursor ? "bg-ink-800 text-bright" : "text-jade hover:text-bright hover:bg-ink-800"
+                  }`}
+                >
+                  <span className="text-[13px] font-medium leading-none">+</span>
+                  <div className="flex flex-col">
+                    <span className="text-[12px]">Create &quot;{query.trim()}&quot;</span>
+                    <span className="text-[10px] text-mute">Add to wishlist</span>
+                  </div>
+                </button>
+              </li>
+            )}
           </ul>
         )}
       </div>

@@ -5,6 +5,7 @@ import { useRef, useState } from "react";
 import type { Formula } from "@/db/schema";
 import { deleteFormula, saveFormulaMeta } from "@/app/actions";
 import { Button, Info, InfoGrid, Panel, Unset } from "./ui";
+import { Modal } from "./Modal";
 import { CLASSIFICATIONS } from "@/lib/format";
 
 /** Long side, in pixels, that a reference image is reduced to before storing. */
@@ -40,9 +41,11 @@ async function downscale(file: File): Promise<string> {
 export function FormulaMeta({
   formula,
   formulas,
+  className = "",
 }: {
   formula: Formula;
   formulas: Formula[];
+  className?: string;
 }) {
   /** A brief is read far more often than it is rewritten. */
   const [editing, setEditing] = useState(false);
@@ -75,262 +78,233 @@ export function FormulaMeta({
   const children = formulas.filter((f) => f.parentId === formula.id);
 
   return (
-    <Panel
-      title="Brief & lineage"
-      right={
-        editing ? (
-          <span className="rounded-full border border-jade-dim bg-jade-muted px-2 py-0.5 text-[11px] font-medium text-jade">
-            Editing
-          </span>
-        ) : (
+    <>
+      <Panel
+        title="Brief & lineage"
+        className={`flex flex-col h-full ${className}`}
+        right={
           <Button
             onClick={(e) => {
-              // The form mounts inside this click, and its default action
-              // would submit it; see the material editor for the full story.
               e.preventDefault();
               setEditing(true);
             }}
           >
             Edit brief
           </Button>
-        )
-      }
-    >
-      {!editing && (
-        <div className="space-y-3 p-3">
-          {/* Two columns: Image on one side, details on the other */}
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 items-start">
-            {/* Column 1: Reference image + Class + Source */}
-            <div className="flex flex-col gap-3">
-              {image ? (
-                <div className="overflow-hidden rounded border border-ink-700 bg-ink-950 aspect-square w-full flex items-center justify-center">
-                  {/* eslint-disable-next-line @next/next/no-img-element */}
-                  <img
-                    src={image}
-                    alt="Reference image for this formula"
-                    className="h-full w-full object-cover"
-                  />
+        }
+      >
+        <div className="p-4 flex-1 flex flex-col justify-between">
+          <div className="flex gap-4 items-start">
+            {/* Left: Image */}
+            {image ? (
+              <div className="shrink-0 w-24 sm:w-28 overflow-hidden rounded border border-ink-700 bg-ink-950 aspect-square flex items-center justify-center">
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img
+                  src={image}
+                  alt="Reference image for this formula"
+                  className="h-full w-full object-cover"
+                />
+              </div>
+            ) : (
+              <div className="shrink-0 w-24 sm:w-28 flex flex-col items-center justify-center rounded border border-dashed border-ink-700 bg-ink-900/30 text-[11px] text-mute aspect-square">
+                No image
+              </div>
+            )}
+
+            {/* Right: Details */}
+            <div className="flex-1 min-w-0 space-y-2.5">
+              <div>
+                <h3 className="text-xl font-serif text-bright leading-tight truncate" title={formula.name}>
+                  {formula.name}
+                </h3>
+                <div className="mt-1.5 flex flex-wrap items-center gap-2 text-[11px]">
+                  {formula.code && (
+                    <span className="font-mono text-jade bg-jade-muted border border-jade-dim px-1.5 py-0.5 rounded-sm">
+                      {formula.code}
+                    </span>
+                  )}
+                  <span className="text-mute border border-ink-700 px-1.5 py-0.5 rounded-sm">
+                    {formula.classification || "Original"}
+                  </span>
+                  {formula.sourceName && (
+                    <span className="text-mute flex items-center gap-1 ml-1">
+                      <span className="opacity-50">from</span>
+                      <span className="text-bright font-medium">{formula.sourceName}</span>
+                    </span>
+                  )}
                 </div>
-              ) : (
-                <div className="flex aspect-square w-full flex-col items-center justify-center rounded border border-dashed border-ink-700 bg-ink-900/30 text-center text-[11px] text-mute">
-                  No reference image
+              </div>
+
+              {formula.brief && (
+                <div className="text-[13px] text-dim leading-relaxed max-h-32 overflow-y-auto whitespace-pre-wrap pr-2 custom-scrollbar">
+                  {formula.brief}
                 </div>
               )}
-              <InfoGrid cols={2}>
-                <Info label="Class">
-                  {formula.classification || "Original"}
-                </Info>
-                {(formula.sourceName || formula.sourceUrl) && (
-                  <Info label="Source">
-                    <div className="flex flex-col">
-                      {formula.sourceName && <span>{formula.sourceName}</span>}
-                      {formula.sourceUrl && (
-                        <a
-                          href={formula.sourceUrl}
-                          target="_blank"
-                          rel="noreferrer"
-                          className="text-jade hover:underline truncate"
-                        >
-                          {formula.sourceUrl}
-                        </a>
-                      )}
+
+              {formula.sourceUrl && (
+                <a
+                  href={formula.sourceUrl}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="text-[11px] text-jade hover:underline truncate inline-block max-w-full pt-0.5"
+                >
+                  {formula.sourceUrl}
+                </a>
+              )}
+            </div>
+          </div>
+        </div>
+
+        {(parent || children.length > 0) && (
+          <div className="border-t border-ink-700 px-4 py-2 text-[11px] mt-auto">
+            {parent && (
+              <div className="text-mute">
+                Branched from{" "}
+                <Link href={`/formulas/${parent.id}`} className="text-jade hover:underline">
+                  {parent.name} v{parent.version}
+                </Link>{" "}
+                <Link
+                  href={`/formulas/compare?a=${parent.id}&b=${formula.id}`}
+                  className="text-mute hover:text-jade"
+                >
+                  (compare)
+                </Link>
+              </div>
+            )}
+            {children.length > 0 && (
+              <div className="mt-1 text-mute">
+                Branches:{" "}
+                {children.map((c, i) => (
+                  <span key={c.id}>
+                    {i > 0 && ", "}
+                    <Link href={`/formulas/${c.id}`} className="text-jade hover:underline">
+                      v{c.version}
+                    </Link>
+                  </span>
+                ))}
+              </div>
+            )}
+          </div>
+        )}
+      </Panel>
+
+      <Modal open={editing} onClose={cancel} title="Edit brief & lineage" width="lg">
+        <form key={session} action={async (fd) => {
+          await saveFormulaMeta(fd);
+          setEditing(false);
+        }} className="p-4 sm:p-5 space-y-5">
+          <input type="hidden" name="id" value={formula.id} />
+          
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-6 items-start">
+            {/* Column 1: Reference image + Class + Source */}
+            <div className="flex flex-col gap-4">
+              <div>
+                <label className="mb-1 block text-sm font-medium">Reference image</label>
+                <input type="hidden" name="imageUrl" value={image ?? ""} />
+                {image ? (
+                  <div className="relative overflow-hidden rounded border border-ink-700 bg-ink-950 aspect-square w-full flex flex-col">
+                    <div className="flex-1 min-h-0 relative">
+                      {/* eslint-disable-next-line @next/next/no-img-element */}
+                      <img
+                        src={image}
+                        alt="Reference image for this formula"
+                        className="absolute inset-0 h-full w-full object-cover"
+                      />
                     </div>
-                  </Info>
+                    <div className="flex items-center gap-2 border-t border-ink-700 px-2 py-1.5 shrink-0 bg-ink-900">
+                      <Button type="button" onClick={() => fileRef.current?.click()}>
+                        Replace
+                      </Button>
+                      <Button type="button" variant="danger" onClick={() => setImage(null)}>
+                        Remove
+                      </Button>
+                    </div>
+                  </div>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={() => fileRef.current?.click()}
+                    className="flex aspect-square w-full flex-col items-center justify-center gap-1 rounded border border-dashed border-ink-600 bg-ink-850 text-[11px] text-mute transition-colors hover:border-jade-dim hover:text-dim"
+                  >
+                    <span className="text-lg leading-none">+</span>
+                    Add a reference image
+                  </button>
                 )}
-              </InfoGrid>
+                <input
+                  ref={fileRef}
+                  type="file"
+                  accept="image/*"
+                  hidden
+                  onChange={(e) => {
+                    void chooseImage(e.target.files?.[0]);
+                    e.target.value = "";
+                  }}
+                />
+                {imageError && <p className="mt-1 text-[10px] text-danger">{imageError}</p>}
+              </div>
+
+              <div className="grid grid-cols-2 gap-3">
+                <div className="col-span-1">
+                  <label className="text-sm font-medium mb-1 block">Classification</label>
+                  <select name="classification" defaultValue={formula.classification ?? "Original"} className="w-full">
+                    {CLASSIFICATIONS.map((c) => (
+                      <option key={c} value={c}>
+                        {c}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+                <div className="col-span-1">
+                  <label className="text-sm font-medium mb-1 block">Source name</label>
+                  <input name="sourceName" defaultValue={formula.sourceName ?? ""} placeholder="e.g. Perfumer's Apprentice" className="w-full" />
+                </div>
+                <div className="col-span-2">
+                  <label className="text-sm font-medium mb-1 block">Source URL</label>
+                  <input name="sourceUrl" defaultValue={formula.sourceUrl ?? ""} placeholder="https://..." className="w-full" />
+                </div>
+              </div>
             </div>
 
-            {/* Column 2: Formula details */}
-            <div className="sm:col-span-2 space-y-2.5">
-              <InfoGrid cols={2}>
-                <Info label="Name">
-                  <span className="text-bright font-medium">{formula.name}</span>
-                </Info>
-                <Info label="Code" mono>
-                  {formula.code ? formula.code : <Unset />}
-                </Info>
-                <Info label="Brief" span={2}>
-                  {formula.brief ? (
-                    <span className="whitespace-pre-wrap">{formula.brief}</span>
-                  ) : (
-                    <Unset />
-                  )}
-                </Info>
-              </InfoGrid>
+            {/* Column 2: Details */}
+            <div className="sm:col-span-2 space-y-4">
+              <div className="grid grid-cols-2 gap-3">
+                <div className="col-span-2 sm:col-span-1">
+                  <label className="text-sm font-medium mb-1 block">Name</label>
+                  <input name="name" defaultValue={formula.name} required className="w-full bg-ink-900 border border-ink-700 rounded px-2 py-1" />
+                </div>
+                <div className="col-span-2 sm:col-span-1">
+                  <label className="text-sm font-medium mb-1 block">Code</label>
+                  <input name="code" defaultValue={formula.code ?? ""} className="w-full bg-ink-900 border border-ink-700 rounded px-2 py-1" />
+                </div>
+              </div>
+              <div>
+                <label className="text-sm font-medium mb-1 block">Brief</label>
+                <textarea name="brief" defaultValue={formula.brief ?? ""} rows={8} className="w-full bg-ink-900 border border-ink-700 rounded px-2 py-1" />
+              </div>
             </div>
           </div>
 
           {/* Under it: BENCH notes */}
-          <div className="border-t border-ink-700/60 pt-3">
-            <Info label="Bench notes">
-              {formula.notes ? (
-                <div className="mt-1 whitespace-pre-wrap rounded border border-ink-700/70 bg-ink-900/40 p-2.5 text-[12px] text-bright/90">
-                  {formula.notes}
-                </div>
-              ) : (
-                <Unset />
-              )}
-            </Info>
-          </div>
-        </div>
-      )}
-
-      {/*
-        Only the written fields are posted. Carrying components and
-        concentration from this panel would overwrite whatever the bench has
-        unsaved — the panel renders from the server's copy, not the bench's.
-      */}
-      {editing && (
-      <form key={session} action={async (fd) => {
-        await saveFormulaMeta(fd);
-        setEditing(false);
-      }} className="space-y-3 p-3">
-        <input type="hidden" name="id" value={formula.id} />
-        
-        <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 items-start">
-          {/* Column 1: Reference image + Class + Source */}
-          <div className="flex flex-col gap-3">
-            <div>
-              <label className="mb-1 block">Reference image</label>
-              <input type="hidden" name="imageUrl" value={image ?? ""} />
-              {image ? (
-                <div className="relative overflow-hidden rounded border border-ink-700 bg-ink-950 aspect-square w-full flex flex-col">
-                  <div className="flex-1 min-h-0 relative">
-                    {/* eslint-disable-next-line @next/next/no-img-element */}
-                    <img
-                      src={image}
-                      alt="Reference image for this formula"
-                      className="absolute inset-0 h-full w-full object-cover"
-                    />
-                  </div>
-                  <div className="flex items-center gap-2 border-t border-ink-700 px-2 py-1.5 shrink-0 bg-ink-900">
-                    <Button type="button" onClick={() => fileRef.current?.click()}>
-                      Replace
-                    </Button>
-                    <Button type="button" variant="danger" onClick={() => setImage(null)}>
-                      Remove
-                    </Button>
-                  </div>
-                </div>
-              ) : (
-                <button
-                  type="button"
-                  onClick={() => fileRef.current?.click()}
-                  className="flex aspect-square w-full flex-col items-center justify-center gap-1 rounded border border-dashed border-ink-600 bg-ink-850 text-[11px] text-mute transition-colors hover:border-jade-dim hover:text-dim"
-                >
-                  <span className="text-lg leading-none">+</span>
-                  Add a reference image
-                </button>
-              )}
-              <input
-                ref={fileRef}
-                type="file"
-                accept="image/*"
-                hidden
-                onChange={(e) => {
-                  void chooseImage(e.target.files?.[0]);
-                  e.target.value = "";
-                }}
-              />
-              {imageError && <p className="mt-1 text-[10px] text-danger">{imageError}</p>}
-            </div>
-
-            <div className="grid grid-cols-2 gap-3">
-              <div className="col-span-1">
-                <label>Classification</label>
-                <select name="classification" defaultValue={formula.classification ?? "Original"}>
-                  {CLASSIFICATIONS.map((c) => (
-                    <option key={c} value={c}>
-                      {c}
-                    </option>
-                  ))}
-                </select>
-              </div>
-              <div className="col-span-1">
-                <label>Source name</label>
-                <input name="sourceName" defaultValue={formula.sourceName ?? ""} placeholder="e.g. Perfumer's Apprentice" />
-              </div>
-              <div className="col-span-2">
-                <label>Source URL</label>
-                <input name="sourceUrl" defaultValue={formula.sourceUrl ?? ""} placeholder="https://..." />
-              </div>
-            </div>
+          <div className="border-t border-ink-700/60 pt-4">
+            <label className="text-sm font-medium mb-1 block">Bench notes</label>
+            <textarea name="notes" defaultValue={formula.notes ?? ""} rows={3} className="w-full bg-ink-900 border border-ink-700 rounded px-2 py-1" />
           </div>
 
-          {/* Column 2: Details */}
-          <div className="sm:col-span-2 space-y-3">
-            <div className="grid grid-cols-2 gap-3">
-              <div className="col-span-2 sm:col-span-1">
-                <label>Name</label>
-                <input name="name" defaultValue={formula.name} required />
-              </div>
-              <div className="col-span-2 sm:col-span-1">
-                <label>Code</label>
-                <input name="code" defaultValue={formula.code ?? ""} />
-              </div>
-            </div>
-            <div>
-              <label>Brief</label>
-              <textarea name="brief" defaultValue={formula.brief ?? ""} rows={8} />
-            </div>
-          </div>
-        </div>
-
-        {/* Under it: BENCH notes */}
-        <div className="border-t border-ink-700/60 pt-2.5">
-          <label>Bench notes</label>
-          <textarea name="notes" defaultValue={formula.notes ?? ""} rows={3} />
-        </div>
-
-        <div className="flex flex-wrap items-center gap-2 pt-1">
-          <Button type="submit" variant="primary">
-            Save brief
-          </Button>
-          <Button type="button" onClick={cancel}>
-            Cancel
-          </Button>
-          {/* Destructive, so it lives in edit mode rather than under the
-              cursor of someone only reading the brief. */}
-          <span className="ml-auto">
-            <Button type="submit" variant="danger" formAction={deleteFormula} formNoValidate>
-              Delete formula
+          <div className="flex flex-wrap items-center gap-2 pt-2">
+            <Button type="submit" variant="primary">
+              Save brief
             </Button>
-          </span>
-        </div>
-      </form>
-      )}
-
-      {(parent || children.length > 0) && (
-        <div className="border-t border-ink-700 px-3 py-2 text-[11px]">
-          {parent && (
-            <div className="text-mute">
-              Branched from{" "}
-              <Link href={`/formulas/${parent.id}`} className="text-jade hover:underline">
-                {parent.name} v{parent.version}
-              </Link>{" "}
-              <Link
-                href={`/formulas/compare?a=${parent.id}&b=${formula.id}`}
-                className="text-mute hover:text-jade"
-              >
-                (compare)
-              </Link>
-            </div>
-          )}
-          {children.length > 0 && (
-            <div className="mt-1 text-mute">
-              Branches:{" "}
-              {children.map((c, i) => (
-                <span key={c.id}>
-                  {i > 0 && ", "}
-                  <Link href={`/formulas/${c.id}`} className="text-jade hover:underline">
-                    v{c.version}
-                  </Link>
-                </span>
-              ))}
-            </div>
-          )}
-        </div>
-      )}
-    </Panel>
+            <Button type="button" onClick={cancel}>
+              Cancel
+            </Button>
+            <span className="ml-auto">
+              <Button type="submit" variant="danger" formAction={deleteFormula} formNoValidate>
+                Delete formula
+              </Button>
+            </span>
+          </div>
+        </form>
+      </Modal>
+    </>
   );
 }
