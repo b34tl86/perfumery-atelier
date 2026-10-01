@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useRef, useState } from "react";
 import type { Formula } from "@/db/schema";
 import { deleteFormula, saveFormulaMeta } from "@/app/actions";
-import { Button, Info, InfoGrid, Panel, Unset } from "./ui";
+import { Button, Info, InfoGrid, Panel, DataSection, Unset } from "./ui";
 import { Modal } from "./Modal";
 import { CLASSIFICATIONS } from "@/lib/format";
 

@@ -7,6 +7,7 @@ import { Panel } from "./ui";
 import {
   ResponsiveContainer,
   PieChart, Pie, Cell,
+  Radar, RadarChart, PolarGrid, PolarAngleAxis, PolarRadiusAxis,
   Tooltip as RechartsTooltip,
 } from "recharts";
 import { Tooltip } from "./Tooltip";
@@ -165,7 +166,7 @@ export function OdourProfile({
   const tail = ranked.slice(TOP_SLICES);
   const tailPct = tail.reduce((sum, f) => sum + f.pct, 0);
 
-  const data = [
+  let data = [
     ...head.map((f, i) => {
       const col = getFamilyColor(f.family, i);
       return {
@@ -179,7 +180,7 @@ export function OdourProfile({
       ? [
           {
             key: "_other",
-            name: `${tail.length} more`,
+            name: `Other`,
             value: tailPct,
             color: OTHER_COLOUR,
           },
@@ -187,34 +188,48 @@ export function OdourProfile({
       : []),
   ];
 
+  // Radar charts need at least 3 points to form a polygon.
+  if (data.length === 1) {
+    data.push({ key: "d1", name: "", value: 0, color: "transparent" });
+    data.push({ key: "d2", name: "", value: 0, color: "transparent" });
+  } else if (data.length === 2) {
+    data.push({ key: "d1", name: "", value: 0, color: "transparent" });
+  }
+
   return (
-    <div className="flex flex-col gap-1.5 p-2.5">
-      {data.map((entry) => (
-        <div 
-          key={entry.key} 
-          className="relative flex h-7 items-center overflow-hidden rounded bg-ink-950 border border-ink-800/50 shadow-inner"
-        >
-          {/* Subtle background fill representing the percentage */}
-          <div 
-            className="absolute inset-y-0 left-0 transition-all duration-700 ease-out"
-            style={{ 
-              width: `${entry.value}%`, 
-              backgroundColor: entry.color,
-              opacity: 0.15 
+    <div className="w-full h-full p-2 flex items-center justify-center">
+      <ResponsiveContainer width="100%" height="100%">
+        <RadarChart cx="50%" cy="50%" outerRadius="65%" data={data}>
+          <PolarGrid stroke="var(--color-ink-800)" strokeDasharray="3 3" />
+          <PolarAngleAxis 
+            dataKey="name" 
+            tick={{ fill: "var(--color-mute)", fontSize: 10, fontWeight: 500 }} 
+          />
+          <PolarRadiusAxis angle={90} domain={[0, 'dataMax']} tick={false} axisLine={false} />
+          <Radar 
+            name="Odour Profile" 
+            dataKey="value" 
+            stroke="var(--color-jade)" 
+            strokeWidth={1.5}
+            fill="var(--color-jade)" 
+            fillOpacity={0.2} 
+          />
+          <RechartsTooltip 
+            content={({ active, payload }) => {
+              if (active && payload && payload.length && payload[0].payload.name) {
+                const data = payload[0].payload;
+                return (
+                  <div className="rounded border border-ink-700 bg-ink-900 px-2 py-1 text-[11px] shadow-lg flex items-center justify-between gap-3 min-w-[100px]">
+                    <span className="font-medium text-bright">{data.name}</span>
+                    <span className="num text-mute">{n1(data.value)}%</span>
+                  </div>
+                );
+              }
+              return null;
             }}
           />
-          {/* Left accent border */}
-          <div 
-            className="absolute inset-y-0 left-0 w-1 opacity-80"
-            style={{ backgroundColor: entry.color }}
-          />
-          {/* Text content */}
-          <div className="relative flex w-full items-center justify-between px-3 text-[11px]">
-            <span className="font-medium text-bright">{entry.name}</span>
-            <span className="num font-medium text-mute">{n1(entry.value)}%</span>
-          </div>
-        </div>
-      ))}
+        </RadarChart>
+      </ResponsiveContainer>
     </div>
   );
 }
@@ -345,16 +360,37 @@ type ParticlePoint = {
   op: number;
 };
 
-const createParticles = () =>
-  Array.from({ length: 40 }, (_, i): ParticlePoint => ({
+/**
+ * A deterministic PRNG. The particle field is laid out during render, so it
+ * has to come out identical on the server and on the client — Math.random()
+ * here produced a different field on each side and a hydration mismatch on
+ * every formula page.
+ */
+function mulberry32(seed: number) {
+  let a = seed;
+  return () => {
+    a = (a + 0x6d2b79f5) | 0;
+    let t = Math.imul(a ^ (a >>> 15), a | 1);
+    t = (t + Math.imul(t ^ (t >>> 7), t | 61)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+const PARTICLE_COUNT = 40;
+const PARTICLE_SEED = 0x5eed;
+
+const createParticles = () => {
+  const rand = mulberry32(PARTICLE_SEED);
+  return Array.from({ length: PARTICLE_COUNT }, (_, i): ParticlePoint => ({
     id: i,
-    x: Math.random() * 100,
-    y: 10 + Math.random() * 90,
-    size: Math.random() * 3 + 1,
-    dur: Math.random() * 20 + 10,
-    del: Math.random() * 20,
-    op: Math.random() * 0.3 + 0.05,
+    x: rand() * 100,
+    y: 10 + rand() * 90,
+    size: rand() * 3 + 1,
+    dur: rand() * 20 + 10,
+    del: rand() * 20,
+    op: rand() * 0.3 + 0.05,
   }));
+};
 
 function ScentParticles() {
   const [particles] = useState<ParticlePoint[]>(() => createParticles());
@@ -862,22 +898,54 @@ export function FormulaVisuals({
   meta?: React.ReactNode;
 }) {
   const [balanceMode, setBalanceMode] = useState<"mass" | "impact">("mass");
+  const [rightPanel, setRightPanel] = useState<"pyramid" | "odour">("pyramid");
 
-  if (meta) {
-    return (
-      <div className="grid gap-3.5 grid-cols-1 xl:grid-cols-[minmax(0,1.5fr)_minmax(0,2fr)_minmax(0,1fr)] items-stretch">
-        <div className="flex flex-col min-w-0 h-full">
+  return (
+    <div className={`grid gap-3.5 items-stretch ${
+      meta 
+        ? "grid-cols-1 xl:grid-cols-[minmax(0,1.5fr)_minmax(0,2fr)_minmax(0,1.1fr)]" 
+        : "grid-cols-1 xl:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]"
+    }`}>
+      
+      {/* 1. Brief & Lineage */}
+      {meta && (
+        <div className="flex flex-col min-w-0">
           {meta}
         </div>
+      )}
 
-        <div className="flex flex-col min-w-0 h-full">
-          <TemporalArcCard analysis={analysis} />
-        </div>
+      {/* 2. Temporal Arc */}
+      <div className="flex flex-col min-w-0">
+        <TemporalArcCard analysis={analysis} />
+      </div>
 
-        <Panel 
-          title="Pyramid balance" 
-          className="flex flex-col h-full min-w-0"
-          right={
+      {/* 3. Combined Analysis Panel */}
+      <Panel 
+        title={
+          <div className="flex items-center gap-4 text-[13px] tracking-[-0.01em]">
+            <button
+              type="button"
+              onClick={() => setRightPanel("pyramid")}
+              className={`transition-colors ${
+                rightPanel === "pyramid" ? "text-bright font-semibold" : "text-mute hover:text-bright"
+              }`}
+            >
+              Pyramid
+            </button>
+            <button
+              type="button"
+              onClick={() => setRightPanel("odour")}
+              className={`transition-colors ${
+                rightPanel === "odour" ? "text-bright font-semibold" : "text-mute hover:text-bright"
+              }`}
+            >
+              Odour profile
+            </button>
+          </div>
+        }
+        className="flex flex-col min-w-0"
+        right={
+          rightPanel === "pyramid" && (
             <div className="inline-flex rounded-md border border-ink-800 bg-ink-900/60 p-0.5 text-[9px]">
               <button
                 type="button"
@@ -902,85 +970,32 @@ export function FormulaVisuals({
                 Impact
               </button>
             </div>
-          }
-        >
-          <div className="flex flex-col justify-between flex-1 space-y-1 p-2">
-            <div className="flex justify-center items-center py-1">
-              <BalanceDonut 
-                label={balanceMode === "mass" ? "By mass" : "Impact weighted"} 
-                values={balanceMode === "mass" ? analysis.pyramid : analysis.perceivedPyramid} 
-              />
-            </div>
-            <div className="flex justify-center pt-1">
-              <Legend />
-            </div>
-            <p className="border-t border-ink-700 pt-2 text-[11px] text-dim leading-relaxed">
-              {verdict(analysis.pyramid)}
-            </p>
-          </div>
-        </Panel>
-      </div>
-    );
-  }
-
-  return (
-    <div className="grid gap-3.5 lg:grid-cols-2 xl:grid-cols-4 items-stretch">
-      <div className="xl:col-span-2 flex flex-col">
-        <TemporalArcCard analysis={analysis} />
-      </div>
-
-      <Panel 
-        title="Pyramid balance" 
-        className="xl:col-span-1 flex flex-col h-full"
-        right={
-          <div className="inline-flex rounded-md border border-ink-800 bg-ink-900/60 p-0.5 text-[9px]">
-            <button
-              type="button"
-              onClick={() => setBalanceMode("mass")}
-              className={`rounded px-1.5 py-0.5 transition-colors ${
-                balanceMode === "mass"
-                  ? "bg-ink-700 font-medium text-bright"
-                  : "text-mute hover:text-dim"
-              }`}
-            >
-              By mass
-            </button>
-            <button
-              type="button"
-              onClick={() => setBalanceMode("impact")}
-              className={`rounded px-1.5 py-0.5 transition-colors ${
-                balanceMode === "impact"
-                  ? "bg-ink-700 font-medium text-bright"
-                  : "text-mute hover:text-dim"
-              }`}
-            >
-              Impact
-            </button>
-          </div>
+          )
         }
       >
-        <div className="flex flex-col justify-between flex-1 space-y-1 p-2">
-          <div className="flex justify-center items-center py-1">
-            <BalanceDonut 
-              label={balanceMode === "mass" ? "By mass" : "Impact weighted"} 
-              values={balanceMode === "mass" ? analysis.pyramid : analysis.perceivedPyramid} 
-            />
-          </div>
-          <div className="flex justify-center pt-1">
-            <Legend />
-          </div>
-          <p className="border-t border-ink-700 pt-2 text-[11px] text-dim leading-relaxed">
-            {verdict(analysis.pyramid)}
-          </p>
-        </div>
-      </Panel>
-
-      <Panel title="Odour profile" className="lg:col-span-2 xl:col-span-1 flex flex-col">
-        <div className="h-full min-h-[160px] flex-1">
-          <OdourProfile families={analysis.families} />
+        <div className="flex flex-col justify-between flex-1 p-2 h-full min-h-[220px]">
+          {rightPanel === "pyramid" ? (
+            <>
+              <div className="flex justify-center items-center py-1 flex-1">
+                <BalanceDonut 
+                  label={balanceMode === "mass" ? "By mass" : "Impact weighted"} 
+                  values={balanceMode === "mass" ? analysis.pyramid : analysis.perceivedPyramid} 
+                />
+              </div>
+              <div className="flex justify-center pt-1">
+                <Legend />
+              </div>
+              <p className="border-t border-ink-700 pt-2 mt-2 text-[11px] text-dim leading-relaxed">
+                {verdict(analysis.pyramid)}
+              </p>
+            </>
+          ) : (
+            <div className="h-full min-h-[200px] flex-1 -m-1">
+              <OdourProfile families={analysis.families} />
+            </div>
+          )}
         </div>
       </Panel>
     </div>
   );
 }
-

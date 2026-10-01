@@ -22,6 +22,14 @@ interface Need {
 type SupplierFilter = "all" | "with" | "without" | "ordered" | "skipped";
 type ExportFormat = "text" | "csv" | "markdown";
 
+/**
+ * Ids for the undo history. A monotonic counter rather than Math.random():
+ * these only need to be unique within a session, and reading a random number
+ * makes a handler impure as far as React's compiler rules are concerned.
+ */
+let actionSeq = 0;
+const nextActionId = () => `action-${++actionSeq}`;
+
 // ─── Order list popup ──────────────────────────────────────────────────────────
 function OrderListModal({
   needs,
@@ -238,7 +246,7 @@ export function ShoppingClient({
     });
 
     const action = {
-      id: Math.random().toString(),
+      id: nextActionId(),
       label: isNowOrdered ? `Marked ${name} as Ordered` : `Unmarked ${name} as Ordered`,
       undo: () => {
         setOrderedIds((prev) => {
@@ -276,7 +284,7 @@ export function ShoppingClient({
         // Also skip it from the current order list since it is now delivered
         setSkippedIds((prev) => new Set(prev).add(id));
         const action = {
-          id: Math.random().toString(),
+          id: nextActionId(),
           label: `Received ${grams(buyG)} of ${name} (Added to stock)`,
           undo: async () => {
             const fd = new FormData();
@@ -342,7 +350,7 @@ export function ShoppingClient({
     if (!isCurrentlySkipped) {
       setSkippedIds((prev) => new Set(prev).add(id));
       const action = {
-        id: Math.random().toString(),
+        id: nextActionId(),
         label: `Skipped ${name}`,
         undo: () => {
           setSkippedIds((prev) => {
@@ -361,7 +369,7 @@ export function ShoppingClient({
         return next;
       });
       const action = {
-        id: Math.random().toString(),
+        id: nextActionId(),
         label: `Restored ${name}`,
         undo: () => {
           setSkippedIds((prev) => new Set(prev).add(id));
@@ -381,7 +389,7 @@ export function ShoppingClient({
       return next;
     });
     const action = {
-      id: Math.random().toString(),
+      id: nextActionId(),
       label: `Removed ${name}`,
       undo: () => {
         setPlan((p) => ({ ...p, [id]: existing }));
@@ -395,7 +403,7 @@ export function ShoppingClient({
     const prev = selectedSuppliers[ingredientId];
     setSelectedSuppliers((p) => ({ ...p, [ingredientId]: newSupplier }));
     const action = {
-      id: Math.random().toString(),
+      id: nextActionId(),
       label: `Supplier for ${ingredientName}`,
       undo: () => {
         setSelectedSuppliers((p) => {

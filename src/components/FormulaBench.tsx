@@ -1,6 +1,6 @@
 "use client";
 
-import { Fragment, useEffect, useMemo, useState } from "react";
+import { Fragment, useMemo, useState, useSyncExternalStore } from "react";
 import type { Accord, Component, Formula, Ingredient } from "@/db/schema";
 import { analyseFormula, scaleToMass } from "@/lib/calc";
 import { addMaterialDilution, branchFormula, saveFormula, bulkEnrichIngredient, createQuickIngredient } from "@/app/actions";
@@ -9,6 +9,12 @@ import { Substitutes } from "./Substitutes";
 import { WeighMode, type WeighLine } from "./WeighMode";
 import { MaterialHover } from "./MaterialHover";
 import { ComponentPicker } from "./ComponentPicker";
+import {
+  getCostQtyServerSnapshot,
+  getCostQtySnapshot,
+  setCostQty,
+  subscribeCostQty,
+} from "./cost-qty-store";
 import { BulkEditModal } from "./BulkEditModal";
 import { Modal } from "./Modal";
 import {
@@ -18,6 +24,7 @@ import {
   Meter,
   NoteTag,
   Panel,
+  DataSection,
   Stat,
   StatusTag,
   TableWrap,
@@ -154,11 +161,16 @@ export function FormulaBench({
   const [customBatch, setCustomBatch] = useState(false);
   const showBatchField = customBatch || !BATCH_PRESETS.includes(batchSize);
   const [saving, setSaving] = useState(false);
-  const [costQty, setCostQty] = useState<number>(1);
-  useEffect(() => {
-    const saved = window.localStorage.getItem("costQty");
-    if (saved) setCostQty(Number(saved));
-  }, []);
+  /**
+   * Read through an external store rather than an effect: the server renders
+   * the per-gram default, the client picks up the saved quantity after
+   * hydration, and the two agree in between.
+   */
+  const costQty = useSyncExternalStore(
+    subscribeCostQty,
+    getCostQtySnapshot,
+    getCostQtyServerSnapshot,
+  );
 
   const analysis = useMemo(
     () => analyseFormula(components, ingredients, accords, { concentration, alcoholPricePerG }),
@@ -534,10 +546,7 @@ export function FormulaBench({
           sub={
             <select
               value={costQty}
-              onChange={(e) => {
-                setCostQty(Number(e.target.value));
-                localStorage.setItem("costQty", e.target.value);
-              }}
+              onChange={(e) => setCostQty(Number(e.target.value))}
               className="bg-transparent text-mute hover:text-bright outline-none cursor-pointer border-b border-dashed border-ink-600 hover:border-bright p-0 m-0 w-auto text-left font-mono text-[11px]"
               style={{ paddingBottom: '1px' }}
             >
@@ -1223,11 +1232,6 @@ export function FormulaBench({
 
         {/* ------------------------------------------------------- analysis */}
         <div className="min-w-0 space-y-3">
-          <Panel title="Odour profile" className="flex flex-col">
-            <div className="h-full min-h-[160px] flex-1">
-              <OdourProfile families={analysis.families} />
-            </div>
-          </Panel>
 
           <Panel title="IFRA — against finished product">
             {analysis.ifra.length === 0 ? (
@@ -1427,7 +1431,8 @@ export function FormulaBench({
         >
           <div className="p-4 sm:p-5 h-[300px]">
             <label className="text-[12px] font-medium text-mute block mb-3">
-              Search for a replacement. If it doesn't exist, you can create it and it will be automatically added to your wishlist.
+              Search for a replacement. When no match exists, you can create one and it
+              will be automatically added to your wishlist.
             </label>
             <ComponentPicker
               ingredients={ingredients}

@@ -747,7 +747,7 @@ export function MaterialModal({
             type="button"
             onClick={() => setTab(t.key)}
             aria-current={tab === t.key}
-            className={`rounded-t border-b-2 px-3 py-1.5 text-[11px] uppercase tracking-wide transition-colors ${
+            className={`rounded-t border-b-2 px-3 py-1.5 text-[12px] font-medium transition-colors ${
               tab === t.key
                 ? "border-jade text-bright"
                 : "border-transparent text-mute hover:text-dim"

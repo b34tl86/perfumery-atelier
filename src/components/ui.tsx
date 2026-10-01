@@ -2,6 +2,37 @@ import Link from "next/link";
 import type { ReactNode } from "react";
 
 /**
+ * A flush, unbounded container for dense, structural data (like main tables).
+ * Avoids the generic "card" look by stripping outer borders and backgrounds,
+ * letting the data sit clean against the canvas.
+ */
+export function DataSection({
+  title,
+  right,
+  children,
+  className = "",
+}: {
+  title?: ReactNode;
+  right?: ReactNode;
+  children: ReactNode;
+  className?: string;
+}) {
+  return (
+    <section className={`min-w-0 flex flex-col ${className}`}>
+      {title && (
+        <header className="flex flex-wrap items-end justify-between gap-x-4 gap-y-2 pb-2 mb-2 border-b border-ink-800">
+          <h2 className="min-w-0 text-[13px] font-semibold text-bright">{title}</h2>
+          {right}
+        </header>
+      )}
+      <div className="min-w-0">
+        {children}
+      </div>
+    </section>
+  );
+}
+
+/**
  * Panel — a named section container.
  * The default variant is borderless on the interior, framed with a subtle
  * border. Use variant="inset" for nested panels (sub-sections within a panel).
@@ -73,7 +104,7 @@ const NOTE_CLASS: Record<string, string> = {
 export function NoteTag({ note }: { note: string }) {
   return (
     <span
-      className={`inline-block rounded border px-1.5 py-px text-[10px] uppercase tracking-wide font-medium ${
+      className={`inline-block rounded border px-2 py-0.5 text-[11px] capitalize font-medium ${
         NOTE_CLASS[note] ?? "border-ink-600 bg-ink-800 text-dim"
       }`}
     >
@@ -93,7 +124,7 @@ const STATUS_CLASS: Record<string, string> = {
 export function StatusTag({ status }: { status: string }) {
   return (
     <span
-      className={`inline-block rounded border px-1.5 py-px text-[10px] uppercase tracking-wide font-medium ${
+      className={`inline-block rounded border px-2 py-0.5 text-[11px] capitalize font-medium ${
         STATUS_CLASS[status] ?? STATUS_CLASS.concept
       }`}
     >
