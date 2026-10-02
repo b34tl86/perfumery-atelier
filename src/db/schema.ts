@@ -313,6 +313,17 @@ export const settings = pgTable("settings", {
   lotNextNumber: integer("lot_next_number").notNull().default(1000),
   tableRowsPerPage: integer("table_rows_per_page").notNull().default(25),
   benchRowsPerPage: integer("bench_rows_per_page").notNull().default(25),
+  
+  // Inspired Oils defaults
+  defaultTargetVolume: integer("default_target_volume").notNull().default(100),
+  defaultConcentratePercent: doublePrecision("default_concentrate_percent").notNull().default(20),
+  defaultBottleCost: doublePrecision("default_bottle_cost").notNull().default(5),
+  defaultBoxCost: doublePrecision("default_box_cost").notNull().default(2),
+  defaultLaborCost: doublePrecision("default_labor_cost").notNull().default(1),
+  defaultOverheadPercent: doublePrecision("default_overhead_percent").notNull().default(5),
+  defaultTargetMargin: doublePrecision("default_target_margin").notNull().default(70),
+  defaultAdditives: text("default_additives").notNull().default("[]"),
+
   aiModel: text("ai_model").notNull().default("gemini-3.8-flash"),
   googleApiKey: text("google_api_key").notNull().default(""),
   openaiApiKey: text("openai_api_key").notNull().default(""),

@@ -49,6 +49,14 @@ export function InspiredOilsClient({
     tableRowsPerPage?: number;
     alcoholPricePerG?: number;
     customFixatives?: string;
+    defaultTargetVolume?: number;
+    defaultConcentratePercent?: number;
+    defaultBottleCost?: number;
+    defaultBoxCost?: number;
+    defaultLaborCost?: number;
+    defaultOverheadPercent?: number;
+    defaultTargetMargin?: number;
+    defaultAdditives?: string;
   };
 }) {
   const [selectedOil, setSelectedOil] = useState<InspiredOil | null>(null);
@@ -311,7 +319,7 @@ function CostingDashboard({
     customFixatives?: string;
   };
 }) {
-  const [targetVolume, setTargetVolume] = useState(oil.targetVolume ?? 100);
+  const [targetVolume, setTargetVolume] = useState(oil.targetVolume ?? settings?.defaultTargetVolume ?? 100);
   const [name, setName] = useState(oil.name);
   const [supplier, setSupplier] = useState(oil.supplier || "");
   const [description, setDescription] = useState(oil.description || "");
@@ -319,13 +327,24 @@ function CostingDashboard({
   const [price, setPrice] = useState(oil.price);
   const [isEditingBase, setIsEditingBase] = useState(false);
 
-  const [concentratePercent, setConcentratePercent] = useState(oil.concentratePercent ?? 20);
-  const [bottleCost, setBottleCost] = useState(oil.bottleCost ?? 0);
-  const [boxCost, setBoxCost] = useState(oil.boxCost ?? 0);
-  const [laborCost, setLaborCost] = useState(oil.laborCost ?? 0);
-  const [overheadPercent, setOverheadPercent] = useState(oil.overheadPercent ?? 0);
-  const [targetMargin, setTargetMargin] = useState(oil.targetMargin === 50 ? 70 : (oil.targetMargin ?? 70));
-  const [additives, setAdditives] = useState<Additive[]>(oil.additives || []);
+  const [concentratePercent, setConcentratePercent] = useState(oil.concentratePercent ?? settings?.defaultConcentratePercent ?? 20);
+  const [bottleCost, setBottleCost] = useState(oil.bottleCost ?? settings?.defaultBottleCost ?? 0);
+  const [boxCost, setBoxCost] = useState(oil.boxCost ?? settings?.defaultBoxCost ?? 0);
+  const [laborCost, setLaborCost] = useState(oil.laborCost ?? settings?.defaultLaborCost ?? 0);
+  const [overheadPercent, setOverheadPercent] = useState(oil.overheadPercent ?? settings?.defaultOverheadPercent ?? 0);
+  const [targetMargin, setTargetMargin] = useState(oil.targetMargin === 50 ? 70 : (oil.targetMargin ?? settings?.defaultTargetMargin ?? 70));
+  const [additives, setAdditives] = useState<Additive[]>(() => {
+    if (oil.additives && oil.additives.length > 0) return oil.additives;
+    if (settings?.defaultAdditives) {
+      try {
+        return JSON.parse(settings.defaultAdditives);
+      } catch (e) {
+        return [];
+      }
+    }
+    return [];
+  });
+
   const [selectedAdditiveId, setSelectedAdditiveId] = useState("");
   const [additiveDose, setAdditiveDose] = useState("");
   const [additiveSearch, setAdditiveSearch] = useState("");
@@ -636,7 +655,7 @@ function CostingDashboard({
                     <Th>INGREDIENT</Th>
                     <Th>CATEGORY</Th>
                     <Th align="right">%</Th>
-                    <Th align="right">WEIGHT (ML)</Th>
+                    <Th align="right" className="text-jade font-bold text-[11px] bg-jade/10">WEIGHT (ML)</Th>
                     <Th align="right">COST / ML</Th>
                     <Th align="right">LINE COST</Th>
                   </tr>
@@ -647,7 +666,7 @@ function CostingDashboard({
                     <Td className="font-medium text-bright">Concentrated Oil ({oil.name})</Td>
                     <Td>Oil (Core)</Td>
                     <Td align="right">{n2(concentratePercent)}</Td>
-                    <Td align="right">{n2(oilWeight)}</Td>
+                    <Td align="right" className="text-jade font-semibold bg-jade/5">{n2(oilWeight)}</Td>
                     <Td align="right" className="bg-ink-900">{money(oilCostPerMl)}</Td>
                     <Td align="right" className="text-bright">{money(oilLineCost)}</Td>
                   </Tr>
@@ -660,7 +679,7 @@ function CostingDashboard({
                       <Td className="font-medium text-bright">{r.ing?.name || "Unknown Material"}</Td>
                       <Td>{r.ing?.family || "Additive"}</Td>
                       <Td align="right">{n2(r.percentage)}</Td>
-                      <Td align="right">{n2(r.weight)}</Td>
+                      <Td align="right" className="text-jade font-semibold bg-jade/5">{n2(r.weight)}</Td>
                       <Td align="right" className="bg-ink-900">{money(r.costPerG)}</Td>
                       <Td align="right" className="text-bright">{money(r.lineCost)}</Td>
                     </Tr>
@@ -671,7 +690,7 @@ function CostingDashboard({
                     <Td className="font-medium text-bright">Perfumers Alcohol</Td>
                     <Td>Solvent</Td>
                     <Td align="right">{n2(alcoholPercent)}</Td>
-                    <Td align="right">{n2(alcoholWeight)}</Td>
+                    <Td align="right" className="text-jade font-semibold bg-jade/5">{n2(alcoholWeight)}</Td>
                     <Td align="right" className="bg-ink-900">{money(safeAlcoholPrice)}</Td>
                     <Td align="right" className="text-bright">{money(alcoholLineCost)}</Td>
                   </Tr>

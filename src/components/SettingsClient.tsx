@@ -90,6 +90,7 @@ export function SettingsClient({
   const tabs = [
     { id: "profile", label: "Profile & Account" },
     { id: "bench", label: "Bench Defaults" },
+    { id: "inspiredOils", label: "Inspired Oils Costing" },
     { id: "currency", label: "Currency & Rates" },
     { id: "ai", label: "AI & Integrations" },
     { id: "security", label: "Security & System" },
@@ -159,6 +160,41 @@ export function SettingsClient({
                 <div className="flex justify-end pt-2">
                   <Button type="submit" variant="primary" disabled={isPending}>
                     {isPending ? "Saving..." : "Save Profile"}
+                  </Button>
+                </div>
+              </form>
+            </Panel>
+          )}
+
+          {activeTab === "inspiredOils" && (
+            <Panel title="Inspired Oils Costing Defaults">
+              <form action={handleSaveDefaults} className="flex flex-col gap-4 p-4">
+                <div className="grid grid-cols-2 gap-4">
+                  <Field label="Target Volume (ml)" help="Default target volume for inspired oils.">
+                    <input type="number" step="1" min="1" name="defaultTargetVolume" defaultValue={valueText(settings.defaultTargetVolume)} className="w-full bg-ink-950 border border-ink-700 rounded px-3 py-2 text-[12px]" />
+                  </Field>
+                  <Field label="Concentrate (%)" help="Default fragrance concentrate percentage.">
+                    <input type="number" step="0.1" min="0" max="100" name="defaultConcentratePercent" defaultValue={valueText(settings.defaultConcentratePercent)} className="w-full bg-ink-950 border border-ink-700 rounded px-3 py-2 text-[12px]" />
+                  </Field>
+                  <Field label="Bottle Cost" help="Default cost for the empty bottle.">
+                    <input type="number" step="0.01" name="defaultBottleCost" defaultValue={valueText(settings.defaultBottleCost)} className="w-full bg-ink-950 border border-ink-700 rounded px-3 py-2 text-[12px]" />
+                  </Field>
+                  <Field label="Box Cost" help="Default cost for the packaging box.">
+                    <input type="number" step="0.01" name="defaultBoxCost" defaultValue={valueText(settings.defaultBoxCost)} className="w-full bg-ink-950 border border-ink-700 rounded px-3 py-2 text-[12px]" />
+                  </Field>
+                  <Field label="Labor Cost" help="Default labor cost for filling and packing.">
+                    <input type="number" step="0.01" name="defaultLaborCost" defaultValue={valueText(settings.defaultLaborCost)} className="w-full bg-ink-950 border border-ink-700 rounded px-3 py-2 text-[12px]" />
+                  </Field>
+                  <Field label="Overhead (%)" help="Default overhead percentage added to cost.">
+                    <input type="number" step="0.1" name="defaultOverheadPercent" defaultValue={valueText(settings.defaultOverheadPercent)} className="w-full bg-ink-950 border border-ink-700 rounded px-3 py-2 text-[12px]" />
+                  </Field>
+                  <Field label="Target Margin (%)" help="Default target profit margin.">
+                    <input type="number" step="0.1" name="defaultTargetMargin" defaultValue={valueText(settings.defaultTargetMargin)} className="w-full bg-ink-950 border border-ink-700 rounded px-3 py-2 text-[12px]" />
+                  </Field>
+                </div>
+                <div className="flex justify-end pt-2">
+                  <Button type="submit" variant="primary" disabled={isPending}>
+                    {isPending ? "Saving..." : "Save Defaults"}
                   </Button>
                 </div>
               </form>

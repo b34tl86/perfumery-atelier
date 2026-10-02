@@ -580,6 +580,26 @@ export async function saveBatch(formData: FormData) {
     notes: nullable(formData.get("notes")),
   };
   await db.insert(batches).values(row).onConflictDoUpdate({ target: batches.id, set: row });
+  const fRows = await db.select().from(formulas).where(eq(formulas.id, formulaId));
+  const formulaName = fRows[0]?.name || "Formula";
+  const price = deductions.reduce((sum, d) => sum + (d.cost || 0), 0);
+  const oilId = `batch-${id}`;
+  await db.insert(inspiredOils).values({
+    id: oilId,
+    name: `${formulaName} - Batch ${row.code}`,
+    supplier: "In-House",
+    description: `Produced from formula ${formulaName} on ${row.date}`,
+    quantity: compoundG,
+    price: price,
+  }).onConflictDoUpdate({
+    target: inspiredOils.id,
+    set: {
+      name: `${formulaName} - Batch ${row.code}`,
+      quantity: compoundG,
+      price: price,
+    }
+  });
+
   await applyStockMovements(deductions, -1);
   revalidateAll();
 }
