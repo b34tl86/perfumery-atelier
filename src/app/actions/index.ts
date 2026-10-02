@@ -40,9 +40,17 @@ export async function deleteInspiredOil(id: string) {
   revalidateAll();
 }
 
+export async function bulkDeleteInspiredOils(ids: string[]) {
+  const db = getDb();
+  for (const id of ids) {
+    await db.delete(inspiredOils).where(eq(inspiredOils.id, id));
+  }
+  revalidateAll();
+}
+
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
-import { eq } from "drizzle-orm";
+import { eq, and, sql, isNull } from "drizzle-orm";
 import { getDb, uid } from "@/db";
 import {
   accords,
@@ -205,12 +213,17 @@ export async function deleteIngredient(formData: FormData) {
     // Fall through to wishlist conversion below.
   }
 
-  // Whether the material is used or not, we never hard-delete it.
-  // Demote it to wishlist: unowned, zero stock. It stays resolved in every formula.
-  await getDb()
-    .update(ingredients)
-    .set({ owned: false, stockG: 0 })
-    .where(eq(ingredients.id, id));
+  if (!isUsed) {
+    // Not used anywhere — safe to hard-delete completely from the database.
+    await getDb().delete(ingredients).where(eq(ingredients.id, id));
+  } else {
+    // Used in formulas/accords. Demote it to wishlist: unowned, zero stock. 
+    // It stays resolved in every formula without breaking them.
+    await getDb()
+      .update(ingredients)
+      .set({ owned: false, stockG: 0 })
+      .where(eq(ingredients.id, id));
+  }
 
   revalidateAll();
   return { ok: true as const, blockedBy: null };
@@ -413,7 +426,22 @@ export async function branchAccord(formData: FormData) {
 }
 
 export async function deleteAccord(formData: FormData) {
-  await getDb().update(accords).set({ deletedAt: new Date() }).where(eq(accords.id, str(formData.get("id"))));
+  const id = str(formData.get("id"));
+  const db = getDb();
+  
+  // Check if accord is used in any formulas
+  const inUse = await db
+    .select({ id: formulas.id })
+    .from(formulas)
+    .where(and(sql`${formulas.components} @> ${JSON.stringify([{ refId: id }])}::jsonb`, isNull(formulas.deletedAt)));
+    
+  if (inUse.length > 0) {
+    // Soft delete if in use so old formulas don't break
+    await db.update(accords).set({ deletedAt: new Date() }).where(eq(accords.id, id));
+  } else {
+    // Hard delete
+    await db.delete(accords).where(eq(accords.id, id));
+  }
   revalidateAll();
 }
 
@@ -507,7 +535,9 @@ export async function deleteFormula(formData: FormData) {
   const produced = await db.select().from(batches).where(eq(batches.formulaId, id));
   for (const b of produced) await applyStockMovements(b.deductions, 1);
 
-  await db.update(formulas).set({ deletedAt: new Date() }).where(eq(formulas.id, id));
+  // Hard delete the formula to completely clear it from the database.
+  // Associated batches and evaluations will CASCADE delete.
+  await db.delete(formulas).where(eq(formulas.id, id));
   revalidateAll();
   redirect("/formulas");
 }
@@ -742,12 +772,32 @@ export async function bulkEnrichIngredient(id: string) {
 export async function bulkDelete(type: "ingredients" | "formulas" | "accords", ids: string[]) {
   const db = getDb();
   if (type === "ingredients") {
-    for (const id of ids) await db.update(ingredients).set({ deletedAt: new Date() }).where(eq(ingredients.id, id));
+    for (const id of ids) {
+      const used = await whereUsedQuery(id);
+      const isUsed = used.formulas.length > 0 || used.accords.length > 0;
+      if (!isUsed) {
+        await db.delete(ingredients).where(eq(ingredients.id, id));
+      } else {
+        await db.update(ingredients).set({ owned: false, stockG: 0 }).where(eq(ingredients.id, id));
+      }
+    }
   } else if (type === "formulas") {
-    // Note: We bypass stock reversion for bulk soft deletes to allow safe undo
-    for (const id of ids) await db.update(formulas).set({ deletedAt: new Date() }).where(eq(formulas.id, id));
+    for (const id of ids) {
+      // Revert stock for any batches before hard deleting
+      const produced = await db.select().from(batches).where(eq(batches.formulaId, id));
+      for (const b of produced) await applyStockMovements(b.deductions, 1);
+      
+      await db.delete(formulas).where(eq(formulas.id, id));
+    }
   } else if (type === "accords") {
-    for (const id of ids) await db.update(accords).set({ deletedAt: new Date() }).where(eq(accords.id, id));
+    for (const id of ids) {
+      const inUse = await db.select({ id: formulas.id }).from(formulas).where(and(sql`${formulas.components} @> ${JSON.stringify([{ refId: id }])}::jsonb`, isNull(formulas.deletedAt)));
+      if (inUse.length > 0) {
+        await db.update(accords).set({ deletedAt: new Date() }).where(eq(accords.id, id));
+      } else {
+        await db.delete(accords).where(eq(accords.id, id));
+      }
+    }
   }
   revalidateAll();
 }

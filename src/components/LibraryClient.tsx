@@ -15,6 +15,7 @@ import {
   LinkButton,
   Panel,
   PyramidBar,
+  SearchInput,
   StatusTag,
   TableWrap,
   Td,
@@ -104,6 +105,7 @@ export function LibraryClient({
   initialTab = "all",
   startNew = false,
   tableRowsPerPage = 25,
+  importCsvColumns = "Name,Parts,Dilution,CAS,Comment",
 }: {
   formulas: Formula[];
   accords: Accord[];
@@ -112,6 +114,7 @@ export function LibraryClient({
   alcoholPricePerG: number;
   initialTab?: Tab;
   tableRowsPerPage?: number;
+  importCsvColumns?: string;
   startNew?: boolean;
 }) {
   const [tab] = useState<Tab>(initialTab);
@@ -385,10 +388,14 @@ export function LibraryClient({
         <div className="flex flex-wrap items-end gap-2 border-b border-ink-700 px-3 py-2">
           <div className="min-w-[180px] flex-1">
             <label>Search</label>
-            <input
+            <SearchInput
               value={search}
               onChange={(e) => {
                 setSearch(e.target.value);
+                setPage(1);
+              }}
+              onClear={() => {
+                setSearch("");
                 setPage(1);
               }}
               placeholder={`Search ${tab}...`}
@@ -613,7 +620,7 @@ export function LibraryClient({
       
       {/* Import Modal */}
       <Modal open={importing} onClose={() => setImporting(false)} title="Import" width="xl">
-        <ImportClient ingredients={ingredients} onClose={() => setImporting(false)} />
+        <ImportClient ingredients={ingredients} onClose={() => setImporting(false)} importCsvColumns={importCsvColumns} />
       </Modal>
 
       {previewItem && (

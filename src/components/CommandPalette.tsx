@@ -91,7 +91,7 @@ export function CommandPalette({ items }: { items: PaletteItem[] }) {
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-start justify-center bg-ink-950/70 p-4 pt-[12vh] backdrop-blur-sm"
+      className="fixed inset-0 z-50 flex items-start justify-center bg-ink-950/90 p-4 pt-[12vh]"
       onClick={close}
       role="presentation"
     >

@@ -18,6 +18,7 @@ import {
   Meter,
   NoteTag,
   Panel,
+  SearchInput,
   Stat,
   TableWrap,
   Td,
@@ -148,6 +149,7 @@ export function AccordBench({
   });
   const [sortOption, setSortOption] = useState<string>("");
   const [normOption, setNormOption] = useState<string>("");
+  const [componentSearch, setComponentSearch] = useState("");
 
   const [selecting, setSelecting] = useState(false);
   const [selected, setSelected] = useState<Set<number>>(new Set());
@@ -676,7 +678,13 @@ export function AccordBench({
                   <option value="anchor">around a material…</option>
                 </select>
               </div>
-
+              <SearchInput
+                value={componentSearch}
+                onChange={e => setComponentSearch(e.target.value)}
+                onClear={() => setComponentSearch("")}
+                placeholder="Search materials…"
+                containerClassName="w-36 sm:w-48"
+              />
               {/* right group: lock toggles, batch sizes */}
               <div className="flex flex-wrap items-center justify-end gap-2 ml-auto">
                 <div className="flex items-center rounded border border-ink-700 bg-ink-900/90 p-0.5 text-xs shadow-inner">
@@ -815,7 +823,14 @@ export function AccordBench({
                   </tr>
                 </thead>
                 <tbody>
-                  {components.map((c, idx) => {
+                  {components.map((c, idx) => ({ c, idx })).filter(({ c }) => {
+                    if (!componentSearch.trim()) return true;
+                    const q = componentSearch.toLowerCase();
+                    const name = c.kind === "ingredient"
+                      ? ingredients.find(i => i.id === c.refId)?.name
+                      : undefined;
+                    return name?.toLowerCase().includes(q) || c.comment?.toLowerCase().includes(q);
+                  }).map(({ c, idx }) => {
                     const ing =
                       c.kind === "ingredient"
                         ? ingredients.find((i) => i.id === c.refId)
@@ -1239,7 +1254,7 @@ export function AccordBench({
       )}
 
       {enrichingProgress && (
-        <div className="fixed inset-0 bg-ink-950/80 backdrop-blur-sm z-50 flex items-center justify-center p-4">
+        <div className="fixed inset-0 bg-ink-950/90 z-50 flex items-center justify-center p-4">
           <div className="bg-ink-900 border border-ink-700 rounded-lg p-6 max-w-sm w-full space-y-4 shadow-2xl">
             <h3 className="text-lg font-bold text-bright">Analysing materials</h3>
             <p className="text-sm text-mute">

@@ -93,7 +93,7 @@ export function Modal({
       role="presentation"
     >
       <div
-        className="fixed inset-0 bg-ink-950/75 backdrop-blur-sm motion-safe:animate-[fade_120ms_ease-out]"
+        className="fixed inset-0 bg-ink-950/90 motion-safe:animate-[fade_120ms_ease-out]"
         onClick={onClose}
         aria-hidden
       />

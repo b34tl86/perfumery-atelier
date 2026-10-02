@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { Ingredient } from "@/db/schema";
 import { labelize } from "@/lib/format";
+import { SearchInput } from "./ui";
 
 function highlightMatch(text: string, query: string) {
   if (!query) return text;
@@ -178,9 +179,8 @@ export function ImportMaterialPicker({
   return (
     <div ref={containerRef} className="relative w-64 text-xs">
       <div className="relative flex items-center">
-        <input
+        <SearchInput
           ref={inputRef}
-          type="text"
           value={open ? query : getDisplayLabel()}
           placeholder={open ? "Type name or CAS# to filter…" : "Select or search material…"}
           onFocus={() => {
@@ -194,12 +194,14 @@ export function ImportMaterialPicker({
             if (!open) setOpen(true);
           }}
           onKeyDown={handleKeyDown}
-          className={`w-full rounded border px-2.5 py-1 text-xs transition-colors outline-none pr-7 ${
+          showIcon={false}
+          showClear={false}
+          containerClassName={`w-full pr-7 ${
             isWishlist
-              ? "border-indigo-700/60 bg-indigo-950/40 text-indigo-200 placeholder:text-indigo-400/50"
+              ? "!border-indigo-700/60 !bg-indigo-950/40 text-indigo-200 placeholder:text-indigo-400/50"
               : isDropped
-              ? "border-ink-700 bg-ink-900/60 text-mute italic"
-              : "border-ink-700 bg-ink-850 text-bright hover:border-ink-600 focus:border-jade"
+              ? "!border-ink-700 !bg-ink-900/60 text-mute italic"
+              : "!border-ink-700 !bg-ink-850 text-bright hover:!border-ink-600 focus-within:!border-jade"
           }`}
         />
         {/* Dropdown Indicator or Clear */}

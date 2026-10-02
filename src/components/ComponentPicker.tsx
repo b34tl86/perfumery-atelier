@@ -2,7 +2,7 @@
 
 import { useMemo, useRef, useState } from "react";
 import type { Accord, Ingredient } from "@/db/schema";
-import { Button } from "./ui";
+import { Button, SearchInput } from "./ui";
 import { labelize } from "@/lib/format";
 
 interface Choice {
@@ -120,7 +120,7 @@ export function ComponentPicker({
     <div className="flex flex-wrap items-end gap-2">
       <div className="relative min-w-[220px] flex-1">
         <label htmlFor="component-search">Add component</label>
-        <input
+        <SearchInput
           id="component-search"
           ref={boxRef}
           value={query}
@@ -134,6 +134,11 @@ export function ComponentPicker({
             setChosen(null);
             setOpen(true);
             setCursor(0);
+          }}
+          onClear={() => {
+            setQuery("");
+            setChosen(null);
+            setOpen(false);
           }}
           onFocus={() => setOpen(true)}
           // A click lands before this, so the list survives long enough to be

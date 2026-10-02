@@ -25,6 +25,7 @@ import {
   NoteTag,
   Panel,
   DataSection,
+  SearchInput,
   Stat,
   StatusTag,
   TableWrap,
@@ -190,6 +191,7 @@ export function FormulaBench({
   const [bulkEditOpen, setBulkEditOpen] = useState(false);
   const [sortOption, setSortOption] = useState<string>("");
   const [normOption, setNormOption] = useState<string>("");
+  const [componentSearch, setComponentSearch] = useState("");
   const [fullWidthSheet, setFullWidthSheet] = useState(false);
   const [enrichingProgress, setEnrichingProgress] = useState<{ current: number; total: number } | null>(null);
 
@@ -777,6 +779,13 @@ export function FormulaBench({
                   <option value="anchor">around a material…</option>
                 </select>
               </div>
+              <SearchInput
+                value={componentSearch}
+                onChange={e => setComponentSearch(e.target.value)}
+                onClear={() => setComponentSearch("")}
+                placeholder="Search materials…"
+                containerClassName="w-36 sm:w-48"
+              />
 
               {/* right group: lock toggles, batch sizes */}
               <div className="flex flex-wrap items-center gap-1.5 sm:gap-2">
@@ -915,7 +924,14 @@ export function FormulaBench({
                   </tr>
                 </thead>
                 <tbody>
-                  {components.map((c, idx) => {
+                  {components.map((c, idx) => ({ c, idx })).filter(({ c }) => {
+                    if (!componentSearch.trim()) return true;
+                    const q = componentSearch.toLowerCase();
+                    const name = c.kind === "ingredient"
+                      ? ingredients.find(i => i.id === c.refId)?.name
+                      : accords.find(a => a.id === c.refId)?.name;
+                    return name?.toLowerCase().includes(q) || c.comment?.toLowerCase().includes(q);
+                  }).map(({ c, idx }) => {
                     const ing =
                       c.kind === "ingredient"
                         ? ingredients.find((i) => i.id === c.refId)
@@ -1375,7 +1391,7 @@ export function FormulaBench({
       )}
 
       {enrichingProgress && (
-        <div className="fixed inset-0 bg-ink-950/80 backdrop-blur-sm z-50 flex items-center justify-center p-4">
+        <div className="fixed inset-0 bg-ink-950/90 z-50 flex items-center justify-center p-4">
           <div className="bg-ink-900 border border-ink-700 rounded-lg p-6 max-w-sm w-full space-y-4 shadow-2xl">
             <h3 className="font-semibold text-bright">Enriching Materials</h3>
             <p className="text-xs text-mute">

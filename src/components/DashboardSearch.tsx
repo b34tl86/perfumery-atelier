@@ -11,6 +11,7 @@ import {
   NoteTag,
   Panel,
   PyramidBar,
+  SearchInput,
   StatusTag,
   TableWrap,
   Td,
@@ -198,9 +199,10 @@ export function CompositionsPanel({
     <Panel title={`Compositions — ${shown.length} of ${rows.length}`}>
       <div className="flex flex-wrap gap-2 border-b border-ink-700 px-3 py-2">
         <div className="min-w-[180px] flex-1">
-          <input
+          <SearchInput
             value={q}
             onChange={(e) => setQ(e.target.value)}
+            onClear={() => setQ("")}
             placeholder="Search formulas and accords — name, code, brief, or a material inside…"
           />
         </div>
@@ -361,9 +363,10 @@ export function MaterialsPanel({
       >
         <div className="flex flex-wrap gap-2 border-b border-ink-700 px-3 py-2">
           <div className="min-w-[180px] flex-1">
-            <input
+            <SearchInput
               value={q}
               onChange={(e) => setQ(e.target.value)}
+              onClear={() => setQ("")}
               placeholder="Search materials — name, synonym, CAS, supplier, family, descriptor…"
             />
           </div>
