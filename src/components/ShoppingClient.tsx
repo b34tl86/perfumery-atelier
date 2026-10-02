@@ -215,6 +215,7 @@ export function ShoppingClient({
   const [supplierFilter, setSupplierFilter] = useState<SupplierFilter>("all");
   const [supplierNameFilter, setSupplierNameFilter] = useState<string>("all");
   const [reasonFilter, setReasonFilter] = useState<string>("all");
+  const [familyFilter, setFamilyFilter] = useState<string>("all");
   const [sortField, setSortField] = useState<"name" | "shortfall" | "order" | "supplier">("shortfall");
   const [sortDir, setSortDir] = useState<"asc" | "desc">("desc");
   const [showOrderModal, setShowOrderModal] = useState(false);
@@ -531,12 +532,25 @@ export function ShoppingClient({
     return Array.from(r).sort();
   }, [needs]);
 
+  const allFamilies = useMemo(() => {
+    const f = new Set<string>();
+    for (const n of needs) {
+      if (n.ingredient.family) f.add(n.ingredient.family);
+    }
+    return Array.from(f).sort();
+  }, [needs]);
+
   const filteredNeeds = useMemo(() => {
     let list = [...needs];
 
     // Reason filter
     if (reasonFilter !== "all") {
       list = list.filter((n) => n.reasons.includes(reasonFilter));
+    }
+
+    // Family filter
+    if (familyFilter !== "all") {
+      list = list.filter((n) => n.ingredient.family === familyFilter);
     }
 
     // Supplier type filter
@@ -594,7 +608,7 @@ export function ShoppingClient({
     });
 
     return list;
-  }, [needs, supplierFilter, supplierNameFilter, materialSearch, reasonFilter, sortField, sortDir, selectedSuppliers, skippedIds, orderedIds]);
+  }, [needs, supplierFilter, supplierNameFilter, materialSearch, reasonFilter, familyFilter, sortField, sortDir, selectedSuppliers, skippedIds, orderedIds]);
 
   // Batch plan helpers
   const plannedIds = new Set(Object.keys(plan).filter((id) => plan[id]?.mass > 0));
@@ -994,9 +1008,20 @@ export function ShoppingClient({
             />
           </div>
 
-          {/* Right: supplier name filter + count */}
+          {/* Right: filters + count */}
           <div className="flex flex-wrap items-center gap-2 ml-auto">
             <span className="text-[10px] text-mute tabular-nums">{filteredNeeds.length}/{needs.length}</span>
+            <select
+              className="bg-ink-900 border border-ink-700 rounded px-2 py-1 text-[10px] text-dim focus:border-jade outline-none"
+              value={familyFilter}
+              onChange={(e) => setFamilyFilter(e.target.value)}
+              aria-label="Filter by family"
+            >
+              <option value="all">All families</option>
+              {allFamilies.map((f) => (
+                <option key={f} value={f}>{f}</option>
+              ))}
+            </select>
             <select
               className="bg-ink-900 border border-ink-700 rounded px-2 py-1 text-[10px] text-dim focus:border-jade outline-none"
               value={reasonFilter}
