@@ -739,7 +739,7 @@ export async function bulkEnrichIngredient(id: string) {
   return { ok: true };
 }
 
-export async function bulkDelete(type: "ingredients" | "formulas" | "accords", ids: string[]) {
+export async function bulkDelete(type: "ingredients" | "formulas" | "accords" | "inspiredOils", ids: string[]) {
   const db = getDb();
   if (type === "ingredients") {
     for (const id of ids) await db.update(ingredients).set({ deletedAt: new Date() }).where(eq(ingredients.id, id));
@@ -748,11 +748,13 @@ export async function bulkDelete(type: "ingredients" | "formulas" | "accords", i
     for (const id of ids) await db.update(formulas).set({ deletedAt: new Date() }).where(eq(formulas.id, id));
   } else if (type === "accords") {
     for (const id of ids) await db.update(accords).set({ deletedAt: new Date() }).where(eq(accords.id, id));
+  } else if (type === "inspiredOils") {
+    for (const id of ids) await db.update(inspiredOils).set({ deletedAt: new Date() }).where(eq(inspiredOils.id, id));
   }
   revalidateAll();
 }
 
-export async function restoreItems(type: "ingredients" | "formulas" | "accords", ids: string[]) {
+export async function restoreItems(type: "ingredients" | "formulas" | "accords" | "inspiredOils", ids: string[]) {
   const db = getDb();
   if (type === "ingredients") {
     for (const id of ids) await db.update(ingredients).set({ deletedAt: null }).where(eq(ingredients.id, id));
@@ -760,6 +762,8 @@ export async function restoreItems(type: "ingredients" | "formulas" | "accords",
     for (const id of ids) await db.update(formulas).set({ deletedAt: null }).where(eq(formulas.id, id));
   } else if (type === "accords") {
     for (const id of ids) await db.update(accords).set({ deletedAt: null }).where(eq(accords.id, id));
+  } else if (type === "inspiredOils") {
+    for (const id of ids) await db.update(inspiredOils).set({ deletedAt: null }).where(eq(inspiredOils.id, id));
   }
   revalidateAll();
 }

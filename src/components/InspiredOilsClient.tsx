@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { saveInspiredOil, deleteInspiredOil } from "@/app/actions";
+import { saveInspiredOil, deleteInspiredOil, bulkDelete } from "@/app/actions";
 import { Button, Panel, SearchInput, TableWrap, Th, Tr, Td } from "./ui";
 import { SYMBOL, money } from "@/lib/currency";
 import { n2 } from "@/lib/format";
@@ -55,11 +55,37 @@ export function InspiredOilsClient({
   const [creating, setCreating] = useState(false);
   const [search, setSearch] = useState("");
   const [page, setPage] = useState(1);
+  const [selecting, setSelecting] = useState(false);
+  const [selected, setSelected] = useState<Set<string>>(new Set());
   const PAGE_SIZE = settings?.tableRowsPerPage || 25;
 
   const handleSearchChange = (value: string) => {
     setSearch(value);
     setPage(1);
+  };
+
+  const toggleSelect = (id: string) => {
+    setSelected(prev => {
+      const next = new Set(prev);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
+  };
+
+  const toggleSelectAll = (ids: string[]) => {
+    setSelected(prev => {
+      if (prev.size === ids.length) return new Set();
+      return new Set(ids);
+    });
+  };
+
+  const handleBulkDelete = async () => {
+    if (selected.size === 0) return;
+    if (!window.confirm(`Are you sure you want to delete ${selected.size} inspired oil(s)?`)) return;
+    await bulkDelete("inspiredOils", Array.from(selected));
+    setSelected(new Set());
+    setSelecting(false);
   };
 
   const filtered = oils.filter((o) =>
@@ -75,7 +101,6 @@ export function InspiredOilsClient({
     (i) => i.type === "solvent" || i.name.toLowerCase().includes("alcohol"),
   );
   const alcoholPrice = alcohol ? alcohol.pricePerG ?? settings?.alcoholPricePerG ?? 0 : settings?.alcoholPricePerG ?? 0;
-  const safeAlcoholPrice = alcoholPrice ?? 0;
 
   return (
     <div className="flex h-screen bg-ink-950">
@@ -92,12 +117,33 @@ export function InspiredOilsClient({
               />
             </div>
             <div className="flex items-center gap-2">
-              <Button variant="primary" onClick={() => setCreating(true)}>Add New Oil</Button>
+              {selecting ? (
+                <>
+                  <span className="text-xs text-mute font-medium px-2">{selected.size} selected</span>
+                  <Button variant="danger" onClick={handleBulkDelete} disabled={selected.size === 0}>Delete Selected</Button>
+                  <Button variant="default" onClick={() => { setSelecting(false); setSelected(new Set()); }}>Done</Button>
+                </>
+              ) : (
+                <>
+                  <Button variant="default" onClick={() => setSelecting(true)}>Select</Button>
+                  <Button variant="primary" onClick={() => setCreating(true)}>Add New Oil</Button>
+                </>
+              )}
             </div>
           </div>
           <TableWrap>
             <thead>
               <tr>
+                {selecting && (
+                  <Th className="w-10">
+                    <input 
+                      type="checkbox" 
+                      className="rounded border-ink-600 bg-ink-900 text-jade focus:ring-jade/20"
+                      checked={selected.size === paginatedRows.length && paginatedRows.length > 0}
+                      onChange={() => toggleSelectAll(paginatedRows.map((o) => o.id as string))}
+                    />
+                  </Th>
+                )}
                 <Th>OIL</Th>
                 <Th align="right">SUPPLIER</Th>
                 <Th align="right">BATCH SIZE</Th>
@@ -108,9 +154,27 @@ export function InspiredOilsClient({
               {paginatedRows.map((o) => (
                 <Tr 
                   key={o.id} 
-                  className="group cursor-pointer hover:bg-ink-900/40 transition-colors" 
-                  onClick={() => setSelectedOil(o)}
+                  className={`group cursor-pointer hover:bg-ink-900/40 transition-colors ${selected.has(o.id as string) ? "bg-ink-900/30" : ""}`} 
+                  onClick={(e) => {
+                    // Prevent row click if clicking checkbox directly
+                    if ((e.target as HTMLElement).tagName.toLowerCase() === 'input') return;
+                    if (selecting) {
+                      toggleSelect(o.id as string);
+                    } else {
+                      setSelectedOil(o);
+                    }
+                  }}
                 >
+                  {selecting && (
+                    <Td onClick={(e) => e.stopPropagation()}>
+                      <input 
+                        type="checkbox" 
+                        className="rounded border-ink-600 bg-ink-900 text-jade focus:ring-jade/20"
+                        checked={selected.has(o.id as string)}
+                        onChange={() => toggleSelect(o.id as string)}
+                      />
+                    </Td>
+                  )}
                   <Td className="max-w-[320px]">
                     <div className="flex flex-col">
                       <div className="flex items-center gap-2">

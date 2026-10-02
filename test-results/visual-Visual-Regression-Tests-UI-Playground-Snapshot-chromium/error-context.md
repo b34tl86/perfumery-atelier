@@ -12,7 +12,28 @@
 # Error details
 
 ```
-Error: A snapshot doesn't exist at /Users/techadmin/Documents/Perfumery/tests/visual.spec.ts-snapshots/ui-playground-chromium-darwin.png, writing actual.
+Error: expect(page).toHaveScreenshot(expected) failed
+
+  7876 pixels (ratio 0.01 of all image pixels) are different.
+
+  Snapshot: ui-playground.png
+
+Call log:
+  - Expect "toHaveScreenshot(ui-playground.png)" with timeout 5000ms
+    - verifying given screenshot expectation
+  - taking page screenshot
+    - disabled all CSS animations
+  - waiting for fonts to load...
+  - fonts loaded
+  - 7876 pixels (ratio 0.01 of all image pixels) are different.
+  - waiting 100ms before taking screenshot
+  - taking page screenshot
+    - disabled all CSS animations
+  - waiting for fonts to load...
+  - fonts loaded
+  - captured a stable screenshot
+  - 7876 pixels (ratio 0.01 of all image pixels) are different.
+
 ```
 
 # Page snapshot
@@ -27,26 +48,26 @@ Error: A snapshot doesn't exist at /Users/techadmin/Documents/Perfumery/tests/vi
         - /url: /
       - generic [ref=e19]:
         - generic [ref=e20]: Library
-        - link "Materials 371" [ref=e21] [cursor=pointer]:
+        - link "Materials 358" [ref=e21] [cursor=pointer]:
           - /url: /ingredients
           - generic [ref=e25]: Materials
-          - generic [ref=e26]: "371"
-        - link "Shopping 367" [ref=e27] [cursor=pointer]:
+          - generic [ref=e26]: "358"
+        - link "Shopping 164" [ref=e27] [cursor=pointer]:
           - /url: /shopping
           - generic [ref=e33]: Shopping
-          - generic [ref=e34]: "367"
+          - generic [ref=e34]: "164"
         - link "Inspired Oils" [ref=e35] [cursor=pointer]:
           - /url: /inspired-oils
       - generic [ref=e40]:
         - generic [ref=e41]: Formulation
-        - link "Formulas 2" [ref=e42] [cursor=pointer]:
+        - link "Formulas 14" [ref=e42] [cursor=pointer]:
           - /url: /formulas
           - generic [ref=e47]: Formulas
-          - generic [ref=e48]: "2"
-        - link "Accords 2" [ref=e49] [cursor=pointer]:
+          - generic [ref=e48]: "14"
+        - link "Accords 1" [ref=e49] [cursor=pointer]:
           - /url: /accords
           - generic [ref=e54]: Accords
-          - generic [ref=e55]: "2"
+          - generic [ref=e55]: "1"
         - link "Compare" [ref=e56] [cursor=pointer]:
           - /url: /formulas/compare
         - link "Evaluations" [ref=e61] [cursor=pointer]:
@@ -115,7 +136,7 @@ Error: A snapshot doesn't exist at /Users/techadmin/Documents/Perfumery/tests/vi
   14 |     await page.goto('/ui-playground');
   15 |     // Compare entire page
 > 16 |     await expect(page).toHaveScreenshot('ui-playground.png');
-     |     ^ Error: A snapshot doesn't exist at /Users/techadmin/Documents/Perfumery/tests/visual.spec.ts-snapshots/ui-playground-chromium-darwin.png, writing actual.
+     |                        ^ Error: expect(page).toHaveScreenshot(expected) failed
   17 |   });
   18 | 
   19 |   // Note: For FormulaVisuals, we'd navigate to a specific formula ID.
