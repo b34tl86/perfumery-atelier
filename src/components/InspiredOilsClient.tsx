@@ -106,10 +106,7 @@ export function InspiredOilsClient({
   const totalPages = Math.ceil(filtered.length / PAGE_SIZE);
   const paginatedRows = filtered.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE);
 
-  const alcohol = ingredients.find(
-    (i) => i.type === "solvent" || i.name.toLowerCase().includes("alcohol"),
-  );
-  const alcoholPrice = alcohol ? alcohol.pricePerG ?? settings?.alcoholPricePerG ?? 0 : settings?.alcoholPricePerG ?? 0;
+  const alcoholPrice = settings?.alcoholPricePerG ?? 0;
 
   return (
     <div className="flex h-screen bg-ink-950">
