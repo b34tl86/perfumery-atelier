@@ -214,11 +214,10 @@ export async function deleteIngredient(formData: FormData) {
     // Fall through to wishlist conversion below.
   }
 
-  // Whether the material is used or not, we never hard-delete it.
-  // Demote it to wishlist: unowned, zero stock. It stays resolved in every formula.
+  // Soft delete it so it hides from all UI views, but remains in the database to prevent formulas from breaking.
   await getDb()
     .update(ingredients)
-    .set({ owned: false, stockG: 0 })
+    .set({ deletedAt: new Date() })
     .where(eq(ingredients.id, id));
 
   revalidateAll();
