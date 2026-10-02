@@ -1141,7 +1141,7 @@ export function FormulaBench({
             <div className="flex flex-wrap items-end gap-2 border-t border-ink-700 px-3 py-2">
               <div className="min-w-[200px] flex-1">
                 <ComponentPicker
-                  ingredients={ingredients}
+                  ingredients={ingredients.filter((i) => !i.deletedAt)}
                   accords={accords}
                   onAdd={(line) => {
                     mutate((d) => [
@@ -1435,7 +1435,7 @@ export function FormulaBench({
               will be automatically added to your wishlist.
             </label>
             <ComponentPicker
-              ingredients={ingredients}
+              ingredients={ingredients.filter((i) => !i.deletedAt)}
               accords={accords}
               onCreateWishlist={async (name) => {
                 const id = await createQuickIngredient(name);
