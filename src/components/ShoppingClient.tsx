@@ -214,10 +214,12 @@ export function ShoppingClient({
   const [lastToast, setLastToast] = useState<{ id: string; message: string; undo: () => void } | null>(null);
   const [supplierFilter, setSupplierFilter] = useState<SupplierFilter>("all");
   const [supplierNameFilter, setSupplierNameFilter] = useState<string>("all");
+  const [reasonFilter, setReasonFilter] = useState<string>("all");
   const [sortField, setSortField] = useState<"name" | "shortfall" | "order" | "supplier">("shortfall");
   const [sortDir, setSortDir] = useState<"asc" | "desc">("desc");
   const [showOrderModal, setShowOrderModal] = useState(false);
   const [batchSearch, setBatchSearch] = useState("");
+  const [materialSearch, setMaterialSearch] = useState("");
   const [receivingIds, setReceivingIds] = useState<Set<string>>(new Set());
   const [orderedIds, setOrderedIds] = useState<Set<string>>(() => {
     if (typeof window !== "undefined") {
@@ -521,8 +523,21 @@ export function ShoppingClient({
   const skippedCount = needs.filter((n) => skippedIds.has(n.ingredient.id)).length;
 
   // Filtered + sorted needs for the materials list
+  const allReasons = useMemo(() => {
+    const r = new Set<string>();
+    for (const n of needs) {
+      for (const reason of n.reasons) r.add(reason);
+    }
+    return Array.from(r).sort();
+  }, [needs]);
+
   const filteredNeeds = useMemo(() => {
     let list = [...needs];
+
+    // Reason filter
+    if (reasonFilter !== "all") {
+      list = list.filter((n) => n.reasons.includes(reasonFilter));
+    }
 
     // Supplier type filter
     if (supplierFilter === "with") list = list.filter((n) => !skippedIds.has(n.ingredient.id) && n.ingredient.suppliers.length > 0);
@@ -539,6 +554,12 @@ export function ShoppingClient({
           : (n.ingredient.suppliers.find((o) => o.preferred) ?? n.ingredient.suppliers[0]);
         return (offer?.name ?? "· no supplier ·") === supplierNameFilter;
       });
+    }
+
+    // Material Search filter
+    if (materialSearch) {
+      const q = materialSearch.toLowerCase();
+      list = list.filter((n) => n.ingredient.name.toLowerCase().includes(q) || (n.ingredient.cas || "").toLowerCase().includes(q));
     }
 
     // Sort
@@ -573,7 +594,7 @@ export function ShoppingClient({
     });
 
     return list;
-  }, [needs, supplierFilter, supplierNameFilter, sortField, sortDir, selectedSuppliers, skippedIds, orderedIds]);
+  }, [needs, supplierFilter, supplierNameFilter, materialSearch, reasonFilter, sortField, sortDir, selectedSuppliers, skippedIds, orderedIds]);
 
   // Batch plan helpers
   const plannedIds = new Set(Object.keys(plan).filter((id) => plan[id]?.mass > 0));
@@ -923,9 +944,9 @@ export function ShoppingClient({
       {/* ── Materials order list ── */}
       <div className="rounded border border-ink-800 overflow-hidden">
         {/* Single compact filter bar */}
-        <div className="flex items-center gap-2 px-3 py-2 bg-ink-900/60 border-b border-ink-800">
+        <div className="flex flex-wrap items-center gap-2 px-3 py-2 bg-ink-900/60 border-b border-ink-800">
           {/* Left: supplier type pills */}
-          <div className="flex items-center gap-0.5">
+          <div className="flex flex-wrap items-center gap-0.5">
             {(
               [
                 { key: "all", label: "All", count: needs.length },
@@ -963,9 +984,30 @@ export function ShoppingClient({
             ))}
           </div>
 
+          {/* Center: Search input */}
+          <div className="flex-1 min-w-[120px] max-w-sm ml-2">
+            <SearchInput
+              value={materialSearch}
+              onChange={(e) => setMaterialSearch(e.target.value)}
+              onClear={() => setMaterialSearch("")}
+              placeholder="Search materials…"
+            />
+          </div>
+
           {/* Right: supplier name filter + count */}
-          <div className="flex items-center gap-2 ml-auto">
+          <div className="flex flex-wrap items-center gap-2 ml-auto">
             <span className="text-[10px] text-mute tabular-nums">{filteredNeeds.length}/{needs.length}</span>
+            <select
+              className="bg-ink-900 border border-ink-700 rounded px-2 py-1 text-[10px] text-dim focus:border-jade outline-none"
+              value={reasonFilter}
+              onChange={(e) => setReasonFilter(e.target.value)}
+              aria-label="Filter by reason"
+            >
+              <option value="all">All reasons</option>
+              {allReasons.map((r) => (
+                <option key={r} value={r}>{r}</option>
+              ))}
+            </select>
             <select
               className="bg-ink-900 border border-ink-700 rounded px-2 py-1 text-[10px] text-dim focus:border-jade outline-none"
               value={supplierNameFilter}
