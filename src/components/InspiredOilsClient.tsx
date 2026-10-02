@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { saveInspiredOil, deleteInspiredOil } from "@/app/actions";
-import { Button, Panel, TableWrap, Th, Tr, Td } from "./ui";
+import { Button, Panel, SearchInput, TableWrap, Th, Tr, Td } from "./ui";
 import { SYMBOL, money } from "@/lib/currency";
 import { n2 } from "@/lib/format";
 import { Modal } from "./Modal";
@@ -83,15 +83,13 @@ export function InspiredOilsClient({
         <Panel className="flex-1">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-ink-700 p-3 bg-ink-900/50">
             <div className="flex items-center gap-2 w-full sm:w-auto">
-              <div className="relative flex-1 sm:w-64">
-                <input
-                  type="search"
-                  value={search}
-                  onChange={(e) => handleSearchChange(e.target.value)}
-                  placeholder="Search inspired oils..."
-                  className="w-full bg-ink-950 border border-ink-700 rounded-full px-3 pr-3 py-1.5 text-xs text-bright focus:border-jade outline-none transition-colors"
-                />
-              </div>
+              <SearchInput
+                value={search}
+                onChange={(e) => handleSearchChange(e.target.value)}
+                onClear={() => handleSearchChange("")}
+                placeholder="Search inspired oils…"
+                containerClassName="w-full sm:w-64"
+              />
             </div>
             <div className="flex items-center gap-2">
               <Button variant="primary" onClick={() => setCreating(true)}>Add New Oil</Button>
@@ -450,15 +448,17 @@ function CostingDashboard({
                 <div className="flex gap-2 items-start">
                   <div className="flex-1 relative">
                     <label className="text-[11px] font-medium text-mute mb-1 block">Search Additive:</label>
-                    <input 
-                      type="text" 
+                    <SearchInput
                       value={selectedAdditiveId ? (ingredients.find((i) => i.id === selectedAdditiveId)?.name || "") : additiveSearch}
                       onChange={e => {
                         setSelectedAdditiveId("");
                         setAdditiveSearch(e.target.value);
                       }}
-                      placeholder="Type material name..."
-                      className="w-full bg-ink-900 border border-ink-700 rounded p-2 text-bright text-sm"
+                      onClear={() => {
+                        setSelectedAdditiveId("");
+                        setAdditiveSearch("");
+                      }}
+                      placeholder="Type material name…"
                     />
                     
                     {!selectedAdditiveId && additiveSearch && (

@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useMemo, useState, useRef, useEffect } from "react";
 import type { Accord, Formula, Ingredient } from "@/db/schema";
 import { analyseFormula, scaleToMass } from "@/lib/calc";
-import { Stat } from "./ui";
+import { SearchInput, Stat } from "./ui";
 import { grams } from "@/lib/format";
 import { ExportMenu } from "./ExportMenu";
 import { amount, money } from "@/lib/currency";
@@ -812,31 +812,14 @@ export function ShoppingClient({
 
             {/* Search input */}
             <div className="px-4 py-2.5 border-b border-ink-800 shrink-0">
-              <div className="flex items-center gap-2 rounded border border-ink-700 bg-ink-900 px-3 py-2 focus-within:border-jade transition-colors">
-                <svg width="12" height="12" viewBox="0 0 12 12" fill="none" className="text-mute shrink-0">
-                  <circle cx="5" cy="5" r="3.5" stroke="currentColor" strokeWidth="1.5"/>
-                  <path d="M8 8l2.5 2.5" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round"/>
-                </svg>
-                <input
-                  autoFocus
-                  type="text"
-                  value={batchSearch}
-                  onChange={(e) => setBatchSearch(e.target.value)}
-                  placeholder="Search formulas and accords…"
-                  className="flex-1 bg-transparent outline-none text-[12px] text-bright placeholder:text-mute"
-                  aria-label="Search formulas and accords"
-                />
-                {batchSearch && (
-                  <button
-                    type="button"
-                    onClick={() => setBatchSearch("")}
-                    className="text-mute hover:text-dim transition-colors text-xs leading-none"
-                    aria-label="Clear search"
-                  >
-                    ×
-                  </button>
-                )}
-              </div>
+              <SearchInput
+                autoFocus
+                value={batchSearch}
+                onChange={(e) => setBatchSearch(e.target.value)}
+                onClear={() => setBatchSearch("")}
+                placeholder="Search formulas and accords…"
+                aria-label="Search formulas and accords"
+              />
             </div>
 
             {/* Results list */}

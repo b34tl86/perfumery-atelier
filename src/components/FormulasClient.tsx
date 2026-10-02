@@ -10,6 +10,7 @@ import {
   Empty,
   Panel,
   PyramidBar,
+  SearchInput,
   StatusTag,
   Stat,
   TableWrap,
@@ -133,12 +134,12 @@ export function FormulasClient({
         title={search || status || classification ? `Results — ${rows.length}` : `Formulas — ${rows.length}`}
         right={
           <div className="flex items-center gap-2">
-            <input
-              type="search"
-              placeholder="Search formulas..."
+            <SearchInput
               value={search}
               onChange={(e) => setSearch(e.target.value)}
-              className="w-48 mr-2 px-2 py-1 text-sm bg-ink-800 border border-ink-600 rounded"
+              onClear={() => setSearch("")}
+              placeholder="Search formulas…"
+              containerClassName="w-48 mr-2"
             />
             <ExportMenu rows={rows} columns={columns} title="Formulas" />
             <select value={classification} onChange={(e) => setClassification(e.target.value)} className="w-32">

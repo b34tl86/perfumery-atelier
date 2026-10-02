@@ -15,6 +15,7 @@ import {
   LinkButton,
   Panel,
   PyramidBar,
+  SearchInput,
   StatusTag,
   TableWrap,
   Td,
@@ -385,10 +386,14 @@ export function LibraryClient({
         <div className="flex flex-wrap items-end gap-2 border-b border-ink-700 px-3 py-2">
           <div className="min-w-[180px] flex-1">
             <label>Search</label>
-            <input
+            <SearchInput
               value={search}
               onChange={(e) => {
                 setSearch(e.target.value);
+                setPage(1);
+              }}
+              onClear={() => {
+                setSearch("");
                 setPage(1);
               }}
               placeholder={`Search ${tab}...`}
@@ -516,7 +521,6 @@ export function LibraryClient({
                         <div className="flex items-center gap-2">
                           <Link
                             href={`/${r.type}s/${r.id}`}
-                            onClick={(e) => e.stopPropagation()}
                             className="font-medium text-bright hover:text-jade transition-colors truncate"
                           >
                             {r.name}

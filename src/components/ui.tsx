@@ -1,5 +1,102 @@
+"use client";
+
 import Link from "next/link";
-import type { ReactNode } from "react";
+import React, { type ReactNode } from "react";
+
+export interface SearchInputProps
+  extends Omit<React.InputHTMLAttributes<HTMLInputElement>, "size"> {
+  value: string;
+  onClear?: () => void;
+  containerClassName?: string;
+  inputClassName?: string;
+  showIcon?: boolean;
+  showClear?: boolean;
+  ref?: React.Ref<HTMLInputElement>;
+}
+
+/**
+ * SearchInput — Unified dark-mode IDE styled search box.
+ * Standardizes border-ink-700, bg-ink-900, focus-within:border-jade,
+ * 12x12 SVG icon, and integrated clear button.
+ */
+export function SearchInput({
+  value,
+  onChange,
+  onClear,
+  containerClassName = "",
+  inputClassName = "",
+  showIcon = true,
+  showClear = true,
+  placeholder = "Search…",
+  ref,
+  onKeyDown,
+  ...rest
+}: SearchInputProps) {
+  const hasWidth = /(^|\s)(w-\S+|min-w-\S+|flex-1)(\s|$)/.test(containerClassName);
+  const widthClass = hasWidth ? "" : "w-full";
+
+  const handleClear = () => {
+    if (onClear) onClear();
+    if (onChange) {
+      const syntheticEvent = {
+        target: { value: "" },
+        currentTarget: { value: "" },
+      } as React.ChangeEvent<HTMLInputElement>;
+      onChange(syntheticEvent);
+    }
+  };
+
+  const handleKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
+    if (e.key === "Escape" && value) {
+      e.stopPropagation();
+      handleClear();
+    }
+    if (onKeyDown) onKeyDown(e);
+  };
+
+  return (
+    <div
+      className={`relative flex items-center gap-2 rounded border border-ink-700 bg-ink-900 px-2.5 py-1.5 transition-colors hover:border-ink-600 focus-within:border-jade ${widthClass} ${containerClassName}`}
+    >
+      {showIcon && (
+        <svg
+          width="12"
+          height="12"
+          viewBox="0 0 12 12"
+          fill="none"
+          className="text-mute shrink-0 select-none"
+          aria-hidden="true"
+        >
+          <circle cx="5" cy="5" r="3.5" stroke="currentColor" strokeWidth="1.5" />
+          <path d="M8 8l2.5 2.5" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" />
+        </svg>
+      )}
+
+      <input
+        ref={ref}
+        type="text"
+        value={value}
+        onChange={onChange}
+        onKeyDown={handleKeyDown}
+        placeholder={placeholder}
+        className={`w-full bg-transparent border-0 outline-none p-0 text-xs text-bright placeholder:text-mute focus:outline-none focus:ring-0 ${inputClassName}`}
+        {...rest}
+      />
+
+      {showClear && Boolean(value) && (
+        <button
+          type="button"
+          tabIndex={-1}
+          onClick={handleClear}
+          className="text-mute hover:text-bright text-xs leading-none transition-colors px-0.5"
+          aria-label="Clear search"
+        >
+          ×
+        </button>
+      )}
+    </div>
+  );
+}
 
 /**
  * A flush, unbounded container for dense, structural data (like main tables).

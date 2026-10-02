@@ -11,6 +11,7 @@ import {
   NoteTag,
   Panel,
   PyramidBar,
+  SearchInput,
   StatusTag,
   TableWrap,
   Td,
@@ -198,9 +199,10 @@ export function CompositionsPanel({
     <Panel title={`Compositions — ${shown.length} of ${rows.length}`}>
       <div className="flex flex-wrap gap-2 border-b border-ink-700 px-3 py-2">
         <div className="min-w-[180px] flex-1">
-          <input
+          <SearchInput
             value={q}
             onChange={(e) => setQ(e.target.value)}
+            onClear={() => setQ("")}
             placeholder="Search formulas and accords — name, code, brief, or a material inside…"
           />
         </div>
@@ -233,7 +235,6 @@ export function CompositionsPanel({
                   <div className="flex items-center gap-1.5 min-w-0">
                     <Link
                       href={r.href}
-                      onClick={(e) => e.stopPropagation()}
                       className="truncate font-medium text-bright hover:text-jade"
                     >
                       {r.name}
@@ -361,9 +362,10 @@ export function MaterialsPanel({
       >
         <div className="flex flex-wrap gap-2 border-b border-ink-700 px-3 py-2">
           <div className="min-w-[180px] flex-1">
-            <input
+            <SearchInput
               value={q}
               onChange={(e) => setQ(e.target.value)}
+              onClear={() => setQ("")}
               placeholder="Search materials — name, synonym, CAS, supplier, family, descriptor…"
             />
           </div>
@@ -403,16 +405,9 @@ export function MaterialsPanel({
                   >
                     <Td dense className="min-w-0 max-w-[140px] sm:max-w-none">
                       <div className="flex items-center gap-1.5 min-w-0">
-                        <button
-                          type="button"
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            setSelectedMaterial(i);
-                          }}
-                          className="truncate font-medium text-bright hover:text-jade text-left"
-                        >
+                        <span className="truncate font-medium text-bright hover:text-jade text-left">
                           {i.name}
-                        </button>
+                        </span>
                         <NoteTag note={i.note} />
                       </div>
                       {i.synonym && (
