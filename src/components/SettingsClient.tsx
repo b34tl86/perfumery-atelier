@@ -1,6 +1,6 @@
 "use client";
 import { useState, useTransition } from "react";
-import { Button, Panel, SearchInput, TableWrap, Td, Th, Tr } from "@/components/ui";
+import { Button, Panel, TableWrap, Td, Th, Tr } from "@/components/ui";
 import { Tooltip } from "@/components/Tooltip";
 
 function Field({ label, help, children, span = 1 }: { label: string; help?: string; children: React.ReactNode; span?: 1 | 2 }) {
@@ -194,11 +194,12 @@ export function SettingsClient({
                     </div>
 
                     <div className="relative mt-2">
-                      <SearchInput 
+                      <input 
+                        type="text" 
                         value={fixativeSearch}
                         onChange={e => setFixativeSearch(e.target.value)}
-                        onClear={() => setFixativeSearch("")}
                         placeholder="Search your library to add a fixative..." 
+                        className="w-full bg-ink-950 border border-ink-700 rounded px-3 py-2 text-[12px]" 
                       />
                       {fixativeSearch && (
                         <div className="absolute top-full left-0 right-0 mt-1 bg-ink-900 border border-ink-700 rounded shadow-xl z-20 max-h-48 overflow-y-auto">

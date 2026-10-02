@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useMemo, useState, useRef, useEffect } from "react";
 import type { Accord, Formula, Ingredient } from "@/db/schema";
 import { analyseFormula, scaleToMass } from "@/lib/calc";
-import { SearchInput, Stat } from "./ui";
+import { Stat } from "./ui";
 import { grams } from "@/lib/format";
 import { ExportMenu } from "./ExportMenu";
 import { amount, money } from "@/lib/currency";
@@ -116,7 +116,7 @@ function OrderListModal({
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
-      <div className="absolute inset-0 bg-ink-950/90" onClick={onClose} />
+      <div className="absolute inset-0 bg-black/60 backdrop-blur-sm" onClick={onClose} />
       <div className="relative z-10 w-full max-w-2xl rounded border border-ink-700 bg-ink-950 shadow-2xl flex flex-col max-h-[85vh]">
         {/* Modal header */}
         <div className="flex items-center justify-between px-4 py-3 border-b border-ink-800 shrink-0">
@@ -218,7 +218,6 @@ export function ShoppingClient({
   const [sortDir, setSortDir] = useState<"asc" | "desc">("desc");
   const [showOrderModal, setShowOrderModal] = useState(false);
   const [batchSearch, setBatchSearch] = useState("");
-  const [materialSearch, setMaterialSearch] = useState("");
   const [receivingIds, setReceivingIds] = useState<Set<string>>(new Set());
   const [orderedIds, setOrderedIds] = useState<Set<string>>(() => {
     if (typeof window !== "undefined") {
@@ -531,16 +530,6 @@ export function ShoppingClient({
     if (supplierFilter === "ordered") list = list.filter((n) => !skippedIds.has(n.ingredient.id) && orderedIds.has(n.ingredient.id));
     if (supplierFilter === "skipped") list = list.filter((n) => skippedIds.has(n.ingredient.id));
 
-    // Material name search
-    if (materialSearch.trim()) {
-      const q = materialSearch.toLowerCase();
-      list = list.filter((n) =>
-        n.ingredient.name.toLowerCase().includes(q) ||
-        (n.ingredient.synonym && n.ingredient.synonym.toLowerCase().includes(q)) ||
-        (n.ingredient.cas && n.ingredient.cas.toLowerCase().includes(q))
-      );
-    }
-
     // Specific supplier name filter
     if (supplierNameFilter !== "all") {
       list = list.filter((n) => {
@@ -804,7 +793,7 @@ export function ShoppingClient({
       {batchPickerOpen && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
           <div
-            className="absolute inset-0 bg-ink-950/90"
+            className="absolute inset-0 bg-black/60 backdrop-blur-sm"
             onClick={() => { setBatchPickerOpen(false); setBatchSearch(""); }}
           />
           <div className="relative z-10 w-full max-w-md rounded border border-ink-700 bg-ink-950 shadow-2xl flex flex-col max-h-[80vh]">
@@ -823,14 +812,31 @@ export function ShoppingClient({
 
             {/* Search input */}
             <div className="px-4 py-2.5 border-b border-ink-800 shrink-0">
-              <SearchInput
-                autoFocus
-                value={batchSearch}
-                onChange={(e) => setBatchSearch(e.target.value)}
-                onClear={() => setBatchSearch("")}
-                placeholder="Search formulas and accords…"
-                aria-label="Search formulas and accords"
-              />
+              <div className="flex items-center gap-2 rounded border border-ink-700 bg-ink-900 px-3 py-2 focus-within:border-jade transition-colors">
+                <svg width="12" height="12" viewBox="0 0 12 12" fill="none" className="text-mute shrink-0">
+                  <circle cx="5" cy="5" r="3.5" stroke="currentColor" strokeWidth="1.5"/>
+                  <path d="M8 8l2.5 2.5" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round"/>
+                </svg>
+                <input
+                  autoFocus
+                  type="text"
+                  value={batchSearch}
+                  onChange={(e) => setBatchSearch(e.target.value)}
+                  placeholder="Search formulas and accords…"
+                  className="flex-1 bg-transparent outline-none text-[12px] text-bright placeholder:text-mute"
+                  aria-label="Search formulas and accords"
+                />
+                {batchSearch && (
+                  <button
+                    type="button"
+                    onClick={() => setBatchSearch("")}
+                    className="text-mute hover:text-dim transition-colors text-xs leading-none"
+                    aria-label="Clear search"
+                  >
+                    ×
+                  </button>
+                )}
+              </div>
             </div>
 
             {/* Results list */}
@@ -976,13 +982,6 @@ export function ShoppingClient({
 
           {/* Right: supplier name filter + count */}
           <div className="flex items-center gap-2 ml-auto">
-            <SearchInput
-              value={materialSearch}
-              onChange={e => setMaterialSearch(e.target.value)}
-              onClear={() => setMaterialSearch("")}
-              placeholder="Search materials…"
-              containerClassName="w-40"
-            />
             <span className="text-[10px] text-mute tabular-nums">{filteredNeeds.length}/{needs.length}</span>
             <select
               className="bg-ink-900 border border-ink-700 rounded px-2 py-1 text-[10px] text-dim focus:border-jade outline-none"

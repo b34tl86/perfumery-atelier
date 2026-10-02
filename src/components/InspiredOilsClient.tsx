@@ -1,8 +1,8 @@
 "use client";
 
 import { useState } from "react";
-import { saveInspiredOil, deleteInspiredOil, bulkDeleteInspiredOils } from "@/app/actions";
-import { Button, Panel, SearchInput, TableWrap, Th, Tr, Td } from "./ui";
+import { saveInspiredOil, deleteInspiredOil } from "@/app/actions";
+import { Button, Panel, TableWrap, Th, Tr, Td } from "./ui";
 import { SYMBOL, money } from "@/lib/currency";
 import { n2 } from "@/lib/format";
 import { Modal } from "./Modal";
@@ -54,7 +54,6 @@ export function InspiredOilsClient({
   const [selectedOil, setSelectedOil] = useState<InspiredOil | null>(null);
   const [creating, setCreating] = useState(false);
   const [search, setSearch] = useState("");
-  const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
   const [page, setPage] = useState(1);
   const PAGE_SIZE = settings?.tableRowsPerPage || 25;
 
@@ -84,81 +83,36 @@ export function InspiredOilsClient({
         <Panel className="flex-1">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-ink-700 p-3 bg-ink-900/50">
             <div className="flex items-center gap-2 w-full sm:w-auto">
-              <SearchInput
-                value={search}
-                onChange={(e) => handleSearchChange(e.target.value)}
-                onClear={() => { handleSearchChange(""); }}
-                placeholder="Search inspired oils…"
-                containerClassName="flex-1 sm:w-64"
-              />
+              <div className="relative flex-1 sm:w-64">
+                <input
+                  type="search"
+                  value={search}
+                  onChange={(e) => handleSearchChange(e.target.value)}
+                  placeholder="Search inspired oils..."
+                  className="w-full bg-ink-950 border border-ink-700 rounded-full px-3 pr-3 py-1.5 text-xs text-bright focus:border-jade outline-none transition-colors"
+                />
+              </div>
             </div>
             <div className="flex items-center gap-2">
-              {selectedIds.size > 0 && (
-                <button
-                  type="button"
-                  title={`Delete ${selectedIds.size} selected`}
-                  onClick={async () => {
-                    if (!confirm(`Delete ${selectedIds.size} inspired oil(s)?`)) return;
-                    await bulkDeleteInspiredOils([...selectedIds]);
-                    setSelectedIds(new Set());
-                  }}
-                  className="flex items-center gap-1.5 rounded border border-danger/40 bg-danger/10 px-2.5 py-1.5 text-[11px] font-medium text-danger hover:bg-danger/20 transition-colors"
-                >
-                  <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                    <polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14H6L5 6"/><path d="M10 11v6"/><path d="M14 11v6"/><path d="M9 6V4h6v2"/>
-                  </svg>
-                  Delete {selectedIds.size}
-                </button>
-              )}
               <Button variant="primary" onClick={() => setCreating(true)}>Add New Oil</Button>
             </div>
           </div>
           <TableWrap>
             <thead>
               <tr>
-                <Th dense className="w-8">
-                  <input
-                    type="checkbox"
-                    checked={paginatedRows.length > 0 && paginatedRows.every(o => o.id && selectedIds.has(o.id!))}
-                    ref={el => { if (el) el.indeterminate = selectedIds.size > 0 && !paginatedRows.every(o => o.id && selectedIds.has(o.id!)); }}
-                    onChange={() => {
-                      const allIds = paginatedRows.map(o => o.id!).filter(Boolean);
-                      const allSelected = allIds.every(id => selectedIds.has(id));
-                      setSelectedIds(allSelected ? new Set() : new Set(allIds));
-                    }}
-                    className="h-3.5 w-3.5"
-                    aria-label="Select all"
-                  />
-                </Th>
-                <Th>Oil</Th>
-                <Th align="right">Supplier</Th>
-                <Th align="right">Batch size</Th>
-                <Th align="right">Cost/ml</Th>
+                <Th>OIL</Th>
+                <Th align="right">SUPPLIER</Th>
+                <Th align="right">BATCH SIZE</Th>
+                <Th align="right">COST/ML</Th>
               </tr>
             </thead>
             <tbody>
               {paginatedRows.map((o) => (
-                <Tr
-                  key={o.id}
-                  className="group cursor-pointer hover:bg-ink-900/40 transition-colors"
+                <Tr 
+                  key={o.id} 
+                  className="group cursor-pointer hover:bg-ink-900/40 transition-colors" 
                   onClick={() => setSelectedOil(o)}
                 >
-                  <Td dense className="w-8" onClick={e => e.stopPropagation()}>
-                    <input
-                      type="checkbox"
-                      checked={!!(o.id && selectedIds.has(o.id))}
-                      onChange={() => {
-                        if (!o.id) return;
-                        setSelectedIds(prev => {
-                          const next = new Set(prev);
-                          next.has(o.id!) ? next.delete(o.id!) : next.add(o.id!);
-                          return next;
-                        });
-                      }}
-                      className="h-3.5 w-3.5"
-                      aria-label={`Select ${o.name}`}
-                    />
-                  </Td>
                   <Td className="max-w-[320px]">
                     <div className="flex flex-col">
                       <div className="flex items-center gap-2">
@@ -490,51 +444,28 @@ function CostingDashboard({
                 Edit cost per ml for each neat material, dilution, or working stock used in production.
               </div>
 
+              
               {/* Additive Selector */}
               <div className="space-y-3 border-b border-ink-800 pb-6">
-                {/* Quick Add Fixatives — shown first */}
-                <div>
-                  <div className="text-[11px] font-medium text-mute mb-1.5">Quick add fixatives:</div>
-                  <div className="flex flex-wrap gap-2">
-                    {(settings?.customFixatives || "Iso E Super, Ambroxan, Ambrocenide, Javanol, Galaxolide, Ethylene Brassylate, Fixateur 505").split(",").map((f: string) => f.trim()).filter(Boolean).map((f: string) => {
-                      const ing = ingredients.find((i) => i.name.toLowerCase() === f.toLowerCase() || i.name.toLowerCase().includes(f.toLowerCase()));
-                      if (!ing) return null;
-                      return (
-                        <button
-                          key={f}
-                          onClick={() => {
-                            setSelectedAdditiveId(ing.id);
-                            setAdditiveSearch("");
-                            setAdditiveDose("1");
-                          }}
-                          className="px-2 py-1 text-[11px] rounded border border-ink-700 bg-ink-900 hover:bg-ink-800 text-dim hover:text-bright transition-colors"
-                        >
-                          {ing.name}
-                        </button>
-                      );
-                    })}
-                  </div>
-                </div>
-
-                {/* Search additive + dose input */}
                 <div className="flex gap-2 items-start">
                   <div className="flex-1 relative">
-                    <label className="text-[11px] font-medium text-mute mb-1 block">Search material:</label>
-                    <input
-                      type="text"
+                    <label className="text-[11px] font-medium text-mute mb-1 block">Search Additive:</label>
+                    <input 
+                      type="text" 
                       value={selectedAdditiveId ? (ingredients.find((i) => i.id === selectedAdditiveId)?.name || "") : additiveSearch}
                       onChange={e => {
                         setSelectedAdditiveId("");
                         setAdditiveSearch(e.target.value);
                       }}
-                      placeholder="Type material name…"
+                      placeholder="Type material name..."
                       className="w-full bg-ink-900 border border-ink-700 rounded p-2 text-bright text-sm"
                     />
+                    
                     {!selectedAdditiveId && additiveSearch && (
                       <div className="absolute top-full left-0 right-0 mt-1 bg-ink-900 border border-ink-700 rounded shadow-xl z-20 max-h-48 overflow-y-auto">
                         {ingredients.filter((i) => i.name.toLowerCase().includes(additiveSearch.toLowerCase())).slice(0, 10).map((i) => (
-                          <div
-                            key={i.id}
+                          <div 
+                            key={i.id} 
                             onClick={() => { setSelectedAdditiveId(i.id); setAdditiveSearch(""); }}
                             className="p-2 hover:bg-ink-800 cursor-pointer text-sm flex justify-between"
                           >
@@ -548,12 +479,37 @@ function CostingDashboard({
                       </div>
                     )}
                   </div>
+                  
                   <div className="w-24">
                     <label className="text-[11px] font-medium text-mute mb-1 block">Dose (%)</label>
-                    <input type="number" step="0.01" value={additiveDose} onChange={e => setAdditiveDose(e.target.value)} className="w-full bg-ink-900 border border-ink-700 rounded p-2 text-bright text-sm" placeholder="1.00" />
+                    <input type="number" step="0.01" value={additiveDose} onChange={e => setAdditiveDose(e.target.value)} className="w-full bg-ink-900 border border-ink-700 rounded p-2 text-bright text-sm" placeholder="1.50" />
                   </div>
                   <div className="pt-5">
                     <Button variant="primary" onClick={handleAddAdditive}>Add</Button>
+                  </div>
+                </div>
+                
+                {/* Quick Add Fixatives */}
+                <div>
+                  <div className="text-[11px] font-medium text-mute mb-1.5 font-medium">Quick Select Fixatives:</div>
+                  <div className="flex flex-wrap gap-2">
+                    {(settings?.customFixatives || "Iso E Super, Ambroxan, Ambrocenide, Javanol, Galaxolide, Ethylene Brassylate, Fixateur 505").split(",").map((f: string) => f.trim()).filter(Boolean).map((f: string) => {
+                      // Check if it exists in their library
+                      const ing = ingredients.find((i) => i.name.toLowerCase() === f.toLowerCase() || i.name.toLowerCase().includes(f.toLowerCase()));
+                      if (!ing) return null;
+                      return (
+                        <button 
+                          key={f}
+                          onClick={() => {
+                            setSelectedAdditiveId(ing.id);
+                            setAdditiveSearch("");
+                          }}
+                          className="px-2 py-1 text-[11px] rounded border border-ink-700 bg-ink-900 hover:bg-ink-800 text-dim hover:text-bright transition-colors"
+                        >
+                          {ing.name}
+                        </button>
+                      );
+                    })}
                   </div>
                 </div>
               </div>

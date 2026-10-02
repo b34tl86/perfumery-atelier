@@ -32,13 +32,11 @@ export function ImportClient({
   onClose,
   initialTarget = "formula",
   initialName = "",
-  importCsvColumns = "Name,Parts,Dilution,CAS,Comment",
 }: {
   ingredients: Ingredient[];
   onClose?: () => void;
   initialTarget?: Target;
   initialName?: string;
-  importCsvColumns?: string;
 }) {
   const router = useRouter();
   const [target, setTarget] = useState<Target>(initialTarget);
@@ -177,39 +175,10 @@ export function ImportClient({
     <div className="space-y-4">
       {/* Header Controls */}
       <div className="flex items-center justify-between pb-1 pt-2">
-        <div className="flex flex-col sm:flex-row sm:items-center gap-1.5 sm:gap-4">
-          <p className="text-[12px] text-mute">
-            Paste text or upload a file to import a formula or accord.
-          </p>
-          <button
-            type="button"
-            onClick={() => {
-              const cols = importCsvColumns.split(",").map(c => c.trim());
-              const dummy1 = cols.map(c => c.toLowerCase() === "name" ? "Ambroxan" : c.toLowerCase() === "parts" ? "100" : c.toLowerCase() === "dilution" ? "10" : c.toLowerCase() === "cas" ? "6790-58-5" : c.toLowerCase() === "comment" ? "Base note" : "").join(",");
-              const dummy2 = cols.map(c => c.toLowerCase() === "name" ? "Bergamot EO" : c.toLowerCase() === "parts" ? "200" : c.toLowerCase() === "dilution" ? "100" : c.toLowerCase() === "cas" ? "" : c.toLowerCase() === "comment" ? "Top note" : "").join(",");
-              const dummy3 = cols.map(c => c.toLowerCase() === "name" ? "Iso E Super" : c.toLowerCase() === "parts" ? "150" : c.toLowerCase() === "dilution" ? "100" : c.toLowerCase() === "cas" ? "54464-57-2" : c.toLowerCase() === "comment" ? "" : "").join(",");
-              const csv = `${importCsvColumns}\n${dummy1}\n${dummy2}\n${dummy3}\n`;
-              const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
-              const url = URL.createObjectURL(blob);
-              const a = document.createElement("a");
-              a.href = url;
-              a.download = "perfumery_import_template.csv";
-              document.body.appendChild(a);
-              a.click();
-              document.body.removeChild(a);
-              URL.revokeObjectURL(url);
-            }}
-            className="text-[11px] font-medium text-jade hover:text-bright transition-colors flex items-center gap-1"
-          >
-            Download CSV template
-            <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
-              <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
-              <polyline points="7 10 12 15 17 10"></polyline>
-              <line x1="12" y1="15" x2="12" y2="3"></line>
-            </svg>
-          </button>
-        </div>
-        <div className="flex items-center gap-2 shrink-0">
+        <p className="text-[12px] text-mute">
+          Paste text or upload a file to import a formula or accord.
+        </p>
+        <div className="flex items-center gap-2">
           <span className="text-[11px] font-medium text-dim">
             Import as
           </span>

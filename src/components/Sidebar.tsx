@@ -178,7 +178,7 @@ export function Sidebar({ counts }: { counts: NavCounts }) {
       {drawer && (
         <div className="fixed inset-0 z-50 lg:hidden" role="dialog" aria-modal="true">
           <div
-            className="absolute inset-0 bg-ink-950/90"
+            className="absolute inset-0 bg-ink-950/75 backdrop-blur-sm"
             onClick={() => setDrawer(false)}
           />
           <aside

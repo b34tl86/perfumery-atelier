@@ -8,7 +8,7 @@ import { DilutionCalculator } from "./DilutionCalculator";
 import { adjustStock, bulkDelete, restoreItems, bulkEnrichIngredient } from "@/app/actions";
 import { BulkEditModal } from "./BulkEditModal";
 import { ExportMenu } from "./ExportMenu";
-import { Button, Empty, Meter, NoteTag, Panel, SearchInput, Tag, TableWrap, Td, Th, Tr } from "./ui";
+import { Button, Empty, Meter, NoteTag, Panel, Tag, TableWrap, Td, Th, Tr } from "./ui";
 import { FAMILIES, NOTES, TYPES, grams, labelize, n1 } from "@/lib/format";
 import { amount, money } from "@/lib/currency";
 import type { Column } from "@/lib/export";
@@ -382,10 +382,9 @@ export function IngredientsClient({
         <div className="flex flex-wrap items-end gap-2 border-b border-ink-700 px-3 py-2">
           <div className="min-w-[180px] flex-1">
             <label>Search</label>
-            <SearchInput
+            <input
               value={q}
               onChange={(e) => handleSearchChange(e.target.value)}
-              onClear={() => handleSearchChange("")}
               placeholder="name, CAS, supplier, origin, tag, descriptor…"
             />
           </div>
