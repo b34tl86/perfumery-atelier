@@ -166,7 +166,7 @@ export function OdourProfile({
   const tail = ranked.slice(TOP_SLICES);
   const tailPct = tail.reduce((sum, f) => sum + f.pct, 0);
 
-  let data = [
+  const data = [
     ...head.map((f, i) => {
       const col = getFamilyColor(f.family, i);
       return {

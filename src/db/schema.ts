@@ -239,7 +239,7 @@ export const batches = pgTable(
     units: integer("units").notNull().default(1),
     /** Neat grams taken from stock per material when this batch was recorded. */
     deductions: jsonb("deductions")
-      .$type<{ ingredientId: string; grams: number }[]>()
+      .$type<{ ingredientId: string; grams: number; cost?: number }[]>()
       .notNull()
       .default(sql`'[]'::jsonb`),
     notes: text("notes"),

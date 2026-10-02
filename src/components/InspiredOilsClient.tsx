@@ -22,6 +22,20 @@ type Additive = {
   percentage: number;
 };
 
+type InspiredOilSettings = {
+  tableRowsPerPage?: number;
+  alcoholPricePerG?: number;
+  customFixatives?: string;
+  defaultTargetVolume?: number;
+  defaultConcentratePercent?: number;
+  defaultBottleCost?: number;
+  defaultBoxCost?: number;
+  defaultLaborCost?: number;
+  defaultOverheadPercent?: number;
+  defaultTargetMargin?: number;
+  defaultAdditives?: string;
+};
+
 type InspiredOil = {
   id?: string;
   name: string;
@@ -46,19 +60,7 @@ export function InspiredOilsClient({
 }: {
   oils: InspiredOil[];
   ingredients: IngredientLike[];
-  settings?: {
-    tableRowsPerPage?: number;
-    alcoholPricePerG?: number;
-    customFixatives?: string;
-    defaultTargetVolume?: number;
-    defaultConcentratePercent?: number;
-    defaultBottleCost?: number;
-    defaultBoxCost?: number;
-    defaultLaborCost?: number;
-    defaultOverheadPercent?: number;
-    defaultTargetMargin?: number;
-    defaultAdditives?: string;
-  };
+  settings?: InspiredOilSettings;
 }) {
   const [selectedOil, setSelectedOil] = useState<InspiredOil | null>(null);
   const [creating, setCreating] = useState(false);
@@ -313,9 +315,7 @@ function CostingDashboard({
   ingredients: IngredientLike[];
   alcoholPrice?: number;
   onClose: () => void;
-  settings?: {
-    customFixatives?: string;
-  };
+  settings?: Omit<InspiredOilSettings, "tableRowsPerPage" | "alcoholPricePerG">;
 }) {
   const [targetVolume, setTargetVolume] = useState(oil.targetVolume ?? settings?.defaultTargetVolume ?? 100);
   const [name, setName] = useState(oil.name);

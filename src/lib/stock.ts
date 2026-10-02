@@ -9,7 +9,7 @@ import { analyseFormula, scaleToMass } from "./calc";
  * converted back through each line's dilution before it is drawn down.
  */
 
-export type Movement = { ingredientId: string; grams: number };
+export type Movement = { ingredientId: string; grams: number; cost?: number };
 
 /** Neat grams of each material a compound of `compoundG` consumes. */
 export async function computeBatchDraw(
@@ -35,7 +35,12 @@ export async function computeBatchDraw(
     const neat = (g * line.dilution) / 100;
     draw.set(line.ingredient.id, (draw.get(line.ingredient.id) ?? 0) + neat);
   }
-  return [...draw.entries()].map(([ingredientId, grams]) => ({ ingredientId, grams }));
+  const priceByIngredient = new Map(allIngredients.map((ingredient) => [ingredient.id, ingredient.pricePerG]));
+  return [...draw.entries()].map(([ingredientId, grams]) => ({
+    ingredientId,
+    grams,
+    cost: grams * (priceByIngredient.get(ingredientId) ?? 0),
+  }));
 }
 
 /**

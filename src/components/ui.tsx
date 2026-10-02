@@ -447,7 +447,7 @@ export function Tr({
    * focus and answers Enter and Space — otherwise the table is unreachable
    * without a mouse.
    */
-  onClick?: () => void;
+  onClick?: React.MouseEventHandler<HTMLTableRowElement>;
   title?: string;
   className?: string;
 }) {
@@ -465,7 +465,7 @@ export function Tr({
           if (e.target !== e.currentTarget) return;
           if (e.key === "Enter" || e.key === " ") {
             e.preventDefault();
-            onClick();
+            e.currentTarget.click();
           }
         })
       }
