@@ -309,12 +309,30 @@ export const settings = pgTable("settings", {
   id: text("id").primaryKey().default("settings"),
   alcoholPricePerG: doublePrecision("alcohol_price_per_g").notNull().default(0.012),
   macerationDays: integer("maceration_days").notNull().default(28),
+  maturationDays: integer("maturation_days").notNull().default(14),
   lotPrefix: text("lot_prefix").notNull().default("LOT-"),
   lotNextNumber: integer("lot_next_number").notNull().default(1000),
   tableRowsPerPage: integer("table_rows_per_page").notNull().default(25),
   benchRowsPerPage: integer("bench_rows_per_page").notNull().default(25),
+
+  // Atelier & Bench Defaults
+  houseName: text("house_name").notNull().default("Maison Rivera Perfumery"),
+  balancePrecision: text("balance_precision").notNull().default("0.001"),
+  defaultTrialBatchSize: doublePrecision("default_trial_batch_size").notNull().default(20),
+  defaultCarrierSolvent: text("default_carrier_solvent").notNull().default("Ethanol 96° (SDA 40-B)"),
+
+  // Safety, IFRA & Inventory
+  ifraAmendment: text("ifra_amendment").notNull().default("51"),
+  ifraDefaultCategory: text("ifra_default_category").notNull().default("Category 4 (Fine Fragrance Hydroalcoholic)"),
+  allergenThreshold: doublePrecision("allergen_threshold").notNull().default(0.001),
+  retestAlertIntervalDays: integer("retest_alert_interval_days").notNull().default(180),
+  lowStockThresholdGrams: doublePrecision("low_stock_threshold_grams").notNull().default(15),
+
+  // Display & Ergonomics
+  benchDisplayMode: text("bench_display_mode").notNull().default("standard"),
+  odorPaletteScheme: text("odor_palette_scheme").notNull().default("classic"),
   
-  // Inspired Oils defaults
+  // Inspired Oils & Commercial Costing
   defaultTargetVolume: integer("default_target_volume").notNull().default(100),
   defaultConcentratePercent: doublePrecision("default_concentrate_percent").notNull().default(20),
   defaultBottleCost: doublePrecision("default_bottle_cost").notNull().default(5),

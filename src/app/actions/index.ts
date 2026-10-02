@@ -699,10 +699,39 @@ export async function saveSettings(formData: FormData) {
     id: "settings",
     alcoholPricePerG: formData.has("alcoholPricePerG") ? num(formData.get("alcoholPricePerG"), 0.012) : current.alcoholPricePerG,
     macerationDays: formData.has("macerationDays") ? num(formData.get("macerationDays"), 28) : current.macerationDays,
+    maturationDays: formData.has("maturationDays") ? num(formData.get("maturationDays"), 14) : current.maturationDays,
     lotPrefix: formData.has("lotPrefix") ? formData.get("lotPrefix")?.toString() : current.lotPrefix,
     lotNextNumber: formData.has("lotNextNumber") ? num(formData.get("lotNextNumber"), 1000) : current.lotNextNumber,
     tableRowsPerPage: formData.has("tableRowsPerPage") ? num(formData.get("tableRowsPerPage"), 25) : current.tableRowsPerPage,
     benchRowsPerPage: formData.has("benchRowsPerPage") ? num(formData.get("benchRowsPerPage"), 25) : current.benchRowsPerPage,
+    
+    // Atelier & Bench Defaults
+    houseName: formData.has("houseName") ? formData.get("houseName")?.toString() : current.houseName,
+    balancePrecision: formData.has("balancePrecision") ? formData.get("balancePrecision")?.toString() : current.balancePrecision,
+    defaultTrialBatchSize: formData.has("defaultTrialBatchSize") ? num(formData.get("defaultTrialBatchSize"), 20) : current.defaultTrialBatchSize,
+    defaultCarrierSolvent: formData.has("defaultCarrierSolvent") ? formData.get("defaultCarrierSolvent")?.toString() : current.defaultCarrierSolvent,
+
+    // Safety, IFRA & Inventory
+    ifraAmendment: formData.has("ifraAmendment") ? formData.get("ifraAmendment")?.toString() : current.ifraAmendment,
+    ifraDefaultCategory: formData.has("ifraDefaultCategory") ? formData.get("ifraDefaultCategory")?.toString() : current.ifraDefaultCategory,
+    allergenThreshold: formData.has("allergenThreshold") ? num(formData.get("allergenThreshold"), 0.001) : current.allergenThreshold,
+    retestAlertIntervalDays: formData.has("retestAlertIntervalDays") ? num(formData.get("retestAlertIntervalDays"), 180) : current.retestAlertIntervalDays,
+    lowStockThresholdGrams: formData.has("lowStockThresholdGrams") ? num(formData.get("lowStockThresholdGrams"), 15) : current.lowStockThresholdGrams,
+
+    // Display & Ergonomics
+    benchDisplayMode: formData.has("benchDisplayMode") ? formData.get("benchDisplayMode")?.toString() : current.benchDisplayMode,
+    odorPaletteScheme: formData.has("odorPaletteScheme") ? formData.get("odorPaletteScheme")?.toString() : current.odorPaletteScheme,
+
+    // Costing Defaults
+    defaultTargetVolume: formData.has("defaultTargetVolume") ? num(formData.get("defaultTargetVolume"), 100) : current.defaultTargetVolume,
+    defaultConcentratePercent: formData.has("defaultConcentratePercent") ? num(formData.get("defaultConcentratePercent"), 20) : current.defaultConcentratePercent,
+    defaultBottleCost: formData.has("defaultBottleCost") ? num(formData.get("defaultBottleCost"), 5) : current.defaultBottleCost,
+    defaultBoxCost: formData.has("defaultBoxCost") ? num(formData.get("defaultBoxCost"), 2) : current.defaultBoxCost,
+    defaultLaborCost: formData.has("defaultLaborCost") ? num(formData.get("defaultLaborCost"), 1) : current.defaultLaborCost,
+    defaultOverheadPercent: formData.has("defaultOverheadPercent") ? num(formData.get("defaultOverheadPercent"), 5) : current.defaultOverheadPercent,
+    defaultTargetMargin: formData.has("defaultTargetMargin") ? num(formData.get("defaultTargetMargin"), 50) : current.defaultTargetMargin,
+
+    // Integrations & Account
     aiModel: formData.has("aiModel") ? formData.get("aiModel")?.toString() : current.aiModel,
     googleApiKey: formData.has("googleApiKey") ? formData.get("googleApiKey")?.toString() : current.googleApiKey,
     openaiApiKey: formData.has("openaiApiKey") ? formData.get("openaiApiKey")?.toString() : current.openaiApiKey,

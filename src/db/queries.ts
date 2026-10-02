@@ -18,10 +18,22 @@ export const DEFAULT_SETTINGS: Settings = {
   id: "settings",
   alcoholPricePerG: 0.012,
   macerationDays: 28,
+  maturationDays: 14,
   lotPrefix: "LOT-",
   lotNextNumber: 1000,
   tableRowsPerPage: 25,
   benchRowsPerPage: 25,
+  houseName: "Maison Rivera Perfumery",
+  balancePrecision: "0.001",
+  defaultTrialBatchSize: 20,
+  defaultCarrierSolvent: "Ethanol 96° (SDA 40-B)",
+  ifraAmendment: "51",
+  ifraDefaultCategory: "Category 4 (Fine Fragrance Hydroalcoholic)",
+  allergenThreshold: 0.001,
+  retestAlertIntervalDays: 180,
+  lowStockThresholdGrams: 15,
+  benchDisplayMode: "standard",
+  odorPaletteScheme: "classic",
   defaultTargetVolume: 100,
   defaultConcentratePercent: 20,
   defaultBottleCost: 5,
@@ -230,10 +242,9 @@ export async function getNavCounts() {
 
 /** Everything the dashboard and the formula bench need, in one round trip. */
 export async function getBenchData() {
-  const db = getDb();
   const [ing, acc, forms, settingsRow] = await Promise.all([
-    db.select().from(ingredients).orderBy(asc(ingredients.name)),
-    db.select().from(accords).orderBy(asc(accords.name)),
+    listIngredients(),
+    listAccords(),
     listFormulas(),
     getSettings(),
   ]);

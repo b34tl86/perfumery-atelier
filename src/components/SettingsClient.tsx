@@ -1,14 +1,26 @@
 "use client";
+
 import { useState, useTransition } from "react";
 import { Button, Panel, SearchInput, TableWrap, Td, Th, Tr } from "@/components/ui";
 import { Tooltip } from "@/components/Tooltip";
+import { clearRateOverride, saveSettings, saveManualRate } from "@/app/actions";
 
-function Field({ label, help, children, span = 1 }: { label: string; help?: string; children: React.ReactNode; span?: 1 | 2 }) {
-  const cls = span === 2 ? "col-span-2" : "";
+function Field({
+  label,
+  help,
+  children,
+  span = 1,
+}: {
+  label: string;
+  help?: string;
+  children: React.ReactNode;
+  span?: 1 | 2;
+}) {
+  const cls = span === 2 ? "col-span-1 md:col-span-2" : "col-span-1";
   return (
     <div className={`flex flex-col gap-1.5 ${cls}`}>
       <div className="flex items-center gap-1.5 mb-0.5">
-        <label className="mb-0 text-[11px] font-medium text-mute">{label}</label>
+        <label className="text-[11px] font-medium text-mute tracking-wide">{label}</label>
         {help && (
           <Tooltip label={help} side="top">
             <span className="flex h-3.5 w-3.5 cursor-help items-center justify-center rounded-full bg-ink-800 text-[9px] font-bold text-mute transition-colors hover:bg-ink-700 hover:text-bright">
@@ -21,7 +33,6 @@ function Field({ label, help, children, span = 1 }: { label: string; help?: stri
     </div>
   );
 }
-import { clearRateOverride, saveSettings, saveManualRate } from "@/app/actions";
 
 type SettingsRecord = Record<string, string | number | boolean | null | undefined>;
 type RateEntry = { code: string; label: string; rate: number; manual?: boolean };
@@ -30,7 +41,7 @@ export function SettingsClient({
   settings,
   entries,
   aiGatewayConnected,
-  ingredients = []
+  ingredients = [],
 }: {
   settings: SettingsRecord;
   entries: RateEntry[];
@@ -39,26 +50,29 @@ export function SettingsClient({
 }) {
   const [isPending, startTransition] = useTransition();
   const [toast, setToast] = useState<string | null>(null);
-  const [activeTab, setActiveTab] = useState("profile");
+  const [activeTab, setActiveTab] = useState("bench");
   const [privacy, setPrivacy] = useState<boolean>(() => {
     if (typeof window === "undefined") return false;
     return localStorage.getItem("privacy_mode") === "true";
   });
   const [fixatives, setFixatives] = useState<string[]>(() => {
-    const raw = typeof settings.customFixatives === "string"
-      ? settings.customFixatives
-      : "Iso E Super, Ambroxan, Ambrocenide, Javanol, Galaxolide, Ethylene Brassylate, Fixateur 505";
+    const raw =
+      typeof settings.customFixatives === "string"
+        ? settings.customFixatives
+        : "Iso E Super, Ambroxan, Ambrocenide, Javanol, Galaxolide, Ethylene Brassylate, Fixateur 505";
     return raw.split(",").map((s: string) => s.trim()).filter(Boolean);
   });
   const [fixativeSearch, setFixativeSearch] = useState("");
-  const valueText = (value: SettingsRecord[string]) => value == null ? "" : String(value);
+
+  const valueText = (value: SettingsRecord[string], fallback = "") =>
+    value == null ? fallback : String(value);
 
   const showToast = (msg: string) => {
     setToast(msg);
     setTimeout(() => setToast(null), 3000);
   };
 
-  const handleSaveDefaults = (formData: FormData) => {
+  const handleSave = (formData: FormData) => {
     startTransition(async () => {
       await saveSettings(formData);
       showToast("Settings saved successfully");
@@ -88,212 +102,561 @@ export function SettingsClient({
   };
 
   const tabs = [
-    { id: "profile", label: "Profile & Account" },
-    { id: "bench", label: "Bench Defaults" },
-    { id: "inspiredOils", label: "Inspired Oils Costing" },
-    { id: "currency", label: "Currency & Rates" },
-    { id: "ai", label: "AI & Integrations" },
-    { id: "security", label: "Security & System" },
+    { id: "bench", label: "Atelier & Bench", badge: "Core" },
+    { id: "safety", label: "Safety & IFRA", badge: "Standards" },
+    { id: "materials", label: "Materials & Inventory" },
+    { id: "costing", label: "Costing & Currencies" },
+    { id: "intelligence", label: "AI & System" },
+    { id: "profile", label: "Profile & Identity" },
   ];
 
   return (
-    <div className="max-w-5xl mx-auto">
-      {/* Header */}
-      <div className="mb-6">
-        <h1 className="text-lg font-medium text-bright">Settings</h1>
-        <p className="text-xs text-mute mt-1">Manage your account, preferences, and system configurations.</p>
-      </div>
+    <div className="max-w-5xl mx-auto pb-16">
+      {/* Editorial Atelier Header */}
+      <header className="mb-8 border-b border-ink-800 pb-5">
+        <div className="flex flex-wrap items-baseline justify-between gap-4">
+          <div>
+            <h1 className="text-xl font-medium tracking-tight text-bright">
+              Atelier Configuration
+            </h1>
+            <p className="mt-1 text-xs text-mute max-w-xl leading-relaxed">
+              Precision compounding standards, safety thresholds, inventory intelligence, and atelier identity.
+            </p>
+          </div>
+          {settings.houseName && (
+            <div className="rounded border border-ink-800 bg-ink-900/60 px-3 py-1.5 text-right">
+              <span className="block text-[10px] text-mute uppercase tracking-widest font-mono">House</span>
+              <span className="text-xs font-medium text-dim">{String(settings.houseName)}</span>
+            </div>
+          )}
+        </div>
+      </header>
 
-      <div className="flex flex-col md:flex-row gap-8">
-        {/* Sidebar Tabs */}
-        <nav className="md:w-48 shrink-0 flex flex-col gap-1">
-          {tabs.map((tab) => (
-            <button
-              key={tab.id}
-              onClick={() => setActiveTab(tab.id)}
-              className={`text-left px-3 py-2 rounded-md text-[12px] transition-colors ${
-                activeTab === tab.id
-                  ? "bg-ink-800 text-bright font-medium"
-                  : "text-dim hover:text-bright hover:bg-ink-900"
-              }`}
-            >
-              {tab.label}
-            </button>
-          ))}
+      <div className="flex flex-col md:flex-row gap-8 items-start">
+        {/* Navigation Sidebar */}
+        <nav className="w-full md:w-52 shrink-0 flex flex-row md:flex-col gap-1 overflow-x-auto pb-2 md:pb-0">
+          {tabs.map((tab) => {
+            const isActive = activeTab === tab.id;
+            return (
+              <button
+                key={tab.id}
+                onClick={() => setActiveTab(tab.id)}
+                className={`flex items-center justify-between text-left px-3.5 py-2.5 rounded text-[12px] transition-colors whitespace-nowrap ${
+                  isActive
+                    ? "bg-ink-800 text-bright font-medium border-l-2 border-jade shadow-sm"
+                    : "text-dim hover:text-bright hover:bg-ink-900/80"
+                }`}
+              >
+                <span>{tab.label}</span>
+                {tab.badge && (
+                  <span
+                    className={`ml-2 text-[10px] px-1.5 py-0.5 rounded font-mono ${
+                      isActive ? "bg-ink-700 text-bright" : "bg-ink-900 text-mute"
+                    }`}
+                  >
+                    {tab.badge}
+                  </span>
+                )}
+              </button>
+            );
+          })}
         </nav>
 
-        {/* Main Content Area */}
-        <div className="flex-1 min-w-0 flex flex-col gap-6">
-          {activeTab === "profile" && (
-            <Panel title="Profile & Account">
-              <form action={handleSaveDefaults} className="flex flex-col gap-4 p-4">
-                <div className="grid grid-cols-2 gap-4">
-                  <div>
-                    <label>Name</label>
-                    <input type="text" name="profileName" defaultValue={valueText(settings.profileName)} className="w-full bg-ink-950 border border-ink-700 rounded px-3 py-2 text-[12px] mt-1" placeholder="Master Perfumer" />
-                  </div>
-                  <div>
-                    <label>Email</label>
-                    <input type="email" name="profileEmail" defaultValue={valueText(settings.profileEmail)} className="w-full bg-ink-950 border border-ink-700 rounded px-3 py-2 text-[12px] mt-1" placeholder="hello@example.com" />
-                  </div>
-                  <div>
-                    <label>Phone</label>
-                    <input type="tel" name="profilePhone" defaultValue={valueText(settings.profilePhone)} className="w-full bg-ink-950 border border-ink-700 rounded px-3 py-2 text-[12px] mt-1" placeholder="+1234567890" />
-                  </div>
-                  <div>
-                    <label>Language</label>
-                    <select name="profileLanguage" defaultValue={valueText(settings.profileLanguage)} className="w-full bg-ink-950 border border-ink-700 rounded px-3 py-2 text-[12px] mt-1">
-                      <option value="en">English</option>
-                      <option value="ar">Arabic</option>
-                      <option value="fr">French</option>
-                    </select>
-                  </div>
-                  <div>
-                    <label>Timezone</label>
-                    <input type="text" name="profileTimezone" defaultValue={valueText(settings.profileTimezone)} className="w-full bg-ink-950 border border-ink-700 rounded px-3 py-2 text-[12px] mt-1" placeholder="Asia/Dubai" />
-                  </div>
-                  <div>
-                    <label>Avatar URL</label>
-                    <input type="url" name="profileAvatar" defaultValue={valueText(settings.profileAvatar)} className="w-full bg-ink-950 border border-ink-700 rounded px-3 py-2 text-[12px] mt-1" placeholder="https://..." />
-                  </div>
-                </div>
-                <div className="flex justify-end pt-2">
-                  <Button type="submit" variant="primary" disabled={isPending}>
-                    {isPending ? "Saving..." : "Save Profile"}
-                  </Button>
-                </div>
-              </form>
-            </Panel>
-          )}
-
-          {activeTab === "inspiredOils" && (
-            <Panel title="Inspired Oils Costing Defaults">
-              <form action={handleSaveDefaults} className="flex flex-col gap-4 p-4">
-                <div className="grid grid-cols-2 gap-4">
-                  <Field label="Target Volume (ml)" help="Default target volume for inspired oils.">
-                    <input type="number" step="1" min="1" name="defaultTargetVolume" defaultValue={valueText(settings.defaultTargetVolume)} className="w-full bg-ink-950 border border-ink-700 rounded px-3 py-2 text-[12px]" />
-                  </Field>
-                  <Field label="Concentrate (%)" help="Default fragrance concentrate percentage.">
-                    <input type="number" step="0.1" min="0" max="100" name="defaultConcentratePercent" defaultValue={valueText(settings.defaultConcentratePercent)} className="w-full bg-ink-950 border border-ink-700 rounded px-3 py-2 text-[12px]" />
-                  </Field>
-                  <Field label="Bottle Cost" help="Default cost for the empty bottle.">
-                    <input type="number" step="0.01" name="defaultBottleCost" defaultValue={valueText(settings.defaultBottleCost)} className="w-full bg-ink-950 border border-ink-700 rounded px-3 py-2 text-[12px]" />
-                  </Field>
-                  <Field label="Box Cost" help="Default cost for the packaging box.">
-                    <input type="number" step="0.01" name="defaultBoxCost" defaultValue={valueText(settings.defaultBoxCost)} className="w-full bg-ink-950 border border-ink-700 rounded px-3 py-2 text-[12px]" />
-                  </Field>
-                  <Field label="Labor Cost" help="Default labor cost for filling and packing.">
-                    <input type="number" step="0.01" name="defaultLaborCost" defaultValue={valueText(settings.defaultLaborCost)} className="w-full bg-ink-950 border border-ink-700 rounded px-3 py-2 text-[12px]" />
-                  </Field>
-                  <Field label="Overhead (%)" help="Default overhead percentage added to cost.">
-                    <input type="number" step="0.1" name="defaultOverheadPercent" defaultValue={valueText(settings.defaultOverheadPercent)} className="w-full bg-ink-950 border border-ink-700 rounded px-3 py-2 text-[12px]" />
-                  </Field>
-                  <Field label="Target Gross Margin (%)" help="Default profit as a percentage of sell price (0% to under 100%).">
-                    <input type="number" step="0.1" name="defaultTargetMargin" defaultValue={valueText(settings.defaultTargetMargin)} className="w-full bg-ink-950 border border-ink-700 rounded px-3 py-2 text-[12px]" />
-                  </Field>
-                </div>
-                <div className="flex justify-end pt-2">
-                  <Button type="submit" variant="primary" disabled={isPending}>
-                    {isPending ? "Saving..." : "Save Defaults"}
-                  </Button>
-                </div>
-              </form>
-            </Panel>
-          )}
-
+        {/* Workspace Panes */}
+        <div className="flex-1 min-w-0 flex flex-col gap-6 w-full">
+          
+          {/* TAB 1: ATELIER & BENCH */}
           {activeTab === "bench" && (
-            <Panel title="Bench Defaults">
-              <form action={handleSaveDefaults} className="flex flex-col gap-4 p-4">
-                <div className="grid grid-cols-2 gap-4">
-                  <Field label="Ethanol price / g" help="Used for finished product costing.">
-                    <input type="number" step="any" name="alcoholPricePerG" defaultValue={valueText(settings.alcoholPricePerG)} className="w-full bg-ink-950 border border-ink-700 rounded px-3 py-2 text-[12px]" />
-                  </Field>
-                  <Field label="Maceration days" help="Default resting period for formulas.">
-                    <input type="number" step="1" name="macerationDays" defaultValue={valueText(settings.macerationDays)} className="w-full bg-ink-950 border border-ink-700 rounded px-3 py-2 text-[12px]" />
-                  </Field>
-                  <Field label="Lot Prefix" help="Prefix for auto-generated lot codes.">
-                    <input type="text" name="lotPrefix" defaultValue={valueText(settings.lotPrefix)} className="w-full bg-ink-950 border border-ink-700 rounded px-3 py-2 text-[12px]" placeholder="LOT-" />
-                  </Field>
-                  <Field label="Lot Sequence Start" help="The next numerical value to assign.">
-                    <input type="number" step="1" name="lotNextNumber" defaultValue={valueText(settings.lotNextNumber)} className="w-full bg-ink-950 border border-ink-700 rounded px-3 py-2 text-[12px]" />
-                  </Field>
-                  <Field label="Quick Add Fixatives" span={2} help="Pick from your materials library. These will appear as quick-add buttons in the Inspired Oils Costing Dashboard.">
+            <div className="flex flex-col gap-6">
+              <Panel title="Compounding & Laboratory Precision">
+                <form action={handleSave} className="flex flex-col gap-5 p-4">
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                    <Field label="Maison / House Name" help="Identifies your atelier on formula sheets, certificates, and batch records.">
+                      <input
+                        type="text"
+                        name="houseName"
+                        defaultValue={valueText(settings.houseName, "Maison Rivera Perfumery")}
+                        className="w-full bg-ink-950 border border-ink-700 rounded px-3 py-2 text-[12px] text-bright focus:border-jade outline-none"
+                        placeholder="Maison Rivera Perfumery"
+                      />
+                    </Field>
+
+                    <Field label="Balance Precision" help="Number of decimal places shown on the formula compounding scale screen.">
+                      <select
+                        name="balancePrecision"
+                        defaultValue={valueText(settings.balancePrecision, "0.001")}
+                        className="w-full bg-ink-950 border border-ink-700 rounded px-3 py-2 text-[12px] text-bright focus:border-jade outline-none"
+                      >
+                        <option value="0.001">0.001 g — Analytical Balance (3 decimal places)</option>
+                        <option value="0.01">0.01 g — Precision Bench Scale (2 decimal places)</option>
+                        <option value="0.1">0.1 g — Bulk Production Scale (1 decimal place)</option>
+                      </select>
+                    </Field>
+
+                    <Field label="Default Trial Batch Size (g)" help="Default target concentrate weight for new formulas and accords in trial phase.">
+                      <input
+                        type="number"
+                        step="0.1"
+                        min="1"
+                        name="defaultTrialBatchSize"
+                        defaultValue={valueText(settings.defaultTrialBatchSize, "20")}
+                        className="w-full bg-ink-950 border border-ink-700 rounded px-3 py-2 text-[12px] text-bright focus:border-jade outline-none num"
+                      />
+                    </Field>
+
+                    <Field label="Primary Carrier Solvent" help="Default dilution medium used when calculating alcohol bases and raw material predilutions.">
+                      <select
+                        name="defaultCarrierSolvent"
+                        defaultValue={valueText(settings.defaultCarrierSolvent, "Ethanol 96° (SDA 40-B)")}
+                        className="w-full bg-ink-950 border border-ink-700 rounded px-3 py-2 text-[12px] text-bright focus:border-jade outline-none"
+                      >
+                        <option value="Ethanol 96° (SDA 40-B)">Ethanol 96° (SDA 40-B / Denatured)</option>
+                        <option value="DPG (Dipropylene Glycol)">DPG (Dipropylene Glycol)</option>
+                        <option value="IPM (Isopropyl Myristate)">IPM (Isopropyl Myristate)</option>
+                        <option value="Triethyl Citrate (TEC)">Triethyl Citrate (TEC)</option>
+                        <option value="Fractionated Coconut Oil (MCT)">Fractionated Coconut Oil (MCT)</option>
+                      </select>
+                    </Field>
+
+                    <Field label="Ethanol Price / gram (AED)" help="Cost per gram of carrier alcohol for finished bottle compounding.">
+                      <input
+                        type="number"
+                        step="0.0001"
+                        min="0"
+                        name="alcoholPricePerG"
+                        defaultValue={valueText(settings.alcoholPricePerG, "0.012")}
+                        className="w-full bg-ink-950 border border-ink-700 rounded px-3 py-2 text-[12px] text-bright focus:border-jade outline-none num"
+                      />
+                    </Field>
+                  </div>
+
+                  <div className="border-t border-ink-800 pt-4 flex justify-end">
+                    <Button type="submit" variant="primary" disabled={isPending}>
+                      {isPending ? "Saving..." : "Save Compounding Defaults"}
+                    </Button>
+                  </div>
+                </form>
+              </Panel>
+
+              <Panel title="Maturation & Aging Timelines">
+                <form action={handleSave} className="flex flex-col gap-5 p-4">
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                    <Field label="Concentrate Maturation (Days)" help="Resting period for pure raw essential oils and aromachemicals before alcohol addition.">
+                      <input
+                        type="number"
+                        step="1"
+                        min="0"
+                        name="maturationDays"
+                        defaultValue={valueText(settings.maturationDays, "14")}
+                        className="w-full bg-ink-950 border border-ink-700 rounded px-3 py-2 text-[12px] text-bright focus:border-jade outline-none num"
+                      />
+                    </Field>
+
+                    <Field label="Alcohol Maceration (Days)" help="Post-dilution resting period before chill filtration and final bottling.">
+                      <input
+                        type="number"
+                        step="1"
+                        min="0"
+                        name="macerationDays"
+                        defaultValue={valueText(settings.macerationDays, "28")}
+                        className="w-full bg-ink-950 border border-ink-700 rounded px-3 py-2 text-[12px] text-bright focus:border-jade outline-none num"
+                      />
+                    </Field>
+                  </div>
+
+                  <div className="border-t border-ink-800 pt-4 flex justify-end">
+                    <Button type="submit" variant="primary" disabled={isPending}>
+                      {isPending ? "Saving..." : "Save Maturation Schedules"}
+                    </Button>
+                  </div>
+                </form>
+              </Panel>
+
+              <Panel title="Lot & Batch Identification">
+                <form action={handleSave} className="flex flex-col gap-5 p-4">
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                    <Field label="Lot Prefix" help="Prefix prepended to automatically generated compounding batch records.">
+                      <input
+                        type="text"
+                        name="lotPrefix"
+                        defaultValue={valueText(settings.lotPrefix, "LOT-")}
+                        className="w-full bg-ink-950 border border-ink-700 rounded px-3 py-2 text-[12px] text-bright focus:border-jade outline-none font-mono"
+                        placeholder="LOT-"
+                      />
+                    </Field>
+
+                    <Field label="Next Lot Sequence Number" help="The sequential integer incremented with every compounded batch.">
+                      <input
+                        type="number"
+                        step="1"
+                        min="1"
+                        name="lotNextNumber"
+                        defaultValue={valueText(settings.lotNextNumber, "1000")}
+                        className="w-full bg-ink-950 border border-ink-700 rounded px-3 py-2 text-[12px] text-bright focus:border-jade outline-none num font-mono"
+                      />
+                    </Field>
+                  </div>
+
+                  <div className="rounded border border-ink-800 bg-ink-950/60 p-3 flex items-center justify-between text-xs">
+                    <span className="text-mute">Next batch code preview:</span>
+                    <span className="font-mono text-bright font-semibold">
+                      {valueText(settings.lotPrefix, "LOT-")}
+                      {valueText(settings.lotNextNumber, "1000")}
+                    </span>
+                  </div>
+
+                  <div className="border-t border-ink-800 pt-4 flex justify-end">
+                    <Button type="submit" variant="primary" disabled={isPending}>
+                      {isPending ? "Saving..." : "Save Lot Configuration"}
+                    </Button>
+                  </div>
+                </form>
+              </Panel>
+            </div>
+          )}
+
+          {/* TAB 2: SAFETY & IFRA */}
+          {activeTab === "safety" && (
+            <div className="flex flex-col gap-6">
+              <Panel title="IFRA Standards & Regulatory Limits">
+                <form action={handleSave} className="flex flex-col gap-5 p-4">
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                    <Field label="Active IFRA Amendment" help="The International Fragrance Association guideline version used to calculate safety ceilings.">
+                      <select
+                        name="ifraAmendment"
+                        defaultValue={valueText(settings.ifraAmendment, "51")}
+                        className="w-full bg-ink-950 border border-ink-700 rounded px-3 py-2 text-[12px] text-bright focus:border-jade outline-none"
+                      >
+                        <option value="51">51st Amendment (Current Standard)</option>
+                        <option value="50">50th Amendment (Legacy Reference)</option>
+                        <option value="49">49th Amendment</option>
+                      </select>
+                    </Field>
+
+                    <Field label="Default IFRA Application Category" help="Target cosmetic application class evaluated by default in formulas.">
+                      <select
+                        name="ifraDefaultCategory"
+                        defaultValue={valueText(settings.ifraDefaultCategory, "Category 4 (Fine Fragrance Hydroalcoholic)")}
+                        className="w-full bg-ink-950 border border-ink-700 rounded px-3 py-2 text-[12px] text-bright focus:border-jade outline-none"
+                      >
+                        <option value="Category 4 (Fine Fragrance Hydroalcoholic)">Category 4: Hydroalcoholic Fine Fragrances (Skin)</option>
+                        <option value="Category 2 (Deodorant / Antiperspirant)">Category 2: Deodorants & Body Sprays</option>
+                        <option value="Category 5A (Body Lotion / Cream)">Category 5A: Body Lotions & Creams</option>
+                        <option value="Category 9 (Soaps / Rinse-off)">Category 9: Soaps & Rinse-off Wash</option>
+                        <option value="Category 10A (Household / Laundry)">Category 10A: Household Care & Laundry</option>
+                        <option value="Category 12 (Air Care / Diffusers)">Category 12: Candles & Reed Diffusers</option>
+                      </select>
+                    </Field>
+
+                    <Field label="Allergen Disclosure Threshold (%)" help="Concentration above which EU/IFRA allergens must be flagged on the formula report.">
+                      <input
+                        type="number"
+                        step="0.0001"
+                        min="0"
+                        name="allergenThreshold"
+                        defaultValue={valueText(settings.allergenThreshold, "0.001")}
+                        className="w-full bg-ink-950 border border-ink-700 rounded px-3 py-2 text-[12px] text-bright focus:border-jade outline-none num"
+                      />
+                    </Field>
+                  </div>
+
+                  <div className="border-t border-ink-800 pt-4 flex justify-end">
+                    <Button type="submit" variant="primary" disabled={isPending}>
+                      {isPending ? "Saving..." : "Save Safety Standards"}
+                    </Button>
+                  </div>
+                </form>
+              </Panel>
+
+              <Panel title="Fixatives & Modifiers Quick-Add Library">
+                <form action={handleSave} className="flex flex-col gap-4 p-4">
+                  <Field
+                    label="Active Quick-Add Materials"
+                    help="Frequently used heavy molecules (e.g. Ambroxan, Iso E Super) available as 1-click additions on formula and inspired oils screens."
+                  >
                     <input type="hidden" name="customFixatives" value={fixatives.join(", ")} />
-                    
-                    <div className="mt-2 flex flex-wrap gap-2">
+
+                    <div className="flex flex-wrap gap-2 mb-2">
                       {fixatives.map((f: string) => (
-                        <div key={f} className="flex items-center gap-1 bg-ink-800 border border-ink-700 rounded px-2 py-1 text-xs text-bright">
+                        <div
+                          key={f}
+                          className="flex items-center gap-1.5 bg-ink-850 border border-ink-700 rounded px-2.5 py-1 text-xs text-bright transition-colors hover:border-ink-600"
+                        >
                           <span>{f}</span>
-                          <button type="button" onClick={() => setFixatives(fixatives.filter((x: string) => x !== f))} className="text-mute hover:text-danger ml-1">&times;</button>
+                          <button
+                            type="button"
+                            onClick={() => setFixatives(fixatives.filter((x: string) => x !== f))}
+                            className="text-mute hover:text-danger ml-1 transition-colors leading-none"
+                            aria-label={`Remove ${f}`}
+                          >
+                            &times;
+                          </button>
                         </div>
                       ))}
                     </div>
 
-                    <div className="relative mt-2">
+                    <div className="relative">
                       <SearchInput
                         value={fixativeSearch}
-                        onChange={e => setFixativeSearch(e.target.value)}
+                        onChange={(e) => setFixativeSearch(e.target.value)}
                         onClear={() => setFixativeSearch("")}
-                        placeholder="Search your library to add a fixative…"
+                        placeholder="Search your raw materials inventory to add..."
                       />
                       {fixativeSearch && (
                         <div className="absolute top-full left-0 right-0 mt-1 bg-ink-900 border border-ink-700 rounded shadow-xl z-20 max-h-48 overflow-y-auto">
-                          {ingredients.filter((i) => i.name.toLowerCase().includes(fixativeSearch.toLowerCase()) && !fixatives.includes(i.name)).slice(0, 10).map((i) => (
-                            <div 
-                              key={i.id} 
-                              onClick={() => { setFixatives([...fixatives, i.name]); setFixativeSearch(""); }}
-                              className="p-2 hover:bg-ink-800 cursor-pointer text-xs text-bright"
-                            >
-                              {i.name}
-                            </div>
-                          ))}
-                          {ingredients.filter((i) => i.name.toLowerCase().includes(fixativeSearch.toLowerCase()) && !fixatives.includes(i.name)).length === 0 && (
-                            <div className="p-2 text-xs text-dim">No matching materials found.</div>
+                          {ingredients
+                            .filter(
+                              (i) =>
+                                i.name.toLowerCase().includes(fixativeSearch.toLowerCase()) &&
+                                !fixatives.includes(i.name)
+                            )
+                            .slice(0, 8)
+                            .map((i) => (
+                              <div
+                                key={i.id}
+                                onClick={() => {
+                                  setFixatives([...fixatives, i.name]);
+                                  setFixativeSearch("");
+                                }}
+                                className="p-2 hover:bg-ink-800 cursor-pointer text-xs text-bright transition-colors"
+                              >
+                                {i.name}
+                              </div>
+                            ))}
+                          {ingredients.filter(
+                            (i) =>
+                              i.name.toLowerCase().includes(fixativeSearch.toLowerCase()) &&
+                              !fixatives.includes(i.name)
+                          ).length === 0 && (
+                            <div className="p-2.5 text-xs text-dim">No matching materials found.</div>
                           )}
                         </div>
                       )}
                     </div>
                   </Field>
 
-                  <Field label="Table Rows per Page" help="Number of items to show on the Materials, Formulas, and Accords lists.">
-                    <input type="number" step="1" min="5" max="1000" name="tableRowsPerPage" defaultValue={valueText(settings.tableRowsPerPage)} className="w-full bg-ink-950 border border-ink-700 rounded px-3 py-2 text-[12px]" />
-                  </Field>
-
-                  <Field label="Bench Dashboard Rows per Page" help="Number of items to show in the small tables on the main dashboard.">
-                    <input type="number" step="1" min="5" max="1000" name="benchRowsPerPage" defaultValue={valueText(settings.benchRowsPerPage)} className="w-full bg-ink-950 border border-ink-700 rounded px-3 py-2 text-[12px]" />
-                  </Field>
-
-
-                </div>
-                <div className="flex justify-end pt-2">
-                  <Button type="submit" variant="primary" disabled={isPending}>
-                    {isPending ? "Saving..." : "Save Defaults"}
-                  </Button>
-                </div>
-              </form>
-            </Panel>
+                  <div className="border-t border-ink-800 pt-4 flex justify-end">
+                    <Button type="submit" variant="primary" disabled={isPending}>
+                      {isPending ? "Saving..." : "Save Fixatives List"}
+                    </Button>
+                  </div>
+                </form>
+              </Panel>
+            </div>
           )}
 
-          {activeTab === "currency" && (
-            <>
-              <Panel title="Display Currency">
-                <div className="p-4">
-                  <div className="rounded border border-ink-700 bg-ink-950 px-3 py-2 text-[12px] text-dim w-64">
-                    AED — United Arab Emirates dirham
+          {/* TAB 3: MATERIALS & INVENTORY */}
+          {activeTab === "materials" && (
+            <div className="flex flex-col gap-6">
+              <Panel title="Raw Material Stability & Re-Evaluation Alerts">
+                <form action={handleSave} className="flex flex-col gap-5 p-4">
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                    <Field
+                      label="Oxidation / Re-Test Alert (Days)"
+                      help="Flag delicate raw materials (cold-pressed citrus oils, aldehydes, pinene terpenes) for olfactory blotter check before use."
+                    >
+                      <input
+                        type="number"
+                        step="1"
+                        min="1"
+                        name="retestAlertIntervalDays"
+                        defaultValue={valueText(settings.retestAlertIntervalDays, "180")}
+                        className="w-full bg-ink-950 border border-ink-700 rounded px-3 py-2 text-[12px] text-bright focus:border-jade outline-none num"
+                      />
+                    </Field>
+
+                    <Field
+                      label="Low Stock Warning Threshold (g)"
+                      help="Highlight raw materials whose bench inventory balance falls below this weight."
+                    >
+                      <input
+                        type="number"
+                        step="1"
+                        min="1"
+                        name="lowStockThresholdGrams"
+                        defaultValue={valueText(settings.lowStockThresholdGrams, "15")}
+                        className="w-full bg-ink-950 border border-ink-700 rounded px-3 py-2 text-[12px] text-bright focus:border-jade outline-none num"
+                      />
+                    </Field>
                   </div>
-                  <p className="mt-2 text-[11px] text-mute">
-                    Every figure across your dashboard is mathematically converted and stored centrally in AED.
+
+                  <div className="border-t border-ink-800 pt-4 flex justify-end">
+                    <Button type="submit" variant="primary" disabled={isPending}>
+                      {isPending ? "Saving..." : "Save Inventory Thresholds"}
+                    </Button>
+                  </div>
+                </form>
+              </Panel>
+
+              <Panel title="Catalog Density & Bench Display">
+                <form action={handleSave} className="flex flex-col gap-5 p-4">
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                    <Field label="Table Rows per Page" help="Number of items displayed in Materials, Formulas, and Accords registries.">
+                      <input
+                        type="number"
+                        step="1"
+                        min="5"
+                        max="500"
+                        name="tableRowsPerPage"
+                        defaultValue={valueText(settings.tableRowsPerPage, "25")}
+                        className="w-full bg-ink-950 border border-ink-700 rounded px-3 py-2 text-[12px] text-bright focus:border-jade outline-none num"
+                      />
+                    </Field>
+
+                    <Field label="Bench Dashboard Rows per Page" help="Row limit for quick-look tables on the central laboratory overview.">
+                      <input
+                        type="number"
+                        step="1"
+                        min="5"
+                        max="100"
+                        name="benchRowsPerPage"
+                        defaultValue={valueText(settings.benchRowsPerPage, "25")}
+                        className="w-full bg-ink-950 border border-ink-700 rounded px-3 py-2 text-[12px] text-bright focus:border-jade outline-none num"
+                      />
+                    </Field>
+
+                    <Field label="Scale & Bench Display Mode" help="Standard density vs enlarged numeric display optimized for reading near a balance.">
+                      <select
+                        name="benchDisplayMode"
+                        defaultValue={valueText(settings.benchDisplayMode, "standard")}
+                        className="w-full bg-ink-950 border border-ink-700 rounded px-3 py-2 text-[12px] text-bright focus:border-jade outline-none"
+                      >
+                        <option value="standard">Standard Atelier (Compact & Structured)</option>
+                        <option value="high-contrast">High-Contrast Balance (Enlarged Target Weights)</option>
+                      </select>
+                    </Field>
+
+                    <Field label="Odor Family Palette" help="Color scheme used across fragrance pyramid charts and olfactory radar graphs.">
+                      <select
+                        name="odorPaletteScheme"
+                        defaultValue={valueText(settings.odorPaletteScheme, "classic")}
+                        className="w-full bg-ink-950 border border-ink-700 rounded px-3 py-2 text-[12px] text-bright focus:border-jade outline-none"
+                      >
+                        <option value="classic">Grasse Classical (Warm Citrus, Floral Rose, Deep Amber)</option>
+                        <option value="botanical">Modern Botanical (Earthy Greens, Woods, White Musks)</option>
+                        <option value="slate">Monochrome Slate (Technical Laboratory)</option>
+                      </select>
+                    </Field>
+                  </div>
+
+                  <div className="border-t border-ink-800 pt-4 flex justify-end">
+                    <Button type="submit" variant="primary" disabled={isPending}>
+                      {isPending ? "Saving..." : "Save Display Preferences"}
+                    </Button>
+                  </div>
+                </form>
+              </Panel>
+            </div>
+          )}
+
+          {/* TAB 4: COSTING & CURRENCIES */}
+          {activeTab === "costing" && (
+            <div className="flex flex-col gap-6">
+              <Panel title="Compounding & Packaging Costing Defaults">
+                <form action={handleSave} className="flex flex-col gap-5 p-4">
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                    <Field label="Default Target Volume (ml)" help="Standard finished bottle size for dilution and cost estimation.">
+                      <input
+                        type="number"
+                        step="1"
+                        min="1"
+                        name="defaultTargetVolume"
+                        defaultValue={valueText(settings.defaultTargetVolume, "100")}
+                        className="w-full bg-ink-950 border border-ink-700 rounded px-3 py-2 text-[12px] text-bright focus:border-jade outline-none num"
+                      />
+                    </Field>
+
+                    <Field label="Default Concentrate (%)" help="Fragrance concentrate percentage (e.g. 20% for Extrait/EdP).">
+                      <input
+                        type="number"
+                        step="0.1"
+                        min="0"
+                        max="100"
+                        name="defaultConcentratePercent"
+                        defaultValue={valueText(settings.defaultConcentratePercent, "20")}
+                        className="w-full bg-ink-950 border border-ink-700 rounded px-3 py-2 text-[12px] text-bright focus:border-jade outline-none num"
+                      />
+                    </Field>
+
+                    <Field label="Empty Bottle Cost (AED)" help="Default flacon cost including pump and collar.">
+                      <input
+                        type="number"
+                        step="0.01"
+                        name="defaultBottleCost"
+                        defaultValue={valueText(settings.defaultBottleCost, "5")}
+                        className="w-full bg-ink-950 border border-ink-700 rounded px-3 py-2 text-[12px] text-bright focus:border-jade outline-none num"
+                      />
+                    </Field>
+
+                    <Field label="Box & Packaging Cost (AED)" help="Default secondary packaging box, insert, and cellophane.">
+                      <input
+                        type="number"
+                        step="0.01"
+                        name="defaultBoxCost"
+                        defaultValue={valueText(settings.defaultBoxCost, "2")}
+                        className="w-full bg-ink-950 border border-ink-700 rounded px-3 py-2 text-[12px] text-bright focus:border-jade outline-none num"
+                      />
+                    </Field>
+
+                    <Field label="Labor & Assembly Cost (AED)" help="Labor cost per unit for compounding, crimping, and packaging.">
+                      <input
+                        type="number"
+                        step="0.01"
+                        name="defaultLaborCost"
+                        defaultValue={valueText(settings.defaultLaborCost, "1")}
+                        className="w-full bg-ink-950 border border-ink-700 rounded px-3 py-2 text-[12px] text-bright focus:border-jade outline-none num"
+                      />
+                    </Field>
+
+                    <Field label="Overhead Percentage (%)" help="Overhead allocation (utilities, lab depreciation, facility).">
+                      <input
+                        type="number"
+                        step="0.1"
+                        name="defaultOverheadPercent"
+                        defaultValue={valueText(settings.defaultOverheadPercent, "5")}
+                        className="w-full bg-ink-950 border border-ink-700 rounded px-3 py-2 text-[12px] text-bright focus:border-jade outline-none num"
+                      />
+                    </Field>
+
+                    <Field label="Target Gross Margin (%)" help="Target profit margin as a percentage of retail sell price.">
+                      <input
+                        type="number"
+                        step="0.1"
+                        min="0"
+                        max="99"
+                        name="defaultTargetMargin"
+                        defaultValue={valueText(settings.defaultTargetMargin, "50")}
+                        className="w-full bg-ink-950 border border-ink-700 rounded px-3 py-2 text-[12px] text-bright focus:border-jade outline-none num"
+                      />
+                    </Field>
+                  </div>
+
+                  <div className="border-t border-ink-800 pt-4 flex justify-end">
+                    <Button type="submit" variant="primary" disabled={isPending}>
+                      {isPending ? "Saving..." : "Save Costing Defaults"}
+                    </Button>
+                  </div>
+                </form>
+              </Panel>
+
+              <Panel title="Valuation Currency">
+                <div className="p-4 flex flex-col gap-2">
+                  <div className="rounded border border-ink-700 bg-ink-950 px-3.5 py-2.5 text-xs text-bright w-full max-w-sm font-medium">
+                    AED — United Arab Emirates Dirham
+                  </div>
+                  <p className="text-[11px] text-mute leading-relaxed">
+                    All ingredient inventory prices, compounding batches, and bottle costs are converted and stored in AED.
                   </p>
                 </div>
               </Panel>
-              
-              <Panel title="Exchange Rates (AED)">
+
+              <Panel title="Currency Exchange Rates (AED per 1 Unit)">
                 <TableWrap>
                   <thead>
                     <tr>
                       <Th>Currency</Th>
-                      <Th align="right">Rate (AED per 1)</Th>
-                      <Th align="right">Override</Th>
+                      <Th align="right">Rate (AED)</Th>
+                      <Th align="right">Manual Override</Th>
                       <Th />
                     </tr>
                   </thead>
@@ -301,14 +664,14 @@ export function SettingsClient({
                     {entries.map((e) => (
                       <Tr key={e.code}>
                         <Td>
-                          <span className="font-semibold">{e.code}</span>{" "}
+                          <span className="font-semibold text-bright">{e.code}</span>{" "}
                           <span className="text-mute">{e.label}</span>
                         </Td>
                         <Td align="right" mono>
                           {e.rate.toFixed(4)}
                         </Td>
                         <Td align="right">
-                          <form action={handlePinRate} className="flex justify-end items-center">
+                          <form action={handlePinRate} className="flex justify-end items-center gap-2">
                             <input type="hidden" name="currency" value={e.code} />
                             <input
                               type="number"
@@ -316,9 +679,9 @@ export function SettingsClient({
                               name="rate"
                               defaultValue={e.manual ? e.rate.toFixed(4) : ""}
                               placeholder="Auto"
-                              className="num w-24 rounded border border-ink-700 bg-ink-950 px-2 py-1 text-right text-[12px]"
+                              className="num w-24 rounded border border-ink-700 bg-ink-950 px-2 py-1 text-right text-[12px] text-bright focus:border-jade outline-none"
                             />
-                            <Button type="submit" variant="default" className="ml-2 !py-1">
+                            <Button type="submit" variant="default" className="!py-1">
                               Pin
                             </Button>
                           </form>
@@ -338,51 +701,69 @@ export function SettingsClient({
                   </tbody>
                 </TableWrap>
               </Panel>
-            </>
-          )}
-          {activeTab === "ai" && (
-            <Panel title="AI & Integrations">
-              <form action={handleSaveDefaults} className="flex flex-col gap-4 p-4">
-                <div className="grid grid-cols-2 gap-4">
-                  <Field label="AI Material Identification Model" help="The AI model used for auto-identifying raw materials and CAS numbers." span={2}>
-                    <select name="aiModel" defaultValue={valueText(settings.aiModel)} className="w-full bg-ink-950 border border-ink-700 rounded px-3 py-2 text-[12px]">
-                      <option value="gemini-3.8-flash">Gemini 3.8 Flash (Default - Fast)</option>
-                      <option value="gemini-3.8-pro">Gemini 3.8 Pro (Advanced reasoning)</option>
-                      <option value="claude-3.5-sonnet">Claude 3.5 Sonnet</option>
-                      <option value="claude-3.5-haiku">Claude 3.5 Haiku</option>
-                      <option value="gpt-4o">GPT-4o</option>
-                      <option value="gpt-4o-mini">GPT-4o Mini</option>
-                    </select>
-                  </Field>
-                </div>
-                
-                <div className="grid grid-cols-2 gap-4">
-                  <Field label="Google AI API Key (Gemini)" help="Required if you select a Gemini model.">
-                    <input type="password" name="googleApiKey" defaultValue={valueText(settings.googleApiKey)} className="w-full bg-ink-950 border border-ink-700 rounded px-3 py-2 text-[12px]" placeholder="AIzaSy..." />
-                  </Field>
-
-                  <Field label="OpenAI API Key (ChatGPT)" help="Required if you select a GPT model.">
-                    <input type="password" name="openaiApiKey" defaultValue={valueText(settings.openaiApiKey)} className="w-full bg-ink-950 border border-ink-700 rounded px-3 py-2 text-[12px]" placeholder="sk-..." />
-                  </Field>
-                </div>
-
-                <div className="flex justify-end pt-2">
-                  <Button type="submit" variant="primary" disabled={isPending}>
-                    {isPending ? "Saving..." : "Save AI Settings"}
-                  </Button>
-                </div>
-              </form>
-            </Panel>
+            </div>
           )}
 
-          {activeTab === "security" && (
-            <>
-              <Panel title="Security & Privacy">
+          {/* TAB 5: AI & SYSTEM */}
+          {activeTab === "intelligence" && (
+            <div className="flex flex-col gap-6">
+              <Panel title="Olfactory AI Intelligence">
+                <form action={handleSave} className="flex flex-col gap-5 p-4">
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                    <Field
+                      label="Aromachemical Identification Model"
+                      help="Model used for auto-identifying raw materials, CAS numbers, odor profiles, and IFRA categories."
+                      span={2}
+                    >
+                      <select
+                        name="aiModel"
+                        defaultValue={valueText(settings.aiModel, "gemini-3.8-flash")}
+                        className="w-full bg-ink-950 border border-ink-700 rounded px-3 py-2 text-[12px] text-bright focus:border-jade outline-none"
+                      >
+                        <option value="gemini-3.8-flash">Gemini 3.8 Flash (Default — High Speed & High Accuracy)</option>
+                        <option value="gemini-3.8-pro">Gemini 3.8 Pro (Advanced Chemistry & Multimodal Reasoning)</option>
+                        <option value="claude-3.5-sonnet">Claude 3.5 Sonnet</option>
+                        <option value="claude-3.5-haiku">Claude 3.5 Haiku</option>
+                        <option value="gpt-4o">GPT-4o</option>
+                        <option value="gpt-4o-mini">GPT-4o Mini</option>
+                      </select>
+                    </Field>
+
+                    <Field label="Google AI API Key (Gemini)" help="Required for Gemini models if OmniRoute is not configured.">
+                      <input
+                        type="password"
+                        name="googleApiKey"
+                        defaultValue={valueText(settings.googleApiKey)}
+                        className="w-full bg-ink-950 border border-ink-700 rounded px-3 py-2 text-[12px] text-bright focus:border-jade outline-none font-mono"
+                        placeholder="AIzaSy..."
+                      />
+                    </Field>
+
+                    <Field label="OpenAI API Key (ChatGPT)" help="Required for GPT models if OmniRoute is not configured.">
+                      <input
+                        type="password"
+                        name="openaiApiKey"
+                        defaultValue={valueText(settings.openaiApiKey)}
+                        className="w-full bg-ink-950 border border-ink-700 rounded px-3 py-2 text-[12px] text-bright focus:border-jade outline-none font-mono"
+                        placeholder="sk-..."
+                      />
+                    </Field>
+                  </div>
+
+                  <div className="border-t border-ink-800 pt-4 flex justify-end">
+                    <Button type="submit" variant="primary" disabled={isPending}>
+                      {isPending ? "Saving..." : "Save AI Configuration"}
+                    </Button>
+                  </div>
+                </form>
+              </Panel>
+
+              <Panel title="Security & Confidentiality">
                 <div className="flex items-center justify-between p-4">
                   <div>
                     <span className="text-[13px] font-semibold text-bright block mb-1">Privacy Mode</span>
-                    <p className="text-[11px] text-mute max-w-sm">
-                      Obfuscate all financial costs, AED values, and prices across the dashboard to protect trade secrets during presentations or screen sharing.
+                    <p className="text-[11px] text-mute max-w-md leading-relaxed">
+                      Mask all confidential ingredient pricing, formula costs, and financial margins across the dashboard during client consultations or screen shares.
                     </p>
                   </div>
                   <button
@@ -391,54 +772,132 @@ export function SettingsClient({
                       privacy ? "bg-jade" : "bg-ink-700"
                     }`}
                   >
-                    <span className={`inline-block h-4 w-4 transform rounded-full bg-ink-950 transition-transform ${
-                      privacy ? "translate-x-6" : "translate-x-1"
-                    }`} />
+                    <span
+                      className={`inline-block h-4 w-4 transform rounded-full bg-ink-950 transition-transform ${
+                        privacy ? "translate-x-6" : "translate-x-1"
+                      }`}
+                    />
                   </button>
                 </div>
               </Panel>
 
-              <Panel title="System Status">
-                <div className="flex items-center justify-between p-4">
-                  <div>
-                    <span className="text-[13px] font-semibold text-bright block mb-1">AI Provider</span>
-                    <p className="text-[11px] text-mute max-w-sm">
-                      Uses OmniRoute when configured; otherwise uses the saved direct provider key.
-                    </p>
+              <Panel title="System Status & Infrastructure">
+                <div className="space-y-3 p-4 text-[12px]">
+                  <div className="flex items-center justify-between pb-3 border-b border-ink-800">
+                    <span className="text-dim">AI Gateway Connectivity</span>
+                    <div className="flex items-center gap-2">
+                      <span className="relative flex h-2.5 w-2.5">
+                        {aiGatewayConnected && (
+                          <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-green-400 opacity-75"></span>
+                        )}
+                        <span
+                          className={`relative inline-flex rounded-full h-2.5 w-2.5 ${
+                            aiGatewayConnected ? "bg-green-500" : "bg-red-500"
+                          }`}
+                        ></span>
+                      </span>
+                      <span className="text-[11px] font-medium text-mute">
+                        {aiGatewayConnected ? "Online" : "Disconnected"}
+                      </span>
+                    </div>
                   </div>
-                  <div className="flex items-center gap-2">
-                    <span className="relative flex h-2.5 w-2.5">
-                      {aiGatewayConnected && <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-green-400 opacity-75"></span>}
-                      <span className={`relative inline-flex rounded-full h-2.5 w-2.5 ${aiGatewayConnected ? 'bg-green-500' : 'bg-red-500'}`}></span>
-                    </span>
-                    <span className="text-[11px] font-medium text-mute">
-                      {aiGatewayConnected ? "Connected" : "Disconnected"}
-                    </span>
-                  </div>
-                </div>
-              </Panel>
 
-              <Panel title="About this install">
-                <div className="space-y-3 p-4 text-[11px] text-mute">
-                  <p>
-                    <strong className="text-dim">Storage.</strong> Everything lives in a Neon Postgres database.
-                  </p>
-                  <p>
-                    <strong className="text-dim">AI provider.</strong> Requests use OmniRoute when configured, with direct Google or OpenAI access as fallback.
-                  </p>
-                  <p>
-                    <strong className="text-dim">Version.</strong> v0.1.0 (Developer Mode)
-                  </p>
+                  <div className="flex items-center justify-between pb-3 border-b border-ink-800">
+                    <span className="text-dim">Database Engine</span>
+                    <span className="text-mute font-mono text-[11px]">Neon Serverless PostgreSQL</span>
+                  </div>
+
+                  <div className="flex items-center justify-between">
+                    <span className="text-dim">Atelier Release</span>
+                    <span className="text-mute font-mono text-[11px]">v0.2.0 (Atelier Edition)</span>
+                  </div>
                 </div>
               </Panel>
-            </>
+            </div>
+          )}
+
+          {/* TAB 6: PROFILE & IDENTITY */}
+          {activeTab === "profile" && (
+            <Panel title="Perfumer Profile & Identity">
+              <form action={handleSave} className="flex flex-col gap-5 p-4">
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                  <Field label="Full Name">
+                    <input
+                      type="text"
+                      name="profileName"
+                      defaultValue={valueText(settings.profileName)}
+                      className="w-full bg-ink-950 border border-ink-700 rounded px-3 py-2 text-[12px] text-bright focus:border-jade outline-none"
+                      placeholder="Master Perfumer"
+                    />
+                  </Field>
+
+                  <Field label="Email Address">
+                    <input
+                      type="email"
+                      name="profileEmail"
+                      defaultValue={valueText(settings.profileEmail)}
+                      className="w-full bg-ink-950 border border-ink-700 rounded px-3 py-2 text-[12px] text-bright focus:border-jade outline-none"
+                      placeholder="atelier@example.com"
+                    />
+                  </Field>
+
+                  <Field label="Telephone / Contact">
+                    <input
+                      type="tel"
+                      name="profilePhone"
+                      defaultValue={valueText(settings.profilePhone)}
+                      className="w-full bg-ink-950 border border-ink-700 rounded px-3 py-2 text-[12px] text-bright focus:border-jade outline-none"
+                      placeholder="+971 50 000 0000"
+                    />
+                  </Field>
+
+                  <Field label="Language">
+                    <select
+                      name="profileLanguage"
+                      defaultValue={valueText(settings.profileLanguage, "en")}
+                      className="w-full bg-ink-950 border border-ink-700 rounded px-3 py-2 text-[12px] text-bright focus:border-jade outline-none"
+                    >
+                      <option value="en">English (US/UK)</option>
+                      <option value="fr">Français (Grasse / Paris)</option>
+                      <option value="ar">العربية (Gulf / Levant)</option>
+                    </select>
+                  </Field>
+
+                  <Field label="Timezone">
+                    <input
+                      type="text"
+                      name="profileTimezone"
+                      defaultValue={valueText(settings.profileTimezone, "Asia/Dubai")}
+                      className="w-full bg-ink-950 border border-ink-700 rounded px-3 py-2 text-[12px] text-bright focus:border-jade outline-none font-mono"
+                      placeholder="Asia/Dubai"
+                    />
+                  </Field>
+
+                  <Field label="Avatar URL">
+                    <input
+                      type="url"
+                      name="profileAvatar"
+                      defaultValue={valueText(settings.profileAvatar)}
+                      className="w-full bg-ink-950 border border-ink-700 rounded px-3 py-2 text-[12px] text-bright focus:border-jade outline-none"
+                      placeholder="https://..."
+                    />
+                  </Field>
+                </div>
+
+                <div className="border-t border-ink-800 pt-4 flex justify-end">
+                  <Button type="submit" variant="primary" disabled={isPending}>
+                    {isPending ? "Saving..." : "Save Profile"}
+                  </Button>
+                </div>
+              </form>
+            </Panel>
           )}
 
         </div>
       </div>
 
       {toast && (
-        <div className="fixed bottom-4 right-4 z-50 rounded bg-jade px-4 py-2 text-[12px] font-semibold text-ink-950 shadow-lg animate-in fade-in slide-in-from-bottom-4">
+        <div className="fixed bottom-5 right-5 z-50 rounded bg-jade px-4 py-2.5 text-[12px] font-semibold text-ink-950 shadow-xl animate-in fade-in slide-in-from-bottom-3">
           {toast}
         </div>
       )}

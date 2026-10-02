@@ -47,5 +47,8 @@ next-env.d.ts
 # Scratch
 tsconfig.tsbuildinfo
 
+# Local backup
+.backup/
+
 # Claude Code local settings
 .claude/settings.local.json
