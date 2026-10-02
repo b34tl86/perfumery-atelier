@@ -321,7 +321,7 @@ export const settings = pgTable("settings", {
   defaultBoxCost: doublePrecision("default_box_cost").notNull().default(2),
   defaultLaborCost: doublePrecision("default_labor_cost").notNull().default(1),
   defaultOverheadPercent: doublePrecision("default_overhead_percent").notNull().default(5),
-  defaultTargetMargin: doublePrecision("default_target_margin").notNull().default(70),
+  defaultTargetMargin: doublePrecision("default_target_margin").notNull().default(50),
   defaultAdditives: text("default_additives").notNull().default("[]"),
 
   aiModel: text("ai_model").notNull().default("gemini-3.8-flash"),

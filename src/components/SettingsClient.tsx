@@ -188,7 +188,7 @@ export function SettingsClient({
                   <Field label="Overhead (%)" help="Default overhead percentage added to cost.">
                     <input type="number" step="0.1" name="defaultOverheadPercent" defaultValue={valueText(settings.defaultOverheadPercent)} className="w-full bg-ink-950 border border-ink-700 rounded px-3 py-2 text-[12px]" />
                   </Field>
-                  <Field label="Target Margin (%)" help="Default target profit margin.">
+                  <Field label="Target Gross Margin (%)" help="Default profit as a percentage of sell price (0% to under 100%).">
                     <input type="number" step="0.1" name="defaultTargetMargin" defaultValue={valueText(settings.defaultTargetMargin)} className="w-full bg-ink-950 border border-ink-700 rounded px-3 py-2 text-[12px]" />
                   </Field>
                 </div>
@@ -206,7 +206,7 @@ export function SettingsClient({
               <form action={handleSaveDefaults} className="flex flex-col gap-4 p-4">
                 <div className="grid grid-cols-2 gap-4">
                   <Field label="Ethanol price / g" help="Used for finished product costing.">
-                    <input type="number" step="0.01" name="alcoholPricePerG" defaultValue={valueText(settings.alcoholPricePerG)} className="w-full bg-ink-950 border border-ink-700 rounded px-3 py-2 text-[12px]" />
+                    <input type="number" step="any" name="alcoholPricePerG" defaultValue={valueText(settings.alcoholPricePerG)} className="w-full bg-ink-950 border border-ink-700 rounded px-3 py-2 text-[12px]" />
                   </Field>
                   <Field label="Maceration days" help="Default resting period for formulas.">
                     <input type="number" step="1" name="macerationDays" defaultValue={valueText(settings.macerationDays)} className="w-full bg-ink-950 border border-ink-700 rounded px-3 py-2 text-[12px]" />

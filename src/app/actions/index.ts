@@ -8,6 +8,14 @@ export async function saveInspiredOil(formData: FormData) {
   const db = getDb();
   const id = str(formData.get("id")) || uuid();
   
+  const targetMarginInput = formData.get("targetMargin");
+  const targetMargin = targetMarginInput == null || str(targetMarginInput) === ""
+    ? 70
+    : num(targetMarginInput, Number.NaN);
+  if (!isValidTargetGrossMargin(targetMargin)) {
+    throw new Error("Target gross margin must be at least 0% and less than 100%.");
+  }
+
   const row = {
     id,
     name: str(formData.get("name")) || "New Inspired Oil",
@@ -21,7 +29,7 @@ export async function saveInspiredOil(formData: FormData) {
     boxCost: num(formData.get("boxCost")) || 1.25,
     laborCost: num(formData.get("laborCost")) || 0.85,
     overheadPercent: num(formData.get("overheadPercent")) || 12,
-    targetMargin: num(formData.get("targetMargin")) || 70,
+    targetMargin,
     additives: JSON.parse(str(formData.get("additives")) || "[]"),
     updatedAt: new Date(),
   };
@@ -62,6 +70,7 @@ import {
   computeBatchDraw,
 } from "@/lib/stock";
 import { convertToAed } from "@/lib/currency";
+import { isValidTargetGrossMargin } from "@/lib/inspired-oil-costing";
 import { clearManualRate, getRates, setManualRate } from "@/lib/fx";
 
 const num = (v: FormDataEntryValue | null, fallback = 0) => {

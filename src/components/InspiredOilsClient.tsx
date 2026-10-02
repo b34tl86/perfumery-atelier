@@ -5,6 +5,7 @@ import { saveInspiredOil, deleteInspiredOil, bulkDelete } from "@/app/actions";
 import { Button, Panel, SearchInput, TableWrap, Th, Tr, Td } from "./ui";
 import { SYMBOL, money } from "@/lib/currency";
 import { n2 } from "@/lib/format";
+import { calculateTargetSellPrice } from "@/lib/inspired-oil-costing";
 import { Modal } from "./Modal";
 
 type IngredientLike = {
@@ -332,7 +333,7 @@ function CostingDashboard({
   const [boxCost, setBoxCost] = useState(oil.boxCost ?? settings?.defaultBoxCost ?? 0);
   const [laborCost, setLaborCost] = useState(oil.laborCost ?? settings?.defaultLaborCost ?? 0);
   const [overheadPercent, setOverheadPercent] = useState(oil.overheadPercent ?? settings?.defaultOverheadPercent ?? 0);
-  const [targetMargin, setTargetMargin] = useState(oil.targetMargin === 50 ? 70 : (oil.targetMargin ?? settings?.defaultTargetMargin ?? 70));
+  const [targetMargin, setTargetMargin] = useState(oil.targetMargin ?? settings?.defaultTargetMargin ?? 50);
   const [additives, setAdditives] = useState<Additive[]>(() => {
     if (oil.additives && oil.additives.length > 0) return oil.additives;
     if (settings?.defaultAdditives) {
@@ -409,7 +410,7 @@ function CostingDashboard({
   const totalBottleCostRaw = coreMaterialCost + packagingCost;
   const overheadCost = totalBottleCostRaw * (overheadPercent / 100);
   const totalBottleCost = totalBottleCostRaw + overheadCost;
-  const targetSellPrice = totalBottleCost / (1 - (targetMargin / 100));
+  const targetSellPrice = calculateTargetSellPrice(totalBottleCost, targetMargin);
 
   return (
     <Modal
@@ -534,8 +535,9 @@ function CostingDashboard({
                 </div>
                 
                 <div className="col-span-2">
-                  <label className="text-[11px] font-medium text-mute mb-1 block text-jade">Target Margin (%)</label>
-                  <input type="number" value={targetMargin} onChange={e => setTargetMargin(Number(e.target.value))} className="w-full bg-ink-900 border border-jade/30 rounded p-2 text-jade text-sm" />
+                  <label className="text-[11px] font-medium text-mute mb-1 block text-jade">Target Gross Margin (%)</label>
+                  <input type="number" min="0" max="99.9" step="0.1" value={targetMargin} onChange={e => setTargetMargin(Number(e.target.value))} className="w-full bg-ink-900 border border-jade/30 rounded p-2 text-jade text-sm" />
+                  <p className="mt-1 text-[10px] text-mute">Profit as a percentage of sell price. Must be at least 0% and below 100%.</p>
                 </div>
               </div>
             </div>
@@ -639,12 +641,14 @@ function CostingDashboard({
                 </div>
                 <div className="bg-ink-900 border border-jade/30 rounded p-4">
                   <div className="text-[11px] font-medium text-jade mb-1">TARGET SELL PRICE</div>
-                  <div className="text-xl text-jade font-medium">{money(targetSellPrice)}</div>
+                  <div className="text-xl text-jade font-medium">
+                    {targetSellPrice === null ? "—" : money(targetSellPrice)}
+                  </div>
                 </div>
               </div>
 
               <div className="text-[11px] font-medium text-mute">
-                Fixed additives: {n2(totalAdditivePercent)}% • Alcohol: {n2(alcoholPercent)}% • Ingredients shown: {2 + additives.length} • Estimated gross profit at target price: {money(targetSellPrice - totalBottleCost)}
+                Fixed additives: {n2(totalAdditivePercent)}% • Alcohol: {n2(alcoholPercent)}% • Ingredients shown: {2 + additives.length} • {targetSellPrice === null ? "Enter a valid gross margin to calculate sell price." : `Estimated gross profit at target price: ${money(targetSellPrice - totalBottleCost)}`}
               </div>
 
               {/* Table */}

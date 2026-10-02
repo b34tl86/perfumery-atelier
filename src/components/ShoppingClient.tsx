@@ -8,6 +8,7 @@ import { SearchInput, Stat } from "./ui";
 import { grams } from "@/lib/format";
 import { ExportMenu } from "./ExportMenu";
 import { amount, money } from "@/lib/currency";
+import { calculateMaterialPurchase, calculateMaterialShortfall } from "@/lib/material-costing";
 import type { Column } from "@/lib/export";
 import { MaterialModal } from "./MaterialModal";
 import { receiveOrder, adjustStock } from "@/app/actions";
@@ -472,18 +473,12 @@ export function ShoppingClient({
     }
 
     for (const n of acc.values()) {
-      if (!n.ingredient.owned) {
-        // Wishlist / removed-from-library items always need purchasing.
-        // Use the required amount if it's planned, or 1g minimum so the item
-        // always surfaces in the shopping list with a meaningful shortfall.
-        const floor = Math.max(n.ingredient.reorderG, n.ingredient.suppliers[0]?.packSizeG ?? 1);
-        const target = Math.max(n.required, floor);
-        n.shortfall = Math.max(target, 1);
-      } else {
-        const floor = n.ingredient.reorderG;
-        const target = Math.max(n.required, floor);
-        n.shortfall = Math.max(0, target - n.ingredient.stockG);
-      }
+      n.shortfall = calculateMaterialShortfall({
+        requiredG: n.required,
+        stockG: n.ingredient.stockG,
+        reorderG: n.ingredient.reorderG,
+        owned: n.ingredient.owned,
+      });
     }
 
     return [...acc.values()].filter((n) => n.shortfall > 0);
@@ -502,12 +497,9 @@ export function ShoppingClient({
         ? n.ingredient.suppliers.find((o) => o.name === explicit)
         : (n.ingredient.suppliers.find((o) => o.preferred) ?? n.ingredient.suppliers[0]);
       const key = offer?.name || "· no supplier ·";
-      const pack = offer?.packSizeG;
-      const packs = pack && pack > 0 ? Math.ceil(n.shortfall / pack) : 0;
-      const buyG = packs > 0 ? packs * pack! : n.shortfall;
-      const price = offer?.pricePerG ?? n.ingredient.pricePerG;
+      const purchase = calculateMaterialPurchase(n.shortfall, offer, n.ingredient.pricePerG);
       const g = groups.get(key) ?? { supplier: key, lines: [] };
-      g.lines.push({ ...n, packs, buyG, cost: buyG * price });
+      g.lines.push({ ...n, ...purchase });
       groups.set(key, g);
     }
     return [...groups.values()].sort((a, b) => a.supplier.localeCompare(b.supplier));
@@ -589,9 +581,7 @@ export function ShoppingClient({
           const offer = exp
             ? n.ingredient.suppliers.find((o) => o.name === exp)
             : (n.ingredient.suppliers.find((o) => o.preferred) ?? n.ingredient.suppliers[0]);
-          const pack = offer?.packSizeG;
-          const packs = pack && pack > 0 ? Math.ceil(n.shortfall / pack) : 0;
-          return packs > 0 ? packs * pack! : n.shortfall;
+          return calculateMaterialPurchase(n.shortfall, offer).buyG;
         };
         cmp = getOrder(a) - getOrder(b);
       } else if (sortField === "supplier") {
@@ -1116,15 +1106,7 @@ export function ShoppingClient({
               const offer = explicit
                 ? n.ingredient.suppliers.find((o) => o.name === explicit)
                 : (n.ingredient.suppliers.find((o) => o.preferred) ?? n.ingredient.suppliers[0]);
-              const buyG = (() => {
-                const pack = offer?.packSizeG;
-                const packs = pack && pack > 0 ? Math.ceil(n.shortfall / pack) : 0;
-                return packs > 0 ? packs * pack! : n.shortfall;
-              })();
-              const packs = (() => {
-                const pack = offer?.packSizeG;
-                return pack && pack > 0 ? Math.ceil(n.shortfall / pack) : 0;
-              })();
+              const { buyG, packs } = calculateMaterialPurchase(n.shortfall, offer);
               const noSupplier = n.ingredient.suppliers.length === 0;
 
               return (
