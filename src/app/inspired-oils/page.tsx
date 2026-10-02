@@ -11,5 +11,5 @@ export default async function InspiredOilsPage() {
     getSettings(),
   ]);
   
-  return <InspiredOilsClient oils={oils} ingredients={ingredients} settings={settings} />;
+  return <InspiredOilsClient oils={oils} ingredients={ingredients} settings={settings} alcoholPrice={settings.alcoholPricePerG} />;
 }
