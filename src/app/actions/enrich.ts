@@ -2,7 +2,8 @@
 
 import { getSettings } from "@/db/queries";
 import { generateText } from "ai";
-import { getAIAgent, getAIAgentModelName } from "@/lib/aiWrapper";
+import { getAICandidates, type AICandidate } from "@/lib/aiWrapper";
+import { lookupOnline } from "@/lib/onlineLookup";
 import { z } from "zod";
 import { FAMILIES, NOTES, TYPES } from "@/lib/format";
 
@@ -90,19 +91,68 @@ function normalizeEnum<T extends readonly string[]>(val: unknown, allowed: T): T
   return null;
 }
 
+/**
+ * Looks a material up with AI, trying each configured provider in turn, and
+ * falls back to the keyless PubChem + Wikipedia lookup when none answers.
+ */
 export async function enrichMaterial(name: string, hint?: string): Promise<EnrichResult> {
   const subject = name.trim();
   if (!subject) return { ok: false, error: "Enter a material name first." };
 
+  const failures: string[] = [];
   try {
     const settings = await getSettings();
     const modelId = settings.aiModel || "gemini-3.8-flash";
-    const { text } = await generateText({
-      model: getAIAgent(modelId, { googleKey: settings.googleApiKey, openaiKey: settings.openaiApiKey }),
-      system: `${SYSTEM}\n\nIMPORTANT: You MUST reply with ONLY a single raw JSON object matching the requested schema. Do not output markdown fences, conversational commentary, or text outside the JSON object.`,
-      prompt: `Perfumery raw material: "${subject}".${
-        hint ? ` Additional context from the user: ${hint}.` : ""
-      }\n\nReturn reference information as a valid JSON object matching these schema keys:
+    const candidates = getAICandidates(modelId, {
+      googleKey: settings.googleApiKey,
+      openaiKey: settings.openaiApiKey,
+    });
+    for (const c of candidates) {
+      try {
+        return { ok: true, suggestion: await askModel(c.model, subject, hint), model: c.label };
+      } catch (err) {
+        failures.push(`${c.label}: ${err instanceof Error ? err.message : String(err)}`);
+      }
+    }
+  } catch (err) {
+    failures.push(err instanceof Error ? err.message : String(err));
+  }
+
+  const online = await lookupMaterialOnline(subject);
+  if (online.ok) return online;
+  return {
+    ok: false,
+    error: `Lookup failed. ${[...failures, online.error].filter(Boolean).join(" · ")}`,
+  };
+}
+
+/** Keyless lookup from PubChem and Wikipedia; no AI involved. */
+export async function lookupMaterialOnline(name: string): Promise<EnrichResult> {
+  const subject = name.trim();
+  if (!subject) return { ok: false, error: "Enter a material name first." };
+  try {
+    const found = await lookupOnline(subject);
+    if (!found) return { ok: false, error: `Nothing found online for “${subject}”.` };
+    return { ok: true, suggestion: Suggested.parse(found), model: "PubChem + Wikipedia" };
+  } catch (err) {
+    const msg = err instanceof Error ? err.message : String(err);
+    return { ok: false, error: `Online lookup failed: ${msg}` };
+  }
+}
+
+async function askModel(
+  model: AICandidate["model"],
+  subject: string,
+  hint?: string,
+): Promise<SuggestedMaterial> {
+  const { text } = await generateText({
+    model,
+    // A refused connection will not fix itself in a second; move on to the next provider.
+    maxRetries: 1,
+    system: `${SYSTEM}\n\nIMPORTANT: You MUST reply with ONLY a single raw JSON object matching the requested schema. Do not output markdown fences, conversational commentary, or text outside the JSON object.`,
+    prompt: `Perfumery raw material: "${subject}".${
+      hint ? ` Additional context from the user: ${hint}.` : ""
+    }\n\nReturn reference information as a valid JSON object matching these schema keys:
 {
   "synonym": string or null,
   "maker": string or null,
@@ -123,27 +173,22 @@ export async function enrichMaterial(name: string, hint?: string): Promise<Enric
   "confidence": "high" | "medium" | "low",
   "notesForUser": string or null
 }`,
-    });
+  });
 
-    const parsed = extractAndParseJson(text);
-    if (parsed && typeof parsed === "object") {
-      const r = parsed as Record<string, unknown>;
-      r.type = normalizeEnum(r.type, TYPES);
-      r.family = normalizeEnum(r.family, FAMILIES);
-      r.note = normalizeEnum(r.note, NOTES);
-      if (r.descriptors && !Array.isArray(r.descriptors)) {
-        if (typeof r.descriptors === "string") {
-          r.descriptors = (r.descriptors as string).split(/[,;]\s*/).filter(Boolean);
-        } else {
-          r.descriptors = [];
-        }
+  const parsed = extractAndParseJson(text);
+  if (parsed && typeof parsed === "object") {
+    const r = parsed as Record<string, unknown>;
+    r.type = normalizeEnum(r.type, TYPES);
+    r.family = normalizeEnum(r.family, FAMILIES);
+    r.note = normalizeEnum(r.note, NOTES);
+    if (r.descriptors && !Array.isArray(r.descriptors)) {
+      if (typeof r.descriptors === "string") {
+        r.descriptors = (r.descriptors as string).split(/[,;]\s*/).filter(Boolean);
+      } else {
+        r.descriptors = [];
       }
     }
-
-    const validated = Suggested.parse(parsed);
-    return { ok: true, suggestion: validated, model: getAIAgentModelName(modelId) };
-  } catch (err) {
-    const msg = err instanceof Error ? err.message : String(err);
-    return { ok: false, error: `Lookup failed: ${msg}` };
   }
+
+  return Suggested.parse(parsed);
 }

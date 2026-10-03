@@ -70,7 +70,9 @@ OMNIROUTE_MODEL=auto
 
 `OMNIROUTE_BASE_URL` and `OMNIROUTE_MODEL` are optional; the defaults shown are
 for a local OmniRoute server. When `OMNIROUTE_API_KEY` is set, OmniRoute takes
-priority over the direct Google/OpenAI keys saved in Settings.
+priority over the direct Google/OpenAI keys saved in Settings. If OmniRoute is
+unreachable, material lookup falls through to those keys, and then to a keyless
+PubChem + Wikipedia lookup (also available directly via **Search online**).
 
 The seed refuses to run if the materials table is not empty, so it can never
 overwrite your library.
