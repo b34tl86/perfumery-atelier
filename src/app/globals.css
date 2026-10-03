@@ -119,6 +119,73 @@
   }
 }
 
+/* ── Light theme (scoped) ─────────────────────────────────────────── *
+ * A second value for every token, applied to whatever subtree carries
+ * data-theme="light". The material dialog uses it: a spec sheet read
+ * under bright bench lighting wants dark figures on a white ground.
+ * The surface is a cool paper white, and each accent is darkened until
+ * it clears 4.5:1 on it, so hazard amber and red stay legible as text. */
+[data-theme="light"] {
+  color-scheme: light;
+  color: var(--color-bright);
+
+  --color-ink-950: #e9edf1;
+  --color-ink-900: #ffffff;
+  --color-ink-850: #f3f5f8;
+  --color-ink-800: #e8ecf0;
+  --color-ink-700: #cdd5dd;
+  --color-ink-600: #b1bcc7;
+  --color-ink-500: #8a97a4;
+
+  --color-bright: #0f161d;
+  --color-dim:    #3a4754;
+  --color-mute:   #5f6e7d;
+
+  --color-jade:       #13704a;
+  --color-jade-dim:   #6fae90;
+  --color-jade-muted: #dcf0e5;
+
+  --color-top:   #0a7391;
+  --color-heart: #b02c5f;
+  --color-base:  #8a5a0c;
+
+  --color-ok:     #1a7f37;
+  --color-warn:   #8a5700;
+  --color-danger: #c0271d;
+}
+
+/* ── Bench form ───────────────────────────────────────────────────── *
+ * On a tablet at the organ, fingers are gloved or oily and the screen
+ * is at arm's length. Controls grow to a comfortable target there and
+ * stay dense under a mouse. 16px text also stops iOS zooming on focus. */
+@media (pointer: coarse) {
+  .bench-form input:not([type="checkbox"]):not([type="radio"]),
+  .bench-form select,
+  .bench-form textarea {
+    min-height: 38px;
+    font-size: 16px;
+  }
+  .bench-form [role="tab"] {
+    min-height: 42px;
+  }
+  .bench-form input[type="checkbox"],
+  .bench-form input[type="radio"] {
+    width: 18px;
+    height: 18px;
+  }
+}
+
+.bench-form [aria-invalid="true"] {
+  border-color: var(--color-danger);
+}
+.bench-form [data-issue="warn"] :is(input, select, textarea) {
+  border-color: color-mix(in srgb, var(--color-warn) 55%, transparent);
+}
+/* Focus outranks both: the field being typed in is always the jade one. */
+.bench-form :is(input, select, textarea):focus {
+  border-color: var(--color-jade);
+}
+
 /* ── Print ────────────────────────────────────────────────────────── *
  * A batch sheet goes to paper, and paper is white. The dark token set
  * is a screen affordance: printed, it wastes ink and reads badly under

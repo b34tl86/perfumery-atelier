@@ -10,6 +10,7 @@ import { BulkEditModal } from "./BulkEditModal";
 import { ExportMenu } from "./ExportMenu";
 import { Button, Empty, Meter, NoteTag, Panel, SearchInput, Tag, TableWrap, Td, Th, Tr } from "./ui";
 import { FAMILIES, NOTES, TYPES, grams, labelize, n1 } from "@/lib/format";
+import { userTags } from "@/lib/materialSpec";
 import { amount, money } from "@/lib/currency";
 import type { Column } from "@/lib/export";
 
@@ -317,7 +318,7 @@ export function IngredientsClient({
     { key: "status", header: "Status", value: (i) => (i.owned ? "Owned" : "Wishlist") },
     { key: "supplier", header: "Supplier", value: (i) => i.supplier ?? "" },
     { key: "descriptors", header: "Odour profile", value: (i) => i.descriptors.join("; ") },
-    { key: "tags", header: "Tags", value: (i) => i.tags.join("; ") },
+    { key: "tags", header: "Tags", value: (i) => userTags(i.tags).join("; ") },
   ];
 
   /**

@@ -23,7 +23,10 @@ export function Modal({
   footer,
   width = "lg",
   maxHeight = "max-h-[85vh]",
+  theme,
 }: {
+  /** Re-values the colour tokens for this dialog only; the page behind keeps its own. */
+  theme?: "dark" | "light";
   open: boolean;
   onClose: () => void;
   title: React.ReactNode;
@@ -36,12 +39,22 @@ export function Modal({
   const panel = useRef<HTMLDivElement>(null);
   const returnTo = useRef<HTMLElement | null>(null);
   const titleId = useId();
+  /*
+   * The latest onClose, read at the moment it is needed. Callers often pass a
+   * fresh function each render; if the effect below depended on it, every
+   * keystroke in a form would tear the dialog's focus handling down and move
+   * the cursor back to the first control.
+   */
+  const closeRef = useRef(onClose);
+  useEffect(() => {
+    closeRef.current = onClose;
+  });
 
   const onKeyDown = useCallback(
     (e: KeyboardEvent) => {
       if (e.key === "Escape") {
         e.preventDefault();
-        onClose();
+        closeRef.current();
         return;
       }
       if (e.key !== "Tab" || !panel.current) return;
@@ -59,7 +72,7 @@ export function Modal({
         firstEl.focus();
       }
     },
-    [onClose],
+    [],
   );
 
   useEffect(() => {
@@ -103,6 +116,7 @@ export function Modal({
         aria-modal="true"
         aria-labelledby={titleId}
         tabIndex={-1}
+        data-theme={theme}
         className={`relative my-auto w-full ${max} overflow-hidden rounded-xl border border-ink-600 bg-ink-900 shadow-2xl outline-none motion-safe:animate-[pop_140ms_ease-out]`}
       >
         <header className="flex items-start gap-3 border-b border-ink-700 px-4 py-3">

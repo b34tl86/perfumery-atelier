@@ -1,0 +1,1256 @@
+"use client";
+
+import { useCallback, useMemo, useState } from "react";
+import type { Ingredient, SupplierOffer } from "@/db/schema";
+import type { WhereUsed } from "@/db/queries";
+import { enrichMaterial, lookupMaterialOnline, type SuggestedMaterial } from "@/app/actions/enrich";
+import { CURRENCIES, auditNote, convertToAed } from "@/lib/currency";
+import { FAMILIES, NOTES, TYPES, grams, labelize } from "@/lib/format";
+import {
+  type DraftField,
+  FIELD_SECTION,
+  type Issue,
+  type MaterialDraft,
+  SECTIONS,
+  type SectionKey,
+  dirtyFields,
+  parseNum,
+  toDraft,
+  trim,
+  validate,
+} from "@/lib/materialDraft";
+import {
+  IFRA_STATUSES,
+  IFRA_STATUS_HELP,
+  type IfraStatus,
+  PHYSICAL_FORMS,
+  type PhysicalForm,
+  SUB_FAMILIES,
+  allergenForCas,
+} from "@/lib/materialSpec";
+import { isValidCas } from "@/lib/onlineLookup";
+import { AllergenChecklist, Field, IssueText, NumberInput, ScaleInput, TagInput } from "./MaterialFields";
+import { PyramidPicker } from "./PyramidPicker";
+import { Tooltip } from "./Tooltip";
+import { UsedIn } from "./UsedIn";
+import { Button } from "./ui";
+
+/* ------------------------------------------------------------------ state */
+
+export type EnrichSource = "ai" | "online";
+
+/**
+ * Everything the editor knows: the draft, what it started as, what is wrong
+ * with it and which fields have changed. The modal owns one of these so its
+ * footer can report unsaved changes and refuse to close over them.
+ */
+export function useMaterialEditor(material: Ingredient | null, startSection: SectionKey = "identity") {
+  const [initial, setInitial] = useState(() => toDraft(material));
+  const [draft, setDraft] = useState(initial);
+  const [section, setSection] = useState<SectionKey>(startSection);
+  /** Set by a refused save: from then on every problem is shown, touched or not. */
+  const [attempted, setAttempted] = useState(false);
+
+  const [suggestion, setSuggestion] = useState<SuggestedMaterial | null>(null);
+  const [enriching, setEnriching] = useState(false);
+  const [enrichError, setEnrichError] = useState<string | null>(null);
+  const [enrichSource, setEnrichSource] = useState<string | null>(null);
+
+  const set = useCallback(
+    <K extends DraftField>(field: K, value: MaterialDraft[K]) => setDraft((d) => ({ ...d, [field]: value })),
+    [],
+  );
+  const patch = useCallback((next: Partial<MaterialDraft>) => setDraft((d) => ({ ...d, ...next })), []);
+
+  const dirty = useMemo(() => new Set(dirtyFields(initial, draft)), [initial, draft]);
+  const allIssues = useMemo(() => validate(draft), [draft]);
+
+  /**
+   * A new, untouched form should not open covered in complaints. Until a save
+   * is attempted, a new material only reports on sections that have been
+   * worked in; a saved one reports everything, since it is already on record.
+   */
+  const issues = useMemo(() => {
+    if (material || attempted) return allIssues;
+    const touched = new Set([...dirty].map((f) => FIELD_SECTION[f]));
+    return allIssues.filter((x) => touched.has(FIELD_SECTION[x.field]));
+  }, [allIssues, attempted, dirty, material]);
+
+  const issueFor = useCallback(
+    (field: DraftField): Issue | undefined =>
+      issues.find((x) => x.field === field && x.level === "error") ?? issues.find((x) => x.field === field),
+    [issues],
+  );
+
+  /** Start again from the record as it is now, discarding the draft. */
+  const reset = useCallback((from: Ingredient | null, at?: SectionKey) => {
+    const fresh = toDraft(from);
+    setInitial(fresh);
+    setDraft(fresh);
+    setAttempted(false);
+    setSuggestion(null);
+    setEnrichError(null);
+    if (at) setSection(at);
+  }, []);
+
+  /**
+   * Checks the whole draft before a save. On failure it opens the first
+   * section with an error so the reason is on screen, not behind a tab.
+   */
+  const checkForSave = useCallback((): boolean => {
+    const errors = allIssues.filter((x) => x.level === "error");
+    if (errors.length === 0) return true;
+    setAttempted(true);
+    setSection(FIELD_SECTION[errors[0].field]);
+    return false;
+  }, [allIssues]);
+
+  const runEnrich = useCallback(
+    async (source: EnrichSource, name = draft.name, hint = draft.synonym) => {
+      setEnriching(true);
+      setEnrichError(null);
+      setSuggestion(null);
+      const res = source === "online" ? await lookupMaterialOnline(name) : await enrichMaterial(name, hint || undefined);
+      if (!res.ok) setEnrichError(res.error ?? "Lookup failed.");
+      else {
+        setSuggestion(res.suggestion ?? null);
+        setEnrichSource(res.model ?? null);
+      }
+      setEnriching(false);
+    },
+    [draft.name, draft.synonym],
+  );
+
+  return {
+    draft,
+    set,
+    patch,
+    dirty,
+    issues,
+    issueFor,
+    errorCount: allIssues.filter((x) => x.level === "error").length,
+    section,
+    setSection,
+    reset,
+    checkForSave,
+    enrich: { suggestion, enriching, error: enrichError, source: enrichSource, run: runEnrich },
+  };
+}
+
+export type MaterialEditorState = ReturnType<typeof useMaterialEditor>;
+
+/* ------------------------------------------------------------ suggestions */
+
+/** What accepting one suggested value changes in the draft. */
+const SUGGESTABLE: {
+  key: keyof SuggestedMaterial;
+  label: string;
+  patch: (s: SuggestedMaterial) => Partial<MaterialDraft> | null;
+}[] = [
+  { key: "synonym", label: "Synonym", patch: (s) => (s.synonym ? { synonym: s.synonym } : null) },
+  { key: "cas", label: "CAS", patch: (s) => (s.cas ? { cas: s.cas } : null) },
+  { key: "type", label: "Type", patch: (s) => (s.type ? { type: s.type } : null) },
+  { key: "family", label: "Family", patch: (s) => (s.family ? { family: s.family } : null) },
+  { key: "note", label: "Note", patch: (s) => (s.note ? { note: s.note, pyramidIcon: s.note } : null) },
+  { key: "maker", label: "Maker", patch: (s) => (s.maker ? { maker: s.maker } : null) },
+  { key: "origin", label: "Origin", patch: (s) => (s.origin ? { origin: s.origin } : null) },
+  { key: "colour", label: "Appearance", patch: (s) => (s.colour ? { colour: s.colour } : null) },
+  { key: "solubility", label: "Solubility", patch: (s) => (s.solubility ? { solubility: s.solubility } : null) },
+  { key: "description", label: "Description", patch: (s) => (s.description ? { description: s.description } : null) },
+  {
+    key: "descriptors",
+    label: "Descriptors",
+    patch: (s) => (s.descriptors.length ? { descriptors: s.descriptors.map((d) => d.toLowerCase()) } : null),
+  },
+  { key: "usageNotes", label: "Usage notes", patch: (s) => (s.usageNotes ? { usageNotes: s.usageNotes } : null) },
+  { key: "safetyNotes", label: "Safety notes", patch: (s) => (s.safetyNotes ? { safetyNotes: s.safetyNotes } : null) },
+  {
+    key: "ifraLimit",
+    label: "IFRA limit",
+    patch: (s) => (s.ifraLimit ? { ifraLimit: String(s.ifraLimit), ifraStatus: "restricted" } : null),
+  },
+  { key: "tenacity", label: "Tenacity", patch: (s) => (s.tenacity ? { tenacity: String(s.tenacity) } : null) },
+  {
+    key: "impact",
+    label: "Impact",
+    patch: (s) => (s.impact ? { impact: String(Math.min(10, Math.max(1, Math.round(s.impact)))) } : null),
+  },
+];
+
+const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
+
+/* ----------------------------------------------------------------- layout */
+
+const GRID = "grid grid-cols-2 gap-x-3 gap-y-3 lg:grid-cols-4";
+
+const NOTE_COLOUR: Record<string, string> = {
+  top: "var(--color-top)",
+  heart: "var(--color-heart)",
+  base: "var(--color-base)",
+};
+
+const SOLVENTS = ["DPG", "Ethanol", "IPM", "TEC", "Benzyl benzoate", "Fractionated coconut oil"];
+
+/** Neat, and the two dilutions a bench keeps as standing solutions. */
+const STRENGTH_PRESETS = ["100", "10", "1"];
+
+function Group({ title, aside, children }: { title: string; aside?: React.ReactNode; children: React.ReactNode }) {
+  return (
+    <section className="border-t border-ink-700 pt-3">
+      <div className="mb-2 flex flex-wrap items-baseline justify-between gap-2">
+        <h4 className="text-[12px] font-semibold text-bright">{title}</h4>
+        {aside}
+      </div>
+      {children}
+    </section>
+  );
+}
+
+/** Hours on a blotter, said the way a perfumer would say it. */
+function span(hours: number): string {
+  if (hours < 1) return `${Math.round(hours * 60)} minutes`;
+  if (hours < 48) return `${trim(hours)} hours`;
+  if (hours < 24 * 14) return `about ${Math.round(hours / 24)} days`;
+  return `about ${Math.round(hours / (24 * 7))} weeks`;
+}
+
+/** Dark for a dim studio, light for reading a spec sheet under bench lamps. */
+export function ThemeToggle({ theme, onTheme }: { theme: "dark" | "light"; onTheme: (t: "dark" | "light") => void }) {
+  return (
+    <div
+      role="radiogroup"
+      aria-label="Colour theme"
+      className="inline-flex shrink-0 rounded border border-ink-700 bg-ink-850 p-0.5 text-[11px]"
+    >
+      {(["dark", "light"] as const).map((t) => (
+        <button
+          key={t}
+          type="button"
+          role="radio"
+          aria-checked={theme === t}
+          onClick={() => onTheme(t)}
+          className={`rounded-sm px-2 py-0.5 capitalize transition-colors ${
+            theme === t ? "bg-ink-700 font-medium text-bright" : "text-mute hover:text-dim"
+          }`}
+        >
+          {t}
+        </button>
+      ))}
+    </div>
+  );
+}
+
+export function MaterialEditor({
+  editor,
+  material,
+  library,
+  used,
+  usedLoading,
+  rates,
+  nameRef,
+  theme,
+  onTheme,
+}: {
+  editor: MaterialEditorState;
+  material: Ingredient | null;
+  library: Ingredient[];
+  used: WhereUsed | null;
+  usedLoading: boolean;
+  rates?: Record<string, number>;
+  nameRef: React.Ref<HTMLInputElement>;
+  theme: "dark" | "light";
+  onTheme: (t: "dark" | "light") => void;
+}) {
+  const { draft: d, set, patch, dirty, issues, issueFor, section, setSection, enrich } = editor;
+  const [customStrength, setCustomStrength] = useState(false);
+  const [newStrength, setNewStrength] = useState("");
+
+  /** Props every Field takes for one draft field. */
+  const f = (field: DraftField) => ({ issue: issueFor(field), dirty: dirty.has(field) });
+
+  /** Descriptors already used in the library, so the vocabulary stays consistent. */
+  const vocabulary = useMemo(
+    () => [...new Set(library.flatMap((m) => m.descriptors.map((x) => x.toLowerCase())))].sort(),
+    [library],
+  );
+
+  const selfAllergen = allergenForCas(d.cas);
+  const strength = parseNum(d.dilution);
+  const strengthOk = strength !== null && Number.isFinite(strength) && strength > 0 && strength <= 100;
+  const sg = parseNum(d.sg);
+  const flash = parseNum(d.flashC);
+  const tenacity = parseNum(d.tenacity);
+  const impact = parseNum(d.impact);
+  const stock = parseNum(d.stockG);
+  const reorder = parseNum(d.reorderG);
+  const finite = (v: number | null): v is number => v !== null && Number.isFinite(v);
+
+  const suppliers = d.suppliers;
+  const setSuppliers = (next: SupplierOffer[]) => set("suppliers", next);
+  const patchSupplier = (idx: number, next: Partial<SupplierOffer>) =>
+    setSuppliers(suppliers.map((o, k) => (k === idx ? { ...o, ...next } : o)));
+  const preferred = suppliers.find((o) => o.preferred) ?? suppliers[0];
+
+  const offered = enrich.suggestion
+    ? SUGGESTABLE.flatMap((s) => {
+        const p = s.patch(enrich.suggestion!);
+        return p ? [{ ...s, change: p, value: enrich.suggestion![s.key] }] : [];
+      })
+    : [];
+  const isAccepted = (change: Partial<MaterialDraft>) =>
+    (Object.keys(change) as DraftField[]).every((k) => same(d[k], change[k]));
+
+  const sectionState = (key: SectionKey) => ({
+    errors: issues.filter((x) => x.level === "error" && FIELD_SECTION[x.field] === key).length,
+    warnings: issues.filter((x) => x.level === "warn" && FIELD_SECTION[x.field] === key).length,
+    dirty: [...dirty].filter((x) => FIELD_SECTION[x] === key).length,
+  });
+
+  const moveTab = (delta: number) => {
+    const at = SECTIONS.findIndex((s) => s.key === section);
+    const next = SECTIONS[(at + delta + SECTIONS.length) % SECTIONS.length];
+    setSection(next.key);
+    document.getElementById(`material-tab-${next.key}`)?.focus();
+  };
+
+  return (
+    <div className="bench-form md:grid md:grid-cols-[196px_minmax(0,1fr)]">
+      {/* ------------------------------------------------------------ rail */}
+      <aside className="sticky top-0 z-20 border-b border-ink-700 bg-ink-900 md:self-start md:border-b-0">
+        {/* The bottle label: what this record will read as once saved. */}
+        <div
+          className="hidden border-b border-ink-700 py-3 pl-3 pr-3 md:block"
+          style={{ boxShadow: `inset 3px 0 0 ${NOTE_COLOUR[d.note] ?? "var(--color-ink-600)"}` }}
+        >
+          <div className="truncate text-[13px] font-semibold leading-tight text-bright">
+            {d.name.trim() || "Unnamed material"}
+          </div>
+          <div className="num mt-1 text-[11px] text-dim">{d.cas.trim() || "No CAS"}</div>
+          <div className="mt-1 text-[11px] text-mute">
+            {labelize(d.family)}, {d.note} note
+          </div>
+          <div className="num mt-1 text-[11px] text-mute">
+            {strengthOk
+              ? strength === 100
+                ? "Neat"
+                : `${trim(strength)}% in ${d.solvent.trim() || "unnamed solvent"}`
+              : "Strength not set"}
+          </div>
+        </div>
+
+        <div className="flex items-center md:block">
+          <div
+            role="tablist"
+            aria-label="Material sections"
+            aria-orientation="vertical"
+            className="flex min-w-0 flex-1 overflow-x-auto md:block md:py-1.5"
+            onKeyDown={(e) => {
+              const delta =
+                e.key === "ArrowDown" || e.key === "ArrowRight" ? 1 : e.key === "ArrowUp" || e.key === "ArrowLeft" ? -1 : 0;
+              if (delta === 0) return;
+              e.preventDefault();
+              moveTab(delta);
+            }}
+          >
+            {SECTIONS.map((s) => {
+              const st = sectionState(s.key);
+              const active = section === s.key;
+              return (
+                <button
+                  key={s.key}
+                  id={`material-tab-${s.key}`}
+                  type="button"
+                  role="tab"
+                  aria-selected={active}
+                  aria-controls={`material-panel-${s.key}`}
+                  tabIndex={active ? 0 : -1}
+                  onClick={() => setSection(s.key)}
+                  className={`flex shrink-0 items-center gap-2 whitespace-nowrap border-b-2 px-3 py-2 text-left text-[12px] transition-colors focus-visible:outline focus-visible:outline-1 focus-visible:-outline-offset-1 focus-visible:outline-jade md:w-full md:border-b-0 md:border-l-2 md:py-1.5 ${
+                    active
+                      ? "border-jade bg-ink-850 font-medium text-bright"
+                      : "border-transparent text-dim hover:bg-ink-850 hover:text-bright"
+                  }`}
+                >
+                  <span className="md:flex-1">{s.label}</span>
+                  {st.errors > 0 ? (
+                    <span className="num rounded bg-danger/15 px-1 text-[10px] font-medium text-danger">
+                      {st.errors}
+                      <span className="sr-only"> to fix</span>
+                    </span>
+                  ) : st.warnings > 0 ? (
+                    <span className="num rounded bg-warn/15 px-1 text-[10px] font-medium text-warn">
+                      {st.warnings}
+                      <span className="sr-only"> to check</span>
+                    </span>
+                  ) : null}
+                  {st.dirty > 0 && (
+                    <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-jade">
+                      <span className="sr-only">has unsaved changes</span>
+                    </span>
+                  )}
+                </button>
+              );
+            })}
+          </div>
+          <div className="shrink-0 px-2 md:border-t md:border-ink-700 md:px-3 md:py-2.5"><ThemeToggle theme={theme} onTheme={onTheme} /></div>
+        </div>
+      </aside>
+
+      {/* ---------------------------------------------------------- panels */}
+      <div className="min-w-0 md:border-l md:border-ink-700">
+        {/* --------------------------------------------------- identity */}
+        <div
+          id="material-panel-identity"
+          role="tabpanel"
+          aria-labelledby="material-tab-identity"
+          hidden={section !== "identity"}
+          className="space-y-4 p-4"
+        >
+          <div className={GRID}>
+            <Field label="Material name" span={2} help="As you refer to it at the bench." {...f("name")}>
+              {(c) => (
+                <input {...c} ref={nameRef} value={d.name} onChange={(e) => set("name", e.target.value)} autoComplete="off" />
+              )}
+            </Field>
+            <Field label="Synonym or trade name" span={2} help="Hedione, Iso E Super, an INCI name." {...f("synonym")}>
+              {(c) => <input {...c} value={d.synonym} onChange={(e) => set("synonym", e.target.value)} />}
+            </Field>
+            <Field label="CAS number" help="Chemical Abstracts registry number." {...f("cas")}>
+              {(c) => (
+                <>
+                  <input
+                    {...c}
+                    value={d.cas}
+                    onChange={(e) => set("cas", e.target.value)}
+                    placeholder="78-70-6"
+                    className="num"
+                    autoComplete="off"
+                  />
+                  {!issueFor("cas") && isValidCas(d.cas.trim()) && (
+                    <p className="text-[10.5px] text-jade">Check digit valid</p>
+                  )}
+                </>
+              )}
+            </Field>
+            <Field label="FEMA number" help="Flavor and Extract Manufacturers Association GRAS number." {...f("fema")}>
+              {(c) => (
+                <input
+                  {...c}
+                  value={d.fema}
+                  onChange={(e) => set("fema", e.target.value)}
+                  inputMode="numeric"
+                  placeholder="2635"
+                  className="num"
+                  autoComplete="off"
+                />
+              )}
+            </Field>
+            <Field label="Maker" help="Who manufactures it, not who sells it." {...f("maker")}>
+              {(c) => (
+                <input {...c} value={d.maker} onChange={(e) => set("maker", e.target.value)} placeholder="Firmenich, Givaudan" />
+              )}
+            </Field>
+            <Field label="Origin" help="Botanical source or producing region." {...f("origin")}>
+              {(c) => <input {...c} value={d.origin} onChange={(e) => set("origin", e.target.value)} />}
+            </Field>
+            <Field label="Material type" {...f("type")}>
+              {(c) => (
+                <select {...c} value={d.type} onChange={(e) => set("type", e.target.value)}>
+                  {TYPES.map((t) => (
+                    <option key={t} value={t}>
+                      {labelize(t)}
+                    </option>
+                  ))}
+                </select>
+              )}
+            </Field>
+            <Field label="Tags" span={3} help="Your own grouping. Press Enter or a comma to add one." {...f("tags")}>
+              {(c) => (
+                <TagInput control={c} value={d.tags} onChange={(v) => set("tags", v)} placeholder="signature, natural, expensive" />
+              )}
+            </Field>
+            <Field label="Description" span={4} help="How it smells and how it behaves in a blend." {...f("description")}>
+              {(c) => (
+                <textarea {...c} rows={3} value={d.description} onChange={(e) => set("description", e.target.value)} />
+              )}
+            </Field>
+            <Field label="Bench notes" span={4} {...f("notes")}>
+              {(c) => <input {...c} value={d.notes} onChange={(e) => set("notes", e.target.value)} />}
+            </Field>
+          </div>
+
+          <Group title="Fill in from a lookup">
+            <div className="flex flex-wrap items-center gap-2">
+              <Button type="button" onClick={() => enrich.run("ai")} disabled={enrich.enriching || !d.name.trim()}>
+                {enrich.enriching ? "Looking up…" : "Extract material info"}
+              </Button>
+              <Button type="button" onClick={() => enrich.run("online")} disabled={enrich.enriching || !d.name.trim()}>
+                Search online (PubChem)
+              </Button>
+              <span className="min-w-[200px] flex-1 text-[11px] text-mute">
+                Suggests values for “{d.name.trim() || "this material"}”. Nothing changes until you accept it.
+              </span>
+            </div>
+
+            {enrich.error && (
+              <p role="alert" className="mt-2 rounded border border-danger/40 bg-danger/10 px-2 py-1.5 text-[11px] text-danger">
+                {enrich.error}
+              </p>
+            )}
+
+            {enrich.suggestion && (
+              <div className="mt-2 rounded border border-ink-700 bg-ink-850">
+                <div className="flex flex-wrap items-center justify-between gap-2 border-b border-ink-700 px-3 py-1.5">
+                  <span className="text-[11px] text-dim">
+                    {offered.length} suggestion{offered.length === 1 ? "" : "s"}, confidence{" "}
+                    <span
+                      className={
+                        enrich.suggestion.confidence === "high"
+                          ? "text-ok"
+                          : enrich.suggestion.confidence === "medium"
+                            ? "text-warn"
+                            : "text-danger"
+                      }
+                    >
+                      {enrich.suggestion.confidence}
+                    </span>
+                    {enrich.source && <span className="text-mute">, from {enrich.source}</span>}
+                  </span>
+                  {offered.length > 0 && (
+                    <Button
+                      type="button"
+                      onClick={() => patch(Object.assign({}, ...offered.map((o) => o.change)) as Partial<MaterialDraft>)}
+                    >
+                      Accept all
+                    </Button>
+                  )}
+                </div>
+                {enrich.suggestion.notesForUser && (
+                  <p className="border-b border-ink-700 px-3 py-1.5 text-[11px] text-warn">
+                    {enrich.suggestion.notesForUser}
+                  </p>
+                )}
+                <ul className="divide-y divide-ink-800">
+                  {offered.map((o) => {
+                    const done = isAccepted(o.change);
+                    return (
+                      <li key={o.key} className="flex items-start gap-2 px-3 py-1.5">
+                        <span className="w-24 shrink-0 text-[11px] font-medium text-mute">{o.label}</span>
+                        <span className="min-w-0 flex-1 break-words text-[11px] text-dim">
+                          {Array.isArray(o.value) ? o.value.join(", ") : String(o.value)}
+                        </span>
+                        <Button type="button" variant={done ? "primary" : "default"} disabled={done} onClick={() => patch(o.change)}>
+                          {done ? "Accepted" : "Use"}
+                        </Button>
+                      </li>
+                    );
+                  })}
+                </ul>
+                {offered.length === 0 && (
+                  <p className="px-3 py-2 text-[11px] text-mute">
+                    Nothing confident enough to suggest. Try the other lookup, or add a synonym first.
+                  </p>
+                )}
+              </div>
+            )}
+          </Group>
+
+          {/* Where it is dosed tells you whether a change here is safe to make. */}
+          <Group
+            title="Used in"
+            aside={
+              used && (
+                <span className="num text-[11px] text-mute">
+                  {used.formulas.length} formulas, {used.accords.length} accords
+                </span>
+              )
+            }
+          >
+            {material ? (
+              <div className="-mx-4">
+                <UsedIn used={used} material={material} library={library} loading={usedLoading} />
+              </div>
+            ) : (
+              <p className="text-[11px] text-mute">References appear once the material has been saved.</p>
+            )}
+          </Group>
+        </div>
+
+        {/* -------------------------------------------------- olfactory */}
+        <div
+          id="material-panel-olfactory"
+          role="tabpanel"
+          aria-labelledby="material-tab-olfactory"
+          hidden={section !== "olfactory"}
+          className="space-y-4 p-4"
+        >
+          <div className={GRID}>
+            <Field label="Odour family" {...f("family")}>
+              {(c) => (
+                <select {...c} value={d.family} onChange={(e) => set("family", e.target.value)}>
+                  {FAMILIES.map((x) => (
+                    <option key={x} value={x}>
+                      {labelize(x)}
+                    </option>
+                  ))}
+                </select>
+              )}
+            </Field>
+            <Field label="Sub-family" help="The facet within the family. Pick a suggestion or type your own." {...f("subFamily")}>
+              {(c) => (
+                <>
+                  <input
+                    {...c}
+                    value={d.subFamily}
+                    onChange={(e) => set("subFamily", e.target.value)}
+                    list="material-subfamilies"
+                    placeholder={SUB_FAMILIES[d.family]?.[0]}
+                  />
+                  <datalist id="material-subfamilies">
+                    {(SUB_FAMILIES[d.family] ?? []).map((x) => (
+                      <option key={x} value={x} />
+                    ))}
+                  </datalist>
+                </>
+              )}
+            </Field>
+            <Field
+              label="Volatility"
+              span={2}
+              help="Where it sits in the evaporation curve. Drives the pyramid and the temporal arc of a formula."
+              {...f("note")}
+            >
+              {(c) => (
+                <div id={c.id} role="radiogroup" aria-label="Volatility" className="flex gap-1">
+                  {NOTES.map((n) => {
+                    const on = d.note === n;
+                    return (
+                      <button
+                        key={n}
+                        type="button"
+                        role="radio"
+                        aria-checked={on}
+                        onClick={() =>
+                          // The pyramid icon follows the note unless it was set to a character.
+                          patch(
+                            (NOTES as readonly string[]).includes(d.pyramidIcon) || d.pyramidIcon === ""
+                              ? { note: n, pyramidIcon: n }
+                              : { note: n },
+                          )
+                        }
+                        style={on ? { borderColor: NOTE_COLOUR[n], color: NOTE_COLOUR[n] } : undefined}
+                        className={`flex h-[30px] flex-1 items-center justify-center gap-1.5 rounded border text-[12px] capitalize transition-colors ${
+                          on ? "bg-ink-850 font-medium" : "border-ink-700 bg-ink-900 text-dim hover:text-bright"
+                        }`}
+                      >
+                        <span className="h-2 w-2 rounded-full" style={{ background: NOTE_COLOUR[n], opacity: on ? 1 : 0.45 }} />
+                        {n}
+                      </button>
+                    );
+                  })}
+                </div>
+              )}
+            </Field>
+            <Field label="Impact" span={2} help="Perceived strength, 1 faint to 10 overpowering. Weights the pyramid." {...f("impact")}>
+              {(c) => (
+                <ScaleInput
+                  control={c}
+                  label="Impact"
+                  value={finite(impact) ? impact : null}
+                  onChange={(v) => set("impact", String(v))}
+                />
+              )}
+            </Field>
+            <Field label="Tenacity" help="How long it lasts on a blotter." {...f("tenacity")}>
+              {(c) => (
+                <>
+                  <NumberInput control={c} value={d.tenacity} onChange={(v) => set("tenacity", v)} unit="h" />
+                  {finite(tenacity) && tenacity >= 0 && !issueFor("tenacity") && (
+                    <p className="text-[10.5px] text-mute">{span(tenacity)} on a blotter</p>
+                  )}
+                </>
+              )}
+            </Field>
+            <Field
+              label="Odour descriptors"
+              span={4}
+              help="Enter or comma adds one. Click a descriptor to correct it. Suggestions come from your library."
+              {...f("descriptors")}
+            >
+              {(c) => (
+                <TagInput
+                  control={c}
+                  value={d.descriptors}
+                  onChange={(v) => set("descriptors", v)}
+                  placeholder="dry, powdery, iris"
+                  suggestions={vocabulary}
+                />
+              )}
+            </Field>
+          </div>
+
+          <Group title="Pyramid placement">
+            <PyramidPicker value={d.pyramidIcon} onChange={(v) => set("pyramidIcon", v)} />
+          </Group>
+
+          <div className={GRID}>
+            <Field label="Usage notes" span={4} help="Typical dosage, what it pairs with, how to handle it." {...f("usageNotes")}>
+              {(c) => <textarea {...c} rows={3} value={d.usageNotes} onChange={(e) => set("usageNotes", e.target.value)} />}
+            </Field>
+          </div>
+        </div>
+
+        {/* ----------------------------------------------------- safety */}
+        <div
+          id="material-panel-safety"
+          role="tabpanel"
+          aria-labelledby="material-tab-safety"
+          hidden={section !== "safety"}
+          className="space-y-4 p-4"
+        >
+          <div className={GRID}>
+            <Field label="IFRA status" help="How the IFRA Standards treat this material." {...f("ifraStatus")}>
+              {(c) => (
+                <select {...c} value={d.ifraStatus} onChange={(e) => set("ifraStatus", e.target.value as IfraStatus)}>
+                  {IFRA_STATUSES.map((s) => (
+                    <option key={s} value={s}>
+                      {labelize(s)}
+                    </option>
+                  ))}
+                </select>
+              )}
+            </Field>
+            <Field
+              label="IFRA limit"
+              help="Category 4 (fine fragrance) ceiling, percent of finished product. Formulas are checked against it."
+              {...f("ifraLimit")}
+            >
+              {(c) => (
+                <NumberInput
+                  control={c}
+                  value={d.ifraStatus === "unrestricted" ? "" : d.ifraLimit}
+                  onChange={(v) => set("ifraLimit", v)}
+                  unit="%"
+                  disabled={d.ifraStatus === "unrestricted"}
+                  placeholder={d.ifraStatus === "unrestricted" ? "none" : undefined}
+                />
+              )}
+            </Field>
+            <Field
+              label="Max skin use"
+              help="Your own ceiling for leave-on skin products, percent of finished product."
+              {...f("skinLimit")}
+            >
+              {(c) => <NumberInput control={c} value={d.skinLimit} onChange={(v) => set("skinLimit", v)} unit="%" />}
+            </Field>
+            <div
+              className={`col-span-2 flex items-center rounded border px-2.5 py-1.5 text-[11.5px] lg:col-span-1 ${
+                d.ifraStatus === "prohibited"
+                  ? "border-danger/40 bg-danger/10 text-danger"
+                  : d.ifraStatus === "unrestricted"
+                    ? "border-ink-700 bg-ink-850 text-dim"
+                    : "border-warn/40 bg-warn/10 text-warn"
+              }`}
+            >
+              {IFRA_STATUS_HELP[d.ifraStatus]}
+            </div>
+            <Field label="Safety data sheet" span={4} help="Link to the supplier's SDS or MSDS." {...f("sdsUrl")}>
+              {(c) => (
+                <div className="flex items-center gap-2">
+                  <input
+                    {...c}
+                    type="url"
+                    value={d.sdsUrl}
+                    onChange={(e) => set("sdsUrl", e.target.value)}
+                    placeholder="https://supplier.com/sds/linalool.pdf"
+                  />
+                  {d.sdsUrl.trim() && !issueFor("sdsUrl") && (
+                    <a
+                      href={d.sdsUrl.trim()}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="shrink-0 text-[11px] font-medium text-jade underline-offset-2 hover:underline"
+                    >
+                      Open sheet
+                    </a>
+                  )}
+                </div>
+              )}
+            </Field>
+          </div>
+
+          {selfAllergen && !d.allergens.includes(selfAllergen.key) && (
+            <div className="flex flex-wrap items-center gap-2 rounded border border-warn/40 bg-warn/10 px-2.5 py-1.5 text-[11.5px] text-warn">
+              <span className="min-w-0 flex-1">
+                CAS {selfAllergen.cas} is {selfAllergen.name}, one of the 26 declarable allergens.
+              </span>
+              <Button type="button" onClick={() => set("allergens", [...d.allergens, selfAllergen.key])}>
+                Declare it
+              </Button>
+            </div>
+          )}
+
+          <AllergenChecklist
+            value={d.allergens}
+            onChange={(v) => set("allergens", v)}
+            selfKey={selfAllergen?.key ?? null}
+          />
+
+          <div className={GRID}>
+            <Field label="Safety notes" span={4} help="Sensitisers, phototoxicity, handling precautions." {...f("safetyNotes")}>
+              {(c) => (
+                <textarea {...c} rows={3} value={d.safetyNotes} onChange={(e) => set("safetyNotes", e.target.value)} />
+              )}
+            </Field>
+          </div>
+        </div>
+
+        {/* --------------------------------------------------- physical */}
+        <div
+          id="material-panel-physical"
+          role="tabpanel"
+          aria-labelledby="material-tab-physical"
+          hidden={section !== "physical"}
+          className="space-y-4 p-4"
+        >
+          <div className={GRID}>
+            <Field label="Physical form" help="State at room temperature." {...f("form")}>
+              {(c) => (
+                <select {...c} value={d.form} onChange={(e) => set("form", e.target.value as PhysicalForm | "")}>
+                  <option value="">Not recorded</option>
+                  {PHYSICAL_FORMS.map((x) => (
+                    <option key={x} value={x}>
+                      {labelize(x)}
+                    </option>
+                  ))}
+                </select>
+              )}
+            </Field>
+            <Field label="Colour and appearance" span={3} {...f("colour")}>
+              {(c) => (
+                <input {...c} value={d.colour} onChange={(e) => set("colour", e.target.value)} placeholder="Pale yellow mobile liquid" />
+              )}
+            </Field>
+            <Field label="Specific gravity" help="Density relative to water at 20–25 °C." {...f("sg")}>
+              {(c) => (
+                <>
+                  <NumberInput control={c} value={d.sg} onChange={(v) => set("sg", v)} placeholder="0.862" />
+                  {finite(sg) && issueFor("sg")?.level !== "error" && (
+                    <p className="num text-[10.5px] text-mute">1 mL weighs {trim(sg)} g</p>
+                  )}
+                </>
+              )}
+            </Field>
+            <Field label="Refractive index" help="nD at 20 °C. A quick check that a delivery is what it claims to be." {...f("ri")}>
+              {(c) => <NumberInput control={c} value={d.ri} onChange={(v) => set("ri", v)} placeholder="1.462" />}
+            </Field>
+            <Field label="Flash point" help="Closed cup. Below 60 °C the material is a flammable liquid." {...f("flashC")}>
+              {(c) => (
+                <>
+                  <NumberInput control={c} value={d.flashC} onChange={(v) => set("flashC", v)} unit="°C" />
+                  {finite(flash) && issueFor("flashC")?.level !== "error" && (
+                    <p className="num text-[10.5px] text-mute">{Math.round((flash * 9) / 5 + 32)} °F</p>
+                  )}
+                </>
+              )}
+            </Field>
+            <Field label="Solubility" help="What it dissolves in, and what it does not." {...f("solubility")}>
+              {(c) => (
+                <input {...c} value={d.solubility} onChange={(e) => set("solubility", e.target.value)} placeholder="Ethanol, DPG; not water" />
+              )}
+            </Field>
+          </div>
+
+          <Group title="Dilution">
+            <div className={GRID}>
+              <Field label="Working strength" help="The solution you dose from. 100% is the neat material." {...f("dilution")}>
+                {(c) => {
+                  const preset = STRENGTH_PRESETS.includes(d.dilution.trim()) && !customStrength;
+                  return (
+                    <div className="flex items-center gap-1.5">
+                      <select
+                        id={preset ? c.id : undefined}
+                        value={preset ? d.dilution.trim() : "custom"}
+                        onChange={(e) => {
+                          if (e.target.value === "custom") setCustomStrength(true);
+                          else {
+                            setCustomStrength(false);
+                            set("dilution", e.target.value);
+                          }
+                        }}
+                        aria-label="Working strength preset"
+                      >
+                        <option value="100">100%, neat</option>
+                        <option value="10">10%</option>
+                        <option value="1">1%</option>
+                        <option value="custom">Custom</option>
+                      </select>
+                      {!preset && (
+                        <NumberInput
+                          control={c}
+                          value={d.dilution}
+                          onChange={(v) => set("dilution", v)}
+                          unit="%"
+                          className="w-24 shrink-0"
+                        />
+                      )}
+                    </div>
+                  );
+                }}
+              </Field>
+              <Field label="Solvent" help="What the dilution is made in." {...f("solvent")}>
+                {(c) => (
+                  <>
+                    <input
+                      {...c}
+                      value={d.solvent}
+                      onChange={(e) => set("solvent", e.target.value)}
+                      list="material-solvents"
+                      placeholder={strengthOk && strength < 100 ? "DPG, ethanol" : "Not needed when neat"}
+                    />
+                    <datalist id="material-solvents">
+                      {SOLVENTS.map((x) => (
+                        <option key={x} value={x} />
+                      ))}
+                    </datalist>
+                  </>
+                )}
+              </Field>
+              {/* The two parts of the bottle, drawn to scale: they must make 100. */}
+              <div className="col-span-2 flex flex-col justify-end gap-1">
+                <div className="flex h-[30px] overflow-hidden rounded border border-ink-700 bg-ink-850 text-[11px]">
+                  {strengthOk ? (
+                    <>
+                      <div
+                        className="num flex items-center justify-center overflow-hidden whitespace-nowrap bg-jade-muted px-1 text-jade"
+                        style={{ width: `${Math.max(strength, 14)}%` }}
+                      >
+                        {trim(strength)}%
+                      </div>
+                      {strength < 100 && (
+                        <div className="num flex min-w-0 flex-1 items-center justify-center truncate px-1 text-dim">
+                          {trim(100 - strength)}% {d.solvent.trim() || "solvent"}
+                        </div>
+                      )}
+                    </>
+                  ) : (
+                    <div className="flex flex-1 items-center px-2 text-mute">Enter a strength above 0 and up to 100%.</div>
+                  )}
+                </div>
+                <p className="text-[10.5px] text-mute">
+                  {strengthOk
+                    ? strength === 100
+                      ? "Dosed neat: 1 g from the bottle is 1 g of material."
+                      : `1 g from the bottle carries ${trim(strength / 100)} g of material.`
+                    : " "}
+                </p>
+              </div>
+              <Field
+                label="Strengths kept"
+                span={4}
+                help="Every solution of this you hold. A formula doses one of these by name, so the library needs no second entry for it."
+                {...f("dilutions")}
+              >
+                {(c) => (
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    {d.dilutions.length === 0 && <span className="text-[11px] text-mute">Neat only.</span>}
+                    {d.dilutions.map((x) => (
+                      <span
+                        key={x}
+                        className="inline-flex items-center gap-1 rounded-full border border-ink-600 bg-ink-800 px-2 py-0.5 text-[11px] text-dim"
+                      >
+                        <span className="num">{x}%</span>
+                        <button
+                          type="button"
+                          onClick={() => set("dilutions", d.dilutions.filter((y) => y !== x))}
+                          aria-label={`Remove the ${x}% solution`}
+                          className="text-mute transition-colors hover:text-danger"
+                        >
+                          ×
+                        </button>
+                      </span>
+                    ))}
+                    <div
+                      onKeyDown={(e) => {
+                        if (e.key !== "Enter") return;
+                        // Enter here adds a strength. It must not submit the form.
+                        e.preventDefault();
+                        const v = parseNum(newStrength);
+                        if (!finite(v) || v <= 0 || v > 100) return;
+                        set("dilutions", d.dilutions.includes(v) ? d.dilutions : [...d.dilutions, v].sort((a, b) => b - a));
+                        setNewStrength("");
+                      }}
+                    >
+                      <NumberInput
+                        control={c}
+                        value={newStrength}
+                        onChange={setNewStrength}
+                        unit="%"
+                        placeholder="add"
+                        className="w-24"
+                      />
+                    </div>
+                    <span className="text-[10.5px] text-mute">Press Enter to add.</span>
+                  </div>
+                )}
+              </Field>
+            </div>
+          </Group>
+        </div>
+
+        {/* -------------------------------------------------- inventory */}
+        <div
+          id="material-panel-inventory"
+          role="tabpanel"
+          aria-labelledby="material-tab-inventory"
+          hidden={section !== "inventory"}
+          className="space-y-4 p-4"
+        >
+          <div className={GRID}>
+            <Field label="Status" help="A wishlist material holds no stock." {...f("owned")}>
+              {(c) => (
+                <select {...c} value={d.owned ? "1" : "0"} onChange={(e) => set("owned", e.target.value === "1")}>
+                  <option value="1">Owned</option>
+                  <option value="0">Wishlist, not bought yet</option>
+                </select>
+              )}
+            </Field>
+            <Field label="Stock on hand" {...f("stockG")}>
+              {(c) => (
+                <>
+                  <NumberInput control={c} value={d.stockG} onChange={(v) => set("stockG", v)} unit="g" disabled={!d.owned} />
+                  {d.owned && finite(stock) && finite(reorder) && reorder > 0 && !issueFor("stockG") && (
+                    <p className={`text-[10.5px] ${stock <= reorder ? "text-warn" : "text-mute"}`}>
+                      {stock <= reorder ? "At or below the reorder level" : `${grams(stock - reorder)} above reorder`}
+                    </p>
+                  )}
+                </>
+              )}
+            </Field>
+            <Field label="Reorder at" help="Below this it appears on the shopping list." {...f("reorderG")}>
+              {(c) => <NumberInput control={c} value={d.reorderG} onChange={(v) => set("reorderG", v)} unit="g" />}
+            </Field>
+            <Field label="Where it lives" help="Organ tier, shelf, fridge: where to reach for it." {...f("organLocation")}>
+              {(c) => (
+                <input
+                  {...c}
+                  value={d.organLocation}
+                  onChange={(e) => set("organLocation", e.target.value)}
+                  placeholder="Organ tier 2, right"
+                />
+              )}
+            </Field>
+            <Field label="Lot number" help="The supplier's batch. Left blank, the next number in your sequence is assigned." {...f("lotNumber")}>
+              {(c) => (
+                <input {...c} value={d.lotNumber} onChange={(e) => set("lotNumber", e.target.value)} className="num" />
+              )}
+            </Field>
+            <Field label="Expires" help="Retest or discard after this date." {...f("expiryDate")}>
+              {(c) => <input {...c} type="date" value={d.expiryDate} onChange={(e) => set("expiryDate", e.target.value)} />}
+            </Field>
+            <Field
+              label="Price per gram"
+              span={2}
+              help={preferred ? "Set by the primary supplier below." : "Used for costing when no supplier is recorded."}
+              {...f("pricePerG")}
+            >
+              {(c) => (
+                <div className="flex items-center gap-1.5">
+                  <NumberInput
+                    control={c}
+                    value={d.pricePerG}
+                    onChange={(v) => set("pricePerG", v)}
+                    disabled={!!preferred}
+                    className="min-w-0 flex-1"
+                  />
+                  <select
+                    value={d.priceCurrency}
+                    onChange={(e) => set("priceCurrency", e.target.value)}
+                    disabled={!!preferred}
+                    aria-label="Price currency"
+                    className="w-20 shrink-0 disabled:opacity-50"
+                  >
+                    {CURRENCIES.map((cur) => (
+                      <option key={cur.code} value={cur.code}>
+                        {cur.code}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              )}
+            </Field>
+          </div>
+          {material && auditNote(material.priceOriginal, material.priceCurrency) && (
+            <p className="text-[10.5px] text-mute">{auditNote(material.priceOriginal, material.priceCurrency)}</p>
+          )}
+
+          <Group
+            title="Suppliers"
+            aside={
+              <Button
+                type="button"
+                onClick={() =>
+                  setSuppliers([
+                    ...suppliers,
+                    { name: "", pricePerG: 0, sourceCurrency: "AED", sourceAmount: 0, preferred: suppliers.length === 0 },
+                  ])
+                }
+              >
+                Add supplier
+              </Button>
+            }
+          >
+            <p className="mb-2 text-[11px] text-mute">
+              Prices are converted to AED when you save.
+              {preferred && ` Costing uses ${preferred.name.trim() || "the primary offer"}.`}
+            </p>
+            {issueFor("suppliers") && <IssueText issue={issueFor("suppliers")!} />}
+
+            {suppliers.length === 0 ? (
+              <div className="rounded border border-dashed border-ink-700 px-3 py-4 text-center text-[11px] text-mute">
+                No suppliers yet. Add one so cost and reordering have a source.
+              </div>
+            ) : (
+              <ul className="mt-1 space-y-2">
+                {suppliers.map((o, idx) => {
+                  const raw = o.sourceAmount ?? o.pricePerG ?? 0;
+                  const cur = o.sourceCurrency || "AED";
+                  const perG = o.packSizeG && o.packSizeG > 0 ? raw / o.packSizeG : raw;
+                  const aed = convertToAed(raw, cur, rates || {}).aed;
+                  const aedPerG = o.packSizeG && o.packSizeG > 0 ? aed / o.packSizeG : aed;
+                  return (
+                    <li
+                      key={idx}
+                      className={`rounded border p-2.5 ${o.preferred ? "border-jade-dim bg-ink-850" : "border-ink-700"}`}
+                    >
+                      <div className="flex flex-wrap items-center gap-2">
+                        <Tooltip label="Use this supplier's price for costing">
+                          <label className="mb-0 flex shrink-0 cursor-pointer select-none items-center gap-1.5">
+                            <input
+                              type="radio"
+                              name="preferredSupplier"
+                              checked={!!o.preferred}
+                              onChange={() => setSuppliers(suppliers.map((x, k) => ({ ...x, preferred: k === idx })))}
+                              className="h-3.5 w-3.5 cursor-pointer accent-[var(--color-jade)]"
+                              aria-label={`Use ${o.name || "this supplier"} for costing`}
+                            />
+                            <span className={`text-[11px] font-medium ${o.preferred ? "text-jade" : "text-mute"}`}>
+                              {o.preferred ? "Primary" : "Use"}
+                            </span>
+                          </label>
+                        </Tooltip>
+                        <input
+                          value={o.name}
+                          onChange={(e) => patchSupplier(idx, { name: e.target.value })}
+                          placeholder="Supplier name"
+                          aria-label="Supplier name"
+                          className="min-w-[130px] flex-1"
+                        />
+                        <div className="flex shrink-0 items-center gap-1">
+                          <input
+                            type="number"
+                            step="0.01"
+                            min="0"
+                            value={o.sourceAmount ?? o.pricePerG}
+                            onChange={(e) => patchSupplier(idx, { sourceAmount: Number(e.target.value) })}
+                            aria-label="Pack price"
+                            className="num w-20 text-right"
+                          />
+                          <select
+                            value={cur}
+                            onChange={(e) => patchSupplier(idx, { sourceCurrency: e.target.value })}
+                            aria-label="Currency"
+                            className="w-[68px]"
+                          >
+                            {CURRENCIES.map((x) => (
+                              <option key={x.code} value={x.code}>
+                                {x.code}
+                              </option>
+                            ))}
+                          </select>
+                          <span className="text-[11px] text-mute">per</span>
+                          <input
+                            type="number"
+                            step="1"
+                            min="0"
+                            value={o.packSizeG ?? ""}
+                            onChange={(e) =>
+                              patchSupplier(idx, { packSizeG: e.target.value === "" ? undefined : Number(e.target.value) })
+                            }
+                            placeholder="1"
+                            aria-label="Pack size in grams"
+                            className="num w-16 text-right"
+                          />
+                          <span className="text-[11px] text-mute">g</span>
+                        </div>
+                        <div className="flex min-w-[96px] shrink-0 flex-col items-end">
+                          <span className="num text-[12px] font-semibold text-jade">
+                            {aedPerG > 0 ? (aedPerG < 0.1 ? aedPerG.toFixed(4) : aedPerG.toFixed(2)) : "0.00"}
+                            <span className="ml-1 text-[10px] font-normal text-mute">AED/g</span>
+                          </span>
+                          {cur !== "AED" && perG > 0 && (
+                            <span className="num text-[10px] text-mute">
+                              {cur} {perG.toFixed(2)}/g
+                            </span>
+                          )}
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() => setSuppliers(suppliers.filter((_, k) => k !== idx))}
+                          aria-label={`Remove supplier ${o.name || idx + 1}`}
+                          className="flex h-7 w-7 shrink-0 items-center justify-center rounded text-mute transition-colors hover:bg-danger/10 hover:text-danger"
+                        >
+                          ×
+                        </button>
+                      </div>
+                      <div className="mt-2 flex flex-wrap items-center gap-2 border-t border-ink-800 pt-2">
+                        <input
+                          value={o.sku ?? ""}
+                          onChange={(e) => patchSupplier(idx, { sku: e.target.value })}
+                          placeholder="SKU"
+                          aria-label="SKU"
+                          className="num w-28 shrink-0"
+                        />
+                        <input
+                          type="number"
+                          step="1"
+                          min="0"
+                          value={o.leadTimeDays ?? ""}
+                          onChange={(e) =>
+                            patchSupplier(idx, { leadTimeDays: e.target.value === "" ? undefined : Number(e.target.value) })
+                          }
+                          placeholder="Lead time"
+                          aria-label="Lead time in days"
+                          className="num w-24 shrink-0 text-right"
+                        />
+                        <span className="shrink-0 text-[11px] text-mute">days</span>
+                        <input
+                          type="url"
+                          value={o.url ?? ""}
+                          onChange={(e) => patchSupplier(idx, { url: e.target.value || undefined })}
+                          placeholder="https://supplier.com/item"
+                          aria-label="Supplier product page"
+                          className="min-w-[180px] flex-1"
+                        />
+                        {o.url && (
+                          <a
+                            href={o.url}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="shrink-0 text-[11px] font-medium text-jade underline-offset-2 hover:underline"
+                          >
+                            Open page
+                          </a>
+                        )}
+                      </div>
+                    </li>
+                  );
+                })}
+              </ul>
+            )}
+          </Group>
+        </div>
+      </div>
+    </div>
+  );
+}
