@@ -3,7 +3,7 @@
 import { useMemo, useRef, useState } from "react";
 import type { Accord, Ingredient } from "@/db/schema";
 import { Button, SearchInput } from "./ui";
-import { labelize } from "@/lib/format";
+import { labelize, FAMILIES } from "@/lib/format";
 
 interface Choice {
   kind: "ingredient" | "accord";
@@ -47,6 +47,9 @@ export function ComponentPicker({
   const [parts, setParts] = useState(1);
   const [dilution, setDilution] = useState<number | null>(null);
   const [custom, setCustom] = useState(false);
+  const [filterNote, setFilterNote] = useState("");
+  const [filterFamily, setFilterFamily] = useState("");
+  const [filterStock, setFilterStock] = useState("");
   const boxRef = useRef<HTMLInputElement>(null);
 
   const choices: Choice[] = useMemo(() => {
@@ -57,6 +60,13 @@ export function ComponentPicker({
     return [
       ...accords
         .filter((a) => !a.deletedAt)
+        .filter((a) => {
+          if (filterNote) return false;
+          if (filterFamily && a.family !== filterFamily) return false;
+          if (filterStock === "in") return false;
+          if (filterStock === "missing") return false;
+          return true;
+        })
         .map((a) => ({
           kind: "accord" as const,
           id: a.id,
@@ -67,18 +77,31 @@ export function ComponentPicker({
         })),
       ...ingredients
         .filter((i) => !i.deletedAt)
+        .filter((i) => {
+          if (filterNote && i.note !== filterNote) return false;
+          if (filterFamily && i.family !== filterFamily) return false;
+          if (filterStock === "in" && (!i.owned || i.stockG <= 0)) return false;
+          if (filterStock === "missing" && (i.owned && i.stockG > 0)) return false;
+          return true;
+        })
         .map((i) => ({
           kind: "ingredient" as const,
           id: i.id,
           name: i.name,
-          detail: [i.cas, labelize(i.note), labelize(i.family), i.maker]
+          detail: [
+            i.cas, 
+            labelize(i.note), 
+            labelize(i.family), 
+            i.maker,
+            i.owned && i.stockG > 0 ? `${i.stockG}g` : "missing"
+          ]
             .filter(Boolean)
             .join(" · "),
           strengths: strengthsOf(i),
           defaultDilution: 100,
         })),
     ];
-  }, [ingredients, accords]);
+  }, [ingredients, accords, filterNote, filterFamily, filterStock]);
 
   const needle = query.trim().toLowerCase();
   const results = useMemo(() => {
@@ -117,7 +140,44 @@ export function ComponentPicker({
   }
 
   return (
-    <div className="flex flex-wrap items-end gap-2">
+    <div className="flex flex-col gap-2 w-full">
+      <div className="flex flex-wrap items-center gap-2 text-[12px]">
+        <select
+          value={filterNote}
+          onChange={(e) => { setFilterNote(e.target.value); setCursor(0); }}
+          className="px-2 py-1 rounded bg-ink-900 border border-ink-700 max-w-[110px]"
+          aria-label="Filter by pyramid"
+        >
+          <option value="">Any pyramid</option>
+          <option value="top">Top</option>
+          <option value="heart">Heart</option>
+          <option value="base">Base</option>
+        </select>
+        <select
+          value={filterFamily}
+          onChange={(e) => { setFilterFamily(e.target.value); setCursor(0); }}
+          className="px-2 py-1 rounded bg-ink-900 border border-ink-700 max-w-[120px]"
+          aria-label="Filter by family"
+        >
+          <option value="">Any family</option>
+          {FAMILIES.map((f) => (
+            <option key={f} value={f}>
+              {labelize(f)}
+            </option>
+          ))}
+        </select>
+        <select
+          value={filterStock}
+          onChange={(e) => { setFilterStock(e.target.value); setCursor(0); }}
+          className="px-2 py-1 rounded bg-ink-900 border border-ink-700 max-w-[120px]"
+          aria-label="Filter by stock"
+        >
+          <option value="">Any stock</option>
+          <option value="in">In stock</option>
+          <option value="missing">Missing / To buy</option>
+        </select>
+      </div>
+      <div className="flex flex-wrap items-end gap-2">
       <div className="relative min-w-[220px] flex-1">
         <label htmlFor="component-search">Add component</label>
         <SearchInput
@@ -296,6 +356,7 @@ export function ComponentPicker({
       <Button variant="primary" onClick={add} disabled={(!chosen || parts <= 0) ? true : undefined}>
         Add
       </Button>
+    </div>
     </div>
   );
 }
