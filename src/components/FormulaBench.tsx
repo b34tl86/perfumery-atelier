@@ -152,9 +152,15 @@ export function FormulaBench({
     }
   };
   const [searchQuery, setSearchQuery] = useState("");
-  const [filterNote, setFilterNote] = useState("");
-  const [filterFamily, setFilterFamily] = useState("");
-  const [filterStock, setFilterStock] = useState("");
+  const [filterValue, setFilterValue] = useState("");
+  
+  let filterNote = "";
+  let filterFamily = "";
+  let filterStock = "";
+  if (filterValue.startsWith("note:")) filterNote = filterValue.split(":")[1];
+  else if (filterValue.startsWith("family:")) filterFamily = filterValue.split(":")[1];
+  else if (filterValue.startsWith("stock:")) filterStock = filterValue.split(":")[1];
+  
   const [weighing, setWeighing] = useState(false);
   /** Index of the row a normalisation should pivot around, and its new parts. */
   const [anchor, setAnchor] = useState<{ idx: number; parts: number } | null>(null);
@@ -746,38 +752,28 @@ export function FormulaBench({
                   containerClassName="flex-1 min-w-[200px]"
                 />
                 <select
-                  value={filterNote}
-                  onChange={(e) => setFilterNote(e.target.value)}
-                  className="flex-1 min-w-[120px] rounded border border-ink-700 bg-ink-900 px-2 py-1 text-xs outline-none focus:border-jade"
-                  aria-label="Filter by pyramid"
+                  value={filterValue}
+                  onChange={(e) => setFilterValue(e.target.value)}
+                  className="flex-1 min-w-[150px] rounded border border-ink-700 bg-ink-900 px-2 py-1 text-xs outline-none focus:border-jade"
+                  aria-label="Filter formula"
                 >
-                  <option value="">Any pyramid</option>
-                  <option value="top">Top</option>
-                  <option value="heart">Heart</option>
-                  <option value="base">Base</option>
-                </select>
-                <select
-                  value={filterFamily}
-                  onChange={(e) => setFilterFamily(e.target.value)}
-                  className="flex-1 min-w-[120px] rounded border border-ink-700 bg-ink-900 px-2 py-1 text-xs outline-none focus:border-jade"
-                  aria-label="Filter by family"
-                >
-                  <option value="">Any family</option>
-                  {FAMILIES.map((f) => (
-                    <option key={f} value={f}>
-                      {labelize(f)}
-                    </option>
-                  ))}
-                </select>
-                <select
-                  value={filterStock}
-                  onChange={(e) => setFilterStock(e.target.value)}
-                  className="flex-1 min-w-[120px] rounded border border-ink-700 bg-ink-900 px-2 py-1 text-xs outline-none focus:border-jade"
-                  aria-label="Filter by stock"
-                >
-                  <option value="">Any stock</option>
-                  <option value="in">In stock</option>
-                  <option value="missing">Missing / To buy</option>
+                  <option value="">No filter</option>
+                  <optgroup label="Pyramid">
+                    <option value="note:top">Top Note</option>
+                    <option value="note:heart">Heart Note</option>
+                    <option value="note:base">Base Note</option>
+                  </optgroup>
+                  <optgroup label="Family">
+                    {FAMILIES.map((f) => (
+                      <option key={`family:${f}`} value={`family:${f}`}>
+                        {labelize(f)} Family
+                      </option>
+                    ))}
+                  </optgroup>
+                  <optgroup label="Stock">
+                    <option value="stock:in">In stock</option>
+                    <option value="stock:missing">Missing / To buy</option>
+                  </optgroup>
                 </select>
               </div>
 
