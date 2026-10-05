@@ -32,7 +32,7 @@ import {
   Th,
   Tr,
 } from "./ui";
-import { STATUSES, grams, labelize, n1, n2 } from "@/lib/format";
+import { FAMILIES, STATUSES, grams, labelize, n1, n2 } from "@/lib/format";
 import { money } from "@/lib/currency";
 
 /**
@@ -150,6 +150,10 @@ export function FormulaBench({
       localStorage.setItem("perfumery_hold_neat", String(val));
     }
   };
+  const [searchQuery, setSearchQuery] = useState("");
+  const [filterNote, setFilterNote] = useState("");
+  const [filterFamily, setFilterFamily] = useState("");
+  const [filterStock, setFilterStock] = useState("");
   const [weighing, setWeighing] = useState(false);
   /** Index of the row a normalisation should pivot around, and its new parts. */
   const [anchor, setAnchor] = useState<{ idx: number; parts: number } | null>(null);
@@ -728,7 +732,50 @@ export function FormulaBench({
               </div>
             }
           >
-            <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2 border-b border-ink-800 bg-ink-850/50 px-3 py-2 sm:px-4 sm:py-2.5">
+            <div className="flex flex-col gap-2 border-b border-ink-800 bg-ink-850/50 px-3 py-2 sm:px-4 sm:py-2.5">
+              {/* top group: filters */}
+              <div className="flex flex-wrap items-center gap-1.5 sm:gap-2 text-xs">
+                <input
+                  type="text"
+                  placeholder="Search in formula..."
+                  value={searchQuery}
+                  onChange={(e) => setSearchQuery(e.target.value)}
+                  className="w-40 sm:w-48 rounded border border-ink-700 bg-ink-900 px-2 py-1 outline-none focus:border-jade"
+                />
+                <select
+                  value={filterNote}
+                  onChange={(e) => setFilterNote(e.target.value)}
+                  className="rounded border border-ink-700 bg-ink-900 px-2 py-1 outline-none focus:border-jade"
+                >
+                  <option value="">Any pyramid</option>
+                  <option value="top">Top</option>
+                  <option value="heart">Heart</option>
+                  <option value="base">Base</option>
+                </select>
+                <select
+                  value={filterFamily}
+                  onChange={(e) => setFilterFamily(e.target.value)}
+                  className="rounded border border-ink-700 bg-ink-900 px-2 py-1 outline-none focus:border-jade"
+                >
+                  <option value="">Any family</option>
+                  {FAMILIES.map((f) => (
+                    <option key={f} value={f}>
+                      {labelize(f)}
+                    </option>
+                  ))}
+                </select>
+                <select
+                  value={filterStock}
+                  onChange={(e) => setFilterStock(e.target.value)}
+                  className="rounded border border-ink-700 bg-ink-900 px-2 py-1 outline-none focus:border-jade"
+                >
+                  <option value="">Any stock</option>
+                  <option value="in">In stock</option>
+                  <option value="missing">Missing / To buy</option>
+                </select>
+              </div>
+
+              <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
               {/* left group: sorts */}
               <div className="flex flex-wrap items-center gap-1.5 sm:gap-2 text-xs">
                 <select
@@ -855,6 +902,7 @@ export function FormulaBench({
                   )}
                 </div>
               </div>
+              </div>
             </div>
             {components.length === 0 ? (
               <Empty>Nothing dosed yet. Add a material or an accord below.</Empty>
@@ -915,7 +963,33 @@ export function FormulaBench({
                   </tr>
                 </thead>
                 <tbody>
-                  {components.map((c, idx) => {
+                  {components.map((c, idx) => ({ c, idx })).filter(({ c, idx }) => {
+                    const ing = c.kind === "ingredient" ? ingredients.find((i) => i.id === c.refId) : undefined;
+                    const acc = c.kind === "accord" ? accords.find((a) => a.id === c.refId) : undefined;
+                    
+                    const name = (ing?.name || acc?.name || "").toLowerCase();
+                    const syn = (ing?.synonym || "").toLowerCase();
+                    const cas = (ing?.cas || "").toLowerCase();
+                    
+                    if (searchQuery) {
+                      const q = searchQuery.toLowerCase();
+                      if (!name.includes(q) && !syn.includes(q) && !cas.includes(q)) return false;
+                    }
+                    if (filterNote && ing && ing.note !== filterNote) return false;
+                    if (filterNote && acc) return false;
+                    
+                    if (filterFamily) {
+                      if (ing && ing.family !== filterFamily) return false;
+                      if (acc && acc.family !== filterFamily) return false;
+                    }
+                    
+                    if (filterStock === "in" && ing && (!ing.owned || ing.stockG <= 0)) return false;
+                    if (filterStock === "in" && acc) return false;
+                    if (filterStock === "missing" && ing && (ing.owned && ing.stockG > 0)) return false;
+                    if (filterStock === "missing" && acc) return false;
+                    
+                    return true;
+                  }).map(({ c, idx }) => {
                     const ing =
                       c.kind === "ingredient"
                         ? ingredients.find((i) => i.id === c.refId)
