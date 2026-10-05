@@ -733,26 +733,25 @@ export function FormulaBench({
               </div>
             }
           >
-            <div className="flex flex-col xl:flex-row xl:items-center justify-between gap-3 border-b border-ink-800 bg-ink-850/50 px-3 py-2 sm:px-4 sm:py-2.5">
+            <div className="flex flex-col gap-2 border-b border-ink-800 bg-ink-850/50 px-3 py-2 sm:px-4 sm:py-2.5">
               
-              {/* left group: search and filters */}
-              <div className="flex flex-wrap items-center gap-2 flex-1">
+              {/* top group: search and filters */}
+              <div className="flex flex-wrap items-center gap-2">
                 <SearchInput
                   id="formula-search"
                   value={searchQuery}
                   onChange={(e) => setSearchQuery(e.target.value)}
                   onClear={() => setSearchQuery("")}
                   placeholder="Filter materials..."
-                  containerClassName="w-48 max-w-[200px] shrink-0"
+                  containerClassName="flex-1 min-w-[200px]"
                 />
-                <div className="hidden sm:block h-4 w-px bg-ink-700 mx-1" />
                 <select
                   value={filterNote}
                   onChange={(e) => setFilterNote(e.target.value)}
-                  className="bg-transparent text-[11px] font-medium text-mute hover:text-bright outline-none cursor-pointer"
+                  className="flex-1 min-w-[120px] rounded border border-ink-700 bg-ink-900 px-2 py-1 text-xs outline-none focus:border-jade"
                   aria-label="Filter by pyramid"
                 >
-                  <option value="">Pyramid</option>
+                  <option value="">Any pyramid</option>
                   <option value="top">Top</option>
                   <option value="heart">Heart</option>
                   <option value="base">Base</option>
@@ -760,10 +759,10 @@ export function FormulaBench({
                 <select
                   value={filterFamily}
                   onChange={(e) => setFilterFamily(e.target.value)}
-                  className="bg-transparent text-[11px] font-medium text-mute hover:text-bright outline-none cursor-pointer"
+                  className="flex-1 min-w-[120px] rounded border border-ink-700 bg-ink-900 px-2 py-1 text-xs outline-none focus:border-jade"
                   aria-label="Filter by family"
                 >
-                  <option value="">Family</option>
+                  <option value="">Any family</option>
                   {FAMILIES.map((f) => (
                     <option key={f} value={f}>
                       {labelize(f)}
@@ -773,17 +772,17 @@ export function FormulaBench({
                 <select
                   value={filterStock}
                   onChange={(e) => setFilterStock(e.target.value)}
-                  className="bg-transparent text-[11px] font-medium text-mute hover:text-bright outline-none cursor-pointer"
+                  className="flex-1 min-w-[120px] rounded border border-ink-700 bg-ink-900 px-2 py-1 text-xs outline-none focus:border-jade"
                   aria-label="Filter by stock"
                 >
-                  <option value="">Stock</option>
+                  <option value="">Any stock</option>
                   <option value="in">In stock</option>
                   <option value="missing">Missing / To buy</option>
                 </select>
               </div>
 
-              <div className="flex flex-wrap items-center justify-between xl:justify-end gap-x-3 gap-y-2">
-              {/* right group: sorts and toggles */}
+              {/* bottom group: sorts and toggles */}
+              <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
               <div className="flex flex-wrap items-center gap-1.5 sm:gap-2 text-xs">
                 <select
                   value={sortOption}
