@@ -14,6 +14,7 @@ import { Modal } from "./Modal";
 import {
   Button,
   Empty,
+  SearchInput,
   LinkButton,
   Meter,
   NoteTag,
@@ -24,7 +25,7 @@ import {
   Th,
   Tr,
 } from "./ui";
-import { STATUSES, grams, labelize, n1, n2 } from "@/lib/format";
+import { STATUSES, grams, labelize, n1, n2, FAMILIES } from "@/lib/format";
 import { money } from "@/lib/currency";
 
 /**
@@ -131,6 +132,16 @@ export function AccordBench({
   const [holdNeat, setHoldNeat] = useState(false);
   const [status, setStatus] = useState(accord.status);
   const [weighing, setWeighing] = useState(false);
+
+  const [searchQuery, setSearchQuery] = useState("");
+  const [filterValue, setFilterValue] = useState("");
+  
+  let filterNote = "";
+  let filterFamily = "";
+  let filterStock = "";
+  if (filterValue.startsWith("note:")) filterNote = filterValue.split(":")[1];
+  else if (filterValue.startsWith("family:")) filterFamily = filterValue.split(":")[1];
+  else if (filterValue.startsWith("stock:")) filterStock = filterValue.split(":")[1];
   /** Index of the row a normalisation should pivot around, and its new parts. */
   const [anchor, setAnchor] = useState<{ idx: number; parts: number } | null>(null);
   /**
@@ -628,8 +639,39 @@ export function AccordBench({
             }
           >
             <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 border-b border-ink-800 bg-ink-850/50 px-4 py-2.5">
-              {/* left group: sorts */}
-              <div className="flex flex-wrap items-center gap-2 font-normal text-sm tracking-normal">
+              <div className="flex flex-wrap items-center gap-1.5 sm:gap-2 text-xs">
+                <SearchInput
+                  id="accord-search"
+                  value={searchQuery}
+                  onChange={(e) => setSearchQuery(e.target.value)}
+                  onClear={() => setSearchQuery("")}
+                  placeholder="Filter materials..."
+                  containerClassName="w-32 sm:w-40 shrink-0"
+                />
+                <select
+                  value={filterValue}
+                  onChange={(e) => setFilterValue(e.target.value)}
+                  className="w-28 sm:w-32 rounded border border-ink-700 bg-ink-900 px-2 py-1 text-xs outline-none focus:border-jade"
+                  aria-label="Filter accord"
+                >
+                  <option value="">No filter</option>
+                  <optgroup label="Pyramid">
+                    <option value="note:top">Top Note</option>
+                    <option value="note:heart">Heart Note</option>
+                    <option value="note:base">Base Note</option>
+                  </optgroup>
+                  <optgroup label="Family">
+                    {FAMILIES.map((f) => (
+                      <option key={`family:${f}`} value={`family:${f}`}>
+                        {labelize(f)} Family
+                      </option>
+                    ))}
+                  </optgroup>
+                  <optgroup label="Stock">
+                    <option value="stock:in">In stock</option>
+                    <option value="stock:missing">Missing / To buy</option>
+                  </optgroup>
+                </select>
                 <select
                   value={sortOption}
                   aria-label="Sort the accord"
@@ -640,7 +682,7 @@ export function AccordBench({
                     sortComponents(choice);
                   }}
                   disabled={components.length === 0}
-                  className="w-32 rounded border border-ink-700 bg-ink-900 px-2 py-1 outline-none focus:border-jade"
+                  className="w-28 sm:w-32 rounded border border-ink-700 bg-ink-900 px-2 py-1 text-xs outline-none focus:border-jade"
                 >
                   <option value="">Sort by…</option>
                   <option value="mass">Standard mixing order</option>
@@ -668,7 +710,7 @@ export function AccordBench({
                     normaliseTo(Number(choice));
                   }}
                   disabled={totalParts === 0}
-                  className="w-32 rounded border border-ink-700 bg-ink-900 px-2 py-1 outline-none focus:border-jade"
+                  className="w-28 sm:w-32 rounded border border-ink-700 bg-ink-900 px-2 py-1 text-xs outline-none focus:border-jade"
                 >
                   <option value="">Normalise…</option>
                   <option value="1000">to 1000 parts</option>
@@ -808,14 +850,28 @@ export function AccordBench({
                     <Th align="right">Dil %</Th>
                     <Th align="right">% of cpd</Th>
                     <Th>Share</Th>
-                    <Th align="right">Weigh</Th>
+                    <Th align="right" className="bg-jade/10 text-jade font-semibold border-x border-jade/20">Weigh</Th>
                     <Th align="right">Cost</Th>
                     <Th>Comment</Th>
                     <Th />
                   </tr>
                 </thead>
                 <tbody>
-                  {components.map((c, idx) => {
+                  {components.map((c, idx) => ({ c, idx })).filter(({ c, idx }) => {
+                    const ing = c.kind === "ingredient" ? ingredients.find((i) => i.id === c.refId) : undefined;
+                    
+                    if (searchQuery) {
+                      const q = searchQuery.toLowerCase();
+                      const name = (ing?.name || "").toLowerCase();
+                      const synonym = (ing?.synonym || "").toLowerCase();
+                      if (!name.includes(q) && !synonym.includes(q)) return false;
+                    }
+                    if (filterNote && ing && ing.note !== filterNote) return false;
+                    if (filterFamily && ing && ing.family !== filterFamily) return false;
+                    if (filterStock === "in-stock" && ing && ing.stockG <= 0) return false;
+                    if (filterStock === "missing" && ing && ing.stockG > 0) return false;
+                    return true;
+                  }).map(({ c, idx }) => {
                     const ing =
                       c.kind === "ingredient"
                         ? ingredients.find((i) => i.id === c.refId)
@@ -926,7 +982,7 @@ export function AccordBench({
                           <Td className="w-24">
                             <Meter value={pct} max={100} tone="jade" />
                           </Td>
-                          <Td align="right" mono className="text-jade">{grams(g)}</Td>
+                          <Td align="right" mono className="text-jade font-bold bg-jade/10 border-x border-jade/20">{grams(g)}</Td>
                           <Td align="right" mono className="text-dim">{money(cost)}</Td>
                           <Td>
                             <input
@@ -983,7 +1039,7 @@ export function AccordBench({
                                   <Td align="right" mono className="text-mute">{subLine.dilution === 100 ? "—" : `${subLine.dilution}%`}</Td>
                                   <Td align="right" mono className="text-mute">{n2(subLine.pct * share)}</Td>
                                   <Td />
-                                  <Td align="right" mono className="text-mute">{grams(subG)}</Td>
+                                  <Td align="right" mono className="text-mute bg-jade/5 border-x border-jade/20">{grams(subG)}</Td>
                                   <Td align="right" mono className="text-mute">{money(subLine.cost * share * batchFactor)}</Td>
                                   <Td />
                                   <Td />
@@ -1008,7 +1064,7 @@ export function AccordBench({
                     <Td />
                     <Td align="right" mono>100.00</Td>
                     <Td />
-                    <Td align="right" mono className="text-jade">{grams(batchSize)}</Td>
+                    <Td align="right" mono className="text-jade font-bold bg-jade/10 border-x border-b border-jade/20 rounded-b">{grams(batchSize)}</Td>
                     <Td align="right" mono>
                       {money(analysis.costPerGCompound * batchSize)}
                     </Td>
@@ -1063,7 +1119,7 @@ export function AccordBench({
                       <Th>Via</Th>
                       <Th align="right">% of cpd</Th>
                       <Th align="right">Neat %</Th>
-                      <Th align="right">Weigh</Th>
+                      <Th align="right" className="bg-jade/10 text-jade font-semibold border-x border-jade/20 rounded-t">Weigh</Th>
                       <Th align="right">Cost</Th>
                     </tr>
                   </thead>
@@ -1083,7 +1139,7 @@ export function AccordBench({
                         </Td>
                         <Td align="right" mono>{n2(line.pct)}</Td>
                         <Td align="right" mono className="text-dim">{n2(line.neatPct)}</Td>
-                        <Td align="right" mono className="text-jade">{grams(g)}</Td>
+                        <Td align="right" mono className="text-jade font-bold bg-jade/10 border-x border-jade/20">{grams(g)}</Td>
                         <Td align="right" mono className="text-dim">{money(line.cost)}</Td>
                       </Tr>
                     ))}
