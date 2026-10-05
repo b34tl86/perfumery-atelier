@@ -952,7 +952,7 @@ export function FormulaBench({
                     <Th align="right" dense className="w-16 sm:w-20 shrink-0">Dil %</Th>
                     <Th align="right" dense className="w-14 sm:w-16 shrink-0 whitespace-nowrap">% cpd</Th>
                     <Th dense className="hidden lg:table-cell w-16 xl:w-20 2xl:w-24 shrink-0">Share</Th>
-                    <Th align="right" dense className="w-16 sm:w-20 shrink-0 whitespace-nowrap">Weigh</Th>
+                    <Th align="right" dense className="w-16 sm:w-20 shrink-0 whitespace-nowrap bg-jade/10 text-jade font-semibold border-x border-jade/20">Weigh</Th>
                     <Th align="right" dense className="w-16 sm:w-20 shrink-0 whitespace-nowrap">Cost</Th>
                     <Th dense className="hidden sm:table-cell min-w-[70px] max-w-[130px]">Comment</Th>
                     <Th dense className="w-12 sm:w-14 shrink-0" />
@@ -1101,7 +1101,7 @@ export function FormulaBench({
                           <Td dense className="hidden lg:table-cell w-16 xl:w-20 2xl:w-24 shrink-0">
                             <Meter value={pct} max={100} tone="jade" />
                           </Td>
-                          <Td align="right" mono dense className="text-jade whitespace-nowrap w-16 sm:w-20 shrink-0">{grams(g)}</Td>
+                          <Td align="right" mono dense className="text-jade font-bold bg-jade/10 border-x border-jade/20 whitespace-nowrap w-16 sm:w-20 shrink-0">{grams(g)}</Td>
                           <Td align="right" mono dense className="text-dim whitespace-nowrap w-16 sm:w-20 shrink-0">{money(cost)}</Td>
                           <Td dense className="hidden sm:table-cell min-w-[70px] max-w-[130px]">
                             <input
@@ -1172,7 +1172,7 @@ export function FormulaBench({
                                   <Td align="right" mono dense className="text-mute w-16 sm:w-20 shrink-0">{subLine.dilution === 100 ? "—" : `${subLine.dilution}%`}</Td>
                                   <Td align="right" mono dense className="text-mute whitespace-nowrap w-14 sm:w-16 shrink-0">{n2(subLine.pct * share)}</Td>
                                   <Td dense className="hidden lg:table-cell w-16 xl:w-20 2xl:w-24 shrink-0" />
-                                  <Td align="right" mono dense className="text-mute whitespace-nowrap w-16 sm:w-20 shrink-0">{grams(subG)}</Td>
+                                  <Td align="right" mono dense className="text-mute bg-jade/5 border-x border-jade/20 whitespace-nowrap w-16 sm:w-20 shrink-0">{grams(subG)}</Td>
                                   <Td align="right" mono dense className="text-mute whitespace-nowrap w-16 sm:w-20 shrink-0">{money(subLine.cost * share * batchFactor)}</Td>
                                   <Td dense className="hidden sm:table-cell min-w-[70px] max-w-[130px]" />
                                   <Td dense className="w-12 sm:w-14 shrink-0" />
@@ -1197,7 +1197,7 @@ export function FormulaBench({
                     <Td dense className="w-16 sm:w-20 shrink-0" />
                     <Td align="right" mono dense className="whitespace-nowrap w-14 sm:w-16 shrink-0">100.00</Td>
                     <Td dense className="hidden lg:table-cell w-16 xl:w-20 2xl:w-24 shrink-0" />
-                    <Td align="right" mono dense className="text-jade whitespace-nowrap w-16 sm:w-20 shrink-0">{grams(batchSize)}</Td>
+                    <Td align="right" mono dense className="text-jade font-bold bg-jade/10 border-x border-b border-jade/20 whitespace-nowrap w-16 sm:w-20 shrink-0 rounded-b">{grams(batchSize)}</Td>
                     <Td align="right" mono dense className="whitespace-nowrap w-16 sm:w-20 shrink-0">
                       {money(analysis.costPerGCompound * batchSize)}
                     </Td>
@@ -1266,7 +1266,7 @@ export function FormulaBench({
                       <Th dense>Via</Th>
                       <Th dense align="right">% cpd</Th>
                       <Th dense align="right">Neat %</Th>
-                      <Th dense align="right">Weigh</Th>
+                      <Th dense align="right" className="bg-jade/10 text-jade font-semibold border-x border-jade/20 rounded-t">Weigh</Th>
                       <Th dense align="right">Cost</Th>
                     </tr>
                   </thead>
@@ -1289,7 +1289,7 @@ export function FormulaBench({
                         </Td>
                         <Td dense align="right" mono className="whitespace-nowrap">{n2(line.pct)}</Td>
                         <Td dense align="right" mono className="text-dim whitespace-nowrap">{n2(line.neatPct)}</Td>
-                        <Td dense align="right" mono className="text-jade whitespace-nowrap">{grams(g)}</Td>
+                        <Td dense align="right" mono className="text-jade font-bold bg-jade/10 border-x border-jade/20 whitespace-nowrap">{grams(g)}</Td>
                         <Td dense align="right" mono className="text-dim whitespace-nowrap">{money(line.cost)}</Td>
                       </Tr>
                     ))}
