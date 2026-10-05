@@ -1,4 +1,5 @@
 "use server";
+export const maxDuration = 60;
 
 import { generateText, Output } from "ai";
 import { z } from "zod";

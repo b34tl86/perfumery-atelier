@@ -1,4 +1,5 @@
 "use server";
+export const maxDuration = 60;
 
 import { getSettings } from "@/db/queries";
 import { generateText } from "ai";
