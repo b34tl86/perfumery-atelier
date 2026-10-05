@@ -1,3 +1,4 @@
+export const maxDuration = 60;
 import type { Metadata, Viewport } from "next";
 import { DM_Sans, DM_Mono } from "next/font/google";
 import { Sidebar, type NavCounts } from "@/components/Sidebar";
