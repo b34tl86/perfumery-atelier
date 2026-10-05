@@ -93,12 +93,14 @@ export function MaterialHover({
         )}
       </span>
 
-      <MaterialModal
-        material={material}
-        library={library ?? []}
-        open={modalOpen}
-        onClose={() => setModalOpen(false)}
-      />
+      {modalOpen && (
+        <MaterialModal
+          material={material}
+          library={library ?? []}
+          open={true}
+          onClose={() => setModalOpen(false)}
+        />
+      )}
     </>
   );
 }

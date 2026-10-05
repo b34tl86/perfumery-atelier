@@ -700,17 +700,19 @@ export function IngredientsClient({
         onClose={() => setImporting(false)}
       />
 
-      <MaterialModal
+      {modalOpen && (
+        <MaterialModal
           rates={rates}
-        key={editing?.id ?? "new"}
-        material={editing}
-        library={ingredients}
-        open={modalOpen}
-        onClose={() => {
-          setEditing(null);
-          setCreating(false);
-        }}
-      />
+          key={editing?.id ?? "new"}
+          material={editing}
+          library={ingredients}
+          open={true}
+          onClose={() => {
+            setEditing(null);
+            setCreating(false);
+          }}
+        />
+      )}
     </div>
   );
 }

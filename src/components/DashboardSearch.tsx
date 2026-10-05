@@ -464,12 +464,14 @@ export function MaterialsPanel({
         />
       </Panel>
 
-      <MaterialModal
-        material={selectedMaterial}
-        library={ingredients}
-        open={selectedMaterial !== null}
-        onClose={() => setSelectedMaterial(null)}
-      />
+      {selectedMaterial !== null && (
+        <MaterialModal
+          material={selectedMaterial}
+          library={ingredients}
+          open={true}
+          onClose={() => setSelectedMaterial(null)}
+        />
+      )}
     </>
   );
 }
