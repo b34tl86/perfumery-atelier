@@ -739,22 +739,20 @@ export function FormulaBench({
               </div>
             }
           >
-            <div className="flex flex-col gap-2 border-b border-ink-800 bg-ink-850/50 px-3 py-2 sm:px-4 sm:py-2.5">
-              
-              {/* top group: search and filters */}
-              <div className="flex flex-wrap items-center gap-2">
+            <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2 border-b border-ink-800 bg-ink-850/50 px-3 py-2 sm:px-4 sm:py-2.5">
+              <div className="flex flex-wrap items-center gap-1.5 sm:gap-2 text-xs">
                 <SearchInput
                   id="formula-search"
                   value={searchQuery}
                   onChange={(e) => setSearchQuery(e.target.value)}
                   onClear={() => setSearchQuery("")}
                   placeholder="Filter materials..."
-                  containerClassName="flex-1 min-w-[200px]"
+                  containerClassName="w-32 sm:w-40 shrink-0"
                 />
                 <select
                   value={filterValue}
                   onChange={(e) => setFilterValue(e.target.value)}
-                  className="flex-1 min-w-[150px] rounded border border-ink-700 bg-ink-900 px-2 py-1 text-xs outline-none focus:border-jade"
+                  className="w-28 sm:w-32 rounded border border-ink-700 bg-ink-900 px-2 py-1 text-xs outline-none focus:border-jade"
                   aria-label="Filter formula"
                 >
                   <option value="">No filter</option>
@@ -775,11 +773,6 @@ export function FormulaBench({
                     <option value="stock:missing">Missing / To buy</option>
                   </optgroup>
                 </select>
-              </div>
-
-              {/* bottom group: sorts and toggles */}
-              <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
-              <div className="flex flex-wrap items-center gap-1.5 sm:gap-2 text-xs">
                 <select
                   value={sortOption}
                   aria-label="Sort the formula"
@@ -903,7 +896,6 @@ export function FormulaBench({
                     </div>
                   )}
                 </div>
-              </div>
               </div>
             </div>
             {components.length === 0 ? (
