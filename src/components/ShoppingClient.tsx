@@ -223,15 +223,17 @@ export function ShoppingClient({
   const [batchSearch, setBatchSearch] = useState("");
   const [materialSearch, setMaterialSearch] = useState("");
   const [receivingIds, setReceivingIds] = useState<Set<string>>(new Set());
-  const [orderedIds, setOrderedIds] = useState<Set<string>>(() => {
-    if (typeof window !== "undefined") {
-      try {
-        const stored = localStorage.getItem("perfumery_ordered_materials");
-        if (stored) return new Set(JSON.parse(stored));
-      } catch {}
-    }
-    return new Set();
-  });
+  const [orderedIds, setOrderedIds] = useState<Set<string>>(new Set());
+
+  useEffect(() => {
+    try {
+      const stored = localStorage.getItem("perfumery_ordered_materials");
+      if (stored) {
+        // eslint-disable-next-line react-hooks/set-state-in-effect
+        setOrderedIds(new Set(JSON.parse(stored)));
+      }
+    } catch {}
+  }, []);
 
   useEffect(() => {
     try {

@@ -1,6 +1,6 @@
 "use client";
 
-import { Fragment, useMemo, useState, useSyncExternalStore } from "react";
+import { Fragment, useEffect, useMemo, useState, useSyncExternalStore } from "react";
 import type { Accord, Component, Formula, Ingredient } from "@/db/schema";
 import { analyseFormula, scaleToMass } from "@/lib/calc";
 import { addMaterialDilution, branchFormula, saveFormula, bulkEnrichIngredient, createQuickIngredient } from "@/app/actions";
@@ -137,13 +137,15 @@ export function FormulaBench({
    * by rescaling its parts: 1 part at 100% becomes 10 parts at 10%, which is
    * the same aromatic dose in a larger volume of solution.
    */
-  const [holdNeat, setHoldNeat] = useState(() => {
-    if (typeof window !== "undefined") {
-      const saved = localStorage.getItem("perfumery_hold_neat");
-      if (saved !== null) return saved === "true";
+  const [holdNeat, setHoldNeat] = useState(false);
+
+  useEffect(() => {
+    const saved = localStorage.getItem("perfumery_hold_neat");
+    if (saved !== null) {
+      // eslint-disable-next-line react-hooks/set-state-in-effect
+      setHoldNeat(saved === "true");
     }
-    return false;
-  });
+  }, []);
 
   const handleSetHoldNeat = (val: boolean) => {
     setHoldNeat(val);

@@ -537,7 +537,12 @@ export function MaterialModal({
   // A new material has nothing to view, so it opens ready to fill in.
   const [mode, setMode] = useState<Mode>(shoppingMode ? "edit" : (material ? "view" : "edit"));
   const editor = useMaterialEditor(material, defaultTab === "purchasing" ? "inventory" : "identity");
-  const [theme, setTheme] = useState<Theme>(storedTheme);
+  const [theme, setTheme] = useState<Theme>("dark");
+  
+  useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    setTheme(storedTheme());
+  }, []);
   const nameRef = useRef<HTMLInputElement>(null);
   const editRef = useRef<HTMLButtonElement>(null);
   /** True once this material has been edited, so focus knows where to return. */
