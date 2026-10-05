@@ -43,6 +43,7 @@ const NOTE_PILL: Record<string, string> = {
 };
 
 /** Segmented note filter. Doubles as the legend for the note colours. */
+
 function NotePills({
   value,
   onChange,
@@ -300,9 +301,19 @@ export function MaterialsPanel({
   const [q, setQ] = useState("");
   const [avail, setAvail] = useState("");
   const [note, setNote] = useState("");
+  const [own, setOwn] = useState("");
   const [showAll, setShowAll] = useState(false);
 
   const [selectedMaterial, setSelectedMaterial] = useState<Ingredient | null>(null);
+
+  const ownCounts = useMemo(() => {
+    const c = { all: ingredients.length, owned: 0, wishlist: 0 };
+    for (const i of ingredients) {
+      if (i.owned) c.owned++;
+      else c.wishlist++;
+    }
+    return c;
+  }, [ingredients]);
 
   const noteCounts = useMemo(() => {
     const c = { top: 0, heart: 0, base: 0 };
@@ -333,6 +344,8 @@ export function MaterialsPanel({
     const needle = q.toLowerCase();
     return ingredients
       .filter((i) => {
+        if (own === "owned" && !i.owned) return false;
+        if (own === "wishlist" && i.owned) return false;
         if (note && i.note !== note) return false;
         const out = i.stockG <= 0;
         const low = !out && i.stockG <= i.reorderG;
@@ -350,7 +363,7 @@ export function MaterialsPanel({
         );
       })
       .sort((a, b) => a.name.localeCompare(b.name));
-  }, [ingredients, q, avail, note]);
+  }, [ingredients, q, avail, note, own]);
 
   const shown = showAll ? rows : rows.slice(0, benchRowsPerPage);
 
@@ -368,6 +381,13 @@ export function MaterialsPanel({
               onClear={() => setQ("")}
               placeholder="Search materials — name, synonym, CAS, supplier, family, descriptor…"
             />
+          </div>
+          <div className="w-32">
+            <select value={own} onChange={(e) => setOwn(e.target.value)}>
+              <option value="">Any ownership</option>
+              <option value="owned">Owned (${ownCounts.owned})</option>
+              <option value="wishlist">Wishlist (${ownCounts.wishlist})</option>
+            </select>
           </div>
           <div className="w-32">
             <select value={avail} onChange={(e) => setAvail(e.target.value)}>
@@ -405,9 +425,14 @@ export function MaterialsPanel({
                   >
                     <Td dense className="min-w-0 max-w-[140px] sm:max-w-none">
                       <div className="flex items-center gap-1.5 min-w-0">
-                        <span className="truncate font-medium text-bright hover:text-jade text-left">
+                        <span className={`truncate font-medium text-left ${i.owned ? "text-bright" : "text-mute"} hover:text-jade`}>
                           {i.name}
                         </span>
+                        {!i.owned && (
+                          <span className="rounded border border-ink-600 bg-ink-800 px-1 text-[9px] uppercase tracking-wide text-mute">
+                            wishlist
+                          </span>
+                        )}
                         <NoteTag note={i.note} />
                       </div>
                       {i.synonym && (

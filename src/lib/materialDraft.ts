@@ -129,6 +129,16 @@ export function toDraft(i: Ingredient | null): MaterialDraft {
   const spec = readSpec(i?.tags ?? []);
   // The formula maths treats a limit of zero as "no limit", so the editor does too.
   const ifraLimit = i?.ifraLimit != null && i.ifraLimit > 0 ? i.ifraLimit : null;
+
+  let draftPrice = i?.priceOriginal ?? i?.pricePerG ?? 0;
+  if (i?.suppliers && i.suppliers.length > 0) {
+    const preferred = i.suppliers.find((o) => o.preferred) ?? i.suppliers[0];
+    if (preferred.packSizeG && preferred.packSizeG > 0) {
+      const raw = preferred.sourceAmount ?? preferred.pricePerG ?? 0;
+      draftPrice = raw / preferred.packSizeG;
+    }
+  }
+
   return {
     name: i?.name ?? "",
     synonym: i?.synonym ?? "",
@@ -169,7 +179,7 @@ export function toDraft(i: Ingredient | null): MaterialDraft {
     organLocation: i?.organLocation ?? "",
     lotNumber: i?.lotNumber ?? "",
     expiryDate: i?.expiryDate ?? "",
-    pricePerG: text(i?.priceOriginal ?? i?.pricePerG ?? 0),
+    pricePerG: text(draftPrice),
     priceCurrency: i?.priceCurrency ?? "AED",
     suppliers: i?.suppliers ?? [],
   };
