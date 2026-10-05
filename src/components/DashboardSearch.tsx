@@ -301,19 +301,9 @@ export function MaterialsPanel({
   const [q, setQ] = useState("");
   const [avail, setAvail] = useState("");
   const [note, setNote] = useState("");
-  const [own, setOwn] = useState("");
   const [showAll, setShowAll] = useState(false);
 
   const [selectedMaterial, setSelectedMaterial] = useState<Ingredient | null>(null);
-
-  const ownCounts = useMemo(() => {
-    const c = { all: ingredients.length, owned: 0, wishlist: 0 };
-    for (const i of ingredients) {
-      if (i.owned) c.owned++;
-      else c.wishlist++;
-    }
-    return c;
-  }, [ingredients]);
 
   const noteCounts = useMemo(() => {
     const c = { top: 0, heart: 0, base: 0 };
@@ -344,14 +334,17 @@ export function MaterialsPanel({
     const needle = q.toLowerCase();
     return ingredients
       .filter((i) => {
-        if (own === "owned" && !i.owned) return false;
-        if (own === "wishlist" && i.owned) return false;
         if (note && i.note !== note) return false;
-        const out = i.stockG <= 0;
-        const low = !out && i.stockG <= i.reorderG;
-        if (avail === "out" && !out) return false;
-        if (avail === "low" && !low) return false;
-        if (avail === "ok" && (out || low)) return false;
+        
+        const isWishlist = !i.owned;
+        const isOut = i.owned && i.stockG <= 0;
+        const isLow = i.owned && !isOut && i.stockG <= i.reorderG;
+        const isOk = i.owned && !isOut && !isLow;
+
+        if (avail === "ok" && !isOk) return false;
+        if (avail === "low" && !isLow) return false;
+        if (avail === "tobuy" && !(isOut || isWishlist)) return false;
+
         if (!needle) return true;
         return (
           i.name.toLowerCase().includes(needle) ||
@@ -363,7 +356,7 @@ export function MaterialsPanel({
         );
       })
       .sort((a, b) => a.name.localeCompare(b.name));
-  }, [ingredients, q, avail, note, own]);
+  }, [ingredients, q, avail, note]);
 
   const shown = showAll ? rows : rows.slice(0, benchRowsPerPage);
 
@@ -383,18 +376,11 @@ export function MaterialsPanel({
             />
           </div>
           <div className="w-32">
-            <select value={own} onChange={(e) => setOwn(e.target.value)}>
-              <option value="">Any ownership</option>
-              <option value="owned">Owned (${ownCounts.owned})</option>
-              <option value="wishlist">Wishlist (${ownCounts.wishlist})</option>
-            </select>
-          </div>
-          <div className="w-32">
             <select value={avail} onChange={(e) => setAvail(e.target.value)}>
-              <option value="">Any stock</option>
-              <option value="ok">In stock</option>
+              <option value="">All</option>
+              <option value="ok">In Stock</option>
               <option value="low">Low</option>
-              <option value="out">Out of stock</option>
+              <option value="tobuy">To Buy</option>
             </select>
           </div>
         </div>
