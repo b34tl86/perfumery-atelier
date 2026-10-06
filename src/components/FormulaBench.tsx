@@ -219,6 +219,7 @@ export function FormulaBench({
   const [selected, setSelected] = useState<Set<number>>(new Set());
   const [bulkEditOpen, setBulkEditOpen] = useState(false);
   const [sortOption, setSortOption] = useState<string>("mass");
+  const [sortDirection, setSortDirection] = useState<"asc" | "desc">("asc");
   const [normOption, setNormOption] = useState<string>("");
   const [fullWidthSheet, setFullWidthSheet] = useState(false);
   const [enrichingProgress, setEnrichingProgress] = useState<{ current: number; total: number } | null>(null);
@@ -298,7 +299,7 @@ export function FormulaBench({
     });
   };
 
-  const sortComponents = (by: string) => {
+  const sortComponents = (by: string, dir: "asc" | "desc" = "asc") => {
     mutate((d) => {
       return d.sort((a, b) => {
         const nameA = a.kind === "accord"
@@ -310,39 +311,64 @@ export function FormulaBench({
         const ingA = a.kind === "ingredient" ? ingredients.find((i) => i.id === a.refId) : undefined;
         const ingB = b.kind === "ingredient" ? ingredients.find((i) => i.id === b.refId) : undefined;
         
+        let cmp = 0;
         switch (by) {
           case "alpha":
-            return nameA.localeCompare(nameB);
+            cmp = nameA.localeCompare(nameB);
+            break;
           case "mass": {
             const val = (n: string | null | undefined) => n === "base" ? 1 : n === "heart" ? 2 : n === "top" ? 3 : 4;
             const pA = val(ingA?.note);
             const pB = val(ingB?.note);
-            if (pA !== pB) return pA - pB;
-            return nameA.localeCompare(nameB);
+            cmp = pA !== pB ? pA - pB : nameA.localeCompare(nameB);
+            break;
           }
           case "family": {
             const fA = ingA?.family || "zz_accord";
             const fB = ingB?.family || "zz_accord";
-            if (fA !== fB) return fA.localeCompare(fB);
-            return nameA.localeCompare(nameB);
+            cmp = fA !== fB ? fA.localeCompare(fB) : nameA.localeCompare(nameB);
+            break;
           }
           case "tenacity": {
             const tA = ingA?.tenacity || 0;
             const tB = ingB?.tenacity || 0;
-            if (tA !== tB) return tB - tA; // Longest lasting first
-            return nameA.localeCompare(nameB);
+            cmp = tA !== tB ? tA - tB : nameA.localeCompare(nameB);
+            break;
           }
           case "cost": {
             const costA = (a.parts || 0) * (ingA?.pricePerG || 0);
             const costB = (b.parts || 0) * (ingB?.pricePerG || 0);
-            if (costA !== costB) return costB - costA; // Highest cost first
-            return nameA.localeCompare(nameB);
+            cmp = costA !== costB ? costA - costB : nameA.localeCompare(nameB);
+            break;
+          }
+          case "parts": {
+            const pA = a.parts || 0;
+            const pB = b.parts || 0;
+            cmp = pA !== pB ? pA - pB : nameA.localeCompare(nameB);
+            break;
+          }
+          case "dilution": {
+            const dA = a.dilution ?? 100;
+            const dB = b.dilution ?? 100;
+            cmp = dA !== dB ? dA - dB : nameA.localeCompare(nameB);
+            break;
           }
           default:
-            return 0;
+            cmp = 0;
         }
+        return dir === "asc" ? cmp : -cmp;
       });
     });
+  };
+
+  const handleSort = (field: string) => {
+    let newDir: "asc" | "desc" = "asc";
+    if (sortOption === field) {
+      newDir = sortDirection === "asc" ? "desc" : "asc";
+    }
+    setSortOption(field);
+    setSortDirection(newDir);
+    sortComponents(field, newDir);
   };
 
   /**
@@ -759,8 +785,9 @@ export function FormulaBench({
                   onChange={(e) => {
                     const choice = e.target.value;
                     setSortOption(choice);
+                    setSortDirection("asc");
                     if (!choice) return;
-                    sortComponents(choice);
+                    sortComponents(choice, "asc");
                   }}
                   disabled={components.length === 0}
                   className="w-28 sm:w-32 rounded border border-ink-700 bg-ink-900 px-2 py-1 text-xs outline-none focus:border-jade"
@@ -922,15 +949,40 @@ export function FormulaBench({
                             <path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"></path>
                           </svg>
                         </button>
-                        <span>Component</span>
+                        <span 
+                          className="cursor-pointer hover:text-bright select-none flex-1" 
+                          onClick={() => handleSort("alpha")}
+                        >
+                          Component <span className="text-jade text-[10px]">{sortOption === "alpha" ? (sortDirection === "asc" ? "▲" : "▼") : ""}</span>
+                        </span>
                       </div>
                     </Th>
-                    <Th align="right" dense className="w-16 sm:w-20 shrink-0">Parts</Th>
-                    <Th align="right" dense className="w-16 sm:w-20 shrink-0">Dil %</Th>
-                    <Th align="right" dense className="w-14 sm:w-16 shrink-0 whitespace-nowrap">% cpd</Th>
+                    <Th align="right" dense className="w-16 sm:w-20 shrink-0">
+                      <span className="cursor-pointer hover:text-bright select-none" onClick={() => handleSort("parts")}>
+                        Parts <span className="text-jade text-[10px]">{sortOption === "parts" ? (sortDirection === "asc" ? "▲" : "▼") : ""}</span>
+                      </span>
+                    </Th>
+                    <Th align="right" dense className="w-16 sm:w-20 shrink-0">
+                      <span className="cursor-pointer hover:text-bright select-none" onClick={() => handleSort("dilution")}>
+                        Dil % <span className="text-jade text-[10px]">{sortOption === "dilution" ? (sortDirection === "asc" ? "▲" : "▼") : ""}</span>
+                      </span>
+                    </Th>
+                    <Th align="right" dense className="w-14 sm:w-16 shrink-0 whitespace-nowrap">
+                      <span className="cursor-pointer hover:text-bright select-none" onClick={() => handleSort("parts")}>
+                        % cpd <span className="text-jade text-[10px]">{sortOption === "parts" ? (sortDirection === "asc" ? "▲" : "▼") : ""}</span>
+                      </span>
+                    </Th>
                     <Th dense className="hidden lg:table-cell w-16 xl:w-20 2xl:w-24 shrink-0">Share</Th>
-                    <Th align="right" dense className="w-16 sm:w-20 shrink-0 whitespace-nowrap bg-jade/10 text-jade font-semibold border-x border-jade/20">Weigh</Th>
-                    <Th align="right" dense className="w-16 sm:w-20 shrink-0 whitespace-nowrap">Cost</Th>
+                    <Th align="right" dense className="w-16 sm:w-20 shrink-0 whitespace-nowrap bg-jade/10 text-jade font-semibold border-x border-jade/20">
+                      <span className="cursor-pointer select-none" onClick={() => handleSort("parts")}>
+                        Weigh <span className="text-[10px]">{sortOption === "parts" ? (sortDirection === "asc" ? "▲" : "▼") : ""}</span>
+                      </span>
+                    </Th>
+                    <Th align="right" dense className="w-16 sm:w-20 shrink-0 whitespace-nowrap">
+                      <span className="cursor-pointer hover:text-bright select-none" onClick={() => handleSort("cost")}>
+                        Cost <span className="text-jade text-[10px]">{sortOption === "cost" ? (sortDirection === "asc" ? "▲" : "▼") : ""}</span>
+                      </span>
+                    </Th>
                     <Th dense className="hidden sm:table-cell min-w-[70px] max-w-[130px]">Comment</Th>
                     <Th dense className="w-12 sm:w-14 shrink-0" />
                   </tr>
