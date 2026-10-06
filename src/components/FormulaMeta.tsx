@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useRef, useState } from "react";
 import type { Formula } from "@/db/schema";
-import { deleteFormula, saveFormulaMeta } from "@/app/actions";
+import { deleteFormula, saveFormulaMeta, convertFormulaToAccord } from "@/app/actions";
 import { Button, Info, InfoGrid, Panel, DataSection, Unset } from "./ui";
 import { Modal } from "./Modal";
 import { CLASSIFICATIONS } from "@/lib/format";
@@ -83,14 +83,25 @@ export function FormulaMeta({
         title="Brief & lineage"
         className={`flex flex-col h-full ${className}`}
         right={
-          <Button
-            onClick={(e) => {
-              e.preventDefault();
-              setEditing(true);
-            }}
-          >
-            Edit brief
-          </Button>
+          <div className="flex items-center gap-2">
+            <form action={convertFormulaToAccord}>
+              <input type="hidden" name="id" value={formula.id} />
+              <Button type="submit" variant="default" title="Convert to Accord">
+                <svg className="w-4 h-4 mr-1.5 opacity-70" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M8 7h12m0 0l-4-4m4 4l-4 4m0 6H4m0 0l4 4m-4-4l4-4" />
+                </svg>
+                To Accord
+              </Button>
+            </form>
+            <Button
+              onClick={(e) => {
+                e.preventDefault();
+                setEditing(true);
+              }}
+            >
+              Edit brief
+            </Button>
+          </div>
         }
       >
         <div className="p-4 flex-1 flex flex-col justify-between">

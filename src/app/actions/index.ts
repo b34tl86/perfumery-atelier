@@ -520,6 +520,67 @@ export async function deleteFormula(formData: FormData) {
   redirect("/formulas");
 }
 
+export async function convertFormulaToAccord(formData: FormData) {
+  const id = str(formData.get("id"));
+  const db = getDb();
+  const fRows = await db.select().from(formulas).where(eq(formulas.id, id));
+  const f = fRows[0];
+  if (!f) throw new Error("Formula not found");
+
+  const newId = uid();
+  const row = {
+    id: newId,
+    name: f.name,
+    family: "woody",
+    classification: f.classification || "Original",
+    status: f.status,
+    version: f.version,
+    description: f.description || f.brief,
+    sourceName: f.sourceName,
+    sourceUrl: f.sourceUrl,
+    components: f.components,
+    notes: f.notes,
+    createdAt: f.createdAt,
+    updatedAt: new Date(),
+  };
+
+  await db.insert(accords).values(row);
+  await db.update(formulas).set({ deletedAt: new Date() }).where(eq(formulas.id, id));
+
+  revalidateAll();
+  redirect(`/accords/${newId}`);
+}
+
+export async function convertAccordToFormula(formData: FormData) {
+  const id = str(formData.get("id"));
+  const db = getDb();
+  const aRows = await db.select().from(accords).where(eq(accords.id, id));
+  const a = aRows[0];
+  if (!a) throw new Error("Accord not found");
+
+  const newId = uid();
+  const row = {
+    id: newId,
+    name: a.name,
+    classification: a.classification || "Original",
+    status: a.status,
+    version: a.version,
+    description: a.description,
+    sourceName: a.sourceName,
+    sourceUrl: a.sourceUrl,
+    components: a.components,
+    notes: a.notes,
+    createdAt: a.createdAt,
+    updatedAt: new Date(),
+  };
+
+  await db.insert(formulas).values(row);
+  await db.update(accords).set({ deletedAt: new Date() }).where(eq(accords.id, id));
+
+  revalidateAll();
+  redirect(`/formulas/${newId}`);
+}
+
 /* -------------------------------------------------------------- evaluations */
 
 export async function saveEvaluation(formData: FormData) {
@@ -821,6 +882,61 @@ export async function restoreItems(type: "ingredients" | "formulas" | "accords" 
     for (const id of ids) await db.update(accords).set({ deletedAt: null }).where(eq(accords.id, id));
   } else if (type === "inspiredOils") {
     for (const id of ids) await db.update(inspiredOils).set({ deletedAt: null }).where(eq(inspiredOils.id, id));
+  }
+  revalidateAll();
+}
+
+export async function bulkConvertFormulasToAccords(ids: string[]) {
+  if (ids.length === 0) return;
+  const db = getDb();
+  for (const id of ids) {
+    const fRows = await db.select().from(formulas).where(eq(formulas.id, id));
+    const f = fRows[0];
+    if (!f) continue;
+    const newId = uid();
+    await db.insert(accords).values({
+      id: newId,
+      name: f.name,
+      family: "woody",
+      classification: f.classification || "Original",
+      status: f.status,
+      version: f.version,
+      description: f.description || f.brief,
+      sourceName: f.sourceName,
+      sourceUrl: f.sourceUrl,
+      components: f.components,
+      notes: f.notes,
+      createdAt: f.createdAt,
+      updatedAt: new Date(),
+    });
+    await db.update(formulas).set({ deletedAt: new Date() }).where(eq(formulas.id, id));
+  }
+  revalidateAll();
+}
+
+export async function bulkConvertAccordsToFormulas(ids: string[]) {
+  if (ids.length === 0) return;
+  const db = getDb();
+  for (const id of ids) {
+    const aRows = await db.select().from(accords).where(eq(accords.id, id));
+    const a = aRows[0];
+    if (!a) continue;
+    const newId = uid();
+    await db.insert(formulas).values({
+      id: newId,
+      name: a.name,
+      classification: a.classification || "Original",
+      status: a.status,
+      version: a.version,
+      description: a.description,
+      sourceName: a.sourceName,
+      sourceUrl: a.sourceUrl,
+      components: a.components,
+      notes: a.notes,
+      createdAt: a.createdAt,
+      updatedAt: new Date(),
+    });
+    await db.update(accords).set({ deletedAt: new Date() }).where(eq(accords.id, id));
   }
   revalidateAll();
 }

@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useState } from "react";
 import type { Accord, Formula, Ingredient } from "@/db/schema";
 import { analyseFormula } from "@/lib/calc";
-import { deleteFormula, saveFormula } from "@/app/actions";
+import { deleteFormula, saveFormula, bulkDelete, bulkConvertFormulasToAccords } from "@/app/actions";
 import {
   Button,
   Empty,
@@ -78,6 +78,24 @@ export function FormulasClient({
   const [status, setStatus] = useState("");
   const [classification, setClassification] = useState("");
   const [search, setSearch] = useState("");
+  const [selecting, setSelecting] = useState(false);
+  const [selected, setSelected] = useState<Set<string>>(new Set());
+
+  const handleBulkConvert = async () => {
+    if (selected.size === 0) return;
+    await bulkConvertFormulasToAccords(Array.from(selected));
+    setSelected(new Set());
+    setSelecting(false);
+  };
+
+  const handleBulkDelete = async () => {
+    if (selected.size === 0) return;
+    if (confirm(`Delete ${selected.size} formulas?`)) {
+      await bulkDelete("formulas", Array.from(selected));
+      setSelected(new Set());
+      setSelecting(false);
+    }
+  };
 
   const rows = formulas
     .filter((f) => (!status || f.status === status) && (!classification || f.classification === classification))
@@ -141,6 +159,20 @@ export function FormulasClient({
               placeholder="Search formulas…"
               containerClassName="w-48 mr-2"
             />
+            <button
+              onClick={() => {
+                if (selecting) setSelected(new Set());
+                setSelecting(!selecting);
+              }}
+              title={selecting ? "Done selecting" : "Select rows"}
+              className={`p-1.5 rounded transition-colors ${
+                selecting ? "bg-jade text-ink-950" : "text-mute hover:bg-ink-800 hover:text-bright"
+              }`}
+            >
+              <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2m-6 9l2 2 4-4" />
+              </svg>
+            </button>
             <ExportMenu rows={rows} columns={columns} title="Formulas" />
             <select value={classification} onChange={(e) => setClassification(e.target.value)} className="w-32">
               <option value="">All classes</option>
@@ -218,6 +250,19 @@ export function FormulasClient({
           <TableWrap>
             <thead>
               <tr>
+                {selecting && (
+                  <Th className="w-10" align="center">
+                    <input
+                      type="checkbox"
+                      checked={selected.size === rows.length && rows.length > 0}
+                      onChange={(e) => {
+                        if (e.target.checked) setSelected(new Set(rows.map((r) => r.formula.id)));
+                        else setSelected(new Set());
+                      }}
+                      className="accent-jade"
+                    />
+                  </Th>
+                )}
                 <Th>Formula</Th>
                 <Th>Status</Th>
                 <Th align="right">Ver</Th>
@@ -236,6 +281,21 @@ export function FormulasClient({
                 const near = a.ifra.filter((x) => x.ratio > 0.8 && x.ratio <= 1).length;
                 return (
                   <Tr key={f.id}>
+                    {selecting && (
+                      <Td align="center">
+                        <input
+                          type="checkbox"
+                          checked={selected.has(f.id)}
+                          onChange={(e) => {
+                            const next = new Set(selected);
+                            if (e.target.checked) next.add(f.id);
+                            else next.delete(f.id);
+                            setSelected(next);
+                          }}
+                          className="accent-jade"
+                        />
+                      </Td>
+                    )}
                     <Td>
                       <Link
                         href={`/formulas/${f.id}`}
@@ -281,6 +341,17 @@ export function FormulasClient({
           </TableWrap>
         )}
       </Panel>
+
+      {selecting && selected.size > 0 && (
+        <div className="fixed bottom-6 left-1/2 -translate-x-1/2 bg-ink-900 border border-ink-700 shadow-xl rounded-full px-6 py-3 flex items-center gap-6 z-50">
+          <span className="text-sm font-medium text-bright">{selected.size} selected</span>
+          <div className="flex gap-2">
+            <Button variant="default" onClick={handleBulkConvert}>Convert to Accord</Button>
+            <Button variant="danger" onClick={handleBulkDelete}>Delete</Button>
+            <Button variant="default" onClick={() => setSelected(new Set())}>Clear</Button>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

@@ -3,7 +3,7 @@
 import { Fragment, useEffect, useMemo, useState, useSyncExternalStore } from "react";
 import type { Accord, Component, Formula, Ingredient } from "@/db/schema";
 import { analyseFormula, scaleToMass } from "@/lib/calc";
-import { addMaterialDilution, branchFormula, saveFormula, bulkEnrichIngredient, createQuickIngredient } from "@/app/actions";
+import { addMaterialDilution, branchFormula, saveFormula, bulkEnrichIngredient, createQuickIngredient, convertFormulaToAccord } from "@/app/actions";
 import { FormulaVisuals, OdourProfile } from "./FormulaVisuals";
 import { Substitutes } from "./Substitutes";
 import { WeighMode, type WeighLine } from "./WeighMode";

@@ -3,7 +3,7 @@
 import { Fragment, useMemo, useState } from "react";
 import type { Accord, Component, Ingredient } from "@/db/schema";
 import { analyseFormula, scaleToMass } from "@/lib/calc";
-import { addMaterialDilution, saveAccord, branchAccord, bulkEnrichIngredient } from "@/app/actions";
+import { addMaterialDilution, saveAccord, branchAccord, bulkEnrichIngredient, convertAccordToFormula } from "@/app/actions";
 import { BulkEditModal } from "./BulkEditModal";
 import { FormulaVisuals } from "./FormulaVisuals";
 import { Substitutes } from "./Substitutes";
@@ -1352,7 +1352,12 @@ export function AccordBench({
                 mutate((d) =>
                   d.map((c, i) => {
                     if (selected.has(i) && c.kind === "ingredient") {
-                      return { ...c, dilution: newDil };
+                      const prev = c.dilution ?? 100;
+                      const parts =
+                        holdNeat && prev > 0
+                          ? Number((((c.parts || 0) * prev) / newDil).toFixed(3))
+                          : c.parts;
+                      return { ...c, dilution: newDil, parts };
                     }
                     return c;
                   })
