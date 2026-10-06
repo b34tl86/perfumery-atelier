@@ -800,7 +800,7 @@ export function LibraryClient({
                 <OdourProfile families={previewItem.analysis.families} />
               </div>
 
-              <div className="mb-4 h-48">
+              <div className="mb-4">
                 <TemporalArcCard analysis={previewItem.analysis} />
               </div>
 
