@@ -561,9 +561,9 @@ export function TemporalArcCard({ analysis }: { analysis: FormulaAnalysis }) {
   );
 
   return (
-    <section className="min-w-0 rounded-md border border-ink-700 bg-ink-900 shadow-sm flex flex-col overflow-hidden h-full">
+    <section className="min-w-0 rounded-md border border-ink-700 bg-ink-900 shadow-sm flex flex-col overflow-visible h-full">
       {/* Header: ⌵ TEMPORAL ARC ⓘ with collapsible toggle */}
-      <header className="flex items-center justify-between border-b border-ink-800 px-4 py-2.5 bg-ink-850/50">
+      <header className="flex items-center justify-between border-b border-ink-800 px-4 py-2.5 bg-ink-850/50 rounded-t-md">
         <button
           type="button"
           onClick={() => setCollapsed((v) => !v)}
