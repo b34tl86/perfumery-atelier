@@ -754,7 +754,7 @@ export function TemporalArcCard({ analysis }: { analysis: FormulaAnalysis }) {
                   <div
                     className="pointer-events-none absolute z-30 -translate-x-1/2 -translate-y-full transform rounded-md border border-ink-600 bg-ink-900/95 px-2.5 py-1 text-xs shadow-xl backdrop-blur-sm transition-all duration-75"
                     style={{
-                      left: `${Math.max(12, Math.min(88, (hoverPoint.x / W) * 100))}%`,
+                      left: `${Math.max(20, Math.min(80, (hoverPoint.x / W) * 100))}%`,
                       top: `${(hoverPoint.y / H) * 100}%`,
                       marginTop: "-10px",
                     }}
