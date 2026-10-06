@@ -3,7 +3,7 @@
 import { useState, useMemo } from "react";
 import Link from "next/link";
 import { Modal } from "./Modal";
-import { OdourProfile } from "./FormulaVisuals";
+import { OdourProfile, TemporalArcCard } from "./FormulaVisuals";
 import { ImportClient } from "./ImportClient";
 import { exportRows, type ExportFormat } from "@/lib/export";
 import type { Accord, Component, Formula, Ingredient } from "@/db/schema";
@@ -775,7 +775,7 @@ export function LibraryClient({
                 </div>
                 <button 
                   onClick={() => setPreviewEditing(true)}
-                  className="absolute -top-1 -right-1 opacity-0 group-hover:opacity-100 transition-opacity text-[10px] bg-ink-800 hover:bg-ink-700 text-mute hover:text-bright px-2 py-1 rounded border border-ink-700"
+                  className="absolute -top-1 -right-1 text-[10px] bg-ink-800 hover:bg-ink-700 text-mute hover:text-bright px-2 py-1 rounded border border-ink-700 transition-colors"
                 >
                   Edit Details
                 </button>
@@ -795,11 +795,15 @@ export function LibraryClient({
                   <span>Base: {n1(previewItem.analysis.pyramid.base)}%</span>
                 </div>
               </div>
-
-              <span className="block text-[11px] font-medium text-mute tracking-wider mb-3 mt-6">Odour Profile</span>
+              <span className="block text-[11px] font-medium text-mute tracking-wider mb-3 mt-4">Odour Profile</span>
               <div className="mb-4 bg-ink-900 border border-ink-800 rounded">
                 <OdourProfile families={previewItem.analysis.families} />
               </div>
+
+              <div className="mb-4 h-48">
+                <TemporalArcCard analysis={previewItem.analysis} />
+              </div>
+
               <div className="grid grid-cols-2 gap-4">
                 <div>
                   <span className="block text-[11px] font-medium text-mute tracking-wider mb-1">Total Lines</span>
