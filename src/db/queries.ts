@@ -60,15 +60,18 @@ export async function getSettings(): Promise<Settings> {
   return rows[0] ?? DEFAULT_SETTINGS;
 }
 
-export async function listIngredients() {
+export async function listIngredients(includeDeleted = false) {
+  if (includeDeleted) return getDb().select().from(ingredients).orderBy(asc(ingredients.name));
   return getDb().select().from(ingredients).where(isNull(ingredients.deletedAt)).orderBy(asc(ingredients.name));
 }
 
-export async function listAccords() {
+export async function listAccords(includeDeleted = false) {
+  if (includeDeleted) return getDb().select().from(accords).orderBy(asc(accords.name));
   return getDb().select().from(accords).where(isNull(accords.deletedAt)).orderBy(asc(accords.name));
 }
 
-export async function listFormulas() {
+export async function listFormulas(includeDeleted = false) {
+  if (includeDeleted) return getDb().select().from(formulas).orderBy(desc(formulas.updatedAt));
   return getDb().select().from(formulas).where(isNull(formulas.deletedAt)).orderBy(desc(formulas.updatedAt));
 }
 
@@ -252,9 +255,9 @@ export async function getNavCounts() {
 /** Everything the dashboard and the formula bench need, in one round trip. */
 export async function getBenchData() {
   const [ing, acc, forms, settingsRow] = await Promise.all([
-    listIngredients(),
-    listAccords(),
-    listFormulas(),
+    listIngredients(true),
+    listAccords(true),
+    listFormulas(true),
     getSettings(),
   ]);
   return { ingredients: ing, accords: acc, formulas: forms, settings: settingsRow };

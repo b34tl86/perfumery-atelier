@@ -43,7 +43,7 @@ interface LibraryItem {
   concentration?: number;
   components: Component[];
   createdAt: Date;
-  updatedAt: Date;
+  updatedAt: Date; deletedAt?: Date | null;
   raw: Formula | Accord;
   analysis: ReturnType<typeof analyseFormula>;
 }
@@ -206,7 +206,7 @@ export function LibraryClient({
       concentration: f.concentration,
       components: f.components,
       createdAt: f.createdAt,
-      updatedAt: f.updatedAt,
+      updatedAt: f.updatedAt, deletedAt: f.deletedAt,
       raw: f,
       analysis: analyseFormula(f.components, ingredients, accords, {
         concentration: f.concentration,
@@ -225,7 +225,7 @@ export function LibraryClient({
       notes: a.notes,
       components: a.components,
       createdAt: a.createdAt,
-      updatedAt: a.updatedAt,
+      updatedAt: a.updatedAt, deletedAt: (a as any).deletedAt,
       raw: a,
       analysis: analyseFormula(a.components, ingredients, accords, {
         concentration: 100,
@@ -237,6 +237,7 @@ export function LibraryClient({
   }, [formulas, accords, ingredients, alcoholPricePerG]);
 
   const filtered = items.filter((item) => {
+    if (item.deletedAt) return false;
     if (tab === "formulas" && item.type !== "formula") return false;
     if (tab === "accords" && item.type !== "accord") return false;
 
@@ -267,9 +268,9 @@ export function LibraryClient({
         case "version": cmp = (a.version || 0) - (b.version || 0); break;
         case "concentration": cmp = (a.concentration || 0) - (b.concentration || 0); break;
         case "lines": {
-          const aMissing = a.analysis.lines.filter(l => l.ingredient && l.ingredient.stockG <= 0).length;
-          const bMissing = b.analysis.lines.filter(l => l.ingredient && l.ingredient.stockG <= 0).length;
-          cmp = aMissing - bMissing || a.analysis.lines.length - b.analysis.lines.length;
+          const aMissing = a.analysis.lines.filter(l => l.ingredient && l.ingredient.stockG <= 0).length + (a.analysis.unresolved?.length || 0);
+          const bMissing = b.analysis.lines.filter(l => l.ingredient && l.ingredient.stockG <= 0).length + (b.analysis.unresolved?.length || 0);
+          cmp = -(aMissing - bMissing) || a.analysis.lines.length - b.analysis.lines.length;
           break;
         }
         case "cost": cmp = a.analysis.costPerGCompound - b.analysis.costPerGCompound; break;
@@ -606,13 +607,13 @@ export function LibraryClient({
                     <Td align="right" mono className="text-bright">{r.version || <span className="text-mute">—</span>}</Td>
                     <Td align="right" mono className="text-bright">{r.concentration ? n1(r.concentration) : <span className="text-mute">—</span>}</Td>
                     <Td align="right" mono className="text-bright">
-                      {r.analysis.lines.length}
+                      {r.analysis.lines.length + (r.analysis.unresolved?.length || 0)}
                       {(() => {
-                        const missing = r.analysis.lines.filter(l => l.ingredient && l.ingredient.stockG <= 0).length;
+                        const missing = r.analysis.lines.filter(l => l.ingredient && l.ingredient.stockG <= 0).length + (r.analysis.unresolved?.length || 0);
                         return missing > 0 ? (
                           <><span className="text-mute/50">/</span><span className="text-danger">{missing}</span></>
                         ) : (
-                          <span className="text-mute">/0</span>
+                          <span className="text-mute/50">/0</span>
                         );
                       })()}
                     </Td>
