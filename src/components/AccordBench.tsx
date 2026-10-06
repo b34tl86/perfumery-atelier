@@ -149,6 +149,7 @@ export function AccordBench({
   const [holdNeat, setHoldNeat] = useState(false);
   const [status, setStatus] = useState(accord.status);
   const [weighing, setWeighing] = useState(false);
+  const [fullWidthSheet, setFullWidthSheet] = useState(false);
 
   const [searchQuery, setSearchQuery] = useState("");
   const [filterValue, setFilterValue] = useState("");
@@ -623,19 +624,48 @@ export function AccordBench({
         onRescale={setBatchSize}
       />
 
-      <FormulaVisuals analysis={analysis} />
+      <FormulaVisuals analysis={analysis} meta={asideLead} />
 
-      <div className="grid gap-3 xl:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
+      <div className={`grid gap-3 transition-all ${
+        fullWidthSheet
+          ? "grid-cols-1"
+          : "grid-cols-1 xl:grid-cols-[minmax(0,1fr)_340px] 2xl:grid-cols-[minmax(0,1fr)_380px]"
+      }`}>
         {/* ------------------------------------------------------ the sheet */}
         <div className="min-w-0 space-y-3">
           <Panel
             title="Accord sheet"
             right={
-              <div className="flex items-center gap-2">
-                <Button onClick={() => window.print()}>Print sheet</Button>
+              <div className="flex flex-wrap items-center gap-1.5 sm:gap-2">
+                <Button
+                  type="button"
+                  variant="default"
+                  onClick={() => setFullWidthSheet((v) => !v)}
+                  title={fullWidthSheet ? "Split view with side panel" : "Expand accord sheet to full width"}
+                  className="hidden xl:inline-flex items-center gap-1.5"
+                >
+                  <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                    {fullWidthSheet ? (
+                      <>
+                        <rect x="3" y="3" width="18" height="18" rx="2" ry="2"/>
+                        <line x1="15" y1="3" x2="15" y2="21"/>
+                      </>
+                    ) : (
+                      <>
+                        <polyline points="15 3 21 3 21 9"/>
+                        <polyline points="9 21 3 21 3 15"/>
+                        <line x1="21" y1="3" x2="14" y2="10"/>
+                        <line x1="3" y1="21" x2="10" y2="14"/>
+                      </>
+                    )}
+                  </svg>
+                  <span>{fullWidthSheet ? "Side panel" : "Full width"}</span>
+                </Button>
+                <Button onClick={() => window.print()}>Print</Button>
                 <Button 
                   onClick={() => setWeighing(true)} 
                   disabled={components.length === 0}
+                  variant="primary"
                 >
                   Weigh batch
                 </Button>
@@ -1189,8 +1219,6 @@ export function AccordBench({
 
         {/* ------------------------------------------------------- analysis */}
         <div className="min-w-0 space-y-3">
-          {asideLead}
-
           <Panel title="IFRA — against finished product">
             {analysis.ifra.length === 0 ? (
               <Empty>No restricted materials in this accord.</Empty>
