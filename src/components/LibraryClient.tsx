@@ -140,7 +140,7 @@ export function LibraryClient({
     if (sort === k) setDesc(!desc);
     else {
       setSort(k);
-      setDesc(k === "updatedAt" || k === "lines" || k === "cost" || k === "concentration");
+      setDesc(k === "updatedAt" || k === "cost" || k === "concentration");
     }
   };
 
@@ -266,7 +266,12 @@ export function LibraryClient({
         case "status": cmp = (a.status || "").localeCompare(b.status || ""); break;
         case "version": cmp = (a.version || 0) - (b.version || 0); break;
         case "concentration": cmp = (a.concentration || 0) - (b.concentration || 0); break;
-        case "lines": cmp = a.analysis.lines.length - b.analysis.lines.length; break;
+        case "lines": {
+          const aMissing = a.analysis.lines.filter(l => l.ingredient && l.ingredient.stockG <= 0).length;
+          const bMissing = b.analysis.lines.filter(l => l.ingredient && l.ingredient.stockG <= 0).length;
+          cmp = aMissing - bMissing || a.analysis.lines.length - b.analysis.lines.length;
+          break;
+        }
         case "cost": cmp = a.analysis.costPerGCompound - b.analysis.costPerGCompound; break;
         case "ifra": 
           cmp = a.analysis.ifra.filter(x => x.ratio > 1).length - b.analysis.ifra.filter(x => x.ratio > 1).length; 
