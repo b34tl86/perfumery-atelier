@@ -1,6 +1,7 @@
 "use client";
 
-import { useMemo, useState, useId } from "react";
+import { useMemo, useState, useId, useEffect } from "react";
+import { createPortal } from "react-dom";
 import type { FormulaAnalysis } from "@/lib/calc";
 import { temporalArc } from "@/lib/calc";
 import { Panel } from "./ui";
@@ -348,6 +349,9 @@ interface TemporalHoverState {
   intensity: number;
   share: number;
   color: string;
+  clientX: number;
+  clientY: number;
+
 }
 
 type ParticlePoint = {
@@ -538,6 +542,8 @@ export function TemporalArcCard({ analysis }: { analysis: FormulaAnalysis }) {
         intensity: bestIntensity,
         share: bestShare,
         color: famColor.stroke,
+        clientX: e.clientX,
+        clientY: e.clientY,
       });
     } else {
       setHoverPoint(null);
@@ -750,14 +756,13 @@ export function TemporalArcCard({ analysis }: { analysis: FormulaAnalysis }) {
                 </svg>
 
                 {/* Floating hover tooltip badge tracking active curve */}
-                {hoverPoint && (
+                {hoverPoint && typeof document !== 'undefined' && createPortal(
                   <div
-                    className="pointer-events-none absolute z-30 -translate-y-full transform rounded-md border border-ink-600 bg-ink-900/95 px-2.5 py-1 text-xs shadow-xl backdrop-blur-sm transition-all duration-75"
+                    className="pointer-events-none fixed z-[9999] -translate-y-full transform rounded-md border border-ink-600 bg-ink-900/95 px-2.5 py-1 text-xs shadow-xl backdrop-blur-sm transition-opacity duration-75"
                     style={{
-                      left: (hoverPoint.x / W) < 0.5 ? `${(hoverPoint.x / W) * 100}%` : 'auto',
-                      right: (hoverPoint.x / W) >= 0.5 ? `${100 - (hoverPoint.x / W) * 100}%` : 'auto',
-                      top: `${(hoverPoint.y / H) * 100}%`,
-                      marginTop: "-10px",
+                      left: hoverPoint.clientX < window.innerWidth / 2 ? `${hoverPoint.clientX}px` : 'auto',
+                      right: hoverPoint.clientX >= window.innerWidth / 2 ? `${window.innerWidth - hoverPoint.clientX}px` : 'auto',
+                      top: `${hoverPoint.clientY - 15}px`,
                     }}
                   >
                     <div className="flex items-center gap-1.5 whitespace-nowrap text-[11px]">
@@ -772,7 +777,8 @@ export function TemporalArcCard({ analysis }: { analysis: FormulaAnalysis }) {
                         {n1(hoverPoint.share)}% share · {hoverPoint.stage}
                       </span>
                     </div>
-                  </div>
+                  </div>,
+                  document.body
                 )}
               </div>
 
