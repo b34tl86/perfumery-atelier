@@ -690,7 +690,7 @@ export function LibraryClient({
       {/* Preview Drawer */}
       
       {/* Import Modal */}
-      <Modal open={importing} onClose={() => setImporting(false)} title="Import" width="xl">
+      <Modal open={importing} onClose={() => setImporting(false)} title="Import" width="xl" requireExplicitClose={true}>
         <ImportClient ingredients={ingredients} onClose={() => setImporting(false)} />
       </Modal>
 

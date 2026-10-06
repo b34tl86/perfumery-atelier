@@ -84,15 +84,6 @@ export function FormulaMeta({
         className={`flex flex-col h-full ${className}`}
         right={
           <div className="flex items-center gap-2">
-            <form action={convertFormulaToAccord}>
-              <input type="hidden" name="id" value={formula.id} />
-              <Button type="submit" variant="default" title="Convert to Accord">
-                <svg className="w-4 h-4 mr-1.5 opacity-70" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M8 7h12m0 0l-4-4m4 4l-4 4m0 6H4m0 0l4 4m-4-4l4-4" />
-                </svg>
-                To Accord
-              </Button>
-            </form>
             <Button
               onClick={(e) => {
                 e.preventDefault();

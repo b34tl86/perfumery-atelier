@@ -636,13 +636,13 @@ export function TemporalArcCard({ analysis }: { analysis: FormulaAnalysis }) {
             No materials dosed yet. Add materials to see the temporal arc.
           </div>
         ) : (
-          <div className="flex flex-col md:flex-row min-h-[160px] relative">
+          <div className="flex flex-col relative h-[220px]">
             {/* Scent Particles Background Effect */}
             <ScentParticles />
             
             {/* Left: Wave Chart Canvas + Single-line Legend */}
-            {viewMode === "chart" && (<div className="flex flex-1 flex-col min-w-0 z-10">
-              <div className="relative min-h-[140px] w-full flex-1 p-1.5">
+            {viewMode === "chart" && (<div className="flex flex-1 flex-col h-full min-w-0 z-10">
+              <div className="relative flex-1 w-full p-1.5 min-h-0">
                 <svg
                   viewBox={`0 0 ${W} ${H}`}
                   preserveAspectRatio="none"
@@ -806,7 +806,7 @@ export function TemporalArcCard({ analysis }: { analysis: FormulaAnalysis }) {
               </div>
 
               {/* Single-line Centered Legend for Top 5 Families (never wraps to 2 lines) */}
-              <div className="flex items-center justify-center gap-4 sm:gap-6 border-t border-ink-800/80 px-4 py-2.5 flex-nowrap overflow-x-auto no-scrollbar">
+              <div className="flex shrink-0 items-center justify-center gap-4 sm:gap-6 border-t border-ink-800/80 px-4 py-3 flex-nowrap overflow-x-auto no-scrollbar">
                 {topFamilies.map((fam, idx) => {
                   const color = getFamilyColor(fam, idx);
                   const isFamActive = activeFam === fam;
@@ -848,7 +848,7 @@ export function TemporalArcCard({ analysis }: { analysis: FormulaAnalysis }) {
 
             {/* Right: Vertically Stacked Perfumery Milestones */}
             {viewMode === "data" && (
-            <div className="w-full shrink-0 flex flex-col justify-between p-4 gap-4 z-10">
+            <div className="w-full h-full flex flex-col justify-evenly px-4 py-2 z-10 overflow-hidden">
               {/* 1. Opening Dominant */}
               <div className="space-y-0.5">
                 <div className="text-[11px] font-medium text-mute">
@@ -872,7 +872,7 @@ export function TemporalArcCard({ analysis }: { analysis: FormulaAnalysis }) {
                 ) : (
                   <span className="text-sm text-mute">—</span>
                 )}
-                <div className="text-[9.5px] text-zinc-500 pt-0.5">
+                <div className="text-[9.5px] text-zinc-500">
                   Loudest note at 0–15m
                 </div>
               </div>
@@ -882,11 +882,11 @@ export function TemporalArcCard({ analysis }: { analysis: FormulaAnalysis }) {
                 <div className="text-[11px] font-medium text-mute">
                   Tenacity Horizon
                 </div>
-                <div className="flex items-baseline gap-1.5 pt-0.5">
-                  <span className="text-base font-bold text-bright font-mono">
+                <div className="flex items-baseline gap-1.5">
+                  <span className="text-base font-bold text-bright font-mono leading-none">
                     {arc.horizon >= 24 ? `${n1(arc.horizon / 24)}` : `${n1(arc.horizon)}`}
                   </span>
-                  <span className="text-xs text-mute font-mono">
+                  <span className="text-xs text-mute font-mono leading-none">
                     {arc.horizon >= 24 ? `days (${n1(arc.horizon)}h)` : "hours"}
                   </span>
                 </div>
@@ -900,11 +900,11 @@ export function TemporalArcCard({ analysis }: { analysis: FormulaAnalysis }) {
                 <div className="text-[11px] font-medium text-mute">
                   10% Fade Threshold
                 </div>
-                <div className="flex items-baseline gap-1.5 pt-0.5">
-                  <span className="text-base font-bold text-jade font-mono">
+                <div className="flex items-baseline gap-1.5">
+                  <span className="text-base font-bold text-jade font-mono leading-none">
                     {arc.fadeHour >= 24 ? `${n1(arc.fadeHour / 24)}` : `${n1(arc.fadeHour)}`}
                   </span>
-                  <span className="text-xs text-mute font-mono">
+                  <span className="text-xs text-mute font-mono leading-none">
                     {arc.fadeHour >= 24 ? `days (${n1(arc.fadeHour)}h)` : "hours"}
                   </span>
                 </div>

@@ -120,6 +120,7 @@ export function MaterialImport({
       onClose={onClose}
       width="xl"
       title="Import materials"
+      requireExplicitClose={true}
       subtitle="CSV, tab-separated or semicolon — a file, or pasted straight from a spreadsheet"
       footer={
         <div key="import-actions" className="contents">

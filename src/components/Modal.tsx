@@ -24,6 +24,7 @@ export function Modal({
   width = "lg",
   maxHeight = "max-h-[85vh]",
   theme,
+  requireExplicitClose = false,
 }: {
   /** Re-values the colour tokens for this dialog only; the page behind keeps its own. */
   theme?: "dark" | "light";
@@ -35,6 +36,7 @@ export function Modal({
   footer?: React.ReactNode;
   width?: "sm" | "md" | "lg" | "xl";
   maxHeight?: string;
+  requireExplicitClose?: boolean;
 }) {
   const panel = useRef<HTMLDivElement>(null);
   const returnTo = useRef<HTMLElement | null>(null);
@@ -54,7 +56,11 @@ export function Modal({
     (e: KeyboardEvent) => {
       if (e.key === "Escape") {
         e.preventDefault();
-        closeRef.current();
+        if (!requireExplicitClose) {
+          closeRef.current();
+        } else if (window.confirm("Are you sure you want to close? Any unsaved changes will be lost.")) {
+          closeRef.current();
+        }
         return;
       }
       if (e.key !== "Tab" || !panel.current) return;
@@ -72,7 +78,7 @@ export function Modal({
         firstEl.focus();
       }
     },
-    [],
+    [requireExplicitClose],
   );
 
   useEffect(() => {
@@ -104,10 +110,17 @@ export function Modal({
     <div
       className="fixed inset-0 z-[60] flex items-start justify-center overflow-y-auto p-3 sm:p-6"
       role="presentation"
+      onMouseDown={(e) => {
+        if (e.target === e.currentTarget && !requireExplicitClose) {
+          onClose();
+        }
+      }}
     >
       <div
         className="fixed inset-0 bg-ink-950/75 backdrop-blur-sm motion-safe:animate-[fade_120ms_ease-out]"
-        onClick={onClose}
+        onMouseDown={(e) => {
+          if (!requireExplicitClose) onClose();
+        }}
         aria-hidden
       />
       <div

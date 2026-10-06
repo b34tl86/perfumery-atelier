@@ -274,6 +274,16 @@ export function MaterialEditor({
     [library],
   );
 
+  const knownSuppliers = useMemo(() => {
+    const names = new Set<string>();
+    for (const m of library) {
+      for (const sup of m.suppliers) {
+        if (sup.name && sup.name.trim()) names.add(sup.name.trim());
+      }
+    }
+    return Array.from(names).sort((a, b) => a.localeCompare(b));
+  }, [library]);
+
   const selfAllergen = allergenForCas(d.cas);
   const strength = parseNum(d.dilution);
   const strengthOk = strength !== null && Number.isFinite(strength) && strength > 0 && strength <= 100;
@@ -1111,7 +1121,13 @@ export function MaterialEditor({
                 No suppliers yet. Add one so cost and reordering have a source.
               </div>
             ) : (
-              <ul className="mt-1 space-y-2">
+              <>
+                <datalist id="known-suppliers">
+                  {knownSuppliers.map((s) => (
+                    <option key={s} value={s} />
+                  ))}
+                </datalist>
+                <ul className="mt-1 space-y-2">
                 {suppliers.map((o, idx) => {
                   const raw = o.sourceAmount ?? o.pricePerG ?? 0;
                   const cur = o.sourceCurrency || "AED";
@@ -1144,6 +1160,7 @@ export function MaterialEditor({
                           onChange={(e) => patchSupplier(idx, { name: e.target.value })}
                           placeholder="Supplier name"
                           aria-label="Supplier name"
+                          list="known-suppliers"
                           className="min-w-[130px] flex-1"
                         />
                         <div className="flex shrink-0 items-center gap-1">
@@ -1247,6 +1264,7 @@ export function MaterialEditor({
                   );
                 })}
               </ul>
+              </>
             )}
           </Group>
         </div>

@@ -213,8 +213,7 @@ export function ShoppingClient({
   const [skippedIds, setSkippedIds] = useState<Set<string>>(new Set());
   const [history, setHistory] = useState<Array<{ id: string; label: string; undo: () => void }>>([]);
   const [lastToast, setLastToast] = useState<{ id: string; message: string; undo: () => void } | null>(null);
-  const [supplierFilter, setSupplierFilter] = useState<SupplierFilter>("all");
-  const [supplierNameFilter, setSupplierNameFilter] = useState<string>("all");
+  const [supplierFilter, setSupplierFilter] = useState<string>("all");
   const [reasonFilter, setReasonFilter] = useState<string>("all");
   const [familyFilter, setFamilyFilter] = useState<string>("all");
   const [sortField, setSortField] = useState<"name" | "shortfall" | "order" | "supplier">("shortfall");
@@ -547,20 +546,18 @@ export function ShoppingClient({
       list = list.filter((n) => n.ingredient.family === familyFilter);
     }
 
-    // Supplier type filter
+    // Supplier filter (status or specific name)
     if (supplierFilter === "with") list = list.filter((n) => !skippedIds.has(n.ingredient.id) && n.ingredient.suppliers.length > 0);
-    if (supplierFilter === "without") list = list.filter((n) => !skippedIds.has(n.ingredient.id) && n.ingredient.suppliers.length === 0);
-    if (supplierFilter === "ordered") list = list.filter((n) => !skippedIds.has(n.ingredient.id) && orderedIds.has(n.ingredient.id));
-    if (supplierFilter === "skipped") list = list.filter((n) => skippedIds.has(n.ingredient.id));
-
-    // Specific supplier name filter
-    if (supplierNameFilter !== "all") {
+    else if (supplierFilter === "without") list = list.filter((n) => !skippedIds.has(n.ingredient.id) && n.ingredient.suppliers.length === 0);
+    else if (supplierFilter === "ordered") list = list.filter((n) => !skippedIds.has(n.ingredient.id) && orderedIds.has(n.ingredient.id));
+    else if (supplierFilter === "skipped") list = list.filter((n) => skippedIds.has(n.ingredient.id));
+    else if (supplierFilter !== "all") {
       list = list.filter((n) => {
         const explicit = selectedSuppliers[n.ingredient.id];
         const offer = explicit
           ? n.ingredient.suppliers.find((o) => o.name === explicit)
           : (n.ingredient.suppliers.find((o) => o.preferred) ?? n.ingredient.suppliers[0]);
-        return (offer?.name ?? "· no supplier ·") === supplierNameFilter;
+        return (offer?.name ?? "· no supplier ·") === supplierFilter;
       });
     }
 
@@ -600,7 +597,7 @@ export function ShoppingClient({
     });
 
     return list;
-  }, [needs, supplierFilter, supplierNameFilter, materialSearch, reasonFilter, familyFilter, sortField, sortDir, selectedSuppliers, skippedIds, orderedIds]);
+  }, [needs, supplierFilter, materialSearch, reasonFilter, familyFilter, sortField, sortDir, selectedSuppliers, skippedIds, orderedIds]);
 
   // Batch plan helpers
   const plannedIds = new Set(Object.keys(plan).filter((id) => plan[id]?.mass > 0));
@@ -950,48 +947,9 @@ export function ShoppingClient({
       {/* ── Materials order list ── */}
       <div className="rounded border border-ink-800 overflow-hidden">
         {/* Single compact filter bar */}
-        <div className="flex flex-wrap items-center gap-2 px-3 py-2 bg-ink-900/60 border-b border-ink-800">
-          {/* Left: supplier type pills */}
-          <div className="flex flex-wrap items-center gap-0.5">
-            {(
-              [
-                { key: "all", label: "All", count: needs.length },
-                { key: "with", label: "With supplier", count: withSupplier },
-                { key: "without", label: "No supplier", count: withoutSupplier },
-                ...(orderedCount > 0 ? [{ key: "ordered" as SupplierFilter, label: "Ordered", count: orderedCount }] : []),
-                ...(skippedCount > 0 ? [{ key: "skipped" as SupplierFilter, label: "Skipped", count: skippedCount }] : []),
-              ] as { key: SupplierFilter; label: string; count: number }[]
-            ).map((opt) => (
-              <button
-                key={opt.key}
-                type="button"
-                onClick={() => setSupplierFilter(opt.key)}
-                className={`flex items-center gap-1 rounded px-2 py-1 text-[10px] transition-colors ${
-                  supplierFilter === opt.key
-                    ? "bg-ink-700 text-bright font-medium"
-                    : "text-mute hover:text-dim"
-                }`}
-              >
-                {opt.label}
-                <span
-                  className={`rounded px-1 py-0.5 text-[9px] leading-none ${
-                    opt.key === "without" && opt.count > 0
-                      ? "bg-danger/20 text-danger"
-                      : opt.key === "ordered"
-                      ? "bg-amber-500/20 text-amber-400 font-medium"
-                      : opt.key === "skipped"
-                      ? "bg-ink-700 text-mute"
-                      : "bg-ink-800 text-mute"
-                  }`}
-                >
-                  {opt.count}
-                </span>
-              </button>
-            ))}
-          </div>
-
-          {/* Center: Search input */}
-          <div className="flex-1 min-w-[120px] max-w-sm ml-2">
+        <div className="flex flex-wrap items-end gap-3 px-3 py-2 bg-ink-900/60 border-b border-ink-800">
+          <div className="min-w-[140px] flex-1">
+            <label>Search</label>
             <SearchInput
               value={materialSearch}
               onChange={(e) => setMaterialSearch(e.target.value)}
@@ -999,45 +957,56 @@ export function ShoppingClient({
               placeholder="Search materials…"
             />
           </div>
-
-          {/* Right: filters + count */}
-          <div className="flex flex-wrap items-center gap-2 ml-auto">
-            <span className="text-[10px] text-mute tabular-nums">{filteredNeeds.length}/{needs.length}</span>
+          <div className="w-44">
+            <label>Supplier / Status</label>
             <select
-              className="bg-ink-900 border border-ink-700 rounded px-2 py-1 text-[10px] text-dim focus:border-jade outline-none"
+              value={supplierFilter}
+              onChange={(e) => setSupplierFilter(e.target.value)}
+            >
+              <option value="all">All statuses & suppliers</option>
+              <optgroup label="Status">
+                <option value="with">With supplier ({withSupplier})</option>
+                <option value="without">No supplier ({withoutSupplier})</option>
+                {orderedCount > 0 && <option value="ordered">Ordered ({orderedCount})</option>}
+                {skippedCount > 0 && <option value="skipped">Skipped ({skippedCount})</option>}
+              </optgroup>
+              <optgroup label="Specific Suppliers">
+                {bySupplier.map((g) => (
+                  <option key={g.supplier} value={g.supplier}>
+                    {g.supplier} ({g.lines.length})
+                  </option>
+                ))}
+              </optgroup>
+            </select>
+          </div>
+          <div className="w-28">
+            <label>Family</label>
+            <select
               value={familyFilter}
               onChange={(e) => setFamilyFilter(e.target.value)}
-              aria-label="Filter by family"
             >
-              <option value="all">All families</option>
+              <option value="all">All</option>
               {allFamilies.map((f) => (
                 <option key={f} value={f}>{f}</option>
               ))}
             </select>
+          </div>
+          <div className="w-28">
+            <label>Reason</label>
             <select
-              className="bg-ink-900 border border-ink-700 rounded px-2 py-1 text-[10px] text-dim focus:border-jade outline-none"
               value={reasonFilter}
               onChange={(e) => setReasonFilter(e.target.value)}
-              aria-label="Filter by reason"
             >
-              <option value="all">All reasons</option>
+              <option value="all">All</option>
               {allReasons.map((r) => (
                 <option key={r} value={r}>{r}</option>
               ))}
             </select>
-            <select
-              className="bg-ink-900 border border-ink-700 rounded px-2 py-1 text-[10px] text-dim focus:border-jade outline-none"
-              value={supplierNameFilter}
-              onChange={(e) => setSupplierNameFilter(e.target.value)}
-              aria-label="Filter by supplier"
-            >
-              <option value="all">All suppliers</option>
-              {bySupplier.map((g) => (
-                <option key={g.supplier} value={g.supplier}>
-                  {g.supplier} ({g.lines.length})
-                </option>
-              ))}
-            </select>
+          </div>
+          <div className="flex flex-col justify-end pb-[7px] pl-1">
+            <span className="text-[10px] text-mute tabular-nums leading-none">
+              {filteredNeeds.length}/{needs.length}
+            </span>
           </div>
         </div>
 

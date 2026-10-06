@@ -122,7 +122,7 @@ const NATURAL_TYPES = ["essential-oil", "absolute", "resinoid", "tincture", "co2
 /** Within this many days of expiry a material is worth smelling again. */
 const RETEST_WINDOW_DAYS = 30;
 
-type Segment = "all" | "low" | "out" | "wishlist" | "naturals" | "retest";
+type Segment = "all" | "instock" | "low" | "out" | "wishlist" | "naturals" | "retest";
 
 /**
  * The questions asked of a shelf often enough to deserve one tap. Each is a
@@ -131,6 +131,7 @@ type Segment = "all" | "low" | "out" | "wishlist" | "naturals" | "retest";
  */
 const SEGMENTS: { key: Segment; label: string; match: (i: Ingredient) => boolean }[] = [
   { key: "all", label: "All", match: () => true },
+  { key: "instock", label: "In stock", match: (i) => i.owned && i.stockG > 0 },
   // Low means owned and at or under its own threshold: a wishlist material
   // has no stock to run low on.
   { key: "low", label: "Low stock", match: (i) => i.owned && i.stockG <= i.reorderG },
@@ -275,6 +276,15 @@ export function IngredientsClient({
       );
     });
     out.sort((a, b) => {
+      if (sort === "name") {
+        const aAvail = a.owned && a.stockG > 0 ? 1 : 0;
+        const bAvail = b.owned && b.stockG > 0 ? 1 : 0;
+        if (aAvail !== bAvail) {
+          const availCmp = bAvail - aAvail;
+          return desc ? -availCmp : availCmp;
+        }
+      }
+
       const va = a[sort];
       const vb = b[sort];
       if (typeof va === "number" && typeof vb === "number") {
@@ -423,33 +433,16 @@ export function IngredientsClient({
               ))}
             </select>
           </div>
-        </div>
-
-        {/* One tap for the questions a shelf gets asked every day. */}
-        <div className="flex flex-wrap gap-1 border-b border-ink-700 px-3 pb-2">
-          {SEGMENTS.map((sg) => {
-            const count = ingredients.filter(sg.match).length;
-            const active = segment === sg.key;
-            return (
-              <button
-                key={sg.key}
-                type="button"
-                onClick={() => setSegment(sg.key)}
-                aria-pressed={active}
-                disabled={count === 0 && !active}
-                className={`rounded-full border px-2.5 py-1 text-[11px] transition-colors disabled:opacity-30 ${
-                  active
-                    ? "border-jade-dim bg-jade-muted text-jade"
-                    : "border-ink-600 bg-ink-800 text-mute hover:text-bright"
-                }`}
-              >
-                {sg.label}
-                <span className={`num ml-1.5 ${active ? "text-jade/70" : "text-mute"}`}>
-                  {count}
-                </span>
-              </button>
-            );
-          })}
+          <div className="w-36">
+            <label>Inventory</label>
+            <select value={segment} onChange={(e) => { setSegment(e.target.value as Segment); setPage(1); }}>
+              {SEGMENTS.map((sg) => (
+                <option key={sg.key} value={sg.key}>
+                  {sg.label} ({ingredients.filter(sg.match).length})
+                </option>
+              ))}
+            </select>
+          </div>
         </div>
 
         {rows.length === 0 ? (
