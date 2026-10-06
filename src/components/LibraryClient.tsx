@@ -128,6 +128,8 @@ export function LibraryClient({
   const [creating, setCreating] = useState<"formula" | "accord" | null>(startNew ? (initialTab === "accords" ? "accord" : "formula") : null);
   const [previewItem, setPreviewItem] = useState<LibraryItem | null>(null);
   const [previewEditing, setPreviewEditing] = useState(false);
+  const [previewVisualMode, setPreviewVisualMode] = useState<"odour" | "temporal">("odour");
+
   const [selecting, setSelecting] = useState(false);
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [undoToast, setUndoToast] = useState<{ ids: string[], type: string, message: string } | null>(null);
@@ -795,13 +797,34 @@ export function LibraryClient({
                   <span>Base: {n1(previewItem.analysis.pyramid.base)}%</span>
                 </div>
               </div>
-              <span className="block text-[11px] font-medium text-mute tracking-wider mb-3 mt-4">Odour Profile</span>
-              <div className="mb-4 bg-ink-900 border border-ink-800 rounded">
-                <OdourProfile families={previewItem.analysis.families} />
+              <div className="flex items-center justify-between mb-3 mt-4">
+                <span className="block text-[11px] font-medium text-mute tracking-wider">Visual Analysis</span>
+                <div className="flex bg-ink-900 border border-ink-800 rounded overflow-hidden">
+                  <button 
+                    type="button"
+                    onClick={() => setPreviewVisualMode("odour")}
+                    className={`px-3 py-1 text-[9px] uppercase tracking-wider font-medium transition-colors ${previewVisualMode === "odour" ? "bg-ink-700 text-bright" : "text-mute hover:text-bright"}`}
+                  >
+                    Odour Profile
+                  </button>
+                  <button 
+                    type="button"
+                    onClick={() => setPreviewVisualMode("temporal")}
+                    className={`px-3 py-1 text-[9px] uppercase tracking-wider font-medium transition-colors ${previewVisualMode === "temporal" ? "bg-ink-700 text-bright" : "text-mute hover:text-bright"}`}
+                  >
+                    Temporal Arc
+                  </button>
+                </div>
               </div>
 
               <div className="mb-4">
-                <TemporalArcCard analysis={previewItem.analysis} />
+                {previewVisualMode === "odour" ? (
+                  <div className="bg-ink-900 border border-ink-800 rounded">
+                    <OdourProfile families={previewItem.analysis.families} />
+                  </div>
+                ) : (
+                  <TemporalArcCard analysis={previewItem.analysis} />
+                )}
               </div>
 
               <div className="grid grid-cols-2 gap-4">
