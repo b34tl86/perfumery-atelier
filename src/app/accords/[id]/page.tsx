@@ -1,7 +1,8 @@
 import { notFound } from "next/navigation";
 import { AccordBench } from "@/components/AccordBench";
 import { AccordMeta } from "@/components/AccordMeta";
-import { getBenchData, getAccord } from "@/db/queries";
+import { EvaluationsPanel } from "@/components/EvaluationsPanel";
+import { getBenchData, getAccord, listAccordEvaluations } from "@/db/queries";
 
 export const dynamic = "force-dynamic";
 
@@ -11,9 +12,10 @@ export default async function AccordPage({
   params: Promise<{ id: string }>;
 }) {
   const { id } = await params;
-  const [accord, bench] = await Promise.all([
+  const [accord, bench, evals] = await Promise.all([
     getAccord(id),
     getBenchData(),
+    listAccordEvaluations(id),
   ]);
   if (!accord) notFound();
 
@@ -25,6 +27,7 @@ export default async function AccordPage({
         accords={bench.accords}
         alcoholPricePerG={bench.settings.alcoholPricePerG}
         asideLead={<AccordMeta accord={accord} />}
+        aside={<EvaluationsPanel key="evals" accordId={accord.id} evaluations={evals} />}
       />
     </div>
   );

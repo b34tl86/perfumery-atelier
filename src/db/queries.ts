@@ -7,6 +7,7 @@ import {
   feedItems,
   feeds,
   evaluations,
+  accordEvaluations,
   formulas,
   ingredients,
   inspiredOils,
@@ -80,6 +81,14 @@ export async function listEvaluations(formulaId?: string) {
   const q = getDb().select().from(evaluations);
   const rows = formulaId
     ? await q.where(eq(evaluations.formulaId, formulaId))
+    : await q;
+  return rows.sort((a, b) => b.date.localeCompare(a.date));
+}
+
+export async function listAccordEvaluations(accordId?: string) {
+  const q = getDb().select().from(accordEvaluations);
+  const rows = accordId
+    ? await q.where(eq(accordEvaluations.accordId, accordId))
     : await q;
   return rows.sort((a, b) => b.date.localeCompare(a.date));
 }

@@ -220,6 +220,24 @@ export const evaluations = pgTable(
   (t) => [index("evaluations_formula_idx").on(t.formulaId)],
 );
 
+export const accordEvaluations = pgTable(
+  "accord_evaluations",
+  {
+    id: text("id").primaryKey(),
+    accordId: text("accord_id")
+      .notNull()
+      .references(() => accords.id, { onDelete: "cascade" }),
+    date: text("date").notNull(),
+    timepoint: doublePrecision("timepoint").notNull().default(0),
+    substrate: text("substrate").notNull().default("blotter"),
+    rating: integer("rating").notNull().default(5),
+    impression: text("impression").notNull().default(""),
+    action: text("action"),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [index("accord_evaluations_accord_idx").on(t.accordId)],
+);
+
 export const batches = pgTable(
   "batches",
   {
@@ -361,6 +379,7 @@ export type NewIngredient = typeof ingredients.$inferInsert;
 export type Accord = typeof accords.$inferSelect;
 export type Formula = typeof formulas.$inferSelect;
 export type Evaluation = typeof evaluations.$inferSelect;
+export type AccordEvaluation = typeof accordEvaluations.$inferSelect;
 export type Batch = typeof batches.$inferSelect;
 export type Settings = typeof settings.$inferSelect;
 export type Feed = typeof feeds.$inferSelect;

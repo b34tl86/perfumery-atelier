@@ -1,8 +1,8 @@
 "use client";
 
 import { useState } from "react";
-import type { Evaluation } from "@/db/schema";
-import { deleteEvaluation, saveEvaluation } from "@/app/actions";
+import type { Evaluation, AccordEvaluation } from "@/db/schema";
+import { deleteEvaluation, saveEvaluation, saveAccordEvaluation, deleteAccordEvaluation } from "@/app/actions";
 import { Button, Empty, Panel, TableWrap, Td, Th, Tr } from "./ui";
 import { SUBSTRATES, labelize } from "@/lib/format";
 
@@ -24,10 +24,12 @@ function RatingBar({ value }: { value: number }) {
 
 export function EvaluationsPanel({
   formulaId,
+  accordId,
   evaluations,
 }: {
-  formulaId: string;
-  evaluations: Evaluation[];
+  formulaId?: string;
+  accordId?: string;
+  evaluations: Evaluation[] | AccordEvaluation[];
 }) {
   const [open, setOpen] = useState(false);
   const today = new Date().toISOString().slice(0, 10);
@@ -44,12 +46,14 @@ export function EvaluationsPanel({
       {open && (
         <form
           action={async (fd) => {
-            await saveEvaluation(fd);
+            if (accordId) await saveAccordEvaluation(fd);
+            else await saveEvaluation(fd);
             setOpen(false);
           }}
           className="grid grid-cols-2 gap-2.5 border-b border-ink-700 p-3 sm:grid-cols-4"
         >
-          <input type="hidden" name="formulaId" value={formulaId} />
+          {formulaId && <input type="hidden" name="formulaId" value={formulaId} />}
+          {accordId && <input type="hidden" name="accordId" value={accordId} />}
           <div>
             <label>Date</label>
             <input type="date" name="date" defaultValue={today} />
@@ -89,7 +93,7 @@ export function EvaluationsPanel({
       )}
 
       {evaluations.length === 0 ? (
-        <Empty>No assessments logged for this formula.</Empty>
+        <Empty>No assessments logged.</Empty>
       ) : (
         <TableWrap>
           <thead>
@@ -116,7 +120,7 @@ export function EvaluationsPanel({
                 <Td className="max-w-[320px] whitespace-normal">{e.impression}</Td>
                 <Td className="max-w-[220px] whitespace-normal text-jade">{e.action ?? "—"}</Td>
                 <Td align="right">
-                  <form action={deleteEvaluation}>
+                  <form action={accordId ? deleteAccordEvaluation : deleteEvaluation}>
                     <input type="hidden" name="id" value={e.id} />
                     <Button variant="danger" type="submit">
                       ×

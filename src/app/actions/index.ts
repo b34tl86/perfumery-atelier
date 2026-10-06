@@ -603,8 +603,33 @@ export async function saveEvaluation(formData: FormData) {
   revalidatePath(`/formulas/${row.formulaId}`);
 }
 
+export async function saveAccordEvaluation(formData: FormData) {
+  const id = str(formData.get("id")) || uid();
+  const row = {
+    id,
+    accordId: str(formData.get("accordId")),
+    date: str(formData.get("date")) || new Date().toISOString().slice(0, 10),
+    timepoint: num(formData.get("timepoint")),
+    substrate: str(formData.get("substrate")) || "blotter",
+    rating: num(formData.get("rating"), 5),
+    impression: str(formData.get("impression")),
+    action: nullable(formData.get("action")),
+  };
+  await getDb()
+    .insert(accordEvaluations)
+    .values(row)
+    .onConflictDoUpdate({ target: accordEvaluations.id, set: row });
+  revalidateAll();
+  revalidatePath(`/accords/${row.accordId}`);
+}
+
 export async function deleteEvaluation(formData: FormData) {
   await getDb().delete(evaluations).where(eq(evaluations.id, str(formData.get("id"))));
+  revalidateAll();
+}
+
+export async function deleteAccordEvaluation(formData: FormData) {
+  await getDb().delete(accordEvaluations).where(eq(accordEvaluations.id, str(formData.get("id"))));
   revalidateAll();
 }
 
