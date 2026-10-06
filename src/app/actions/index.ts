@@ -56,6 +56,7 @@ import {
   accords,
   batches,
   evaluations,
+  accordEvaluations,
   formulas,
   ingredients,
   settings,
