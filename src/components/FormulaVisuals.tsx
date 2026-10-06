@@ -752,9 +752,10 @@ export function TemporalArcCard({ analysis }: { analysis: FormulaAnalysis }) {
                 {/* Floating hover tooltip badge tracking active curve */}
                 {hoverPoint && (
                   <div
-                    className="pointer-events-none absolute z-30 -translate-x-1/2 -translate-y-full transform rounded-md border border-ink-600 bg-ink-900/95 px-2.5 py-1 text-xs shadow-xl backdrop-blur-sm transition-all duration-75"
+                    className="pointer-events-none absolute z-30 -translate-y-full transform rounded-md border border-ink-600 bg-ink-900/95 px-2.5 py-1 text-xs shadow-xl backdrop-blur-sm transition-all duration-75"
                     style={{
-                      left: `${Math.max(20, Math.min(80, (hoverPoint.x / W) * 100))}%`,
+                      left: (hoverPoint.x / W) < 0.5 ? `${(hoverPoint.x / W) * 100}%` : 'auto',
+                      right: (hoverPoint.x / W) >= 0.5 ? `${100 - (hoverPoint.x / W) * 100}%` : 'auto',
                       top: `${(hoverPoint.y / H) * 100}%`,
                       marginTop: "-10px",
                     }}
