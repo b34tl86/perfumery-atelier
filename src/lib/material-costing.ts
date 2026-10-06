@@ -13,7 +13,9 @@ export function calculateMaterialShortfall({
   owned: boolean;
 }): number {
   const targetG = Math.max(requiredG, reorderG);
-  return owned ? Math.max(0, targetG - stockG) : Math.max(targetG, 1);
+  if (!owned) return Math.max(targetG, 1);
+  const diff = Number(targetG.toFixed(3)) - Number(stockG.toFixed(3));
+  return Math.max(0, diff);
 }
 
 /** Round a shortfall up to full packs, then price the grams actually purchased. */

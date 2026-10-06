@@ -632,7 +632,7 @@ export function FormulaBench({
     }
   }
   const shortages = Array.from(neededByIng.values()).filter(
-    (s) => s.needed > s.ingredient.stockG,
+    (s) => Number(s.needed.toFixed(3)) > Number(s.ingredient.stockG.toFixed(3)),
   );
 
   /** What the sheet says to weigh, in sheet order, at the current batch size. */
