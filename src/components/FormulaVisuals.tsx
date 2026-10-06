@@ -438,6 +438,7 @@ function ScentParticles() {
 export function TemporalArcCard({ analysis }: { analysis: FormulaAnalysis }) {
   const uid = useId();
   const [collapsed, setCollapsed] = useState(false);
+  const [viewMode, setViewMode] = useState<"chart" | "data">("chart");
   const arc = useMemo(() => temporalArc(analysis), [analysis]);
   const [hoverPoint, setHoverPoint] = useState<TemporalHoverState | null>(null);
   const [hoverLegendFam, setHoverLegendFam] = useState<string | null>(null);
@@ -599,10 +600,32 @@ export function TemporalArcCard({ analysis }: { analysis: FormulaAnalysis }) {
           </Tooltip>
         </button>
 
-        <div className="flex items-center gap-2 text-[10px] text-mute font-mono">
-          <span>Top {topFamilies.length} families</span>
-          <span className="text-ink-600">·</span>
-          <span>{analysis.lines.length} materials</span>
+        <div className="flex items-center gap-3">
+          <div className="flex bg-ink-950 border border-ink-800 rounded overflow-hidden">
+            <button
+              type="button"
+              onClick={(e) => { e.stopPropagation(); setViewMode("chart"); setCollapsed(false); }}
+              className={`px-2.5 py-0.5 text-[9px] uppercase tracking-wider font-medium transition-colors ${
+                viewMode === "chart" ? "bg-ink-700 text-bright" : "text-mute hover:text-bright"
+              }`}
+            >
+              Chart
+            </button>
+            <button
+              type="button"
+              onClick={(e) => { e.stopPropagation(); setViewMode("data"); setCollapsed(false); }}
+              className={`px-2.5 py-0.5 text-[9px] uppercase tracking-wider font-medium transition-colors ${
+                viewMode === "data" ? "bg-ink-700 text-bright" : "text-mute hover:text-bright"
+              }`}
+            >
+              Data
+            </button>
+          </div>
+          <div className="hidden sm:flex items-center gap-2 text-[10px] text-mute font-mono">
+            <span>Top {topFamilies.length} families</span>
+            <span className="text-ink-600">·</span>
+            <span>{analysis.lines.length} materials</span>
+          </div>
         </div>
       </header>
 
@@ -618,7 +641,7 @@ export function TemporalArcCard({ analysis }: { analysis: FormulaAnalysis }) {
             <ScentParticles />
             
             {/* Left: Wave Chart Canvas + Single-line Legend */}
-            <div className="flex flex-1 flex-col min-w-0 z-10">
+            {viewMode === "chart" && (<div className="flex flex-1 flex-col min-w-0 z-10">
               <div className="relative min-h-[140px] w-full flex-1 p-1.5">
                 <svg
                   viewBox={`0 0 ${W} ${H}`}
@@ -821,9 +844,11 @@ export function TemporalArcCard({ analysis }: { analysis: FormulaAnalysis }) {
                 })}
               </div>
             </div>
+            )}
 
             {/* Right: Vertically Stacked Perfumery Milestones */}
-            <div className="w-full md:w-52 shrink-0 flex flex-col justify-between border-t md:border-t-0 md:border-l border-ink-800 bg-ink-950/40 p-3 gap-2.5">
+            {viewMode === "data" && (
+            <div className="w-full shrink-0 flex flex-col justify-between p-4 gap-4 z-10">
               {/* 1. Opening Dominant */}
               <div className="space-y-0.5">
                 <div className="text-[11px] font-medium text-mute">
@@ -888,6 +913,7 @@ export function TemporalArcCard({ analysis }: { analysis: FormulaAnalysis }) {
                 </div>
               </div>
             </div>
+            )}
           </div>
         )
       )}
