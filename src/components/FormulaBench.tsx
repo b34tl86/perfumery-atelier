@@ -949,39 +949,46 @@ export function FormulaBench({
                             <path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"></path>
                           </svg>
                         </button>
-                        <span 
-                          className="cursor-pointer hover:text-bright select-none flex-1" 
-                          onClick={() => handleSort("alpha")}
-                        >
-                          Component <span className="text-jade text-[10px]">{sortOption === "alpha" ? (sortDirection === "asc" ? "▲" : "▼") : ""}</span>
-                        </span>
+                        <button type="button" className="uppercase hover:text-bright flex items-center gap-1" onClick={() => handleSort("alpha")}>
+                          Component {sortOption === "alpha" && <span className="text-jade">{sortDirection === "asc" ? "▲" : "▼"}</span>}
+                        </button>
                       </div>
                     </Th>
                     <Th align="right" dense className="w-16 sm:w-20 shrink-0">
-                      <span className="cursor-pointer hover:text-bright select-none" onClick={() => handleSort("parts")}>
-                        Parts <span className="text-jade text-[10px]">{sortOption === "parts" ? (sortDirection === "asc" ? "▲" : "▼") : ""}</span>
-                      </span>
+                      <div className="flex items-center justify-end gap-1.5">
+                        <button type="button" className="uppercase hover:text-bright flex items-center gap-1" onClick={() => handleSort("parts")}>
+                          Parts {sortOption === "parts" && <span className="text-jade">{sortDirection === "asc" ? "▲" : "▼"}</span>}
+                        </button>
+                      </div>
                     </Th>
                     <Th align="right" dense className="w-16 sm:w-20 shrink-0">
-                      <span className="cursor-pointer hover:text-bright select-none" onClick={() => handleSort("dilution")}>
-                        Dil % <span className="text-jade text-[10px]">{sortOption === "dilution" ? (sortDirection === "asc" ? "▲" : "▼") : ""}</span>
-                      </span>
+                      <div className="flex items-center justify-end gap-1.5">
+                        <button type="button" className="uppercase hover:text-bright flex items-center gap-1" onClick={() => handleSort("dilution")}>
+                          Dil % {sortOption === "dilution" && <span className="text-jade">{sortDirection === "asc" ? "▲" : "▼"}</span>}
+                        </button>
+                      </div>
                     </Th>
                     <Th align="right" dense className="w-14 sm:w-16 shrink-0 whitespace-nowrap">
-                      <span className="cursor-pointer hover:text-bright select-none" onClick={() => handleSort("parts")}>
-                        % cpd <span className="text-jade text-[10px]">{sortOption === "parts" ? (sortDirection === "asc" ? "▲" : "▼") : ""}</span>
-                      </span>
+                      <div className="flex items-center justify-end gap-1.5">
+                        <button type="button" className="uppercase hover:text-bright flex items-center gap-1" onClick={() => handleSort("parts")}>
+                          % cpd {sortOption === "parts" && <span className="text-jade">{sortDirection === "asc" ? "▲" : "▼"}</span>}
+                        </button>
+                      </div>
                     </Th>
                     <Th dense className="hidden lg:table-cell w-16 xl:w-20 2xl:w-24 shrink-0">Share</Th>
                     <Th align="right" dense className="w-16 sm:w-20 shrink-0 whitespace-nowrap bg-jade/10 text-jade font-semibold border-x border-jade/20">
-                      <span className="cursor-pointer select-none" onClick={() => handleSort("parts")}>
-                        Weigh <span className="text-[10px]">{sortOption === "parts" ? (sortDirection === "asc" ? "▲" : "▼") : ""}</span>
-                      </span>
+                      <div className="flex items-center justify-end gap-1.5">
+                        <button type="button" className="uppercase hover:text-jade-300 flex items-center gap-1" onClick={() => handleSort("parts")}>
+                          Weigh {sortOption === "parts" && <span>{sortDirection === "asc" ? "▲" : "▼"}</span>}
+                        </button>
+                      </div>
                     </Th>
                     <Th align="right" dense className="w-16 sm:w-20 shrink-0 whitespace-nowrap">
-                      <span className="cursor-pointer hover:text-bright select-none" onClick={() => handleSort("cost")}>
-                        Cost <span className="text-jade text-[10px]">{sortOption === "cost" ? (sortDirection === "asc" ? "▲" : "▼") : ""}</span>
-                      </span>
+                      <div className="flex items-center justify-end gap-1.5">
+                        <button type="button" className="uppercase hover:text-bright flex items-center gap-1" onClick={() => handleSort("cost")}>
+                          Cost {sortOption === "cost" && <span className="text-jade">{sortDirection === "asc" ? "▲" : "▼"}</span>}
+                        </button>
+                      </div>
                     </Th>
                     <Th dense className="hidden sm:table-cell min-w-[70px] max-w-[130px]">Comment</Th>
                     <Th dense className="w-12 sm:w-14 shrink-0" />

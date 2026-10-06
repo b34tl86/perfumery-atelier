@@ -844,42 +844,50 @@ export function AccordBench({
                           }`}
                         >
                           <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                            <polyline points="20 6 9 17 4 12"></polyline>
+                            <polyline points="9 11 12 14 22 4"></polyline>
+                            <path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"></path>
                           </svg>
                         </button>
-                        <span 
-                          className="cursor-pointer hover:text-bright select-none flex-1" 
-                          onClick={() => handleSort("alpha")}
-                        >
-                          Component <span className="text-jade text-[10px]">{sortOption === "alpha" ? (sortDirection === "asc" ? "▲" : "▼") : ""}</span>
-                        </span>
+                        <button type="button" className="uppercase hover:text-bright flex items-center gap-1" onClick={() => handleSort("alpha")}>
+                          Component {sortOption === "alpha" && <span className="text-jade">{sortDirection === "asc" ? "▲" : "▼"}</span>}
+                        </button>
                       </div>
                     </Th>
                     <Th align="right">
-                      <span className="cursor-pointer hover:text-bright select-none" onClick={() => handleSort("parts")}>
-                        Parts <span className="text-jade text-[10px]">{sortOption === "parts" ? (sortDirection === "asc" ? "▲" : "▼") : ""}</span>
-                      </span>
+                      <div className="flex items-center justify-end gap-1.5">
+                        <button type="button" className="uppercase hover:text-bright flex items-center gap-1" onClick={() => handleSort("parts")}>
+                          Parts {sortOption === "parts" && <span className="text-jade">{sortDirection === "asc" ? "▲" : "▼"}</span>}
+                        </button>
+                      </div>
                     </Th>
                     <Th align="right">
-                      <span className="cursor-pointer hover:text-bright select-none" onClick={() => handleSort("dilution")}>
-                        Dil % <span className="text-jade text-[10px]">{sortOption === "dilution" ? (sortDirection === "asc" ? "▲" : "▼") : ""}</span>
-                      </span>
+                      <div className="flex items-center justify-end gap-1.5">
+                        <button type="button" className="uppercase hover:text-bright flex items-center gap-1" onClick={() => handleSort("dilution")}>
+                          Dil % {sortOption === "dilution" && <span className="text-jade">{sortDirection === "asc" ? "▲" : "▼"}</span>}
+                        </button>
+                      </div>
                     </Th>
                     <Th align="right">
-                      <span className="cursor-pointer hover:text-bright select-none" onClick={() => handleSort("parts")}>
-                        % of cpd <span className="text-jade text-[10px]">{sortOption === "parts" ? (sortDirection === "asc" ? "▲" : "▼") : ""}</span>
-                      </span>
+                      <div className="flex items-center justify-end gap-1.5">
+                        <button type="button" className="uppercase hover:text-bright flex items-center gap-1" onClick={() => handleSort("parts")}>
+                          % of cpd {sortOption === "parts" && <span className="text-jade">{sortDirection === "asc" ? "▲" : "▼"}</span>}
+                        </button>
+                      </div>
                     </Th>
                     <Th>Share</Th>
                     <Th align="right" className="bg-jade/10 text-jade font-semibold border-x border-jade/20">
-                      <span className="cursor-pointer select-none hover:text-jade-300" onClick={() => handleSort("parts")}>
-                        Weigh <span className="text-[10px]">{sortOption === "parts" ? (sortDirection === "asc" ? "▲" : "▼") : ""}</span>
-                      </span>
+                      <div className="flex items-center justify-end gap-1.5">
+                        <button type="button" className="uppercase hover:text-jade-300 flex items-center gap-1" onClick={() => handleSort("parts")}>
+                          Weigh {sortOption === "parts" && <span>{sortDirection === "asc" ? "▲" : "▼"}</span>}
+                        </button>
+                      </div>
                     </Th>
                     <Th align="right">
-                      <span className="cursor-pointer hover:text-bright select-none" onClick={() => handleSort("cost")}>
-                        Cost <span className="text-jade text-[10px]">{sortOption === "cost" ? (sortDirection === "asc" ? "▲" : "▼") : ""}</span>
-                      </span>
+                      <div className="flex items-center justify-end gap-1.5">
+                        <button type="button" className="uppercase hover:text-bright flex items-center gap-1" onClick={() => handleSort("cost")}>
+                          Cost {sortOption === "cost" && <span className="text-jade">{sortDirection === "asc" ? "▲" : "▼"}</span>}
+                        </button>
+                      </div>
                     </Th>
                     <Th>Comment</Th>
                     <Th />
