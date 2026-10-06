@@ -8,7 +8,7 @@ import { ImportClient } from "./ImportClient";
 import { exportRows, type ExportFormat } from "@/lib/export";
 import type { Accord, Component, Formula, Ingredient } from "@/db/schema";
 import { analyseFormula } from "@/lib/calc";
-import { deleteFormula, deleteAccord, saveFormula, saveAccord, bulkDelete, restoreItems } from "@/app/actions";
+import { deleteFormula, deleteAccord, saveFormula, saveAccord, bulkDelete, restoreItems, convertFormulaToAccord, convertAccordToFormula, saveFormulaMeta } from "@/app/actions";
 import {
   Button,
   Empty,
@@ -126,6 +126,7 @@ export function LibraryClient({
   const [importing, setImporting] = useState(false);
   const [creating, setCreating] = useState<"formula" | "accord" | null>(startNew ? (initialTab === "accords" ? "accord" : "formula") : null);
   const [previewItem, setPreviewItem] = useState<LibraryItem | null>(null);
+  const [previewEditing, setPreviewEditing] = useState(false);
   const [selecting, setSelecting] = useState(false);
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [undoToast, setUndoToast] = useState<{ ids: string[], type: string, message: string } | null>(null);
@@ -660,20 +661,73 @@ export function LibraryClient({
           <div className="flex-1 overflow-y-auto p-5 space-y-6 text-sm">
             
             {/* Meta */}
-            <div className="grid grid-cols-2 gap-4">
-              <div>
-                <span className="block text-[11px] font-medium text-mute tracking-wider mb-1">Class</span>
-                <span className="text-bright">{previewItem.classification || "—"}</span>
+            {previewEditing ? (
+              <form action={async (formData: FormData) => {
+                if (previewItem.type === "formula") {
+                  await saveFormulaMeta(formData);
+                } else if (previewItem.type === "accord") {
+                  formData.append("components", JSON.stringify(previewItem.raw.components));
+                  await saveAccord(formData);
+                }
+                setPreviewEditing(false);
+              }} className="space-y-4">
+                <input type="hidden" name="id" value={previewItem.id} />
+                {previewItem.type === "formula" && <input type="hidden" name="concentration" value={previewItem.concentration || ""} />}
+                
+                <div className="space-y-1">
+                  <label className="text-[11px] font-medium text-mute tracking-wider">Name</label>
+                  <input type="text" name="name" defaultValue={previewItem.name} className="w-full bg-ink-900 border border-ink-700 rounded px-2 py-1.5 text-bright text-sm focus:outline-none focus:border-ink-500" required />
+                </div>
+                
+                <div className="grid grid-cols-2 gap-4">
+                  <div className="space-y-1">
+                    <label className="text-[11px] font-medium text-mute tracking-wider">Class</label>
+                    <select name="classification" defaultValue={previewItem.classification || ""} className="w-full bg-ink-900 border border-ink-700 rounded px-2 py-1.5 text-bright text-sm focus:outline-none focus:border-ink-500">
+                      <option value="">—</option>
+                      {CLASSIFICATIONS.map(c => <option key={c} value={c}>{c}</option>)}
+                    </select>
+                  </div>
+                  <div className="space-y-1">
+                    <label className="text-[11px] font-medium text-mute tracking-wider">Status</label>
+                    <select name="status" defaultValue={previewItem.status || ""} className="w-full bg-ink-900 border border-ink-700 rounded px-2 py-1.5 text-bright text-sm focus:outline-none focus:border-ink-500">
+                      <option value="">—</option>
+                      {STATUSES.map(s => <option key={s} value={s}>{labelize(s)}</option>)}
+                    </select>
+                  </div>
+                </div>
+
+                <div className="space-y-1">
+                  <label className="text-[11px] font-medium text-mute tracking-wider">{previewItem.type === "formula" ? "Brief" : "Notes"}</label>
+                  <textarea name={previewItem.type === "formula" ? "brief" : "notes"} defaultValue={previewItem.type === "formula" ? (previewItem.brief || "") : (previewItem.notes || "")} rows={3} className="w-full bg-ink-900 border border-ink-700 rounded px-2 py-1.5 text-bright text-sm focus:outline-none focus:border-ink-500" />
+                </div>
+
+                <div className="flex gap-2 pt-2">
+                  <Button type="submit" variant="primary" className="flex-1 justify-center">Save Details</Button>
+                  <Button type="button" onClick={() => setPreviewEditing(false)} className="flex-1 justify-center">Cancel</Button>
+                </div>
+              </form>
+            ) : (
+              <div className="grid grid-cols-2 gap-4 group relative">
+                <div>
+                  <span className="block text-[11px] font-medium text-mute tracking-wider mb-1">Class</span>
+                  <span className="text-bright">{previewItem.classification || "—"}</span>
+                </div>
+                <div>
+                  <span className="block text-[11px] font-medium text-mute tracking-wider mb-1">Status</span>
+                  <span className="text-bright">{previewItem.status ? labelize(previewItem.status) : "—"}</span>
+                </div>
+                <div className="col-span-2">
+                  <span className="block text-[11px] font-medium text-mute tracking-wider mb-1">Brief / Notes</span>
+                  <span className="text-dim leading-relaxed">{previewItem.brief || previewItem.notes || "—"}</span>
+                </div>
+                <button 
+                  onClick={() => setPreviewEditing(true)}
+                  className="absolute -top-1 -right-1 opacity-0 group-hover:opacity-100 transition-opacity text-[10px] bg-ink-800 hover:bg-ink-700 text-mute hover:text-bright px-2 py-1 rounded border border-ink-700"
+                >
+                  Edit Details
+                </button>
               </div>
-              <div>
-                <span className="block text-[11px] font-medium text-mute tracking-wider mb-1">Status</span>
-                <span className="text-bright">{previewItem.status ? labelize(previewItem.status) : "—"}</span>
-              </div>
-              <div className="col-span-2">
-                <span className="block text-[11px] font-medium text-mute tracking-wider mb-1">Brief / Notes</span>
-                <span className="text-dim leading-relaxed">{previewItem.brief || previewItem.notes || "—"}</span>
-              </div>
-            </div>
+            )}
 
             <div className="w-full h-px bg-ink-800"></div>
 
@@ -713,12 +767,32 @@ export function LibraryClient({
             {/* Quick Actions */}
             <div>
               <span className="block text-[11px] font-medium text-mute tracking-wider mb-2">Actions</span>
-              <div className="flex flex-col gap-2">
-                <LinkButton href={`/${previewItem.type}s/${previewItem.id}`}>
+              <div className="flex flex-col -space-y-px">
+                <Link 
+                  href={`/${previewItem.type}s/${previewItem.id}`}
+                  className="flex items-center relative justify-center h-8 px-3 text-xs font-medium rounded-none rounded-t-md focus:z-10 bg-ink-900 border border-ink-700 text-bright hover:bg-ink-800 transition-colors"
+                >
                   Edit on Bench
-                </LinkButton>
-                <Button>Duplicate</Button>
-                <Button className="w-full justify-center text-danger border-danger/20 hover:bg-danger/10 hover:border-danger/30">Archive</Button>
+                </Link>
+                
+                {previewItem.type === "formula" ? (
+                  <form action={convertFormulaToAccord} className="flex flex-col m-0" onSubmit={() => setPreviewItem(null)}>
+                    <input type="hidden" name="id" value={previewItem.id} />
+                    <Button type="submit" className="relative justify-center rounded-none focus:z-10 w-full">Convert to Accord</Button>
+                  </form>
+                ) : (
+                  <form action={convertAccordToFormula} className="flex flex-col m-0" onSubmit={() => setPreviewItem(null)}>
+                    <input type="hidden" name="id" value={previewItem.id} />
+                    <Button type="submit" className="relative justify-center rounded-none focus:z-10 w-full">Convert to Formula</Button>
+                  </form>
+                )}
+
+                <Button className="relative justify-center rounded-none focus:z-10">Duplicate</Button>
+                
+                <form action={previewItem.type === "formula" ? deleteFormula : deleteAccord} onSubmit={() => setPreviewItem(null)} className="flex flex-col m-0">
+                  <input type="hidden" name="id" value={previewItem.id} />
+                  <Button type="submit" className="relative justify-center rounded-none rounded-b-md text-danger hover:bg-danger/10 hover:border-danger/30 hover:z-10 w-full">Archive</Button>
+                </form>
               </div>
             </div>
 
