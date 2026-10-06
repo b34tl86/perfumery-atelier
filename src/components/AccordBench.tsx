@@ -120,7 +120,24 @@ export function AccordBench({
   asideLead?: React.ReactNode;
   aside?: React.ReactNode;
 }) {
-  const [components, setComponents] = useState<Component[]>(accord.components);
+  const [components, setComponents] = useState<Component[]>(() => {
+    return [...accord.components].sort((a, b) => {
+      const nameA = a.kind === "accord"
+        ? accords.find((x) => x.id === a.refId)?.name ?? "z"
+        : ingredients.find((x) => x.id === a.refId)?.name ?? "z";
+      const nameB = b.kind === "accord"
+        ? accords.find((x) => x.id === b.refId)?.name ?? "z"
+        : ingredients.find((x) => x.id === b.refId)?.name ?? "z";
+      const ingA = a.kind === "ingredient" ? ingredients.find((i) => i.id === a.refId) : undefined;
+      const ingB = b.kind === "ingredient" ? ingredients.find((i) => i.id === b.refId) : undefined;
+      
+      const val = (n: string | null | undefined) => n === "base" ? 1 : n === "heart" ? 2 : n === "top" ? 3 : 4;
+      const pA = val(ingA?.note);
+      const pB = val(ingB?.note);
+      if (pA !== pB) return pA - pB;
+      return nameA.localeCompare(nameB);
+    });
+  });
   const [concentration] = useState(100);
   const [batchSize, setBatchSize] = useState(100);
   const [dirty, setDirty] = useState(false);
@@ -157,7 +174,7 @@ export function AccordBench({
     const saved = window.localStorage.getItem("costQty");
     return saved ? Number(saved) : 1;
   });
-  const [sortOption, setSortOption] = useState<string>("");
+  const [sortOption, setSortOption] = useState<string>("mass");
   const [normOption, setNormOption] = useState<string>("");
 
   const [selecting, setSelecting] = useState(false);
@@ -265,45 +282,6 @@ export function AccordBench({
           case "alpha":
             return nameA.localeCompare(nameB);
           case "mass": {
-            const getPhase = (ing?: Ingredient) => {
-              if (!ing) return 3;
-              const n = ing.name.toLowerCase();
-              if (
-                n.includes("crystal") ||
-                n.includes("powder") ||
-                n.includes("solid") ||
-                n.includes("vanillin") ||
-                n.includes("coumarin") ||
-                n.includes("heliotropin") ||
-                n.includes("maltol") ||
-                n.includes("ambroxan") ||
-                n.includes("cedrol") ||
-                n.includes("musk ketone")
-              ) return 1; // Solids
-              if (
-                ing.type === "resinoid" ||
-                ing.type === "absolute" ||
-                n.includes("resin") ||
-                n.includes("balsam") ||
-                (ing.colour && ing.colour.toLowerCase().includes("viscous"))
-              ) return 2; // Viscous
-              if (
-                ing.type === "solvent" ||
-                n.includes("dpg") ||
-                n.includes("ipm") ||
-                n.includes("tec") ||
-                n.includes("ethanol") ||
-                n.includes("alcohol")
-              ) return 4; // Solvents
-              return 3; // Standard liquids
-            };
-            const phaseA = getPhase(ingA);
-            const phaseB = getPhase(ingB);
-            if (phaseA !== phaseB) return phaseA - phaseB;
-            if ((b.parts || 0) !== (a.parts || 0)) return (b.parts || 0) - (a.parts || 0);
-            return nameA.localeCompare(nameB);
-          }
-          case "pyramid": {
             const val = (n: string | null | undefined) => n === "base" ? 1 : n === "heart" ? 2 : n === "top" ? 3 : 4;
             const pA = val(ingA?.note);
             const pB = val(ingB?.note);
@@ -685,9 +663,8 @@ export function AccordBench({
                   className="w-28 sm:w-32 rounded border border-ink-700 bg-ink-900 px-2 py-1 text-xs outline-none focus:border-jade"
                 >
                   <option value="">Sort by…</option>
-                  <option value="mass">Standard mixing order</option>
+                  <option value="mass">Mixing order</option>
                   <option value="alpha">Alphabetical</option>
-                  <option value="pyramid">Pyramid (base to top)</option>
                   <option value="family">Odor family</option>
                   <option value="tenacity">Tenacity (longest lasting)</option>
                   <option value="cost">Cost contribution</option>
