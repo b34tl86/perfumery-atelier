@@ -474,3 +474,33 @@ export function Tr({
     </tr>
   );
 }
+
+export function SortTh<T extends string>({
+  k,
+  sort,
+  desc,
+  onSort,
+  children,
+  align = "left",
+  leftAccessory,
+}: {
+  k: T;
+  sort: T;
+  desc: boolean;
+  onSort: (k: T) => void;
+  children: React.ReactNode;
+  align?: "left" | "right";
+  leftAccessory?: React.ReactNode;
+}) {
+  return (
+    <Th align={align}>
+      <div className={`flex items-center gap-1.5 ${align === "right" ? "justify-end" : ""}`}>
+        {leftAccessory}
+        <button type="button" onClick={() => onSort(k)} className="uppercase hover:text-bright flex items-center gap-1">
+          {children}
+          {sort === k && <span className="text-jade">{desc ? "▼" : "▲"}</span>}
+        </button>
+      </div>
+    </Th>
+  );
+}

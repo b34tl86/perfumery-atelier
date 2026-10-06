@@ -20,6 +20,7 @@ import {
   TableWrap,
   Td,
   Th,
+  SortTh,
   Tr,
 } from "./ui";
 import { CLASSIFICATIONS, FAMILIES, STATUSES, labelize, n1 } from "@/lib/format";
@@ -131,6 +132,18 @@ export function LibraryClient({
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [undoToast, setUndoToast] = useState<{ ids: string[], type: string, message: string } | null>(null);
 
+  type SortKey = "name" | "status" | "version" | "concentration" | "lines" | "cost" | "ifra" | "updatedAt";
+  const [sort, setSort] = useState<SortKey>("updatedAt");
+  const [desc, setDesc] = useState(true);
+
+  const toggleSort = (k: SortKey) => {
+    if (sort === k) setDesc(!desc);
+    else {
+      setSort(k);
+      setDesc(k === "updatedAt" || k === "lines" || k === "cost" || k === "concentration");
+    }
+  };
+
   const allItems = [
     ...formulas.map(f => ({...f, type: "formula" as ItemType})), 
     ...accords.map(a => ({...a, type: "accord" as ItemType})),
@@ -220,7 +233,7 @@ export function LibraryClient({
       }),
     }));
 
-    return [...f, ...a].sort((x, y) => y.updatedAt.getTime() - x.updatedAt.getTime());
+    return [...f, ...a];
   }, [formulas, accords, ingredients, alcoholPricePerG]);
 
   const filtered = items.filter((item) => {
@@ -244,6 +257,25 @@ export function LibraryClient({
 
     return true;
   });
+
+  const sortedFiltered = useMemo(() => {
+    return [...filtered].sort((a, b) => {
+      let cmp = 0;
+      switch (sort) {
+        case "name": cmp = a.name.localeCompare(b.name); break;
+        case "status": cmp = (a.status || "").localeCompare(b.status || ""); break;
+        case "version": cmp = (a.version || 0) - (b.version || 0); break;
+        case "concentration": cmp = (a.concentration || 0) - (b.concentration || 0); break;
+        case "lines": cmp = a.analysis.lines.length - b.analysis.lines.length; break;
+        case "cost": cmp = a.analysis.costPerGCompound - b.analysis.costPerGCompound; break;
+        case "ifra": 
+          cmp = a.analysis.ifra.filter(x => x.ratio > 1).length - b.analysis.ifra.filter(x => x.ratio > 1).length; 
+          break;
+        case "updatedAt": cmp = a.updatedAt.getTime() - b.updatedAt.getTime(); break;
+      }
+      return desc ? -cmp : cmp;
+    });
+  }, [filtered, sort, desc]);
 
   const renderCreateForm = () => {
     if (creating === "formula") {
@@ -318,17 +350,17 @@ export function LibraryClient({
   };
 
 
-  const picked = selecting ? filtered.filter((r) => selected.has(r.id)) : [];
-  const allShown = filtered.length > 0 && picked.length === filtered.length;
+  const picked = selecting ? sortedFiltered.filter((r) => selected.has(r.id)) : [];
+  const allShown = sortedFiltered.length > 0 && picked.length === sortedFiltered.length;
 
-  const totalPages = Math.ceil(filtered.length / PAGE_SIZE);
-  const paginatedRows = filtered.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE);
+  const totalPages = Math.ceil(sortedFiltered.length / PAGE_SIZE);
+  const paginatedRows = sortedFiltered.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE);
 
   const toggleAllShown = () =>
     setSelected((prev) => {
       const next = new Set(prev);
-      if (allShown) filtered.forEach((r) => next.delete(r.id));
-      else filtered.forEach((r) => next.add(r.id));
+      if (allShown) sortedFiltered.forEach((r) => next.delete(r.id));
+      else sortedFiltered.forEach((r) => next.add(r.id));
       return next;
     });
 
@@ -482,15 +514,19 @@ export function LibraryClient({
                     />
                   </Th>
                 )}
-                <Th>
-                  <div className="flex items-center gap-2">
+                <SortTh
+                  k="name"
+                  sort={sort}
+                  desc={desc}
+                  onSort={toggleSort}
+                  leftAccessory={
                     <button
                       type="button"
                       onClick={() => {
                         setSelecting((v) => !v);
                         setSelected(new Set());
                       }}
-                      disabled={filtered.length === 0}
+                      disabled={sortedFiltered.length === 0}
                       title={selecting ? "Done selecting" : "Select rows"}
                       className={`flex h-5 w-5 items-center justify-center rounded transition-colors disabled:opacity-50 ${
                         selecting ? "bg-jade text-ink-950" : "text-mute hover:bg-ink-800 hover:text-bright"
@@ -501,17 +537,18 @@ export function LibraryClient({
                         <path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"></path>
                       </svg>
                     </button>
-                    {tab === "accords" ? "ACCORD" : tab === "formulas" ? "FORMULA" : "ITEM"}
-                  </div>
-                </Th>
-                <Th>STATUS</Th>
-                <Th align="right">VER</Th>
-                <Th align="right">CONC %</Th>
-                <Th align="right">LINES</Th>
+                  }
+                >
+                  {tab === "accords" ? "ACCORD" : tab === "formulas" ? "FORMULA" : "ITEM"}
+                </SortTh>
+                <SortTh k="status" sort={sort} desc={desc} onSort={toggleSort}>STATUS</SortTh>
+                <SortTh k="version" sort={sort} desc={desc} onSort={toggleSort} align="right">VER</SortTh>
+                <SortTh k="concentration" sort={sort} desc={desc} onSort={toggleSort} align="right">CONC %</SortTh>
+                <SortTh k="lines" sort={sort} desc={desc} onSort={toggleSort} align="right">LINES</SortTh>
                 <Th>STRUCTURE T / H / B</Th>
-                <Th align="right">AED/G CPD</Th>
-                <Th align="right">IFRA</Th>
-                <Th>UPDATED</Th>
+                <SortTh k="cost" sort={sort} desc={desc} onSort={toggleSort} align="right">AED/G CPD</SortTh>
+                <SortTh k="ifra" sort={sort} desc={desc} onSort={toggleSort} align="right">IFRA</SortTh>
+                <SortTh k="updatedAt" sort={sort} desc={desc} onSort={toggleSort}>UPDATED</SortTh>
                 <Th />
               </tr>
             </thead>
@@ -563,7 +600,17 @@ export function LibraryClient({
                     </Td>
                     <Td align="right" mono className="text-bright">{r.version || <span className="text-mute">—</span>}</Td>
                     <Td align="right" mono className="text-bright">{r.concentration ? n1(r.concentration) : <span className="text-mute">—</span>}</Td>
-                    <Td align="right" mono className="text-bright">{r.analysis.lines.length}</Td>
+                    <Td align="right" mono className="text-bright">
+                      {r.analysis.lines.length}
+                      {(() => {
+                        const missing = r.analysis.lines.filter(l => l.ingredient && l.ingredient.stockG <= 0).length;
+                        return missing > 0 ? (
+                          <><span className="text-mute/50">/</span><span className="text-danger">{missing}</span></>
+                        ) : (
+                          <span className="text-mute">/0</span>
+                        );
+                      })()}
+                    </Td>
                     <Td className="w-40">
                       <div className="flex flex-col gap-1">
                         <PyramidBar pyramid={r.analysis.pyramid} height={4} />
