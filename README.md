@@ -74,6 +74,15 @@ priority over the direct Google/OpenAI keys saved in Settings. If OmniRoute is
 unreachable, material lookup falls through to those keys, and then to a keyless
 PubChem + Wikipedia lookup (also available directly via **Search online**).
 
+Material **Extract material info** can also use a supplier or manufacturer product
+page: paste its URL (or select a saved supplier product link) in the material
+editor. The page text is provided to AI as the primary evidence and its citation
+is shown with the proposed fields; nothing is applied until reviewed. Source
+fetching is limited to HTTPS pages on supported perfumery domains, including
+Givaudan, Symrise, Perfumer's World, Perfumer's Apprentice, and Fraterworks. If a
+source URL is supplied but cannot be fetched or analyzed, the lookup reports the
+failure instead of silently substituting unsourced facts.
+
 The seed refuses to run if the materials table is not empty, so it can never
 overwrite your library.
 

@@ -491,28 +491,47 @@ export function SettingsClient({
               <Panel title="Catalog Density & Bench Display">
                 <form action={handleSave} className="flex flex-col gap-5 p-4">
                   <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                    <Field label="Table Rows per Page" help="Number of items displayed in Materials, Formulas, and Accords registries.">
-                      <input
-                        type="number"
-                        step="1"
-                        min="5"
-                        max="500"
+                    <Field label="Table Rows per Page" help="Number of items displayed per page in Materials, Formulas, Accords, and Shopping registries.">
+                      <select
                         name="tableRowsPerPage"
-                        defaultValue={valueText(settings.tableRowsPerPage, "25")}
-                        className="w-full bg-ink-950 border border-ink-700 rounded px-3 py-2 text-[12px] text-bright focus:border-jade outline-none num"
-                      />
+                        defaultValue={String(settings.tableRowsPerPage ?? 25)}
+                        className="w-full bg-ink-950 border border-ink-700 rounded px-3 py-2 text-[12px] text-bright focus:border-jade outline-none"
+                      >
+                        <option value="10">10 rows per page (Compact)</option>
+                        <option value="15">15 rows per page</option>
+                        <option value="20">20 rows per page</option>
+                        <option value="25">25 rows per page (Standard Default)</option>
+                        <option value="50">50 rows per page (Comfortable)</option>
+                        <option value="100">100 rows per page (Extended)</option>
+                        <option value="250">250 rows per page (Broad)</option>
+                        <option value="500">500 rows per page (Maximum / Unpaged)</option>
+                        {![10, 15, 20, 25, 50, 100, 250, 500].includes(Number(settings.tableRowsPerPage)) && (
+                          <option value={String(settings.tableRowsPerPage)}>
+                            {settings.tableRowsPerPage} rows per page (Custom)
+                          </option>
+                        )}
+                      </select>
                     </Field>
 
                     <Field label="Bench Dashboard Rows per Page" help="Row limit for quick-look tables on the central laboratory overview.">
-                      <input
-                        type="number"
-                        step="1"
-                        min="5"
-                        max="100"
+                      <select
                         name="benchRowsPerPage"
-                        defaultValue={valueText(settings.benchRowsPerPage, "25")}
-                        className="w-full bg-ink-950 border border-ink-700 rounded px-3 py-2 text-[12px] text-bright focus:border-jade outline-none num"
-                      />
+                        defaultValue={String(settings.benchRowsPerPage ?? 25)}
+                        className="w-full bg-ink-950 border border-ink-700 rounded px-3 py-2 text-[12px] text-bright focus:border-jade outline-none"
+                      >
+                        <option value="5">5 rows (Minimalist)</option>
+                        <option value="10">10 rows (Compact)</option>
+                        <option value="15">15 rows</option>
+                        <option value="20">20 rows</option>
+                        <option value="25">25 rows (Standard Default)</option>
+                        <option value="50">50 rows (Expanded)</option>
+                        <option value="100">100 rows (Maximum)</option>
+                        {![5, 10, 15, 20, 25, 50, 100].includes(Number(settings.benchRowsPerPage)) && (
+                          <option value={String(settings.benchRowsPerPage)}>
+                            {settings.benchRowsPerPage} rows (Custom)
+                          </option>
+                        )}
+                      </select>
                     </Field>
 
                     <Field label="Scale & Bench Display Mode" help="Standard density vs enlarged numeric display optimized for reading near a balance.">

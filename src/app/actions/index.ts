@@ -60,16 +60,18 @@ import {
   formulas,
   ingredients,
   settings,
+  stockTransactions,
   type Component,
   type SupplierOffer,
 } from "@/db/schema";
-import { getSettings, whereUsed as whereUsedQuery } from "@/db/queries";
+import { getSettings, listStockTransactions, whereUsed as whereUsedQuery } from "@/db/queries";
 import type { ImportRow } from "@/lib/importMaterials";
 import {
   applyStockMovements,
   batchCompoundMass,
   computeBatchDraw,
 } from "@/lib/stock";
+import { analyseFormula, scaleToMass } from "@/lib/calc";
 import { convertToAed } from "@/lib/currency";
 import { isValidTargetGrossMargin } from "@/lib/inspired-oil-costing";
 import { clearManualRate, getRates, setManualRate } from "@/lib/fx";
@@ -229,6 +231,8 @@ export async function deleteIngredient(formData: FormData) {
 export async function adjustStock(formData: FormData) {
   const id = str(formData.get("id"));
   const delta = num(formData.get("delta"));
+  const note = nullable(formData.get("note")) ?? (delta >= 0 ? "Manual stock addition" : "Manual stock reduction");
+  const type = str(formData.get("type")) || (delta < 0 ? "correction" : "manual_adjust");
   const db = getDb();
   const rows = await db.select().from(ingredients).where(eq(ingredients.id, id));
   if (!rows[0]) return;
@@ -241,6 +245,18 @@ export async function adjustStock(formData: FormData) {
       updatedAt: new Date(),
     })
     .where(eq(ingredients.id, id));
+
+  await db.insert(stockTransactions).values({
+    id: uid(),
+    ingredientId: id,
+    type,
+    deltaG: delta,
+    balanceAfterG: newStock,
+    refType: "manual",
+    refId: null,
+    note,
+  });
+
   revalidateAll();
   return { ok: true, stockG: newStock };
 }
@@ -260,6 +276,18 @@ export async function receiveOrder(id: string, gramsToAdd: number) {
       updatedAt: new Date(),
     })
     .where(eq(ingredients.id, id));
+
+  await db.insert(stockTransactions).values({
+    id: uid(),
+    ingredientId: id,
+    type: "delivery",
+    deltaG: gramsToAdd,
+    balanceAfterG: newStock,
+    refType: "order",
+    refId: null,
+    note: "Supplier order received",
+  });
+
   revalidateAll();
   return { ok: true, newStock };
 }
@@ -347,7 +375,12 @@ export async function compoundDilution(formData: FormData) {
   const moves = [{ ingredientId, grams: neatG }];
   if (solventId && solventG > 0) moves.push({ ingredientId: solventId, grams: solventG });
 
-  await applyStockMovements(moves, -1);
+  await applyStockMovements(moves, -1, {
+    type: "batch_draw",
+    refType: "dilution",
+    refId: ingredientId,
+    note: "Compounded working dilution",
+  });
   revalidateAll();
   return { ok: true as const, error: null };
 }
@@ -514,7 +547,14 @@ export async function deleteFormula(formData: FormData) {
    * first, or the materials they consumed are lost from inventory for good.
    */
   const produced = await db.select().from(batches).where(eq(batches.formulaId, id));
-  for (const b of produced) await applyStockMovements(b.deductions, 1);
+  for (const b of produced) {
+    await applyStockMovements(b.deductions, 1, {
+      type: "reversal",
+      refType: "batch",
+      refId: b.id,
+      note: `Formula deletion reversal for batch ${b.code}`,
+    });
+  }
 
   await db.update(formulas).set({ deletedAt: new Date() }).where(eq(formulas.id, id));
   revalidateAll();
@@ -645,7 +685,14 @@ export async function saveBatch(formData: FormData) {
   // stock never double-counts.
   if (existingId) {
     const prior = await db.select().from(batches).where(eq(batches.id, existingId));
-    if (prior[0]) await applyStockMovements(prior[0].deductions, 1);
+    if (prior[0]) {
+      await applyStockMovements(prior[0].deductions, 1, {
+        type: "reversal",
+        refType: "batch",
+        refId: existingId,
+        note: `Reversal for updated batch ${prior[0].code}`,
+      });
+    }
   }
 
   const formulaId = str(formData.get("formulaId"));
@@ -695,7 +742,14 @@ export async function saveBatch(formData: FormData) {
     }
   });
 
-  await applyStockMovements(deductions, -1);
+  if (deductions.length > 0) {
+    await applyStockMovements(deductions, -1, {
+      type: "batch_draw",
+      refType: "batch",
+      refId: id,
+      note: `Production draw for batch ${row.code}`,
+    });
+  }
   revalidateAll();
 }
 
@@ -704,7 +758,14 @@ export async function deleteBatch(formData: FormData) {
   const id = str(formData.get("id"));
   const rows = await db.select().from(batches).where(eq(batches.id, id));
   // Deleting a batch returns what it consumed.
-  if (rows[0]) await applyStockMovements(rows[0].deductions, 1);
+  if (rows[0]) {
+    await applyStockMovements(rows[0].deductions, 1, {
+      type: "reversal",
+      refType: "batch",
+      refId: id,
+      note: `Reversal on deleted batch ${rows[0].code}`,
+    });
+  }
   await db.delete(batches).where(eq(batches.id, id));
   revalidateAll();
 }
@@ -747,6 +808,137 @@ export async function createQuickIngredient(
 /** Looked up on demand by the material editor. */
 export async function lookupWhereUsed(ingredientId: string) {
   return whereUsedQuery(ingredientId);
+}
+
+export type WeighRecordInput = {
+  formulaId: string;
+  batchCode?: string;
+  targetG: number;
+  actualG: number;
+  skipStock?: boolean;
+  notes?: string;
+  readings?: {
+    refId: string;
+    kind: "ingredient" | "accord";
+    dilution?: number | null;
+    targetG: number;
+    actualG: number;
+  }[];
+};
+
+export async function recordWeighBatch(data: WeighRecordInput) {
+  const db = getDb();
+  const fRows = await db.select().from(formulas).where(eq(formulas.id, data.formulaId));
+  const formula = fRows[0];
+  if (!formula) return { ok: false, error: "Formula not found" };
+
+  const id = uid();
+  const todayStr = new Date().toISOString().slice(0, 10);
+  const code =
+    data.batchCode && data.batchCode.trim()
+      ? data.batchCode.trim()
+      : `B-${todayStr.replace(/-/g, "")}-${Math.floor(100 + Math.random() * 900)}`;
+
+  let deductions: { ingredientId: string; grams: number; cost?: number }[] = [];
+
+  if (!data.skipStock) {
+    const allIngredients = await db.select().from(ingredients);
+    const allAccords = await db.select().from(accords);
+    const ingMap = new Map(allIngredients.map((i) => [i.id, i]));
+    const accordMap = new Map(allAccords.map((a) => [a.id, a]));
+
+    const drawMap = new Map<string, number>();
+
+    if (data.readings && data.readings.length > 0) {
+      for (const r of data.readings) {
+        if (r.kind === "ingredient") {
+          const dilution = r.dilution ?? ingMap.get(r.refId)?.dilution ?? 100;
+          const neat = (r.actualG * dilution) / 100;
+          drawMap.set(r.refId, (drawMap.get(r.refId) ?? 0) + neat);
+        } else if (r.kind === "accord") {
+          const accord = accordMap.get(r.refId);
+          if (accord) {
+            const analysis = analyseFormula(accord.components, allIngredients, allAccords, {
+              concentration: 100,
+            });
+            for (const { line, grams: g } of scaleToMass(analysis, r.actualG)) {
+              const neat = (g * line.dilution) / 100;
+              drawMap.set(line.ingredient.id, (drawMap.get(line.ingredient.id) ?? 0) + neat);
+            }
+          }
+        }
+      }
+    } else {
+      const appSettings = await getSettings();
+      deductions = await computeBatchDraw(data.formulaId, data.actualG, appSettings.alcoholPricePerG);
+    }
+
+    if (drawMap.size > 0) {
+      deductions = [...drawMap.entries()].map(([ingredientId, grams]) => {
+        const ing = ingMap.get(ingredientId);
+        return {
+          ingredientId,
+          grams,
+          cost: grams * (ing?.pricePerG ?? 0),
+        };
+      });
+    }
+  }
+
+  const batchRow = {
+    id,
+    formulaId: data.formulaId,
+    code,
+    date: todayStr,
+    volumeMl: Number((data.actualG / 0.87).toFixed(1)),
+    concentration: formula.concentration,
+    density: 0.87,
+    packagingCost: 0,
+    units: 1,
+    deductions,
+    notes:
+      data.notes ||
+      `Weighed on bench scale. Target: ${data.targetG.toFixed(3)}g, Actual: ${data.actualG.toFixed(3)}g`,
+  };
+
+  await db.insert(batches).values(batchRow);
+
+  const price = deductions.reduce((sum, d) => sum + (d.cost ?? 0), 0);
+  const oilId = `batch-${id}`;
+  await db
+    .insert(inspiredOils)
+    .values({
+      id: oilId,
+      name: `${formula.name} - Batch ${code}`,
+      supplier: "In-House",
+      description: `Weighed from formula ${formula.name} on ${todayStr}`,
+      quantity: data.actualG,
+      price,
+    })
+    .onConflictDoUpdate({
+      target: inspiredOils.id,
+      set: {
+        name: `${formula.name} - Batch ${code}`,
+        quantity: data.actualG,
+        price,
+      },
+    });
+
+  if (!data.skipStock && deductions.length > 0) {
+    await applyStockMovements(deductions, -1, {
+      type: "batch_draw",
+      refType: "batch",
+      refId: id,
+      note: `Weigh bench batch ${code}`,
+    });
+  }
+
+  revalidateAll();
+  return { ok: true, batchId: id, batchCode: code, deductionsCount: deductions.length };
+}
+
+export async function lookupStockTransactions(ingredientId: string, limit = 50) {
+  return listStockTransactions(ingredientId, limit);
 }
 
 /* -------------------------------------------------------------------- rates */

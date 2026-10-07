@@ -55,6 +55,10 @@ export function useMaterialEditor(material: Ingredient | null, startSection: Sec
   const [enriching, setEnriching] = useState(false);
   const [enrichError, setEnrichError] = useState<string | null>(null);
   const [enrichSource, setEnrichSource] = useState<string | null>(null);
+  const [enrichReference, setEnrichReference] = useState<{ title: string; url: string } | null>(null);
+  const [sourceUrl, setSourceUrl] = useState(
+    () => material?.suppliers?.find((offer) => offer.preferred && offer.url)?.url ?? material?.suppliers?.find((offer) => offer.url)?.url ?? "",
+  );
 
   const set = useCallback(
     <K extends DraftField>(field: K, value: MaterialDraft[K]) => setDraft((d) => ({ ...d, [field]: value })),
@@ -90,6 +94,8 @@ export function useMaterialEditor(material: Ingredient | null, startSection: Sec
     setAttempted(false);
     setSuggestion(null);
     setEnrichError(null);
+    setEnrichReference(null);
+    setSourceUrl(fresh.suppliers.find((offer) => offer.preferred && offer.url)?.url ?? fresh.suppliers.find((offer) => offer.url)?.url ?? "");
     if (at) setSection(at);
   }, []);
 
@@ -106,19 +112,21 @@ export function useMaterialEditor(material: Ingredient | null, startSection: Sec
   }, [allIssues]);
 
   const runEnrich = useCallback(
-    async (source: EnrichSource, name = draft.name, hint = draft.synonym) => {
+    async (source: EnrichSource, name = draft.name, hint = draft.synonym, productUrl = sourceUrl) => {
       setEnriching(true);
       setEnrichError(null);
       setSuggestion(null);
-      const res = source === "online" ? await lookupMaterialOnline(name) : await enrichMaterial(name, hint || undefined);
+      const supplierUrl = productUrl || draft.suppliers.find((offer) => offer.preferred && offer.url)?.url || draft.suppliers.find((offer) => offer.url)?.url;
+      const res = source === "online" ? await lookupMaterialOnline(name) : await enrichMaterial(name, hint || undefined, supplierUrl || undefined);
       if (!res.ok) setEnrichError(res.error ?? "Lookup failed.");
       else {
         setSuggestion(res.suggestion ?? null);
         setEnrichSource(res.model ?? null);
+        setEnrichReference(res.source ?? null);
       }
       setEnriching(false);
     },
-    [draft.name, draft.synonym],
+    [draft.name, draft.synonym, draft.suppliers, sourceUrl],
   );
 
   return {
@@ -133,7 +141,7 @@ export function useMaterialEditor(material: Ingredient | null, startSection: Sec
     setSection,
     reset,
     checkForSave,
-    enrich: { suggestion, enriching, error: enrichError, source: enrichSource, run: runEnrich },
+    enrich: { suggestion, enriching, error: enrichError, source: enrichSource, reference: enrichReference, sourceUrl, setSourceUrl, run: runEnrich },
   };
 }
 
@@ -490,6 +498,28 @@ export function MaterialEditor({
           </div>
 
           <Group title="Fill in from a lookup">
+            <div className="mb-2">
+              <label htmlFor="material-source-url" className="mb-1 block text-[11px] font-medium text-dim">
+                Supplier or manufacturer product page (optional)
+              </label>
+              <input
+                id="material-source-url"
+                type="url"
+                list="material-source-pages"
+                value={enrich.sourceUrl}
+                onChange={(event) => enrich.setSourceUrl(event.target.value)}
+                placeholder="https://www.perfumersworld.com/product-page"
+                className="w-full"
+              />
+              <datalist id="material-source-pages">
+                {d.suppliers.filter((offer) => offer.url).map((offer, index) => (
+                  <option key={`${offer.name}-${index}`} value={offer.url}>{offer.name}</option>
+                ))}
+              </datalist>
+              <p className="mt-1 text-[10px] text-mute">
+                AI will extract from this page first. Supported sites include Givaudan, Symrise, Perfumer’s World, Perfumer’s Apprentice, and Fraterworks.
+              </p>
+            </div>
             <div className="flex flex-wrap items-center gap-2">
               <Button type="button" onClick={() => enrich.run("ai")} disabled={enrich.enriching || !d.name.trim()}>
                 {enrich.enriching ? "Looking up…" : "Extract material info"}
@@ -525,6 +555,11 @@ export function MaterialEditor({
                       {enrich.suggestion.confidence}
                     </span>
                     {enrich.source && <span className="text-mute">, from {enrich.source}</span>}
+                    {enrich.reference && (
+                      <a href={enrich.reference.url} target="_blank" rel="noopener noreferrer" className="ml-1 text-jade underline-offset-2 hover:underline">
+                        Source: {enrich.reference.title}
+                      </a>
+                    )}
                   </span>
                   {offered.length > 0 && (
                     <Button

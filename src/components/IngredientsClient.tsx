@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState, useTransition } from "react";
+import { useEffect, useMemo, useRef, useState, useTransition } from "react";
 import type { Ingredient } from "@/db/schema";
 import { MaterialModal } from "./MaterialModal";
 import { MaterialImport } from "./MaterialImport";
@@ -8,7 +8,22 @@ import { DilutionCalculator } from "./DilutionCalculator";
 import { adjustStock, bulkDelete, restoreItems, bulkEnrichIngredient } from "@/app/actions";
 import { BulkEditModal } from "./BulkEditModal";
 import { ExportMenu } from "./ExportMenu";
-import { Button, Empty, Meter, NoteTag, Panel, SearchInput, Tag, TableWrap, Td, Th, Tr } from "./ui";
+import {
+  Button,
+  DeleteConfirmModal,
+  Empty,
+  Meter,
+  NoteTag,
+  Panel,
+  SearchInput,
+  SelectionCheck,
+  TableWrap,
+  Tag,
+  Td,
+  Th,
+  Tr,
+  UndoToastBottom,
+} from "./ui";
 import { FAMILIES, NOTES, TYPES, grams, labelize, n1 } from "@/lib/format";
 import { userTags } from "@/lib/materialSpec";
 import { amount, money } from "@/lib/currency";
@@ -184,11 +199,30 @@ export function IngredientsClient({
   const [diluting, setDiluting] = useState(false);
   const [sort, setSort] = useState<SortKey>("name");
   const [desc, setDesc] = useState(false);
-  const [undoToast, setUndoToast] = useState<{ ids: string[], message: string } | null>(null);
+  const [undoToast, setUndoToast] = useState<{ ids: string[]; message: string; expiresAt: number; count: number } | null>(null);
+  const [undoNow, setUndoNow] = useState(0);
+  const [cascadingSelection, setCascadingSelection] = useState(false);
+  const [deleteModalOpen, setDeleteModalOpen] = useState(false);
+  const [isDeleting, setIsDeleting] = useState(false);
+  const cascadeTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const [enrichingProgress, setEnrichingProgress] = useState<{ current: number; total: number } | null>(null);
   const [bulkEditOpen, setBulkEditOpen] = useState(false);
 
-  
+  useEffect(() => {
+    if (!undoToast) return;
+    const interval = setInterval(() => setUndoNow(Date.now()), 1000);
+    const timeout = setTimeout(() => {
+      setUndoToast(null);
+    }, Math.max(0, undoToast.expiresAt - Date.now()));
+    return () => {
+      clearInterval(interval);
+      clearTimeout(timeout);
+    };
+  }, [undoToast]);
+
+  useEffect(() => () => {
+    if (cascadeTimer.current) clearTimeout(cascadeTimer.current);
+  }, []);
   
   const handleBulkEnrich = async () => {
     if (selected.size === 0) return;
@@ -209,19 +243,29 @@ export function IngredientsClient({
     }, 1500);
   };
 
-  const handleBulkDelete = async () => {
+  const handleBulkDelete = () => {
     if (selected.size === 0) return;
-    if (!confirm(`Are you sure you want to delete ${selected.size} items?`)) return;
-    
+    setDeleteModalOpen(true);
+  };
+
+  const handleConfirmBulkDelete = async () => {
     const ids = Array.from(selected);
-    await bulkDelete("ingredients", ids);
-    setUndoToast({ ids, message: `${ids.length} items moved to trash.` });
-    setSelected(new Set());
-    setSelecting(false);
-    
-    setTimeout(() => {
-      setUndoToast(current => current?.ids === ids ? null : current);
-    }, 10000);
+    setIsDeleting(true);
+    try {
+      await bulkDelete("ingredients", ids);
+      setUndoToast({
+        ids,
+        count: ids.length,
+        expiresAt: Date.now() + 10000,
+        message: `Deleted ${ids.length} material${ids.length === 1 ? "" : "s"}`,
+      });
+      setUndoNow(Date.now());
+      setSelected(new Set());
+      setSelecting(false);
+      setDeleteModalOpen(false);
+    } finally {
+      setIsDeleting(false);
+    }
   };
 
   const handleUndo = async () => {
@@ -349,13 +393,17 @@ export function IngredientsClient({
       return next;
     });
 
-  const toggleAllShown = () =>
+  const toggleAllShown = () => {
     setSelected((prev) => {
       const next = new Set(prev);
       if (allShown) rows.forEach((i) => next.delete(i.id));
       else rows.forEach((i) => next.add(i.id));
       return next;
     });
+    setCascadingSelection(true);
+    if (cascadeTimer.current) clearTimeout(cascadeTimer.current);
+    cascadeTimer.current = setTimeout(() => setCascadingSelection(false), 700);
+  };
 
   const modalOpen = editing !== null || creating;
 
@@ -452,20 +500,14 @@ export function IngredientsClient({
             <thead>
               <tr>
                 {selecting && (
-                <Th align="center" className="w-8">
-                  <input
-                    type="checkbox"
-                    checked={allShown}
-                    ref={(el) => {
-                      if (el) el.indeterminate = picked.length > 0 && !allShown;
-                    }}
-                    onChange={toggleAllShown}
-                    disabled={rows.length === 0}
-                    aria-label={allShown ? "Clear selection" : "Select every material shown"}
-                    title={allShown ? "Clear selection" : "Select every material shown"}
-                    className="h-3.5 w-3.5 align-middle"
-                  />
-                </Th>
+                  <Th align="center" className="w-8 shrink-0">
+                    <SelectionCheck
+                      checked={allShown}
+                      indeterminate={picked.length > 0 && !allShown}
+                      onChange={toggleAllShown}
+                      ariaLabel={allShown ? "Clear selection" : "Select every material shown"}
+                    />
+                  </Th>
                 )}
                 <SortTh 
                   k="name" 
@@ -507,12 +549,13 @@ export function IngredientsClient({
               </tr>
             </thead>
             <tbody>
-              {paginatedRows.map((i) => {
+              {paginatedRows.map((i, index) => {
                 const low = i.stockG <= i.reorderG;
                 return (
                   <Tr
                     key={i.id}
                     title={`Open ${i.name}`}
+                    className={selecting ? "select-none" : ""}
                     onClick={() => {
                       setEditing(i);
                       setCreating(false);
@@ -520,15 +563,14 @@ export function IngredientsClient({
                   >
                     {/* Ticking a material must not also open it. */}
                     {selecting && (
-                    <Td align="center" onClick={(e) => e.stopPropagation()}>
-                      <input
-                        type="checkbox"
-                        checked={selected.has(i.id)}
-                        onChange={() => toggleOne(i.id)}
-                        aria-label={`Select ${i.name}`}
-                        className="h-3.5 w-3.5 align-middle"
-                      />
-                    </Td>
+                      <Td align="center" onClick={(e) => e.stopPropagation()} className="w-8 shrink-0">
+                        <SelectionCheck
+                          checked={selected.has(i.id)}
+                          delayMs={cascadingSelection ? Math.min(index * 24, 480) : 0}
+                          onChange={() => toggleOne(i.id)}
+                          ariaLabel={`Select ${i.name}`}
+                        />
+                      </Td>
                     )}
                     <Td>
                       <div className="flex items-center gap-1.5">
@@ -659,12 +701,22 @@ export function IngredientsClient({
       )}
 
       {undoToast && (
-        <div className="fixed bottom-6 right-6 bg-ink-900 border border-ink-700 shadow-xl rounded-lg p-4 flex items-center gap-4 z-50">
-          <span className="text-sm text-bright">{undoToast.message}</span>
-          <button onClick={handleUndo} className="text-sm font-semibold text-jade hover:text-bright">Undo</button>
-          <button onClick={() => setUndoToast(null)} className="text-sm text-mute hover:text-bright">✕</button>
-        </div>
+        <UndoToastBottom
+          message={undoToast.message}
+          secondsLeft={Math.max(0, Math.ceil((undoToast.expiresAt - undoNow) / 1000))}
+          onUndo={handleUndo}
+          onDismiss={() => setUndoToast(null)}
+        />
       )}
+
+      <DeleteConfirmModal
+        open={deleteModalOpen}
+        count={selected.size}
+        itemName="material"
+        onCancel={() => setDeleteModalOpen(false)}
+        onConfirm={handleConfirmBulkDelete}
+        loading={isDeleting}
+      />
 
       {selecting && selected.size > 0 && (
         <div className="fixed bottom-6 left-1/2 -translate-x-1/2 bg-ink-900 border border-ink-700 shadow-xl rounded-full px-6 py-3 flex items-center gap-6 z-50">

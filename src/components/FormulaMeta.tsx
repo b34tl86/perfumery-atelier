@@ -1,9 +1,9 @@
 "use client";
 
 import Link from "next/link";
-import { useRef, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import type { Formula } from "@/db/schema";
-import { deleteFormula, saveFormulaMeta, convertFormulaToAccord } from "@/app/actions";
+import { branchFormula, deleteFormula, saveFormulaMeta, convertFormulaToAccord } from "@/app/actions";
 import { Button, Info, InfoGrid, Panel, DataSection, Unset } from "./ui";
 import { Modal } from "./Modal";
 import { CLASSIFICATIONS } from "@/lib/format";
@@ -74,6 +74,34 @@ export function FormulaMeta({
     setEditing(false);
   }
 
+  const family = useMemo(() => {
+    let root = formula;
+    const visited = new Set<string>([formula.id]);
+    while (root.parentId) {
+      const parentNode = formulas.find((f) => f.id === root.parentId);
+      if (!parentNode || visited.has(parentNode.id)) break;
+      visited.add(parentNode.id);
+      root = parentNode;
+    }
+
+    const rootId = root.id;
+    const treeMembers = new Set<string>([rootId]);
+    let added = true;
+    while (added) {
+      added = false;
+      for (const f of formulas) {
+        if (f.parentId && treeMembers.has(f.parentId) && !treeMembers.has(f.id)) {
+          treeMembers.add(f.id);
+          added = true;
+        }
+      }
+    }
+
+    return formulas
+      .filter((f) => treeMembers.has(f.id))
+      .sort((a, b) => a.version - b.version);
+  }, [formula, formulas]);
+
   const parent = formulas.find((f) => f.id === formula.parentId);
   const children = formulas.filter((f) => f.parentId === formula.id);
 
@@ -84,6 +112,12 @@ export function FormulaMeta({
         className={`flex flex-col h-full ${className}`}
         right={
           <div className="flex items-center gap-2">
+            <form action={branchFormula} className="inline-block">
+              <input type="hidden" name="id" value={formula.id} />
+              <Button type="submit" variant="default" className="text-xs">
+                + Fork Mod v{formula.version + 1}
+              </Button>
+            </form>
             <Button
               onClick={(e) => {
                 e.preventDefault();
@@ -157,37 +191,80 @@ export function FormulaMeta({
           </div>
         </div>
 
-        {(parent || children.length > 0) && (
-          <div className="border-t border-ink-700 px-4 py-2 text-[11px] mt-auto">
-            {parent && (
-              <div className="text-mute">
-                Branched from{" "}
-                <Link href={`/formulas/${parent.id}`} className="text-jade hover:underline">
-                  {parent.name} v{parent.version}
-                </Link>{" "}
-                <Link
-                  href={`/formulas/compare?a=${parent.id}&b=${formula.id}`}
-                  className="text-mute hover:text-jade"
-                >
-                  (compare)
-                </Link>
-              </div>
-            )}
-            {children.length > 0 && (
-              <div className="mt-1 text-mute">
-                Branches:{" "}
-                {children.map((c, i) => (
-                  <span key={c.id}>
-                    {i > 0 && ", "}
-                    <Link href={`/formulas/${c.id}`} className="text-jade hover:underline">
-                      v{c.version}
-                    </Link>
-                  </span>
-                ))}
-              </div>
-            )}
+        {/* Revision Lineage Tree */}
+        <div className="border-t border-ink-700 bg-ink-950/60 p-3 mt-auto space-y-2">
+          <div className="flex items-center justify-between text-[11px]">
+            <span className="font-semibold text-bright flex items-center gap-1.5">
+              <span>Revision Lineage</span>
+              <span className="text-[10px] text-mute font-mono">
+                ({family.length} version{family.length === 1 ? "" : "s"})
+              </span>
+            </span>
+            <form action={branchFormula} className="inline-block">
+              <input type="hidden" name="id" value={formula.id} />
+              <button
+                type="submit"
+                className="text-[11px] font-medium text-jade hover:underline flex items-center gap-1"
+              >
+                <span>+ Fork Mod v{formula.version + 1}</span>
+              </button>
+            </form>
           </div>
-        )}
+
+          <div className="flex flex-wrap items-center gap-2 pt-0.5">
+            {family.map((f, idx) => {
+              const isCurrent = f.id === formula.id;
+
+              return (
+                <div key={f.id} className="flex items-center gap-2">
+                  {idx > 0 && (
+                    <span className="text-mute text-xs select-none">→</span>
+                  )}
+                  <div
+                    className={`flex items-center gap-1.5 rounded border px-2 py-1 text-xs transition-colors ${
+                      isCurrent
+                        ? "border-jade/60 bg-jade/10 text-bright font-semibold ring-1 ring-jade/30"
+                        : "border-ink-700 bg-ink-900 text-dim hover:border-ink-600 hover:text-bright"
+                    }`}
+                  >
+                    {isCurrent ? (
+                      <span className="flex items-center gap-1">
+                        <span className="h-1.5 w-1.5 rounded-full bg-jade" />
+                        <span>v{f.version}</span>
+                      </span>
+                    ) : (
+                      <Link href={`/formulas/${f.id}`} className="hover:underline flex items-center gap-1">
+                        <span>v{f.version}</span>
+                      </Link>
+                    )}
+
+                    <span
+                      className={`text-[9px] uppercase px-1 rounded font-mono ${
+                        f.status === "production"
+                          ? "bg-jade/20 text-jade"
+                          : f.status === "trial"
+                          ? "bg-amber-500/20 text-amber-400"
+                          : "bg-ink-800 text-mute"
+                      }`}
+                    >
+                      {f.status}
+                    </span>
+
+                    {!isCurrent && (
+                      <Link
+                        href={`/formulas/compare?a=${f.id}&b=${formula.id}`}
+                        title={`Side-by-side compare v${f.version} with active v${formula.version}`}
+                        className="text-[11px] text-mute hover:text-jade ml-0.5 font-mono"
+                      >
+                        ⇄
+                      </Link>
+                    )}
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        </div>
       </Panel>
 
       <Modal open={editing} onClose={cancel} title="Edit brief & lineage" width="lg">

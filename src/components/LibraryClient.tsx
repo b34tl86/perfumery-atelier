@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useMemo } from "react";
+import { useState, useMemo, useEffect, useRef } from "react";
 import Link from "next/link";
 import { Modal } from "./Modal";
 import { OdourProfile, TemporalArcCard } from "./FormulaVisuals";
@@ -11,17 +11,20 @@ import { analyseFormula } from "@/lib/calc";
 import { deleteFormula, deleteAccord, saveFormula, saveAccord, bulkDelete, restoreItems, convertFormulaToAccord, convertAccordToFormula, saveFormulaMeta } from "@/app/actions";
 import {
   Button,
+  DeleteConfirmModal,
   Empty,
   LinkButton,
   Panel,
   PyramidBar,
   SearchInput,
+  SelectionCheck,
   StatusTag,
   TableWrap,
   Td,
   Th,
   SortTh,
   Tr,
+  UndoToastBottom,
 } from "./ui";
 import { CLASSIFICATIONS, FAMILIES, STATUSES, labelize, n1 } from "@/lib/format";
 import { amount } from "@/lib/currency";
@@ -48,30 +51,20 @@ interface LibraryItem {
   analysis: ReturnType<typeof analyseFormula>;
 }
 
-function DeleteItem({ item }: { item: LibraryItem }) {
-  const [armed, setArmed] = useState(false);
-
-  if (!armed) {
-    return (
-      <button
-        onClick={(e) => { e.stopPropagation(); setArmed(true); }}
-        className="flex items-center justify-center w-6 h-6 rounded border border-ink-700 bg-ink-900 text-mute hover:text-bright hover:border-ink-500 transition-colors"
-        title={`Delete ${item.name}`}
-      >
-        ×
-      </button>
-    );
-  }
-
+function DeleteItem({ item, onDelete }: { item: LibraryItem; onDelete: () => void }) {
   return (
-    <span className="flex items-center justify-end gap-1.5" onClick={(e) => e.stopPropagation()}>
-      <span className="whitespace-nowrap text-[10px] text-danger">delete it?</span>
-      <form action={item.type === "formula" ? deleteFormula : deleteAccord}>
-        <input type="hidden" name="id" value={item.id} />
-        <Button type="submit" variant="danger">Yes</Button>
-      </form>
-      <Button onClick={() => setArmed(false)}>No</Button>
-    </span>
+    <button
+      type="button"
+      onClick={(e) => {
+        e.stopPropagation();
+        onDelete();
+      }}
+      className="flex items-center justify-center w-6 h-6 rounded border border-ink-700 bg-ink-900 text-mute hover:text-danger hover:border-danger/40 transition-colors"
+      title={`Delete ${item.name}`}
+      aria-label={`Delete ${item.name}`}
+    >
+      ×
+    </button>
   );
 }
 
@@ -132,7 +125,28 @@ export function LibraryClient({
 
   const [selecting, setSelecting] = useState(false);
   const [selected, setSelected] = useState<Set<string>>(new Set());
-  const [undoToast, setUndoToast] = useState<{ ids: string[], type: string, message: string } | null>(null);
+  const [deleteIds, setDeleteIds] = useState<string[] | null>(null);
+  const [isDeleting, setIsDeleting] = useState(false);
+  const [undoToast, setUndoToast] = useState<{ ids: string[]; message: string; expiresAt: number; count: number } | null>(null);
+  const [undoNow, setUndoNow] = useState(0);
+  const [cascadingSelection, setCascadingSelection] = useState(false);
+  const cascadeTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  useEffect(() => {
+    if (!undoToast) return;
+    const interval = setInterval(() => setUndoNow(Date.now()), 1000);
+    const timeout = setTimeout(() => {
+      setUndoToast(null);
+    }, Math.max(0, undoToast.expiresAt - Date.now()));
+    return () => {
+      clearInterval(interval);
+      clearTimeout(timeout);
+    };
+  }, [undoToast]);
+
+  useEffect(() => () => {
+    if (cascadeTimer.current) clearTimeout(cascadeTimer.current);
+  }, []);
 
   type SortKey = "name" | "status" | "version" | "concentration" | "lines" | "cost" | "ifra" | "updatedAt";
   const [sort, setSort] = useState<SortKey>("updatedAt");
@@ -152,30 +166,45 @@ export function LibraryClient({
     ...(inspiredOils || []).map(o => ({...o, type: "inspired" as ItemType, analysis: { lines: [], pyramid: { top: 0, heart: 0, base: 0 }, costPerGCompound: o.price / (o.quantity || 1) } }))
   ];
 
-
-  const handleBulkDelete = async () => {
+  const handleBulkDelete = () => {
     if (selected.size === 0) return;
-    if (!confirm(`Are you sure you want to delete ${selected.size} items?`)) return;
-    
-    const formulaIds = [];
-    const accordIds = [];
-    for (const id of selected) {
-      const item = allItems.find(i => i.id === id);
-      if (item?.type === "formula") formulaIds.push(id);
-      if (item?.type === "accord") accordIds.push(id);
+    setDeleteIds(Array.from(selected));
+  };
+
+  const handleConfirmDelete = async () => {
+    if (!deleteIds || deleteIds.length === 0) return;
+    const ids = [...deleteIds];
+    setIsDeleting(true);
+    try {
+      const formulaIds = [];
+      const accordIds = [];
+      for (const id of ids) {
+        const item = allItems.find((i) => i.id === id);
+        if (item?.type === "formula") formulaIds.push(id);
+        if (item?.type === "accord") accordIds.push(id);
+      }
+      if (formulaIds.length > 0) await bulkDelete("formulas", formulaIds);
+      if (accordIds.length > 0) await bulkDelete("accords", accordIds);
+
+      setUndoToast({
+        ids,
+        count: ids.length,
+        expiresAt: Date.now() + 10000,
+        message: `Deleted ${ids.length} item${ids.length === 1 ? "" : "s"}`,
+      });
+      setUndoNow(Date.now());
+      setSelected((prev) => {
+        const next = new Set(prev);
+        ids.forEach((id) => next.delete(id));
+        return next;
+      });
+      if (selected.size <= ids.length) {
+        setSelecting(false);
+      }
+      setDeleteIds(null);
+    } finally {
+      setIsDeleting(false);
     }
-    
-    if (formulaIds.length > 0) await bulkDelete("formulas", formulaIds);
-    if (accordIds.length > 0) await bulkDelete("accords", accordIds);
-    
-    const ids = Array.from(selected);
-    setUndoToast({ ids, type: "mixed", message: `${ids.length} items moved to trash.` });
-    setSelected(new Set());
-    setSelecting(false);
-    
-    setTimeout(() => {
-      setUndoToast(current => current?.ids === ids ? null : current);
-    }, 10000);
   };
 
   const handleUndo = async () => {
@@ -364,13 +393,17 @@ export function LibraryClient({
   const totalPages = Math.ceil(sortedFiltered.length / PAGE_SIZE);
   const paginatedRows = sortedFiltered.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE);
 
-  const toggleAllShown = () =>
+  const toggleAllShown = () => {
     setSelected((prev) => {
       const next = new Set(prev);
       if (allShown) sortedFiltered.forEach((r) => next.delete(r.id));
       else sortedFiltered.forEach((r) => next.add(r.id));
       return next;
     });
+    setCascadingSelection(true);
+    if (cascadeTimer.current) clearTimeout(cascadeTimer.current);
+    cascadeTimer.current = setTimeout(() => setCascadingSelection(false), 700);
+  };
 
   const getTitle = () => {
     if (search || classification || status) {
@@ -508,17 +541,12 @@ export function LibraryClient({
             <thead>
               <tr>
                 {selecting && (
-                  <Th align="center" className="w-8">
-                    <input
-                      type="checkbox"
+                  <Th align="center" className="w-8 shrink-0">
+                    <SelectionCheck
                       checked={allShown}
-                      ref={(el) => {
-                        if (el) el.indeterminate = picked.length > 0 && !allShown;
-                      }}
+                      indeterminate={picked.length > 0 && !allShown}
                       onChange={toggleAllShown}
-                      disabled={filtered.length === 0}
-                      aria-label={allShown ? "Clear selection" : "Select every item shown"}
-                      className="h-3.5 w-3.5 align-middle accent-jade"
+                      ariaLabel={allShown ? "Clear selection" : "Select every item shown"}
                     />
                   </Th>
                 )}
@@ -561,22 +589,21 @@ export function LibraryClient({
               </tr>
             </thead>
             <tbody>
-              {paginatedRows.map((r) => {
+              {paginatedRows.map((r, index) => {
                 const breaches = r.analysis.ifra.filter((x) => x.ratio > 1).length;
                 return (
                   <Tr 
                     key={r.id}
                     onClick={() => setPreviewItem(r)}
-                    className="group cursor-pointer hover:bg-ink-900/40 transition-colors"
+                    className={`group cursor-pointer hover:bg-ink-900/40 transition-colors ${selecting ? "select-none" : ""}`}
                   >
                     {selecting && (
-                      <Td align="center" onClick={(e) => e.stopPropagation()}>
-                        <input
-                          type="checkbox"
+                      <Td align="center" className="w-8 shrink-0" onClick={(e) => e.stopPropagation()}>
+                        <SelectionCheck
                           checked={selected.has(r.id)}
+                          delayMs={cascadingSelection ? Math.min(index * 24, 480) : 0}
                           onChange={() => toggleOne(r.id)}
-                          aria-label={`Select ${r.name}`}
-                          className="h-3.5 w-3.5 align-middle accent-jade"
+                          ariaLabel={`Select ${r.name}`}
                         />
                       </Td>
                     )}
@@ -646,7 +673,7 @@ export function LibraryClient({
                       {new Date(r.updatedAt).toISOString().split('T')[0]}
                     </Td>
                     <Td align="right">
-                      <DeleteItem item={r} />
+                      <DeleteItem item={r} onDelete={() => setDeleteIds([r.id])} />
                     </Td>
                   </Tr>
                 );
@@ -670,12 +697,22 @@ export function LibraryClient({
       </Panel>
 
       {undoToast && (
-        <div className="fixed bottom-6 right-6 bg-ink-900 border border-ink-700 shadow-xl rounded-lg p-4 flex items-center gap-4 z-50">
-          <span className="text-sm text-bright">{undoToast.message}</span>
-          <button onClick={handleUndo} className="text-sm font-semibold text-jade hover:text-bright">Undo</button>
-          <button onClick={() => setUndoToast(null)} className="text-sm text-mute hover:text-bright">✕</button>
-        </div>
+        <UndoToastBottom
+          message={undoToast.message}
+          secondsLeft={Math.max(0, Math.ceil((undoToast.expiresAt - undoNow) / 1000))}
+          onUndo={handleUndo}
+          onDismiss={() => setUndoToast(null)}
+        />
       )}
+
+      <DeleteConfirmModal
+        open={Boolean(deleteIds && deleteIds.length > 0)}
+        count={deleteIds?.length ?? 0}
+        itemName="item"
+        onCancel={() => setDeleteIds(null)}
+        onConfirm={handleConfirmDelete}
+        loading={isDeleting}
+      />
 
       {selecting && selected.size > 0 && (
         <div className="fixed bottom-6 left-1/2 -translate-x-1/2 bg-ink-900 border border-ink-700 shadow-xl rounded-full px-6 py-3 flex items-center gap-6 z-50">

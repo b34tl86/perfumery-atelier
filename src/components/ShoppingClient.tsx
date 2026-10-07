@@ -4,7 +4,14 @@ import Link from "next/link";
 import { useMemo, useState, useRef, useEffect } from "react";
 import type { Accord, Formula, Ingredient } from "@/db/schema";
 import { analyseFormula, scaleToMass } from "@/lib/calc";
-import { SearchInput, Stat } from "./ui";
+import {
+  Button,
+  DeleteConfirmModal,
+  SearchInput,
+  SelectionCheck,
+  Stat,
+  UndoToastBottom,
+} from "./ui";
 import { grams } from "@/lib/format";
 import { ExportMenu } from "./ExportMenu";
 import { amount, money } from "@/lib/currency";
@@ -197,12 +204,14 @@ export function ShoppingClient({
   accords,
   ingredients,
   alcoholPricePerG,
+  tableRowsPerPage = 25,
   rates,
 }: {
   formulas: Formula[];
   accords: Accord[];
   ingredients: Ingredient[];
   alcoholPricePerG: number;
+  tableRowsPerPage?: number;
   rates?: Record<string, number>;
 }) {
   // Batch plan state — maps id → {mass, type}
@@ -212,7 +221,18 @@ export function ShoppingClient({
   const [selectedSuppliers, setSelectedSuppliers] = useState<Record<string, string>>({});
   const [skippedIds, setSkippedIds] = useState<Set<string>>(new Set());
   const [history, setHistory] = useState<Array<{ id: string; label: string; undo: () => void }>>([]);
-  const [lastToast, setLastToast] = useState<{ id: string; message: string; undo: () => void } | null>(null);
+  const [lastToast, setLastToast] = useState<{ id: string; message: string; undo: () => void; expiresAt: number } | null>(null);
+  const [undoNow, setUndoNow] = useState(0);
+  const [page, setPage] = useState(1);
+
+  // Multi-selection state
+  const [selecting, setSelecting] = useState(false);
+  const [selected, setSelected] = useState<Set<string>>(new Set());
+  const [cascadingSelection, setCascadingSelection] = useState(false);
+  const cascadeTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const [deleteModalOpen, setDeleteModalOpen] = useState(false);
+  const [isBulkActing, setIsBulkActing] = useState(false);
+
   const [supplierFilter, setSupplierFilter] = useState<string>("all");
   const [reasonFilter, setReasonFilter] = useState<string>("all");
   const [familyFilter, setFamilyFilter] = useState<string>("all");
@@ -240,6 +260,32 @@ export function ShoppingClient({
     } catch {}
   }, [orderedIds]);
 
+  useEffect(() => {
+    if (!lastToast) return;
+    const interval = setInterval(() => setUndoNow(Date.now()), 1000);
+    const timeout = setTimeout(() => {
+      setLastToast(null);
+    }, Math.max(0, lastToast.expiresAt - Date.now()));
+    return () => {
+      clearInterval(interval);
+      clearTimeout(timeout);
+    };
+  }, [lastToast]);
+
+  useEffect(() => () => {
+    if (cascadeTimer.current) clearTimeout(cascadeTimer.current);
+  }, []);
+
+  const showToast = (id: string, message: string, undo: () => void) => {
+    setLastToast({
+      id,
+      message,
+      undo,
+      expiresAt: Date.now() + 10000,
+    });
+    setUndoNow(Date.now());
+  };
+
   // ─── Mark as Ordered Handler ──────────────────────────────────────────────
   const handleToggleOrdered = (id: string, name: string) => {
     const isNowOrdered = !orderedIds.has(id);
@@ -263,11 +309,11 @@ export function ShoppingClient({
       },
     };
     setHistory((h) => [...h, action]);
-    setLastToast({
-      id: action.id,
-      message: isNowOrdered ? `Marked ${name} as Ordered (pending delivery)` : `Unmarked ${name} as Ordered`,
-      undo: action.undo,
-    });
+    showToast(
+      action.id,
+      isNowOrdered ? `Marked ${name} as Ordered (pending delivery)` : `Unmarked ${name} as Ordered`,
+      action.undo,
+    );
   };
 
   // ─── Order Received Handler (Propagates to DB and Stock) ──────────────────
@@ -307,11 +353,11 @@ export function ShoppingClient({
           },
         };
         setHistory((h) => [...h, action]);
-        setLastToast({
-          id: action.id,
-          message: `Received ${grams(buyG)} of ${name} · Stock updated to ${grams(res.newStock ?? 0)}`,
-          undo: action.undo,
-        });
+        showToast(
+          action.id,
+          `Received ${grams(buyG)} of ${name} · Stock updated to ${grams(res.newStock ?? 0)}`,
+          action.undo,
+        );
       }
     } finally {
       setReceivingIds((prev) => {
@@ -344,12 +390,6 @@ export function ShoppingClient({
     return () => window.removeEventListener("keydown", handleKeyDown);
   }, [history]);
 
-  useEffect(() => {
-    if (!lastToast) return;
-    const timer = setTimeout(() => setLastToast(null), 4500);
-    return () => clearTimeout(timer);
-  }, [lastToast]);
-
   const handleToggleSkip = (id: string, name: string) => {
     const isCurrentlySkipped = skippedIds.has(id);
     if (!isCurrentlySkipped) {
@@ -366,7 +406,7 @@ export function ShoppingClient({
         },
       };
       setHistory((h) => [...h, action]);
-      setLastToast({ id: action.id, message: `Skipped ${name}`, undo: action.undo });
+      showToast(action.id, `Skipped ${name}`, action.undo);
     } else {
       setSkippedIds((prev) => {
         const next = new Set(prev);
@@ -381,7 +421,7 @@ export function ShoppingClient({
         },
       };
       setHistory((h) => [...h, action]);
-      setLastToast({ id: action.id, message: `Restored ${name}`, undo: action.undo });
+      showToast(action.id, `Restored ${name}`, action.undo);
     }
   };
 
@@ -401,7 +441,7 @@ export function ShoppingClient({
       },
     };
     setHistory((h) => [...h, action]);
-    setLastToast({ id: action.id, message: `Removed ${name} from plan`, undo: action.undo });
+    showToast(action.id, `Removed ${name} from plan`, action.undo);
   };
 
   const handleSupplierChange = (ingredientId: string, ingredientName: string, newSupplier: string) => {
@@ -598,6 +638,149 @@ export function ShoppingClient({
 
     return list;
   }, [needs, supplierFilter, materialSearch, reasonFilter, familyFilter, sortField, sortDir, selectedSuppliers, skippedIds, orderedIds]);
+
+  const PAGE_SIZE = tableRowsPerPage;
+  const totalPages = Math.ceil(filteredNeeds.length / PAGE_SIZE);
+  const paginatedNeeds = filteredNeeds.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE);
+
+  const picked = selecting ? paginatedNeeds.filter((n) => selected.has(n.ingredient.id)) : [];
+  const allShown = paginatedNeeds.length > 0 && picked.length === paginatedNeeds.length;
+
+  const toggleOne = (id: string) => {
+    setSelected((prev) => {
+      const next = new Set(prev);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
+  };
+
+  const toggleAllShown = () => {
+    setSelected((prev) => {
+      const next = new Set(prev);
+      if (allShown) paginatedNeeds.forEach((n) => next.delete(n.ingredient.id));
+      else paginatedNeeds.forEach((n) => next.add(n.ingredient.id));
+      return next;
+    });
+    setCascadingSelection(true);
+    if (cascadeTimer.current) clearTimeout(cascadeTimer.current);
+    cascadeTimer.current = setTimeout(() => setCascadingSelection(false), 700);
+  };
+
+  const handleBulkMarkOrdered = () => {
+    if (selected.size === 0) return;
+    const targetIds = Array.from(selected);
+    const prevOrdered = new Set(orderedIds);
+    setOrderedIds((prev) => {
+      const next = new Set(prev);
+      for (const id of targetIds) next.add(id);
+      return next;
+    });
+    const action = {
+      id: nextActionId(),
+      label: `Marked ${targetIds.length} materials as Ordered`,
+      undo: () => {
+        setOrderedIds(prevOrdered);
+      },
+    };
+    setHistory((h) => [...h, action]);
+    showToast(action.id, `Marked ${targetIds.length} materials as Ordered`, action.undo);
+    setSelected(new Set());
+    setSelecting(false);
+  };
+
+  const handleBulkReceive = async () => {
+    if (selected.size === 0) return;
+    const selectedList = filteredNeeds.filter((n) => selected.has(n.ingredient.id));
+    if (selectedList.length === 0) return;
+    setIsBulkActing(true);
+    try {
+      const receivedItems: { id: string; name: string; buyG: number; wasOrdered: boolean }[] = [];
+      for (const n of selectedList) {
+        const explicit = selectedSuppliers[n.ingredient.id];
+        const offer = explicit
+          ? n.ingredient.suppliers.find((o) => o.name === explicit)
+          : (n.ingredient.suppliers.find((o) => o.preferred) ?? n.ingredient.suppliers[0]);
+        const { buyG } = calculateMaterialPurchase(n.shortfall, offer);
+        if (buyG <= 0) continue;
+        const wasOrdered = orderedIds.has(n.ingredient.id);
+        const res = await receiveOrder(n.ingredient.id, buyG);
+        if (res.ok) {
+          receivedItems.push({ id: n.ingredient.id, name: n.ingredient.name, buyG, wasOrdered });
+        }
+      }
+      if (receivedItems.length > 0) {
+        const recIds = new Set(receivedItems.map((r) => r.id));
+        setOrderedIds((prev) => {
+          const next = new Set(prev);
+          for (const id of recIds) next.delete(id);
+          return next;
+        });
+        setSkippedIds((prev) => {
+          const next = new Set(prev);
+          for (const id of recIds) next.add(id);
+          return next;
+        });
+        const action = {
+          id: nextActionId(),
+          label: `Received ${receivedItems.length} materials into stock`,
+          undo: async () => {
+            for (const item of receivedItems) {
+              const fd = new FormData();
+              fd.set("id", item.id);
+              fd.set("delta", String(-item.buyG));
+              await adjustStock(fd);
+            }
+            setOrderedIds((prev) => {
+              const next = new Set(prev);
+              for (const item of receivedItems) {
+                if (item.wasOrdered) next.add(item.id);
+              }
+              return next;
+            });
+            setSkippedIds((prev) => {
+              const next = new Set(prev);
+              for (const item of receivedItems) next.delete(item.id);
+              return next;
+            });
+          },
+        };
+        setHistory((h) => [...h, action]);
+        showToast(action.id, `Received ${receivedItems.length} materials into stock`, action.undo);
+      }
+      setSelected(new Set());
+      setSelecting(false);
+    } finally {
+      setIsBulkActing(false);
+    }
+  };
+
+  const handleBulkSkip = () => {
+    if (selected.size === 0) return;
+    setDeleteModalOpen(true);
+  };
+
+  const handleConfirmBulkSkip = () => {
+    const targetIds = Array.from(selected);
+    const prevSkipped = new Set(skippedIds);
+    setSkippedIds((prev) => {
+      const next = new Set(prev);
+      for (const id of targetIds) next.add(id);
+      return next;
+    });
+    const action = {
+      id: nextActionId(),
+      label: `Skipped ${targetIds.length} materials`,
+      undo: () => {
+        setSkippedIds(prevSkipped);
+      },
+    };
+    setHistory((h) => [...h, action]);
+    showToast(action.id, `Skipped ${targetIds.length} materials from order`, action.undo);
+    setSelected(new Set());
+    setSelecting(false);
+    setDeleteModalOpen(false);
+  };
 
   // Batch plan helpers
   const plannedIds = new Set(Object.keys(plan).filter((id) => plan[id]?.mass > 0));
@@ -952,8 +1135,14 @@ export function ShoppingClient({
             <label>Search</label>
             <SearchInput
               value={materialSearch}
-              onChange={(e) => setMaterialSearch(e.target.value)}
-              onClear={() => setMaterialSearch("")}
+              onChange={(e) => {
+                setMaterialSearch(e.target.value);
+                setPage(1);
+              }}
+              onClear={() => {
+                setMaterialSearch("");
+                setPage(1);
+              }}
               placeholder="Search materials…"
             />
           </div>
@@ -961,7 +1150,10 @@ export function ShoppingClient({
             <label>Supplier / Status</label>
             <select
               value={supplierFilter}
-              onChange={(e) => setSupplierFilter(e.target.value)}
+              onChange={(e) => {
+                setSupplierFilter(e.target.value);
+                setPage(1);
+              }}
             >
               <option value="all">All statuses & suppliers</option>
               <optgroup label="Status">
@@ -983,7 +1175,10 @@ export function ShoppingClient({
             <label>Family</label>
             <select
               value={familyFilter}
-              onChange={(e) => setFamilyFilter(e.target.value)}
+              onChange={(e) => {
+                setFamilyFilter(e.target.value);
+                setPage(1);
+              }}
             >
               <option value="all">All</option>
               {allFamilies.map((f) => (
@@ -995,7 +1190,10 @@ export function ShoppingClient({
             <label>Reason</label>
             <select
               value={reasonFilter}
-              onChange={(e) => setReasonFilter(e.target.value)}
+              onChange={(e) => {
+                setReasonFilter(e.target.value);
+                setPage(1);
+              }}
             >
               <option value="all">All</option>
               {allReasons.map((r) => (
@@ -1040,13 +1238,43 @@ export function ShoppingClient({
           };
 
           return (
-            <div className="flex items-center gap-3 px-3 py-1.5 border-b border-ink-800/60 bg-ink-950/40 text-[10px]">
-              <div className="w-0.5 shrink-0" />
-              <div className="flex-1 min-w-0">{col("name", "Material")}</div>
-              <div className="shrink-0 w-24 text-right">{col("shortfall", "Short", "right")}</div>
-              <div className="shrink-0 w-24 text-right">{col("order", "Order", "right")}</div>
-              <div className="shrink-0 w-36">{col("supplier", "Supplier")}</div>
-              <div className="shrink-0 w-36 text-right text-mute/70">Action</div>
+            <div className="flex items-stretch border-b border-ink-800/60 bg-ink-950/40 text-[10px]">
+              <div className="w-0.5 shrink-0 bg-transparent" />
+              <div className="flex flex-1 items-center gap-3 px-3 py-1.5 min-w-0">
+                {selecting && (
+                  <div className="w-6 shrink-0 flex items-center justify-center">
+                    <SelectionCheck
+                      checked={allShown}
+                      indeterminate={picked.length > 0 && !allShown}
+                      onChange={toggleAllShown}
+                      ariaLabel={allShown ? "Clear selection" : "Select every material shown"}
+                    />
+                  </div>
+                )}
+                <div className="flex-1 min-w-0 flex items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      if (selecting) setSelected(new Set());
+                      setSelecting(!selecting);
+                    }}
+                    disabled={filteredNeeds.length === 0}
+                    title={selecting ? "Done selecting" : "Select rows"}
+                    className={`flex h-5 w-5 items-center justify-center rounded transition-colors disabled:opacity-50 ${
+                      selecting ? "bg-jade text-ink-950" : "text-mute hover:bg-ink-800 hover:text-bright"
+                    }`}
+                  >
+                    <svg className="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2m-6 9l2 2 4-4" />
+                    </svg>
+                  </button>
+                  {col("name", "Material")}
+                </div>
+                <div className="shrink-0 w-24 text-right">{col("shortfall", "Short", "right")}</div>
+                <div className="shrink-0 w-24 text-right">{col("order", "Order", "right")}</div>
+                <div className="shrink-0 w-36">{col("supplier", "Supplier")}</div>
+                <div className="shrink-0 w-36 text-right text-mute/70">Action</div>
+              </div>
             </div>
           );
         })()}
@@ -1061,7 +1289,7 @@ export function ShoppingClient({
           </div>
         ) : (
           <div className="divide-y divide-ink-800/40">
-            {filteredNeeds.map((n) => {
+            {paginatedNeeds.map((n, index) => {
               const urgency = n.shortfall / maxShortfall;
               const barColor =
                 urgency > 0.66
@@ -1083,9 +1311,10 @@ export function ShoppingClient({
               return (
                 <div
                   key={n.ingredient.id}
+                  onClick={selecting ? () => toggleOne(n.ingredient.id) : undefined}
                   className={`flex items-stretch hover:bg-ink-900/30 transition-colors group ${
-                    isSkipped ? "opacity-40 bg-ink-950/50" : ""
-                  }`}
+                    selecting ? "cursor-pointer select-none" : ""
+                  } ${isSkipped ? "opacity-40 bg-ink-950/50" : ""}`}
                 >
                   {/* Urgency bar */}
                   <div
@@ -1098,12 +1327,32 @@ export function ShoppingClient({
 
                   {/* Main content */}
                   <div className="flex flex-1 items-center gap-3 px-3 py-2 min-w-0">
+                    {selecting && (
+                      <div
+                        className="w-6 shrink-0 flex items-center justify-center"
+                        onClick={(e) => e.stopPropagation()}
+                      >
+                        <SelectionCheck
+                          checked={selected.has(n.ingredient.id)}
+                          delayMs={cascadingSelection ? Math.min(index * 24, 480) : 0}
+                          onChange={() => toggleOne(n.ingredient.id)}
+                          ariaLabel={`Select ${n.ingredient.name}`}
+                        />
+                      </div>
+                    )}
                     {/* Name + meta */}
                     <div className="flex-1 min-w-0">
                       <div className="flex items-center gap-2">
                         <button
                           type="button"
-                          onClick={() => setEditingMaterial(n.ingredient)}
+                          onClick={(e) => {
+                            if (selecting) {
+                              e.stopPropagation();
+                              toggleOne(n.ingredient.id);
+                            } else {
+                              setEditingMaterial(n.ingredient);
+                            }
+                          }}
                           className={`text-[12px] font-medium text-left leading-tight transition-colors truncate max-w-full ${
                             isSkipped ? "line-through text-mute" : "text-bright hover:text-jade"
                           }`}
@@ -1159,7 +1408,7 @@ export function ShoppingClient({
                     </div>
 
                     {/* Supplier picker */}
-                    <div className="shrink-0 w-36">
+                    <div className="shrink-0 w-36" onClick={(e) => e.stopPropagation()}>
                       {noSupplier ? (
                         <button
                           type="button"
@@ -1186,7 +1435,7 @@ export function ShoppingClient({
                     </div>
 
                     {/* Action buttons: Ordered / Received + Skip / Undo */}
-                    <div className="shrink-0 w-36 flex items-center justify-end gap-1.5">
+                    <div className="shrink-0 w-36 flex items-center justify-end gap-1.5" onClick={(e) => e.stopPropagation()}>
                       {!isSkipped && (
                         <>
                           <button
@@ -1258,30 +1507,62 @@ export function ShoppingClient({
             <span className="num text-[13px] font-semibold text-bright">{money(total)}</span>
           </div>
         )}
+
+        {/* Pagination controls */}
+        {totalPages > 1 && (
+          <div className="flex items-center justify-between border-t border-ink-800 bg-ink-950/60 px-4 py-3 text-xs">
+            <span className="text-mute">
+              Showing {(page - 1) * PAGE_SIZE + 1}–{Math.min(page * PAGE_SIZE, filteredNeeds.length)} of {filteredNeeds.length}
+            </span>
+            <div className="flex items-center gap-1">
+              <Button variant="default" disabled={page <= 1} onClick={() => setPage((p) => p - 1)}>
+                Previous
+              </Button>
+              <span className="px-2 text-mute">
+                {page} / {totalPages}
+              </span>
+              <Button variant="default" disabled={page >= totalPages} onClick={() => setPage((p) => p + 1)}>
+                Next
+              </Button>
+            </div>
+          </div>
+        )}
       </div>
 
       {/* ── Floating Undo Toast ── */}
       {lastToast && (
-        <div className="fixed bottom-6 right-6 z-50 flex items-center gap-3 rounded-lg border border-ink-700 bg-ink-900/95 px-3.5 py-2 shadow-xl backdrop-blur-sm">
-          <span className="text-[11px] text-bright">{lastToast.message}</span>
-          <button
-            type="button"
-            onClick={() => {
-              lastToast.undo();
-              setLastToast(null);
-              setHistory((h) => h.slice(0, -1));
-            }}
-            className="rounded bg-jade/15 px-2 py-0.5 text-[10px] font-semibold text-jade hover:bg-jade/25 transition-colors"
-          >
-            Undo
-          </button>
-          <button
-            type="button"
-            onClick={() => setLastToast(null)}
-            className="text-mute hover:text-bright text-xs ml-1"
-          >
-            ×
-          </button>
+        <UndoToastBottom
+          message={lastToast.message}
+          secondsLeft={Math.max(0, Math.ceil((lastToast.expiresAt - undoNow) / 1000))}
+          onUndo={() => {
+            lastToast.undo();
+            setLastToast(null);
+            setHistory((h) => h.slice(0, -1));
+          }}
+          onDismiss={() => setLastToast(null)}
+        />
+      )}
+
+      <DeleteConfirmModal
+        open={deleteModalOpen}
+        count={selected.size}
+        itemName="material"
+        onCancel={() => setDeleteModalOpen(false)}
+        onConfirm={handleConfirmBulkSkip}
+        loading={isBulkActing}
+      />
+
+      {selecting && selected.size > 0 && (
+        <div className="fixed bottom-6 left-1/2 -translate-x-1/2 bg-ink-900 border border-ink-700 shadow-xl rounded-full px-6 py-3 flex items-center gap-6 z-50">
+          <span className="text-sm font-medium text-bright">{selected.size} selected</span>
+          <div className="flex gap-2">
+            <Button variant="default" onClick={handleBulkMarkOrdered}>Mark Ordered</Button>
+            <Button variant="default" onClick={handleBulkReceive} disabled={isBulkActing}>
+              {isBulkActing ? "Receiving…" : "Receive"}
+            </Button>
+            <Button variant="danger" onClick={handleBulkSkip}>Skip</Button>
+            <Button variant="default" onClick={() => setSelected(new Set())}>Clear</Button>
+          </div>
         </div>
       )}
     </div>

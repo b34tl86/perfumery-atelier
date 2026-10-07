@@ -23,6 +23,7 @@ export default async function FormulaPage({
     <div className="space-y-3">
       <FormulaBench
         formula={formula}
+        formulas={bench.formulas}
         ingredients={bench.ingredients}
         accords={bench.accords}
         alcoholPricePerG={bench.settings.alcoholPricePerG}

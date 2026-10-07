@@ -1,22 +1,31 @@
 "use client";
 
 import Link from "next/link";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { Accord, Formula, Ingredient } from "@/db/schema";
 import { analyseFormula } from "@/lib/calc";
-import { deleteFormula, saveFormula, bulkDelete, bulkConvertFormulasToAccords } from "@/app/actions";
+import {
+  deleteFormula,
+  saveFormula,
+  bulkDelete,
+  bulkConvertFormulasToAccords,
+  restoreItems,
+} from "@/app/actions";
 import {
   Button,
+  DeleteConfirmModal,
   Empty,
   Panel,
   PyramidBar,
   SearchInput,
+  SelectionCheck,
   StatusTag,
   Stat,
   TableWrap,
   Td,
   Th,
   Tr,
+  UndoToastBottom,
 } from "./ui";
 import { STATUSES, CLASSIFICATIONS, labelize, n1 } from "@/lib/format";
 import { ExportMenu } from "./ExportMenu";
@@ -31,32 +40,17 @@ import { SYMBOL, money } from "@/lib/currency";
  * batches are the reason this asks twice: deleting credits their materials
  * back to stock, which is right, but it also erases what was made and when.
  */
-function DeleteFormula({ formula }: { formula: Formula }) {
-  const [armed, setArmed] = useState(false);
-
-  if (!armed) {
-    return (
-      <Button
-        onClick={() => setArmed(true)}
-        title={`Delete ${formula.name}`}
-        aria-label={`Delete ${formula.name}`}
-      >
-        ×
-      </Button>
-    );
-  }
-
+function DeleteFormula({ formula, onDelete }: { formula: Formula; onDelete: () => void }) {
   return (
-    <span className="flex items-center justify-end gap-1.5">
-      <span className="whitespace-nowrap text-[10px] text-danger">delete it?</span>
-      <form action={deleteFormula}>
-        <input type="hidden" name="id" value={formula.id} />
-        <Button type="submit" variant="danger">
-          Yes
-        </Button>
-      </form>
-      <Button onClick={() => setArmed(false)}>No</Button>
-    </span>
+    <button
+      type="button"
+      onClick={onDelete}
+      className="flex items-center justify-center w-6 h-6 rounded border border-ink-700 bg-ink-900 text-mute hover:text-danger hover:border-danger/40 transition-colors"
+      title={`Delete ${formula.name}`}
+      aria-label={`Delete ${formula.name}`}
+    >
+      ×
+    </button>
   );
 }
 
@@ -80,6 +74,28 @@ export function FormulasClient({
   const [search, setSearch] = useState("");
   const [selecting, setSelecting] = useState(false);
   const [selected, setSelected] = useState<Set<string>>(new Set());
+  const [deleteIds, setDeleteIds] = useState<string[] | null>(null);
+  const [isDeleting, setIsDeleting] = useState(false);
+  const [undoToast, setUndoToast] = useState<{ ids: string[]; message: string; expiresAt: number; count: number } | null>(null);
+  const [undoNow, setUndoNow] = useState(0);
+  const [cascadingSelection, setCascadingSelection] = useState(false);
+  const cascadeTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  useEffect(() => {
+    if (!undoToast) return;
+    const interval = setInterval(() => setUndoNow(Date.now()), 1000);
+    const timeout = setTimeout(() => {
+      setUndoToast(null);
+    }, Math.max(0, undoToast.expiresAt - Date.now()));
+    return () => {
+      clearInterval(interval);
+      clearTimeout(timeout);
+    };
+  }, [undoToast]);
+
+  useEffect(() => () => {
+    if (cascadeTimer.current) clearTimeout(cascadeTimer.current);
+  }, []);
 
   const handleBulkConvert = async () => {
     if (selected.size === 0) return;
@@ -88,13 +104,42 @@ export function FormulasClient({
     setSelecting(false);
   };
 
-  const handleBulkDelete = async () => {
+  const handleBulkDelete = () => {
     if (selected.size === 0) return;
-    if (confirm(`Delete ${selected.size} formulas?`)) {
-      await bulkDelete("formulas", Array.from(selected));
-      setSelected(new Set());
-      setSelecting(false);
+    setDeleteIds(Array.from(selected));
+  };
+
+  const handleConfirmDelete = async () => {
+    if (!deleteIds || deleteIds.length === 0) return;
+    const ids = [...deleteIds];
+    setIsDeleting(true);
+    try {
+      await bulkDelete("formulas", ids);
+      setUndoToast({
+        ids,
+        count: ids.length,
+        expiresAt: Date.now() + 10000,
+        message: `Deleted ${ids.length} formula${ids.length === 1 ? "" : "s"}`,
+      });
+      setUndoNow(Date.now());
+      setSelected((prev) => {
+        const next = new Set(prev);
+        ids.forEach((id) => next.delete(id));
+        return next;
+      });
+      if (selected.size <= ids.length) {
+        setSelecting(false);
+      }
+      setDeleteIds(null);
+    } finally {
+      setIsDeleting(false);
     }
+  };
+
+  const handleUndo = async () => {
+    if (!undoToast) return;
+    await restoreItems("formulas", undoToast.ids);
+    setUndoToast(null);
   };
 
   const rows = formulas
@@ -115,6 +160,18 @@ export function FormulasClient({
         alcoholPricePerG,
       }),
     }));
+
+  const toggleSelectAll = () => {
+    const allSelected = selected.size === rows.length && rows.length > 0;
+    if (allSelected) {
+      setSelected(new Set());
+    } else {
+      setSelected(new Set(rows.map((r) => r.formula.id)));
+    }
+    setCascadingSelection(true);
+    if (cascadeTimer.current) clearTimeout(cascadeTimer.current);
+    cascadeTimer.current = setTimeout(() => setCascadingSelection(false), 700);
+  };
 
   const totalFormulas = formulas.length;
   const activeTrials = formulas.filter((f) => f.status === "trial" || f.status === "concept").length;
@@ -251,15 +308,12 @@ export function FormulasClient({
             <thead>
               <tr>
                 {selecting && (
-                  <Th className="w-10" align="center">
-                    <input
-                      type="checkbox"
+                  <Th className="w-8 shrink-0" align="center">
+                    <SelectionCheck
                       checked={selected.size === rows.length && rows.length > 0}
-                      onChange={(e) => {
-                        if (e.target.checked) setSelected(new Set(rows.map((r) => r.formula.id)));
-                        else setSelected(new Set());
-                      }}
-                      className="accent-jade"
+                      indeterminate={selected.size > 0 && selected.size < rows.length}
+                      onChange={toggleSelectAll}
+                      ariaLabel={selected.size === rows.length ? "Clear selection" : "Select all formulas"}
                     />
                   </Th>
                 )}
@@ -276,23 +330,23 @@ export function FormulasClient({
               </tr>
             </thead>
             <tbody>
-              {rows.map(({ formula: f, analysis: a }) => {
+              {rows.map(({ formula: f, analysis: a }, index) => {
                 const breaches = a.ifra.filter((x) => x.ratio > 1).length;
                 const near = a.ifra.filter((x) => x.ratio > 0.8 && x.ratio <= 1).length;
                 return (
-                  <Tr key={f.id}>
+                  <Tr key={f.id} className={selecting ? "select-none" : ""}>
                     {selecting && (
-                      <Td align="center">
-                        <input
-                          type="checkbox"
+                      <Td align="center" className="w-8 shrink-0" onClick={(e) => e.stopPropagation()}>
+                        <SelectionCheck
                           checked={selected.has(f.id)}
-                          onChange={(e) => {
+                          delayMs={cascadingSelection ? Math.min(index * 24, 480) : 0}
+                          onChange={() => {
                             const next = new Set(selected);
-                            if (e.target.checked) next.add(f.id);
-                            else next.delete(f.id);
+                            if (next.has(f.id)) next.delete(f.id);
+                            else next.add(f.id);
                             setSelected(next);
                           }}
-                          className="accent-jade"
+                          ariaLabel={`Select ${f.name}`}
                         />
                       </Td>
                     )}
@@ -332,7 +386,7 @@ export function FormulasClient({
                       {new Date(f.updatedAt).toISOString().slice(0, 10)}
                     </Td>
                     <Td align="right">
-                      <DeleteFormula formula={f} />
+                      <DeleteFormula formula={f} onDelete={() => setDeleteIds([f.id])} />
                     </Td>
                   </Tr>
                 );
@@ -341,6 +395,24 @@ export function FormulasClient({
           </TableWrap>
         )}
       </Panel>
+
+      {undoToast && (
+        <UndoToastBottom
+          message={undoToast.message}
+          secondsLeft={Math.max(0, Math.ceil((undoToast.expiresAt - undoNow) / 1000))}
+          onUndo={handleUndo}
+          onDismiss={() => setUndoToast(null)}
+        />
+      )}
+
+      <DeleteConfirmModal
+        open={Boolean(deleteIds && deleteIds.length > 0)}
+        count={deleteIds?.length ?? 0}
+        itemName="formula"
+        onCancel={() => setDeleteIds(null)}
+        onConfirm={handleConfirmDelete}
+        loading={isDeleting}
+      />
 
       {selecting && selected.size > 0 && (
         <div className="fixed bottom-6 left-1/2 -translate-x-1/2 bg-ink-900 border border-ink-700 shadow-xl rounded-full px-6 py-3 flex items-center gap-6 z-50">

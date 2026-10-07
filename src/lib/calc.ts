@@ -109,7 +109,7 @@ function expand(
     }
     const parts = (c.parts || 0) * scale;
     if (parts <= 0) continue;
-    const dilution = c.dilution ?? 100;
+    const dilution = c.dilution ?? ing.dilution ?? 100;
     const neatParts = (parts * dilution) / 100;
 
     // Merge repeated doses of the same material at the same dilution,
@@ -154,7 +154,9 @@ export function analyseFormula(
 
   expand(components, ingredientsById, accordsById, 1, [], lines, unresolved, new Set());
 
-  const totalParts = lines.reduce((s, l) => s + l.parts, 0);
+  const formulaTotalParts = components.reduce((s, c) => s + (c.parts || 0), 0);
+  const resolvedParts = lines.reduce((s, l) => s + l.parts, 0);
+  const totalParts = formulaTotalParts > 0 ? formulaTotalParts : resolvedParts;
   const totalNeatParts = lines.reduce((s, l) => s + l.neatParts, 0);
   const totalSolventParts = lines.reduce((s, l) => s + l.solventParts, 0);
   const alcoholPerG = opts.alcoholPricePerG ?? 0;
@@ -243,8 +245,16 @@ export function analyseFormula(
 }
 
 /** Scales a formula to a target compound mass, returning grams per line. */
-export function scaleToMass(analysis: FormulaAnalysis, targetG: number) {
-  const factor = analysis.totalParts > 0 ? targetG / analysis.totalParts : 0;
+export function scaleToMass(
+  analysis: FormulaAnalysis,
+  targetG: number,
+  baseTotalParts?: number,
+) {
+  const partsBase =
+    baseTotalParts != null && baseTotalParts > 0
+      ? baseTotalParts
+      : analysis.totalParts;
+  const factor = partsBase > 0 ? targetG / partsBase : 0;
   return analysis.lines.map((l) => ({
     line: l,
     grams: l.parts * factor,

@@ -12,6 +12,7 @@ import {
   ingredients,
   inspiredOils,
   settings,
+  stockTransactions,
   type Settings,
 } from "./schema";
 
@@ -270,4 +271,13 @@ export async function getAccord(id: string) {
 
 export async function listInspiredOils() {
   return getDb().select().from(inspiredOils).where(isNull(inspiredOils.deletedAt)).orderBy(desc(inspiredOils.updatedAt));
+}
+
+export async function listStockTransactions(ingredientId: string, limit = 50) {
+  return getDb()
+    .select()
+    .from(stockTransactions)
+    .where(eq(stockTransactions.ingredientId, ingredientId))
+    .orderBy(desc(stockTransactions.createdAt))
+    .limit(limit);
 }

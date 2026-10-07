@@ -1,9 +1,9 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import type { Ingredient } from "@/db/schema";
+import type { Ingredient, StockTransaction } from "@/db/schema";
 import type { WhereUsed } from "@/db/queries";
-import { deleteIngredient, lookupWhereUsed, saveIngredient, receiveOrder } from "@/app/actions";
+import { deleteIngredient, lookupWhereUsed, saveIngredient, receiveOrder, adjustStock, lookupStockTransactions } from "@/app/actions";
 import { Modal } from "./Modal";
 import { MaterialEditor, ThemeToggle, useMaterialEditor } from "./MaterialEditor";
 import { UsedIn } from "./UsedIn";
@@ -61,6 +61,55 @@ function MaterialView({
   const [stockDelta, setStockDelta] = useState(0);
   const [deliveryFeedback, setDeliveryFeedback] = useState<string | null>(null);
 
+  const [viewTab, setViewTab] = useState<"profile" | "ledger">("profile");
+  const [transactions, setTransactions] = useState<StockTransaction[]>([]);
+  const [txLoading, setTxLoading] = useState(false);
+  const [quickAdjustOpen, setQuickAdjustOpen] = useState(false);
+  const [adjustDelta, setAdjustDelta] = useState<string>("");
+  const [adjustNote, setAdjustNote] = useState<string>("");
+  const [adjusting, setAdjusting] = useState(false);
+  const [adjustError, setAdjustError] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (viewTab === "ledger" && i.id) {
+      setTxLoading(true);
+      lookupStockTransactions(i.id)
+        .then((res) => setTransactions((res ?? []) as StockTransaction[]))
+        .catch(() => {})
+        .finally(() => setTxLoading(false));
+    }
+  }, [viewTab, i.id]);
+
+  async function handleQuickAdjust(e: React.FormEvent) {
+    e.preventDefault();
+    const val = Number(adjustDelta);
+    if (!Number.isFinite(val) || val === 0) return;
+    setAdjusting(true);
+    setAdjustError(null);
+    try {
+      const fd = new FormData();
+      fd.set("id", i.id);
+      fd.set("delta", String(val));
+      fd.set("note", adjustNote.trim() || (val > 0 ? "Manual stock receipt" : "Manual stock draw"));
+      fd.set("type", val > 0 ? "manual_adjust" : "correction");
+      const res = await adjustStock(fd);
+      if (res?.ok) {
+        setStockDelta((d) => d + val);
+        setAdjustDelta("");
+        setAdjustNote("");
+        setQuickAdjustOpen(false);
+        const next = await lookupStockTransactions(i.id);
+        setTransactions((next ?? []) as StockTransaction[]);
+      } else {
+        setAdjustError("Failed to adjust stock.");
+      }
+    } catch (err) {
+      setAdjustError(err instanceof Error ? err.message : "Error adjusting stock.");
+    } finally {
+      setAdjusting(false);
+    }
+  }
+
   const effectiveStock = i.stockG + stockDelta;
   const effectiveOwned = i.owned || stockDelta > 0;
   const effectiveLowStock = effectiveOwned && effectiveStock <= i.reorderG;
@@ -76,8 +125,53 @@ function MaterialView({
 
   return (
     <div className="flex flex-col gap-3 p-3.5 sm:p-4">
-      {/* ----------------- 4 BIGGEST NUMBERS: TELEMETRY BELT ----------------- */}
-      <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+      {/* ----------------- SUB-VIEW TABS ----------------- */}
+      <div className="flex items-center justify-between border-b border-ink-800 pb-2">
+        <div className="flex items-center gap-1.5 p-0.5 rounded-md bg-ink-900 border border-ink-700">
+          <button
+            type="button"
+            onClick={() => setViewTab("profile")}
+            className={`px-3 py-1 text-xs font-medium rounded transition-colors ${
+              viewTab === "profile"
+                ? "bg-ink-800 text-bright shadow-sm"
+                : "text-mute hover:text-dim"
+            }`}
+          >
+            Profile & Safety
+          </button>
+          <button
+            type="button"
+            onClick={() => setViewTab("ledger")}
+            className={`px-3 py-1 text-xs font-medium rounded transition-colors flex items-center gap-1.5 ${
+              viewTab === "ledger"
+                ? "bg-ink-800 text-bright shadow-sm"
+                : "text-mute hover:text-dim"
+            }`}
+          >
+            <span>Stock Ledger</span>
+            {transactions.length > 0 && (
+              <span className="font-mono text-[10px] px-1 rounded bg-ink-700 text-dim">
+                {transactions.length}
+              </span>
+            )}
+          </button>
+        </div>
+
+        {viewTab === "ledger" && (
+          <Button
+            type="button"
+            onClick={() => setQuickAdjustOpen((v) => !v)}
+            variant="default"
+          >
+            {quickAdjustOpen ? "Close adjust" : "± Quick Adjust"}
+          </Button>
+        )}
+      </div>
+
+      {viewTab === "profile" ? (
+        <>
+          {/* ----------------- 4 BIGGEST NUMBERS: TELEMETRY BELT ----------------- */}
+          <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
         {/* KPI 1: STOCK ON HAND */}
         <div className={`flex flex-col justify-between rounded border p-2.5 transition-colors ${
           !effectiveOwned
@@ -494,6 +588,184 @@ function MaterialView({
         </div>
         <UsedIn used={used} material={i} library={library} loading={usedLoading} />
       </div>
+    </>
+  ) : (
+    <div className="space-y-3">
+      {/* Top inventory status telemetry */}
+      <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+        <div className="rounded border border-ink-700 bg-ink-900/60 p-2.5">
+          <span className="text-[10px] text-mute font-medium block">Current on-hand</span>
+          <span className="num mt-1 text-lg font-semibold text-bright block">
+            {effectiveOwned ? grams(effectiveStock) : "Wishlist"}
+          </span>
+          <span className="text-[10px] text-mute block">
+            Reorder at {grams(i.reorderG)}
+          </span>
+        </div>
+        <div className="rounded border border-ink-700 bg-ink-900/60 p-2.5">
+          <span className="text-[10px] text-mute font-medium block">Total movements</span>
+          <span className="num mt-1 text-lg font-semibold text-bright block">
+            {transactions.length}
+          </span>
+          <span className="text-[10px] text-mute block">Logged transactions</span>
+        </div>
+        <div className="rounded border border-ink-700 bg-ink-900/60 p-2.5">
+          <span className="text-[10px] text-mute font-medium block">Active lot / batch</span>
+          <span className="num mt-1 text-lg font-semibold text-bright font-mono truncate block">
+            {i.lotNumber || "—"}
+          </span>
+          <span className="text-[10px] text-mute block">
+            {i.expiryDate ? `Exp: ${i.expiryDate}` : "No expiry date"}
+          </span>
+        </div>
+        <div className="rounded border border-ink-700 bg-ink-900/60 p-2.5">
+          <span className="text-[10px] text-mute font-medium block">Unit price basis</span>
+          <span className="num mt-1 text-lg font-semibold text-bright block">
+            {money(costPerG)}/g
+          </span>
+          <span className="text-[10px] text-mute block truncate" title={preferred?.name || i.supplier || "—"}>
+            {preferred?.name || i.supplier || "—"}
+          </span>
+        </div>
+      </div>
+
+      {/* Quick Adjustment Form */}
+      {quickAdjustOpen && (
+        <form
+          onSubmit={handleQuickAdjust}
+          className="rounded border border-jade-dim/60 bg-ink-900/90 p-3 space-y-3 shadow-md"
+        >
+          <div className="flex items-center justify-between border-b border-ink-800 pb-2">
+            <span className="text-xs font-semibold text-bright">Record Manual Stock Adjustment</span>
+            <span className="text-[10px] text-mute">Updates shelf balance and logs audit trail</span>
+          </div>
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div>
+              <label className="text-[11px] text-mute block mb-1">
+                Grams adjustment (use + for add, - for decant/draw)
+              </label>
+              <input
+                type="number"
+                step="0.001"
+                value={adjustDelta}
+                onChange={(e) => setAdjustDelta(e.target.value)}
+                placeholder="+25 or -5.5"
+                required
+                className="w-full rounded border border-ink-700 bg-ink-950 px-2.5 py-1 text-xs font-mono text-bright focus:border-jade outline-none"
+              />
+            </div>
+            <div>
+              <label className="text-[11px] text-mute block mb-1">Reason / Note</label>
+              <input
+                type="text"
+                value={adjustNote}
+                onChange={(e) => setAdjustNote(e.target.value)}
+                placeholder="e.g. Physical inventory check, spill, sample"
+                className="w-full rounded border border-ink-700 bg-ink-950 px-2.5 py-1 text-xs text-bright focus:border-jade outline-none"
+              />
+            </div>
+          </div>
+          {adjustError && (
+            <p className="text-xs text-danger">{adjustError}</p>
+          )}
+          <div className="flex items-center justify-end gap-2 pt-1">
+            <Button type="button" onClick={() => setQuickAdjustOpen(false)}>
+              Cancel
+            </Button>
+            <Button type="submit" variant="primary" disabled={adjusting || !adjustDelta}>
+              {adjusting ? "Applying…" : "Apply Adjustment"}
+            </Button>
+          </div>
+        </form>
+      )}
+
+      {/* Ledger Table */}
+      <div className="rounded border border-ink-700 bg-ink-900/40 overflow-hidden">
+        <div className="flex items-center justify-between border-b border-ink-800 px-3 py-2 bg-ink-900/80">
+          <span className="text-[11px] font-semibold text-bright">Stock Movement Audit Trail</span>
+          <span className="text-[10px] text-mute font-mono">
+            {txLoading ? "Loading ledger…" : `${transactions.length} records`}
+          </span>
+        </div>
+
+        {txLoading ? (
+          <div className="p-8 text-center text-xs text-mute">Loading stock transactions…</div>
+        ) : transactions.length === 0 ? (
+          <div className="p-8 text-center space-y-1">
+            <p className="text-xs font-medium text-dim">No stock movements recorded yet</p>
+            <p className="text-[11px] text-mute max-w-sm mx-auto">
+              When you compound formulas in Weigh Mode, receive deliveries, or record manual adjustments,
+              every transaction will be logged here with its timestamp and balance delta.
+            </p>
+          </div>
+        ) : (
+          <div className="max-h-80 overflow-y-auto custom-scrollbar">
+            <table className="w-full text-left text-[11px]">
+              <thead className="sticky top-0 bg-ink-950 text-[10px] text-mute uppercase font-mono border-b border-ink-800">
+                <tr>
+                  <th className="px-3 py-2">Timestamp</th>
+                  <th className="px-3 py-2">Action / Type</th>
+                  <th className="px-3 py-2 text-right">Delta (Δ)</th>
+                  <th className="px-3 py-2 text-right">Balance After</th>
+                  <th className="px-3 py-2">Note / Ref</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-ink-850">
+                {transactions.map((t) => {
+                  const isPositive = t.deltaG > 0;
+                  const dateStr = t.createdAt
+                    ? new Date(t.createdAt).toLocaleString("en-GB", {
+                        dateStyle: "short",
+                        timeStyle: "short",
+                      })
+                    : "—";
+
+                  return (
+                    <tr key={t.id} className="hover:bg-ink-850/40 transition-colors">
+                      <td className="px-3 py-2 text-mute font-mono text-[10px] whitespace-nowrap">
+                        {dateStr}
+                      </td>
+                      <td className="px-3 py-2 whitespace-nowrap">
+                        <span
+                          className={`rounded px-1.5 py-0.5 text-[10px] font-medium uppercase font-mono ${
+                            t.type === "delivery"
+                              ? "bg-jade-muted text-jade border border-jade-dim"
+                              : t.type === "batch_draw"
+                              ? "bg-amber-500/10 text-amber-400 border border-amber-500/30"
+                              : t.type === "reversal"
+                              ? "bg-cyan-500/10 text-cyan-400 border border-cyan-500/30"
+                              : t.type === "correction"
+                              ? "bg-purple-500/10 text-purple-400 border border-purple-500/30"
+                              : "bg-blue-500/10 text-blue-400 border border-blue-500/30"
+                          }`}
+                        >
+                          {t.type.replace(/_/g, " ")}
+                        </span>
+                      </td>
+                      <td
+                        className={`px-3 py-2 text-right font-mono font-medium whitespace-nowrap ${
+                          isPositive ? "text-jade" : "text-warn"
+                        }`}
+                      >
+                        {isPositive ? "+" : ""}
+                        {grams(t.deltaG)}
+                      </td>
+                      <td className="px-3 py-2 text-right font-mono text-bright whitespace-nowrap">
+                        {grams(t.balanceAfterG)}
+                      </td>
+                      <td className="px-3 py-2 text-dim truncate max-w-[200px]" title={t.note ?? ""}>
+                        {t.note || (t.refId ? `${t.refType}: ${t.refId}` : "—")}
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </div>
+    </div>
+  )}
     </div>
   );
 }

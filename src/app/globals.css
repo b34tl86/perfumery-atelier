@@ -60,6 +60,14 @@
   to   { opacity: 1; transform: none; }
 }
 
+@keyframes undo-countdown-10s {
+  to { transform: scaleX(0); }
+}
+
+@keyframes inspired-oil-undo-countdown {
+  to { transform: scaleX(0); }
+}
+
 /* ── Base ─────────────────────────────────────────────────────────── */
 @layer base {
   html {

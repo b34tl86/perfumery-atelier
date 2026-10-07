@@ -1,6 +1,6 @@
 "use client";
 
-import { Fragment, useMemo, useState } from "react";
+import { Fragment, useEffect, useMemo, useRef, useState } from "react";
 import type { Accord, Component, Ingredient } from "@/db/schema";
 import { analyseFormula, scaleToMass } from "@/lib/calc";
 import { addMaterialDilution, saveAccord, branchAccord, bulkEnrichIngredient, convertAccordToFormula } from "@/app/actions";
@@ -13,8 +13,10 @@ import { ComponentPicker } from "./ComponentPicker";
 import { Modal } from "./Modal";
 import {
   Button,
+  DeleteConfirmModal,
   Empty,
   SearchInput,
+  SelectionCheck,
   LinkButton,
   Meter,
   NoteTag,
@@ -24,6 +26,7 @@ import {
   Td,
   Th,
   Tr,
+  UndoToastBottom,
 } from "./ui";
 import { STATUSES, grams, labelize, n1, n2, FAMILIES } from "@/lib/format";
 import { money } from "@/lib/currency";
@@ -183,6 +186,31 @@ export function AccordBench({
   const [selected, setSelected] = useState<Set<number>>(new Set());
   const [bulkEditOpen, setBulkEditOpen] = useState(false);
   const [enrichingProgress, setEnrichingProgress] = useState<{ current: number; total: number } | null>(null);
+  const [deleteModalOpen, setDeleteModalOpen] = useState(false);
+  const [undoToast, setUndoToast] = useState<{
+    items: { index: number; component: Component }[];
+    message: string;
+    expiresAt: number;
+  } | null>(null);
+  const [undoNow, setUndoNow] = useState(0);
+  const [cascadingSelection, setCascadingSelection] = useState(false);
+  const cascadeTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  useEffect(() => {
+    if (!undoToast) return;
+    const interval = setInterval(() => setUndoNow(Date.now()), 1000);
+    const timeout = setTimeout(() => {
+      setUndoToast(null);
+    }, Math.max(0, undoToast.expiresAt - Date.now()));
+    return () => {
+      clearInterval(interval);
+      clearTimeout(timeout);
+    };
+  }, [undoToast]);
+
+  useEffect(() => () => {
+    if (cascadeTimer.current) clearTimeout(cascadeTimer.current);
+  }, []);
 
   // Note: Accord components can't be strictly identified as Ingredients alone if they are accords.
   // But bulk actions (enrich/edit) only apply to ingredients. 
@@ -193,6 +221,17 @@ export function AccordBench({
       .filter((c) => c && c.kind === "ingredient")
       .map((c) => c.refId);
   }, [selected, components]);
+
+  const toggleSelectAll = () => {
+    if (selected.size === components.length && components.length > 0) {
+      setSelected(new Set());
+    } else {
+      setSelected(new Set(components.map((_, i) => i)));
+    }
+    setCascadingSelection(true);
+    if (cascadeTimer.current) clearTimeout(cascadeTimer.current);
+    cascadeTimer.current = setTimeout(() => setCascadingSelection(false), 700);
+  };
 
   const handleBulkEnrich = async () => {
     if (selectedIngredientIds.length === 0) {
@@ -214,10 +253,38 @@ export function AccordBench({
 
   const handleBulkDelete = () => {
     if (selected.size === 0) return;
-    if (!confirm(`Remove ${selected.size} selected items from this accord?`)) return;
+    setDeleteModalOpen(true);
+  };
+
+  const handleConfirmBulkDelete = () => {
+    const indices = Array.from(selected).sort((a, b) => a - b);
+    const removed = indices.map((idx) => ({ index: idx, component: components[idx] }));
     mutate((d) => d.filter((_, idx) => !selected.has(idx)));
+    setUndoToast({
+      items: removed,
+      message: `Removed ${removed.length} item${removed.length === 1 ? "" : "s"} from accord`,
+      expiresAt: Date.now() + 10000,
+    });
+    setUndoNow(Date.now());
     setSelected(new Set());
     setSelecting(false);
+    setDeleteModalOpen(false);
+  };
+
+  const handleUndo = () => {
+    if (!undoToast) return;
+    mutate((d) => {
+      const next = [...d];
+      for (const item of undoToast.items) {
+        if (item.index <= next.length) {
+          next.splice(item.index, 0, item.component);
+        } else {
+          next.push(item.component);
+        }
+      }
+      return next;
+    });
+    setUndoToast(null);
   };
 
   const analysis = useMemo(
@@ -225,7 +292,15 @@ export function AccordBench({
     [components, ingredients, accords, concentration, alcoholPricePerG],
   );
 
-  const scaled = useMemo(() => scaleToMass(analysis, batchSize), [analysis, batchSize]);
+  const totalParts = useMemo(
+    () => components.reduce((s, c) => s + (c.parts || 0), 0),
+    [components],
+  );
+
+  const scaled = useMemo(
+    () => scaleToMass(analysis, batchSize, totalParts),
+    [analysis, batchSize, totalParts],
+  );
 
   const mutate = (fn: (draft: Component[]) => Component[]) => {
     setComponents((c) => fn([...c]));
@@ -372,19 +447,51 @@ export function AccordBench({
       ? accords.find((a) => a.id === c.refId)?.name ?? "· missing accord ·"
       : ingredients.find((i) => i.id === c.refId)?.name ?? "· missing material ·";
 
-  const totalParts = components.reduce((s, c) => s + (c.parts || 0), 0);
+  const handleRemoveSingle = (idx: number) => {
+    const c = components[idx];
+    if (!c) return;
+    const name = nameOf(c);
+    const removed = [{ index: idx, component: c }];
+    mutate((d) => d.filter((_, k) => k !== idx));
+    setUndoToast({
+      items: removed,
+      message: `Removed ${name} from accord`,
+      expiresAt: Date.now() + 10000,
+    });
+    setUndoNow(Date.now());
+  };
 
   const breaches = analysis.ifra.filter((f) => f.ratio > 1);
   const nearLimit = analysis.ifra.filter((f) => f.ratio > 0.8 && f.ratio <= 1);
-  const missingCount = analysis.lines.filter((l) => l.ingredient.stockG <= 0).length;
+  const missingCount =
+    analysis.lines.filter((l) => l.ingredient.stockG <= 0).length +
+    (analysis.unresolved?.length || 0);
 
   // Stock is held as neat material, so compare against neat grams needed.
-  const neededByIng = new Map<string, { ingredient: Ingredient; needed: number }>();
+  const neededByIng = new Map<
+    string,
+    {
+      ingredient: Ingredient;
+      needed: number;
+      solutionG: number;
+      hasDilution: boolean;
+    }
+  >();
   for (const { line, grams: g } of scaled) {
     const needed = (g * line.dilution) / 100;
     const existing = neededByIng.get(line.ingredient.id);
-    if (existing) existing.needed += needed;
-    else neededByIng.set(line.ingredient.id, { ingredient: line.ingredient, needed });
+    if (existing) {
+      existing.needed += needed;
+      existing.solutionG += g;
+      if (line.dilution < 100) existing.hasDilution = true;
+    } else {
+      neededByIng.set(line.ingredient.id, {
+        ingredient: line.ingredient,
+        needed,
+        solutionG: g,
+        hasDilution: line.dilution < 100,
+      });
+    }
   }
   const shortages = Array.from(neededByIng.values()).filter(
     (s) => s.needed > s.ingredient.stockG,
@@ -395,6 +502,8 @@ export function AccordBench({
     const ing = c.kind === "ingredient" ? ingredients.find((i) => i.id === c.refId) : undefined;
     return {
       key: `${c.refId}-${idx}`,
+      refId: c.refId,
+      kind: c.kind,
       name: nameOf(c),
       note: ing?.note ?? null,
       isAccord: c.kind === "accord",
@@ -840,22 +949,12 @@ export function AccordBench({
                 <thead>
                   <tr>
                     {selecting && (
-                      <Th align="center" className="w-8">
-                        <input
-                          type="checkbox"
+                      <Th align="center" className="w-8 shrink-0">
+                        <SelectionCheck
                           checked={components.length > 0 && selected.size === components.length}
-                          ref={(el) => {
-                            if (el) el.indeterminate = selected.size > 0 && selected.size < components.length;
-                          }}
-                          onChange={() => {
-                            if (selected.size === components.length) {
-                              setSelected(new Set());
-                            } else {
-                              setSelected(new Set(components.map((_, i) => i)));
-                            }
-                          }}
-                          aria-label="Select all lines"
-                          className="h-3.5 w-3.5 align-middle"
+                          indeterminate={selected.size > 0 && selected.size < components.length}
+                          onChange={toggleSelectAll}
+                          ariaLabel={selected.size === components.length ? "Clear selection" : "Select all lines"}
                         />
                       </Th>
                     )}
@@ -967,12 +1066,12 @@ export function AccordBench({
                     const cost = matched.reduce((sum, l) => sum + l.cost, 0) * share * batchFactor;
                     return (
                       <Fragment key={`frag-${c.refId}-${idx}`}>
-                        <Tr key={`${c.refId}-${idx}`} className={selected.has(idx) ? "bg-jade-muted" : undefined}>
+                        <Tr key={`${c.refId}-${idx}`} className={selecting ? "select-none" : undefined}>
                           {selecting && (
-                            <Td align="center" onClick={(e) => e.stopPropagation()}>
-                              <input
-                                type="checkbox"
+                            <Td align="center" className="w-8 shrink-0" onClick={(e) => e.stopPropagation()}>
+                              <SelectionCheck
                                 checked={selected.has(idx)}
+                                delayMs={cascadingSelection ? Math.min(idx * 24, 480) : 0}
                                 onChange={() => {
                                   setSelected((prev) => {
                                     const next = new Set(prev);
@@ -981,8 +1080,7 @@ export function AccordBench({
                                     return next;
                                   });
                                 }}
-                                aria-label="Select row"
-                                className="h-3.5 w-3.5 align-middle"
+                                ariaLabel={`Select ${nameOf(c)}`}
                               />
                             </Td>
                           )}
@@ -1077,7 +1175,7 @@ export function AccordBench({
                               )}
                               <Button
                                 variant="danger"
-                                onClick={() => mutate((d) => d.filter((_, k) => k !== idx))}
+                                onClick={() => handleRemoveSingle(idx)}
                               >
                                 ×
                               </Button>
@@ -1297,11 +1395,26 @@ export function AccordBench({
                 <tbody>
                   {shortages.map((s) => {
                     const isDirect = components.some(c => c.kind === "ingredient" && c.refId === s.ingredient.id);
+                    const directDoseCount = components.filter(c => c.kind === "ingredient" && c.refId === s.ingredient.id).length;
                     const isIndirect = analysis.lines.some(l => l.ingredient.id === s.ingredient.id && l.via.length > 0);
                     return (
                       <Tr key={s.ingredient.id}>
-                        <Td className="text-bright">{s.ingredient.name}</Td>
-                        <Td align="right" mono className="text-warn">{grams(s.needed)}</Td>
+                        <Td className="text-bright">
+                          <div>{s.ingredient.name}</div>
+                          {directDoseCount > 1 && (
+                            <div className="text-[10px] text-mute">
+                              dosed in {directDoseCount} lines
+                            </div>
+                          )}
+                        </Td>
+                        <Td align="right" mono className="text-warn">
+                          <div>{grams(s.needed)}</div>
+                          {s.hasDilution && (
+                            <div className="text-[10px] font-sans text-mute">
+                              neat ({grams(s.solutionG)} sol.)
+                            </div>
+                          )}
+                        </Td>
                         <Td align="right" mono className="text-mute">
                           {grams(s.ingredient.stockG)}
                         </Td>
@@ -1358,6 +1471,23 @@ export function AccordBench({
           </div>
         </div>
       )}
+
+      {undoToast && (
+        <UndoToastBottom
+          message={undoToast.message}
+          secondsLeft={Math.max(0, Math.ceil((undoToast.expiresAt - undoNow) / 1000))}
+          onUndo={handleUndo}
+          onDismiss={() => setUndoToast(null)}
+        />
+      )}
+
+      <DeleteConfirmModal
+        open={deleteModalOpen}
+        count={selected.size}
+        itemName="line item"
+        onCancel={() => setDeleteModalOpen(false)}
+        onConfirm={handleConfirmBulkDelete}
+      />
 
       {enrichingProgress && (
         <div className="fixed inset-0 bg-ink-950/80 backdrop-blur-sm z-50 flex items-center justify-center p-4">

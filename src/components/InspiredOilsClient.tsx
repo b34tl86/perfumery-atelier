@@ -1,7 +1,7 @@
 "use client";
 
-import { useState } from "react";
-import { saveInspiredOil, deleteInspiredOil, bulkDelete } from "@/app/actions";
+import { useEffect, useRef, useState } from "react";
+import { saveInspiredOil, bulkDelete, restoreItems } from "@/app/actions";
 import { Button, Panel, SearchInput, TableWrap, Th, Tr, Td } from "./ui";
 import { SYMBOL, money } from "@/lib/currency";
 import { n2 } from "@/lib/format";
@@ -53,6 +53,73 @@ type InspiredOil = {
   additives?: Additive[];
 };
 
+type UndoToast = {
+  id: number;
+  ids: string[];
+  expiresAt: number;
+};
+
+function SelectionCheck({
+  checked,
+  indeterminate,
+  onChange,
+  ariaLabel,
+  delayMs = 0,
+}: {
+  checked: boolean;
+  indeterminate?: boolean;
+  onChange: () => void;
+  ariaLabel: string;
+  delayMs?: number;
+}) {
+  const isCheckedOrIndeterminate = checked || Boolean(indeterminate);
+  return (
+    <label
+      className="relative inline-flex items-center justify-center cursor-pointer select-none p-0.5"
+      onClick={(e) => e.stopPropagation()}
+    >
+      <input
+        type="checkbox"
+        aria-label={ariaLabel}
+        checked={checked}
+        onChange={onChange}
+        className="sr-only"
+      />
+      <span
+        style={{ transitionDelay: `${delayMs}ms` }}
+        className={`flex h-4 w-4 items-center justify-center rounded border transition-all duration-200 ease-out active:scale-90 ${
+          isCheckedOrIndeterminate
+            ? "border-jade bg-jade text-ink-950 shadow-[0_0_8px_rgba(94,200,147,0.35)]"
+            : "border-ink-600 bg-ink-900/90 text-transparent hover:border-ink-500"
+        }`}
+      >
+        {indeterminate ? (
+          <span
+            style={{ transitionDelay: `${delayMs}ms` }}
+            className="h-0.5 w-2 rounded-full bg-ink-950 transition-all duration-200 ease-out scale-100 opacity-100"
+          />
+        ) : (
+          <svg
+            xmlns="http://www.w3.org/2000/svg"
+            viewBox="0 0 12 12"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="2.2"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+            style={{ transitionDelay: `${delayMs}ms` }}
+            className={`h-3 w-3 transition-all duration-200 ease-out ${
+              checked ? "scale-100 opacity-100" : "scale-0 opacity-0"
+            }`}
+          >
+            <polyline points="2.5 6 4.8 8.5 9.5 3.5" />
+          </svg>
+        )}
+      </span>
+    </label>
+  );
+}
+
 export function InspiredOilsClient({
   oils,
   ingredients,
@@ -68,45 +135,140 @@ export function InspiredOilsClient({
   const [page, setPage] = useState(1);
   const [selecting, setSelecting] = useState(false);
   const [selected, setSelected] = useState<Set<string>>(new Set());
+  const [deleteIds, setDeleteIds] = useState<string[] | null>(null);
+  const [isDeleting, setIsDeleting] = useState(false);
+  const [undoToasts, setUndoToasts] = useState<UndoToast[]>([]);
+  const [undoNow, setUndoNow] = useState(0);
+  const [undoing, setUndoing] = useState(false);
+  const [cascadingSelection, setCascadingSelection] = useState(false);
+  const lastSelectedId = useRef<string | null>(null);
+  const shiftRange = useRef(false);
+  const cascadeTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const nextUndoId = useRef(0);
   const PAGE_SIZE = settings?.tableRowsPerPage || 25;
 
   const handleSearchChange = (value: string) => {
     setSearch(value);
     setPage(1);
+    lastSelectedId.current = null;
   };
 
-  const toggleSelect = (id: string) => {
-    setSelected(prev => {
-      const next = new Set(prev);
-      if (next.has(id)) next.delete(id);
-      else next.add(id);
-      return next;
-    });
-  };
+  useEffect(() => {
+    if (undoToasts.length === 0) return;
 
-  const toggleSelectAll = (ids: string[]) => {
-    setSelected(prev => {
-      if (prev.size === ids.length) return new Set();
-      return new Set(ids);
-    });
-  };
+    const nextExpiry = Math.min(...undoToasts.map((toast) => toast.expiresAt));
+    const expiryTimer = window.setTimeout(() => {
+      const now = Date.now();
+      setUndoToasts((current) => current.filter((toast) => toast.expiresAt > now));
+    }, Math.max(0, nextExpiry - Date.now()));
+    const clockTimer = window.setInterval(() => setUndoNow(Date.now()), 1000);
 
-  const handleBulkDelete = async () => {
-    if (selected.size === 0) return;
-    if (!window.confirm(`Are you sure you want to delete ${selected.size} inspired oil(s)?`)) return;
-    await bulkDelete("inspiredOils", Array.from(selected));
-    setSelected(new Set());
-    setSelecting(false);
-  };
+    return () => {
+      window.clearTimeout(expiryTimer);
+      window.clearInterval(clockTimer);
+    };
+  }, [undoToasts]);
 
-  const filtered = oils.filter((o) =>
+  useEffect(() => () => {
+    if (cascadeTimer.current) clearTimeout(cascadeTimer.current);
+  }, []);
+
+  const filtered = oils.filter((oil) =>
     search
-      ? o.name.toLowerCase().includes(search.toLowerCase()) ||
-          (o.supplier || "").toLowerCase().includes(search.toLowerCase())
+      ? oil.name.toLowerCase().includes(search.toLowerCase()) ||
+          (oil.supplier || "").toLowerCase().includes(search.toLowerCase())
       : true,
   );
   const totalPages = Math.ceil(filtered.length / PAGE_SIZE);
   const paginatedRows = filtered.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE);
+  const displayedIds = paginatedRows.flatMap((oil) => oil.id ? [oil.id] : []);
+  const allDisplayedSelected = displayedIds.length > 0 && displayedIds.every((id) => selected.has(id));
+  const someDisplayedSelected = displayedIds.some((id) => selected.has(id));
+
+  const announceDeleted = (ids: string[]) => {
+    const toast = { id: ++nextUndoId.current, ids, expiresAt: Date.now() + 10_000 };
+    setUndoNow(Date.now());
+    setUndoToasts((current) => [...current, toast]);
+  };
+
+  const selectRow = (id: string, extendRange = false) => {
+    if (extendRange && lastSelectedId.current) {
+      const anchorIndex = filtered.findIndex((oil) => oil.id === lastSelectedId.current);
+      const targetIndex = filtered.findIndex((oil) => oil.id === id);
+
+      if (anchorIndex >= 0 && targetIndex >= 0) {
+        const [start, end] = [anchorIndex, targetIndex].sort((a, b) => a - b);
+        setSelected((previous) => {
+          const next = new Set(previous);
+          filtered.slice(start, end + 1).forEach((oil) => {
+            if (oil.id) next.add(oil.id);
+          });
+          return next;
+        });
+        return;
+      }
+    }
+
+    setSelected((previous) => {
+      const next = new Set(previous);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
+    lastSelectedId.current = id;
+  };
+
+  const togglePageSelection = () => {
+    setSelected((previous) => {
+      const next = new Set(previous);
+      displayedIds.forEach((id) => {
+        if (allDisplayedSelected) next.delete(id);
+        else next.add(id);
+      });
+      return next;
+    });
+    lastSelectedId.current = null;
+    setCascadingSelection(true);
+    if (cascadeTimer.current) clearTimeout(cascadeTimer.current);
+    cascadeTimer.current = setTimeout(() => setCascadingSelection(false), 650);
+  };
+
+  const selectFiltered = () => {
+    const filteredIds = filtered.flatMap((oil) => oil.id ? [oil.id] : []);
+    setSelected((previous) => new Set([...previous, ...filteredIds]));
+    lastSelectedId.current = null;
+  };
+
+  const handleConfirmDelete = async () => {
+    if (!deleteIds?.length || isDeleting) return;
+    setIsDeleting(true);
+    try {
+      await bulkDelete("inspiredOils", deleteIds);
+      announceDeleted(deleteIds);
+      setSelected((previous) => new Set([...previous].filter((id) => !deleteIds.includes(id))));
+      setSelecting(false);
+      lastSelectedId.current = null;
+      setDeleteIds(null);
+    } finally {
+      setIsDeleting(false);
+    }
+  };
+
+  const handleUndoDelete = async (toast: UndoToast) => {
+    if (undoing) return;
+    setUndoing(true);
+    try {
+      await restoreItems("inspiredOils", toast.ids);
+      setUndoToasts((current) => current.filter((item) => item.id !== toast.id));
+    } finally {
+      setUndoing(false);
+    }
+  };
+
+  const handleDeleteOne = async (id: string) => {
+    await bulkDelete("inspiredOils", [id]);
+    announceDeleted([id]);
+  };
 
   const alcoholPrice = settings?.alcoholPricePerG ?? 0;
 
@@ -126,9 +288,14 @@ export function InspiredOilsClient({
             </div>
             <div className="flex items-center gap-2">
               {selecting && (
-                <span className="flex items-center gap-1.5 text-[10px] text-mute mr-2">
-                  <span className="num text-jade">{selected.size}</span> selected
-                </span>
+                <>
+                  <span className="flex items-center gap-1.5 text-[10px] text-mute mr-2">
+                    <span className="num text-jade">{selected.size}</span> selected
+                  </span>
+                  <Button variant="default" onClick={selectFiltered} disabled={filtered.length === 0}>
+                    Select filtered ({filtered.length})
+                  </Button>
+                </>
               )}
               <Button variant="primary" onClick={() => setCreating(true)}>Add New Oil</Button>
             </div>
@@ -137,12 +304,12 @@ export function InspiredOilsClient({
             <thead>
               <tr>
                 {selecting && (
-                  <Th className="w-10">
-                    <input 
-                      type="checkbox" 
-                      className="rounded border-ink-600 bg-ink-900 text-jade focus:ring-jade/20"
-                      checked={selected.size === paginatedRows.length && paginatedRows.length > 0}
-                      onChange={() => toggleSelectAll(paginatedRows.map((o) => o.id as string))}
+                  <Th className="w-10 text-center">
+                    <SelectionCheck
+                      ariaLabel="Select rows on this page"
+                      checked={allDisplayedSelected}
+                      indeterminate={someDisplayedSelected && !allDisplayedSelected}
+                      onChange={togglePageSelection}
                     />
                   </Th>
                 )}
@@ -151,12 +318,14 @@ export function InspiredOilsClient({
                     <button
                       type="button"
                       onClick={() => {
-                        setSelecting((v) => !v);
+                        setSelecting((value) => !value);
                         setSelected(new Set());
+                        lastSelectedId.current = null;
                       }}
                       disabled={filtered.length === 0}
                       title={selecting ? "Done selecting" : "Select rows"}
-                      className={`flex h-5 w-5 items-center justify-center rounded transition-colors disabled:opacity-50 ${
+                      aria-label={selecting ? "Done selecting" : "Select rows"}
+                      className={`flex h-5 w-5 items-center justify-center rounded transition-colors disabled:opacity-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-jade ${
                         selecting ? "bg-jade text-ink-950" : "text-mute hover:bg-ink-800 hover:text-bright"
                       }`}
                     >
@@ -174,27 +343,29 @@ export function InspiredOilsClient({
               </tr>
             </thead>
             <tbody>
-              {paginatedRows.map((o) => (
-                <Tr 
-                  key={o.id} 
-                  className={`group cursor-pointer hover:bg-ink-900/40 transition-colors ${selected.has(o.id as string) ? "bg-ink-900/30" : ""}`} 
-                  onClick={(e) => {
-                    // Prevent row click if clicking checkbox directly
-                    if ((e.target as HTMLElement).tagName.toLowerCase() === 'input') return;
-                    if (selecting) {
-                      toggleSelect(o.id as string);
-                    } else {
-                      setSelectedOil(o);
+              {paginatedRows.map((oil, index) => (
+                <Tr
+                  key={oil.id}
+                  className={`group cursor-pointer transition-colors motion-reduce:transition-none hover:bg-ink-900/40 ${selecting ? "select-none" : ""}`}
+                  onClick={(event) => {
+                    if ((event.target as HTMLElement).tagName.toLowerCase() === "input") return;
+                    if (selecting && oil.id) {
+                      selectRow(oil.id, event.shiftKey);
+                    } else if (!selecting) {
+                      setSelectedOil(oil);
                     }
                   }}
                 >
                   {selecting && (
-                    <Td onClick={(e) => e.stopPropagation()}>
-                      <input 
-                        type="checkbox" 
-                        className="rounded border-ink-600 bg-ink-900 text-jade focus:ring-jade/20"
-                        checked={selected.has(o.id as string)}
-                        onChange={() => toggleSelect(o.id as string)}
+                    <Td onClick={(event) => event.stopPropagation()} className="w-10 text-center">
+                      <SelectionCheck
+                        ariaLabel={`Select ${oil.name}`}
+                        checked={selected.has(oil.id as string)}
+                        delayMs={cascadingSelection ? Math.min(index * 24, 480) : 0}
+                        onChange={() => {
+                          if (oil.id) selectRow(oil.id, shiftRange.current);
+                          shiftRange.current = false;
+                        }}
                       />
                     </Td>
                   )}
@@ -202,25 +373,23 @@ export function InspiredOilsClient({
                     <div className="flex flex-col">
                       <div className="flex items-center gap-2">
                         <span className="font-medium text-bright group-hover:text-jade transition-colors truncate">
-                          {o.name}
+                          {oil.name}
                         </span>
-                        {o.description && <span className="text-mute truncate text-[11px] font-normal">— {o.description}</span>}
+                        {oil.description && <span className="text-mute truncate text-[11px] font-normal">— {oil.description}</span>}
                       </div>
                       <div className="mt-0.5 flex flex-wrap gap-1.5 text-[10px] text-mute">
-                        Total paid: {SYMBOL} {money(o.price)}
+                        Total paid: {SYMBOL} {money(oil.price)}
                       </div>
                     </div>
                   </Td>
                   <Td align="right">
                     <span className="inline-flex items-center rounded-sm bg-ink-800 px-1.5 py-0.5 text-[10px] font-medium text-dim">
-                      {o.supplier || "Unknown"}
+                      {oil.supplier || "Unknown"}
                     </span>
                   </Td>
-                  <Td align="right">
-                    <div className="text-bright">{o.quantity} ml</div>
-                  </Td>
+                  <Td align="right"><div className="text-bright">{oil.quantity} ml</div></Td>
                   <Td align="right" className="text-jade font-medium">
-                    {money(o.quantity > 0 ? o.price / o.quantity : 0)}
+                    {money(oil.quantity > 0 ? oil.price / oil.quantity : 0)}
                   </Td>
                 </Tr>
               ))}
@@ -232,25 +401,108 @@ export function InspiredOilsClient({
                 Showing {(page - 1) * PAGE_SIZE + 1} to {Math.min(page * PAGE_SIZE, filtered.length)} of {filtered.length}
               </div>
               <div className="flex gap-1">
-                <Button variant="default" onClick={() => setPage(p => Math.max(1, p - 1))} disabled={page === 1}>Prev</Button>
+                <Button variant="default" onClick={() => setPage((current) => Math.max(1, current - 1))} disabled={page === 1}>Prev</Button>
                 <div className="px-2 py-1.5 text-bright">Page {page} of {totalPages}</div>
-                <Button variant="default" onClick={() => setPage(p => Math.min(totalPages, p + 1))} disabled={page === totalPages}>Next</Button>
+                <Button variant="default" onClick={() => setPage((current) => Math.min(totalPages, current + 1))} disabled={page === totalPages}>Next</Button>
               </div>
             </div>
           )}
         </Panel>
 
         {selecting && selected.size > 0 && (
-          <div className="fixed bottom-6 left-1/2 -translate-x-1/2 bg-ink-900 border border-ink-700 shadow-xl rounded-full px-6 py-3 flex items-center gap-6 z-50">
+          <div className="fixed bottom-6 left-1/2 -translate-x-1/2 bg-ink-900 border border-ink-700 shadow-xl rounded-full px-6 py-3 flex items-center gap-6 z-40">
             <span className="text-sm font-medium text-bright">{selected.size} selected</span>
             <div className="flex gap-2">
-              <Button variant="danger" onClick={handleBulkDelete}>Delete</Button>
+              <Button variant="danger" onClick={() => setDeleteIds(Array.from(selected))}>Delete</Button>
               <Button variant="default" onClick={() => setSelected(new Set())}>Clear</Button>
             </div>
           </div>
         )}
       </div>
-      
+
+      {deleteIds && (
+        <Modal
+          open
+          onClose={() => { if (!isDeleting) setDeleteIds(null); }}
+          title={`Delete ${deleteIds.length} inspired oil${deleteIds.length === 1 ? "" : "s"}?`}
+          subtitle="This moves the selected records to trash. You can undo for 10 seconds after deletion."
+          width="sm"
+          footer={
+            <div className="flex justify-end gap-2">
+              <Button variant="default" onClick={() => setDeleteIds(null)} disabled={isDeleting}>Cancel</Button>
+              <Button variant="danger" onClick={handleConfirmDelete} disabled={isDeleting}>
+                {isDeleting ? "Deleting…" : `Delete ${deleteIds.length}`}
+              </Button>
+            </div>
+          }
+        >
+          <p className="p-4 text-sm text-dim">
+            {deleteIds.length} selected inspired oil{deleteIds.length === 1 ? "" : "s"} will be removed from this list.
+          </p>
+        </Modal>
+      )}
+
+      <div className="fixed bottom-6 left-1/2 -translate-x-1/2 z-50 flex w-[min(28rem,calc(100vw-2rem))] flex-col items-center gap-2 pointer-events-none">
+        {undoToasts.map((toast) => {
+          const secondsLeft = Math.max(0, Math.ceil((toast.expiresAt - undoNow) / 1000));
+          return (
+            <div
+              key={toast.id}
+              role="status"
+              className="pointer-events-auto relative w-full overflow-hidden rounded-xl border border-ink-600 bg-ink-900/95 backdrop-blur-md px-4 py-3 shadow-2xl shadow-black/80 motion-safe:animate-in motion-safe:fade-in motion-safe:slide-in-from-bottom-4 motion-safe:duration-200"
+            >
+              <div className="flex items-center justify-between gap-3">
+                <div className="flex items-center gap-2.5 min-w-0">
+                  <div className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-danger/10 text-danger border border-danger/25">
+                    <svg xmlns="http://www.w3.org/2000/svg" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                      <path d="M3 6h18"/>
+                      <path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"/>
+                      <path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"/>
+                    </svg>
+                  </div>
+                  <div className="min-w-0">
+                    <div className="text-xs font-semibold text-bright truncate">
+                      Deleted {toast.ids.length} inspired oil{toast.ids.length === 1 ? "" : "s"}
+                    </div>
+                    <div className="text-[10px] text-mute font-mono">
+                      Moved to trash · Auto-permanent in {secondsLeft}s
+                    </div>
+                  </div>
+                </div>
+
+                <div className="flex shrink-0 items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() => handleUndoDelete(toast)}
+                    disabled={undoing}
+                    className="flex items-center gap-1.5 rounded-md bg-jade/15 hover:bg-jade/25 text-jade px-2.5 py-1 text-xs font-semibold border border-jade/30 transition-all active:scale-95 disabled:opacity-50"
+                  >
+                    <svg xmlns="http://www.w3.org/2000/svg" width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
+                      <path d="M3 7v6h6"/>
+                      <path d="M21 17a9 9 0 0 0-9-9 9 9 0 0 0-6 2.3L3 13"/>
+                    </svg>
+                    <span>{undoing ? "Restoring…" : "Undo"}</span>
+                    <span className="font-mono text-[10px] text-jade/80">({secondsLeft}s)</span>
+                  </button>
+                  <button
+                    type="button"
+                    aria-label="Dismiss undo message"
+                    onClick={() => setUndoToasts((current) => current.filter((item) => item.id !== toast.id))}
+                    className="h-6 w-6 flex items-center justify-center rounded text-mute hover:text-bright hover:bg-ink-800 transition-colors text-sm"
+                  >
+                    ×
+                  </button>
+                </div>
+              </div>
+
+              {/* 10s countdown bar */}
+              <div className="absolute inset-x-0 bottom-0 h-[2.5px] bg-ink-800">
+                <div className="h-full bg-gradient-to-r from-jade to-emerald-400 origin-left motion-safe:animate-[inspired-oil-undo-countdown_10s_linear_forwards] motion-reduce:animate-none" />
+              </div>
+            </div>
+          );
+        })}
+      </div>
       {/* Creation Modal */}
       {(creating || (selectedOil && !selectedOil.id)) && (
         <Modal open={true} title="Add Inspired Oil" onClose={() => setCreating(false)}>
@@ -297,7 +549,8 @@ export function InspiredOilsClient({
           ingredients={ingredients}
           alcoholPrice={alcoholPrice}
           settings={settings}
-          onClose={() => setSelectedOil(null)} 
+          onClose={() => setSelectedOil(null)}
+          onDelete={handleDeleteOne}
         />
       )}
     </div>
@@ -309,9 +562,11 @@ function CostingDashboard({
   ingredients,
   alcoholPrice,
   onClose,
+  onDelete,
   settings,
 }: {
   oil: InspiredOil;
+  onDelete: (id: string) => Promise<void>;
   ingredients: IngredientLike[];
   alcoholPrice?: number;
   onClose: () => void;
@@ -420,8 +675,8 @@ function CostingDashboard({
       footer={
         <div className="flex w-full justify-between">
           <Button variant="danger" onClick={async () => {
-            if (confirm("Delete this oil completely?")) {
-              await deleteInspiredOil(oil.id ?? "");
+            if (confirm("Move this oil to trash? You can undo for 10 seconds.")) {
+              await onDelete(oil.id ?? "");
               onClose();
             }
           }}>Delete Oil</Button>

@@ -16,6 +16,7 @@ export default async function ShoppingPage() {
       accords={accords}
       ingredients={ingredients}
       alcoholPricePerG={settings.alcoholPricePerG}
+      tableRowsPerPage={settings.tableRowsPerPage}
       rates={rates}
     />
   );

@@ -1,6 +1,7 @@
 "use client";
 
-import { Fragment, useEffect, useMemo, useState, useSyncExternalStore } from "react";
+import { Fragment, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
+import Link from "next/link";
 import type { Accord, Component, Formula, Ingredient } from "@/db/schema";
 import { analyseFormula, scaleToMass } from "@/lib/calc";
 import { addMaterialDilution, branchFormula, saveFormula, bulkEnrichIngredient, createQuickIngredient, convertFormulaToAccord } from "@/app/actions";
@@ -19,6 +20,7 @@ import { BulkEditModal } from "./BulkEditModal";
 import { Modal } from "./Modal";
 import {
   Button,
+  DeleteConfirmModal,
   Empty,
   LinkButton,
   Meter,
@@ -26,12 +28,14 @@ import {
   Panel,
   DataSection,
   SearchInput,
+  SelectionCheck,
   Stat,
   StatusTag,
   TableWrap,
   Td,
   Th,
   Tr,
+  UndoToastBottom,
 } from "./ui";
 import { FAMILIES, STATUSES, grams, labelize, n1, n2 } from "@/lib/format";
 import { money } from "@/lib/currency";
@@ -110,6 +114,7 @@ const BATCH_PRESETS = [5, 10, 25, 50, 100];
 
 export function FormulaBench({
   formula,
+  formulas = [],
   ingredients,
   accords,
   alcoholPricePerG,
@@ -117,6 +122,7 @@ export function FormulaBench({
   aside,
 }: {
   formula: Formula;
+  formulas?: Formula[];
   ingredients: Ingredient[];
   accords: Accord[];
   alcoholPricePerG: number;
@@ -207,7 +213,15 @@ export function FormulaBench({
     [components, ingredients, accords, concentration, alcoholPricePerG],
   );
 
-  const scaled = useMemo(() => scaleToMass(analysis, batchSize), [analysis, batchSize]);
+  const totalParts = useMemo(
+    () => components.reduce((s, c) => s + (c.parts || 0), 0),
+    [components],
+  );
+
+  const scaled = useMemo(
+    () => scaleToMass(analysis, batchSize, totalParts),
+    [analysis, batchSize, totalParts],
+  );
 
   const mutate = (fn: (draft: Component[]) => Component[]) => {
     setComponents((c) => fn([...c]));
@@ -223,6 +237,125 @@ export function FormulaBench({
   const [normOption, setNormOption] = useState<string>("");
   const [fullWidthSheet, setFullWidthSheet] = useState(false);
   const [enrichingProgress, setEnrichingProgress] = useState<{ current: number; total: number } | null>(null);
+  const [deleteModalOpen, setDeleteModalOpen] = useState(false);
+  const [undoToast, setUndoToast] = useState<{
+    items: { index: number; component: Component }[];
+    message: string;
+    expiresAt: number;
+  } | null>(null);
+  const [undoNow, setUndoNow] = useState(0);
+  const [cascadingSelection, setCascadingSelection] = useState(false);
+  const cascadeTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  useEffect(() => {
+    if (!undoToast) return;
+    const interval = setInterval(() => setUndoNow(Date.now()), 1000);
+    const timeout = setTimeout(() => {
+      setUndoToast(null);
+    }, Math.max(0, undoToast.expiresAt - Date.now()));
+    return () => {
+      clearInterval(interval);
+      clearTimeout(timeout);
+    };
+  }, [undoToast]);
+
+  useEffect(() => () => {
+    if (cascadeTimer.current) clearTimeout(cascadeTimer.current);
+  }, []);
+
+  const [diffMode, setDiffMode] = useState(false);
+  const [diffTargetId, setDiffTargetId] = useState<string | null>(formula.parentId ?? null);
+
+  const diffCandidates = useMemo(() => {
+    return formulas.filter((f) => f.id !== formula.id);
+  }, [formulas, formula.id]);
+
+  const diffTarget = useMemo(() => {
+    const targetId = diffTargetId ?? formula.parentId;
+    if (!targetId) return null;
+    return formulas.find((f) => f.id === targetId) ?? null;
+  }, [formulas, diffTargetId, formula.parentId]);
+
+  const diffAnalysis = useMemo(() => {
+    if (!diffTarget) return null;
+    return analyseFormula(diffTarget.components, ingredients, accords, {
+      concentration: diffTarget.concentration,
+      alcoholPricePerG,
+    });
+  }, [diffTarget, ingredients, accords, alcoholPricePerG]);
+
+  const diffTargetTotalParts = useMemo(() => {
+    if (!diffTarget) return 0;
+    return diffTarget.components.reduce((s, c) => s + (c.parts || 0), 0);
+  }, [diffTarget]);
+
+  const componentDiffMap = useMemo(() => {
+    if (!diffTarget) return new Map();
+    const map = new Map<string, {
+      parentComp: Component | undefined;
+      deltaParts: number;
+      pctDelta: number;
+      isNew: boolean;
+      dilutionChanged: boolean;
+    }>();
+
+    for (const c of components) {
+      const parentComp = diffTarget.components.find(
+        (pc) => pc.kind === c.kind && pc.refId === c.refId,
+      );
+      if (!parentComp) {
+        const cPct = totalParts > 0 ? ((c.parts || 0) / totalParts) * 100 : 0;
+        map.set(`${c.kind}-${c.refId}`, {
+          parentComp: undefined,
+          deltaParts: c.parts || 0,
+          pctDelta: cPct,
+          isNew: true,
+          dilutionChanged: false,
+        });
+      } else {
+        const deltaParts = (c.parts || 0) - (parentComp.parts || 0);
+        const cPct = totalParts > 0 ? ((c.parts || 0) / totalParts) * 100 : 0;
+        const pPct = diffTargetTotalParts > 0 ? ((parentComp.parts || 0) / diffTargetTotalParts) * 100 : 0;
+        const pctDelta = cPct - pPct;
+        const dilutionChanged = (c.dilution ?? 100) !== (parentComp.dilution ?? 100);
+        map.set(`${c.kind}-${c.refId}`, {
+          parentComp,
+          deltaParts,
+          pctDelta,
+          isNew: false,
+          dilutionChanged,
+        });
+      }
+    }
+    return map;
+  }, [components, diffTarget, totalParts, diffTargetTotalParts]);
+
+  const removedComponents = useMemo(() => {
+    if (!diffTarget) return [];
+    return diffTarget.components.filter(
+      (pc) => !components.some((c) => c.kind === pc.kind && c.refId === pc.refId),
+    );
+  }, [diffTarget, components]);
+
+  const diffStats = useMemo(() => {
+    if (!diffTarget || !diffAnalysis) return null;
+    let modified = 0;
+    let added = 0;
+    for (const diff of componentDiffMap.values()) {
+      if (diff.isNew) added++;
+      else if (Math.abs(diff.deltaParts) > 1e-4 || diff.dilutionChanged) modified++;
+    }
+    const deltaTotalParts = totalParts - diffTargetTotalParts;
+    const deltaCost = analysis.costPerGCompound - diffAnalysis.costPerGCompound;
+
+    return {
+      modified,
+      added,
+      removed: removedComponents.length,
+      deltaTotalParts,
+      deltaCost,
+    };
+  }, [diffTarget, diffAnalysis, componentDiffMap, removedComponents, totalParts, diffTargetTotalParts, analysis.costPerGCompound]);
 
   const selectedIngredientIds = useMemo(() => {
     const ids: string[] = [];
@@ -255,12 +388,51 @@ export function FormulaBench({
     }, 1500);
   };
 
+  const toggleSelectAll = () => {
+    if (selected.size === components.length && components.length > 0) {
+      setSelected(new Set());
+    } else {
+      setSelected(new Set(components.map((_, i) => i)));
+    }
+    setCascadingSelection(true);
+    if (cascadeTimer.current) clearTimeout(cascadeTimer.current);
+    cascadeTimer.current = setTimeout(() => setCascadingSelection(false), 700);
+  };
+
   const handleBulkDelete = () => {
     if (selected.size === 0) return;
-    if (!confirm(`Remove ${selected.size} selected items from this formula?`)) return;
+    setDeleteModalOpen(true);
+  };
+
+  const handleConfirmBulkDelete = () => {
+    const indices = Array.from(selected).sort((a, b) => a - b);
+    const removed = indices.map((idx) => ({ index: idx, component: components[idx] }));
     mutate((d) => d.filter((_, idx) => !selected.has(idx)));
+    setUndoToast({
+      items: removed,
+      message: `Removed ${removed.length} item${removed.length === 1 ? "" : "s"} from formula`,
+      expiresAt: Date.now() + 10000,
+    });
+    setUndoNow(Date.now());
     setSelected(new Set());
     setSelecting(false);
+    setDeleteModalOpen(false);
+  };
+
+  const handleUndo = () => {
+    if (!undoToast) return;
+    mutate((d) => {
+      const next = [...d];
+      for (const item of undoToast.items) {
+        if (item.index <= next.length) {
+          next.splice(item.index, 0, item.component);
+        } else {
+          next.push(item.component);
+        }
+      }
+      return next;
+    });
+    setUndoToast(null);
   };
 
   /** Scales every line so the parts add up to `target`, keeping all ratios. */
@@ -403,19 +575,51 @@ export function FormulaBench({
       ? accords.find((a) => a.id === c.refId)?.name ?? "· missing accord ·"
       : ingredients.find((i) => i.id === c.refId)?.name ?? "· missing material ·";
 
-  const totalParts = components.reduce((s, c) => s + (c.parts || 0), 0);
+  const handleRemoveSingle = (idx: number) => {
+    const c = components[idx];
+    if (!c) return;
+    const name = nameOf(c);
+    const removed = [{ index: idx, component: c }];
+    mutate((d) => d.filter((_, k) => k !== idx));
+    setUndoToast({
+      items: removed,
+      message: `Removed ${name} from formula`,
+      expiresAt: Date.now() + 10000,
+    });
+    setUndoNow(Date.now());
+  };
 
   const breaches = analysis.ifra.filter((f) => f.ratio > 1);
   const nearLimit = analysis.ifra.filter((f) => f.ratio > 0.8 && f.ratio <= 1);
-  const missingCount = analysis.lines.filter((l) => l.ingredient.stockG <= 0).length;
+  const missingCount =
+    analysis.lines.filter((l) => l.ingredient.stockG <= 0).length +
+    (analysis.unresolved?.length || 0);
 
   // Stock is held as neat material, so compare against neat grams needed.
-  const neededByIng = new Map<string, { ingredient: Ingredient; needed: number }>();
+  const neededByIng = new Map<
+    string,
+    {
+      ingredient: Ingredient;
+      needed: number;
+      solutionG: number;
+      hasDilution: boolean;
+    }
+  >();
   for (const { line, grams: g } of scaled) {
     const needed = (g * line.dilution) / 100;
     const existing = neededByIng.get(line.ingredient.id);
-    if (existing) existing.needed += needed;
-    else neededByIng.set(line.ingredient.id, { ingredient: line.ingredient, needed });
+    if (existing) {
+      existing.needed += needed;
+      existing.solutionG += g;
+      if (line.dilution < 100) existing.hasDilution = true;
+    } else {
+      neededByIng.set(line.ingredient.id, {
+        ingredient: line.ingredient,
+        needed,
+        solutionG: g,
+        hasDilution: line.dilution < 100,
+      });
+    }
   }
   const shortages = Array.from(neededByIng.values()).filter(
     (s) => s.needed > s.ingredient.stockG,
@@ -426,10 +630,12 @@ export function FormulaBench({
     const ing = c.kind === "ingredient" ? ingredients.find((i) => i.id === c.refId) : undefined;
     return {
       key: `${c.refId}-${idx}`,
+      refId: c.refId,
+      kind: c.kind,
       name: nameOf(c),
       note: ing?.note ?? null,
       isAccord: c.kind === "accord",
-      dilution: c.kind === "ingredient" ? (c.dilution ?? 100) : null,
+      dilution: c.kind === "ingredient" ? (c.dilution ?? ing?.dilution ?? 100) : null,
       targetG: totalParts > 0 ? ((c.parts || 0) / totalParts) * batchSize : 0,
     };
   });
@@ -490,6 +696,36 @@ export function FormulaBench({
             <input type="hidden" name="id" value={formula.id} />
             <Button type="submit">Branch v{formula.version + 1}</Button>
           </form>
+          {diffCandidates.length > 0 && (
+            <div className="flex items-center gap-1">
+              <Button
+                type="button"
+                variant={diffMode ? "primary" : "default"}
+                onClick={() => {
+                  if (!diffMode && !diffTargetId && diffCandidates[0]) {
+                    setDiffTargetId(diffCandidates[0].id);
+                  }
+                  setDiffMode((v) => !v);
+                }}
+                className={diffMode ? "shadow-[0_0_10px_rgba(212,175,55,0.3)] ring-1 ring-jade" : ""}
+              >
+                {diffMode ? "✕ Exit Diff" : `⇄ Diff ${diffTarget ? `v${diffTarget.version}` : "Mod"}`}
+              </Button>
+              {diffMode && diffCandidates.length > 1 && (
+                <select
+                  value={diffTargetId ?? ""}
+                  onChange={(e) => setDiffTargetId(e.target.value)}
+                  className="rounded border border-ink-700 bg-ink-800 px-2 py-1 text-xs text-bright outline-none focus:border-jade"
+                >
+                  {diffCandidates.map((c) => (
+                    <option key={c.id} value={c.id}>
+                      vs v{c.version} ({c.name})
+                    </option>
+                  ))}
+                </select>
+              )}
+            </div>
+          )}
           <LinkButton href={`/production?formula=${formula.id}`}>Record batch</LinkButton>
           <LinkButton
             href={
@@ -693,6 +929,7 @@ export function FormulaBench({
         lines={weighLines}
         batchSize={batchSize}
         formulaName={formula.name}
+        formulaId={formula.id}
         recordHref={`/production?formula=${formula.id}`}
         onRescale={setBatchSize}
       />
@@ -706,6 +943,63 @@ export function FormulaBench({
       }`}>
         {/* ------------------------------------------------------ the sheet */}
         <div className="min-w-0 space-y-3">
+          {diffMode && diffTarget && diffStats && (
+            <div className="rounded border border-jade/50 bg-ink-900/95 p-3 shadow-md space-y-2">
+              <div className="flex items-center justify-between">
+                <div className="flex items-center gap-2">
+                  <span className="h-2 w-2 rounded-full bg-jade animate-pulse" />
+                  <span className="text-xs font-semibold text-bright">
+                    Inline Mod Diffing vs v{diffTarget.version} ({diffTarget.name})
+                  </span>
+                  <Link
+                    href={`/formulas/compare?a=${diffTarget.id}&b=${formula.id}`}
+                    className="text-[11px] text-jade hover:underline ml-2"
+                  >
+                    Open side-by-side view →
+                  </Link>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setDiffMode(false)}
+                  className="text-xs text-mute hover:text-bright"
+                >
+                  Close Diff ✕
+                </button>
+              </div>
+
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 pt-1 text-xs">
+                <div className="rounded bg-ink-950/70 p-2 border border-ink-800">
+                  <span className="text-[10px] text-mute block font-mono uppercase">Delta Parts</span>
+                  <span className={`num font-semibold font-mono ${
+                    diffStats.deltaTotalParts > 0 ? "text-emerald-400" : diffStats.deltaTotalParts < 0 ? "text-rose-400" : "text-bright"
+                  }`}>
+                    {diffStats.deltaTotalParts >= 0 ? "+" : ""}{diffStats.deltaTotalParts.toFixed(2)} pts
+                  </span>
+                </div>
+                <div className="rounded bg-ink-950/70 p-2 border border-ink-800">
+                  <span className="text-[10px] text-mute block font-mono uppercase">Delta Cost/g</span>
+                  <span className={`num font-semibold ${
+                    diffStats.deltaCost > 0 ? "text-rose-400" : diffStats.deltaCost < 0 ? "text-emerald-400" : "text-bright"
+                  }`}>
+                    {diffStats.deltaCost >= 0 ? "+" : ""}{money(diffStats.deltaCost)}/g
+                  </span>
+                </div>
+                <div className="rounded bg-ink-950/70 p-2 border border-ink-800">
+                  <span className="text-[10px] text-mute block font-mono uppercase">Modified Lines</span>
+                  <span className="font-semibold text-bright">
+                    {diffStats.modified} changed, {diffStats.added} added
+                  </span>
+                </div>
+                <div className="rounded bg-ink-950/70 p-2 border border-ink-800">
+                  <span className="text-[10px] text-mute block font-mono uppercase">Removed Lines</span>
+                  <span className={`font-semibold ${diffStats.removed > 0 ? "text-warn" : "text-dim"}`}>
+                    {diffStats.removed} removed from parent
+                  </span>
+                </div>
+              </div>
+            </div>
+          )}
+
           <Panel
             title="Formula sheet"
             right={
@@ -912,21 +1206,11 @@ export function FormulaBench({
                   <tr>
                     {selecting && (
                       <Th align="center" dense className="w-8 shrink-0">
-                        <input
-                          type="checkbox"
+                        <SelectionCheck
                           checked={components.length > 0 && selected.size === components.length}
-                          ref={(el) => {
-                            if (el) el.indeterminate = selected.size > 0 && selected.size < components.length;
-                          }}
-                          onChange={() => {
-                            if (selected.size === components.length) {
-                              setSelected(new Set());
-                            } else {
-                              setSelected(new Set(components.map((_, i) => i)));
-                            }
-                          }}
-                          aria-label="Select all lines"
-                          className="h-3.5 w-3.5 align-middle"
+                          indeterminate={selected.size > 0 && selected.size < components.length}
+                          onChange={toggleSelectAll}
+                          ariaLabel={selected.size === components.length ? "Clear selection" : "Select all lines"}
                         />
                       </Th>
                     )}
@@ -1048,14 +1332,32 @@ export function FormulaBench({
                     const share = matchedParts > 0 ? (c.parts || 0) / matchedParts : 0;
                     const batchFactor = totalParts > 0 ? batchSize / totalParts : 0;
                     const cost = matched.reduce((sum, l) => sum + l.cost, 0) * share * batchFactor;
+                    const diff = diffMode ? componentDiffMap.get(`${c.kind}-${c.refId}`) : undefined;
+
                     return (
                       <Fragment key={`frag-${c.refId}-${idx}`}>
-                        <Tr key={`${c.refId}-${idx}`}>
+                        <Tr
+                          key={`${c.refId}-${idx}`}
+                          className={`
+                            ${selecting ? "select-none" : ""}
+                            ${
+                              diffMode && diff
+                                ? diff.isNew
+                                  ? "bg-emerald-950/20"
+                                  : diff.deltaParts > 0.001
+                                  ? "bg-emerald-950/15"
+                                  : diff.deltaParts < -0.001
+                                  ? "bg-rose-950/15"
+                                  : ""
+                                : ""
+                            }
+                          `}
+                        >
                           {selecting && (
                             <Td align="center" dense className="w-8 shrink-0" onClick={(e) => e.stopPropagation()}>
-                              <input
-                                type="checkbox"
+                              <SelectionCheck
                                 checked={selected.has(idx)}
+                                delayMs={cascadingSelection ? Math.min(idx * 24, 480) : 0}
                                 onChange={() => {
                                   setSelected((prev) => {
                                     const next = new Set(prev);
@@ -1064,8 +1366,7 @@ export function FormulaBench({
                                     return next;
                                   });
                                 }}
-                                aria-label={`Select ${nameOf(c)}`}
-                                className="h-3.5 w-3.5 align-middle"
+                                ariaLabel={`Select ${nameOf(c)}`}
                               />
                             </Td>
                           )}
@@ -1074,6 +1375,11 @@ export function FormulaBench({
                               {c.kind === "accord" && (
                                 <span className="rounded border border-jade-dim bg-jade-muted px-1 text-[9px] uppercase text-jade shrink-0">
                                   acc
+                                </span>
+                              )}
+                              {diffMode && diff?.isNew && (
+                                <span className="rounded border border-emerald-500/40 bg-emerald-500/20 px-1 py-0.5 text-[9px] font-mono uppercase text-emerald-400 font-semibold shrink-0">
+                                  NEW
                                 </span>
                               )}
                               {ing ? (
@@ -1091,6 +1397,11 @@ export function FormulaBench({
                                 </span>
                               )}
                               {ing && <NoteTag note={ing.note} />}
+                              {diffMode && diff?.dilutionChanged && (
+                                <span className="text-[9px] text-mute font-mono">
+                                  ({diff.parentComp?.dilution}% → {c.dilution}%)
+                                </span>
+                              )}
                             </div>
                             {ing && (
                               <div className="text-[10px] text-mute truncate max-w-[130px] xs:max-w-[170px] sm:max-w-[210px] md:max-w-none">
@@ -1110,8 +1421,37 @@ export function FormulaBench({
                                   return d;
                                 })
                               }
-                              className="num w-16 sm:w-20 text-right px-1.5 py-0.5 text-xs rounded border border-ink-700 bg-ink-900 focus:border-jade outline-none"
+                              className={`num w-16 sm:w-20 text-right px-1.5 py-0.5 text-xs rounded border bg-ink-900 focus:border-jade outline-none ${
+                                diffMode && diff
+                                  ? diff.isNew
+                                    ? "border-emerald-500/50 text-emerald-300"
+                                    : diff.deltaParts > 0.001
+                                    ? "border-emerald-500/40 text-emerald-300"
+                                    : diff.deltaParts < -0.001
+                                    ? "border-rose-500/40 text-rose-300"
+                                    : "border-ink-700"
+                                  : "border-ink-700"
+                              }`}
                             />
+                            {diffMode && diff && (
+                              <div
+                                className={`num text-[9px] font-mono leading-none mt-1 text-right whitespace-nowrap ${
+                                  diff.isNew
+                                    ? "text-emerald-400"
+                                    : diff.deltaParts > 0.001
+                                    ? "text-emerald-400"
+                                    : diff.deltaParts < -0.001
+                                    ? "text-rose-400"
+                                    : "text-mute/40"
+                                }`}
+                              >
+                                {diff.isNew
+                                  ? "+NEW"
+                                  : Math.abs(diff.deltaParts) > 0.001
+                                  ? `${diff.deltaParts > 0 ? "+" : ""}${n2(diff.deltaParts)} (${diff.pctDelta >= 0 ? "+" : ""}${n1(diff.pctDelta)}%)`
+                                  : "= 0.00"}
+                              </div>
+                            )}
                           </Td>
                           <Td align="right" dense className="w-16 sm:w-20 shrink-0">
                             {c.kind === "ingredient" && ing ? (
@@ -1133,7 +1473,14 @@ export function FormulaBench({
                               <span className="text-mute">—</span>
                             )}
                           </Td>
-                          <Td align="right" mono dense className="w-14 sm:w-16 shrink-0 whitespace-nowrap">{n2(pct)}</Td>
+                          <Td align="right" mono dense className="w-14 sm:w-16 shrink-0 whitespace-nowrap">
+                            <div>{n2(pct)}</div>
+                            {diffMode && diff && !diff.isNew && Math.abs(diff.pctDelta) > 0.05 && (
+                              <div className={`text-[9px] font-mono leading-none ${diff.pctDelta > 0 ? "text-emerald-400" : "text-rose-400"}`}>
+                                {diff.pctDelta > 0 ? "+" : ""}{n1(diff.pctDelta)}%
+                              </div>
+                            )}
+                          </Td>
                           <Td dense className="hidden lg:table-cell w-16 xl:w-20 2xl:w-24 shrink-0">
                             <Meter value={pct} max={100} tone="jade" />
                           </Td>
@@ -1174,7 +1521,7 @@ export function FormulaBench({
                               </button>
                               <button
                                 type="button"
-                                onClick={() => mutate((d) => d.filter((_, k) => k !== idx))}
+                                onClick={() => handleRemoveSingle(idx)}
                                 className="h-6 w-6 flex items-center justify-center rounded text-mute hover:text-danger hover:bg-danger/10 transition-colors text-sm font-medium leading-none"
                                 title={`Remove ${nameOf(c)} from formula`}
                               >
@@ -1242,6 +1589,56 @@ export function FormulaBench({
                   </tr>
                 </tbody>
               </TableWrap>
+            )}
+
+            {diffMode && diffTarget && removedComponents.length > 0 && (
+              <div className="border-t border-rose-900/30 bg-rose-950/15 p-3 space-y-2">
+                <div className="flex items-center justify-between text-xs">
+                  <span className="font-semibold text-rose-300 flex items-center gap-1.5">
+                    <span className="h-2 w-2 rounded-full bg-rose-400" />
+                    <span>Components removed from v{diffTarget.version} ({removedComponents.length})</span>
+                  </span>
+                  <span className="text-[10px] text-mute">
+                    Present in {diffTarget.name} v{diffTarget.version} but omitted here
+                  </span>
+                </div>
+
+                <div className="divide-y divide-rose-900/20 rounded border border-rose-900/30 bg-ink-950/60 overflow-hidden">
+                  {removedComponents.map((rc, rIdx) => {
+                    const ing = rc.kind === "ingredient" ? ingredients.find((i) => i.id === rc.refId) : undefined;
+                    const acc = rc.kind === "accord" ? accords.find((a) => a.id === rc.refId) : undefined;
+                    const name = ing?.name || acc?.name || nameOf(rc);
+
+                    return (
+                      <div
+                        key={`removed-${rc.refId}-${rIdx}`}
+                        className="flex items-center justify-between p-2.5 text-xs"
+                      >
+                        <div className="flex items-center gap-2">
+                          <span className="line-through text-dim font-medium">{name}</span>
+                          <span className="rounded bg-rose-500/20 text-rose-400 border border-rose-500/30 px-1 py-0.5 text-[9px] font-mono uppercase">
+                            REMOVED
+                          </span>
+                          {ing?.note && <NoteTag note={ing.note} />}
+                          <span className="text-[10px] text-mute font-mono">
+                            was {rc.parts} pts @ {rc.dilution ?? 100}%
+                          </span>
+                        </div>
+
+                        <Button
+                          type="button"
+                          onClick={() => {
+                            mutate((d) => [...d, { ...rc }]);
+                          }}
+                          className="text-[11px] text-jade hover:border-jade"
+                        >
+                          + Restore line
+                        </Button>
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
             )}
 
             <div className="flex flex-wrap items-end gap-2 border-t border-ink-700 px-3 py-2">
@@ -1418,11 +1815,26 @@ export function FormulaBench({
                 <tbody>
                   {shortages.map((s) => {
                     const isDirect = components.some(c => c.kind === "ingredient" && c.refId === s.ingredient.id);
+                    const directDoseCount = components.filter(c => c.kind === "ingredient" && c.refId === s.ingredient.id).length;
                     const isIndirect = analysis.lines.some(l => l.ingredient.id === s.ingredient.id && l.via.length > 0);
                     return (
                       <Tr key={s.ingredient.id}>
-                        <Td dense className="text-bright">{s.ingredient.name}</Td>
-                        <Td dense align="right" mono className="text-warn whitespace-nowrap">{grams(s.needed)}</Td>
+                        <Td dense className="text-bright">
+                          <div>{s.ingredient.name}</div>
+                          {directDoseCount > 1 && (
+                            <div className="text-[10px] text-mute">
+                              dosed in {directDoseCount} lines
+                            </div>
+                          )}
+                        </Td>
+                        <Td dense align="right" mono className="text-warn whitespace-nowrap">
+                          <div>{grams(s.needed)}</div>
+                          {s.hasDilution && (
+                            <div className="text-[10px] font-sans text-mute">
+                              neat ({grams(s.solutionG)} sol.)
+                            </div>
+                          )}
+                        </Td>
                         <Td dense align="right" mono className="text-mute whitespace-nowrap">
                           {grams(s.ingredient.stockG)}
                         </Td>
@@ -1479,6 +1891,23 @@ export function FormulaBench({
           </div>
         </div>
       )}
+
+      {undoToast && (
+        <UndoToastBottom
+          message={undoToast.message}
+          secondsLeft={Math.max(0, Math.ceil((undoToast.expiresAt - undoNow) / 1000))}
+          onUndo={handleUndo}
+          onDismiss={() => setUndoToast(null)}
+        />
+      )}
+
+      <DeleteConfirmModal
+        open={deleteModalOpen}
+        count={selected.size}
+        itemName="line item"
+        onCancel={() => setDeleteModalOpen(false)}
+        onConfirm={handleConfirmBulkDelete}
+      />
 
       {enrichingProgress && (
         <div className="fixed inset-0 bg-ink-950/80 backdrop-blur-sm z-50 flex items-center justify-center p-4">

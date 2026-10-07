@@ -266,6 +266,28 @@ export const batches = pgTable(
   (t) => [index("batches_formula_idx").on(t.formulaId)],
 );
 
+export const stockTransactions = pgTable(
+  "stock_transactions",
+  {
+    id: text("id").primaryKey(),
+    ingredientId: text("ingredient_id")
+      .notNull()
+      .references(() => ingredients.id, { onDelete: "cascade" }),
+    /** batch_draw | manual_adjust | delivery | correction | reversal */
+    type: text("type").notNull().default("manual_adjust"),
+    deltaG: doublePrecision("delta_g").notNull(),
+    balanceAfterG: doublePrecision("balance_after_g").notNull(),
+    refType: text("ref_type"),
+    refId: text("ref_id"),
+    note: text("note"),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    index("stock_transactions_ingredient_idx").on(t.ingredientId),
+    index("stock_transactions_created_idx").on(t.createdAt),
+  ],
+);
+
 /**
  * A subscribed source. Only pull-based formats are supported: RSS, Atom and
  * YouTube's per-channel feed. Instagram has no public feed for accounts you do
@@ -385,6 +407,7 @@ export type Settings = typeof settings.$inferSelect;
 export type Feed = typeof feeds.$inferSelect;
 export type FxRate = typeof fxRates.$inferSelect;
 export type FeedItem = typeof feedItems.$inferSelect;
+export type StockTransaction = typeof stockTransactions.$inferSelect;
 
 
 export const inspiredOils = pgTable("inspired_oils", {

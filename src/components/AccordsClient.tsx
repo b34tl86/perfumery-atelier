@@ -1,20 +1,23 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { Accord, Component, Ingredient } from "@/db/schema";
 import { analyseFormula } from "@/lib/calc";
-import { deleteAccord, saveAccord, bulkDelete, bulkConvertAccordsToFormulas } from "@/app/actions";
+import { deleteAccord, saveAccord, bulkDelete, bulkConvertAccordsToFormulas, restoreItems } from "@/app/actions";
 import {
   Button,
+  DeleteConfirmModal,
   Empty,
   Meter,
   NoteTag,
   Panel,
   PyramidBar,
+  SelectionCheck,
   TableWrap,
   Td,
   Th,
   Tr,
+  UndoToastBottom,
 } from "./ui";
 import { FAMILIES, labelize, n1, n2 } from "@/lib/format";
 import { SYMBOL, money } from "@/lib/currency";
@@ -40,6 +43,40 @@ export function AccordsClient({
   const [creating, setCreating] = useState(startNew);
   const [selecting, setSelecting] = useState(false);
   const [selected, setSelected] = useState<Set<string>>(new Set());
+  const [deleteIds, setDeleteIds] = useState<string[] | null>(null);
+  const [isDeleting, setIsDeleting] = useState(false);
+  const [undoToast, setUndoToast] = useState<{ ids: string[]; message: string; expiresAt: number; count: number } | null>(null);
+  const [undoNow, setUndoNow] = useState(0);
+  const [cascadingSelection, setCascadingSelection] = useState(false);
+  const cascadeTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  useEffect(() => {
+    if (!undoToast) return;
+    const interval = setInterval(() => setUndoNow(Date.now()), 1000);
+    const timeout = setTimeout(() => {
+      setUndoToast(null);
+    }, Math.max(0, undoToast.expiresAt - Date.now()));
+    return () => {
+      clearInterval(interval);
+      clearTimeout(timeout);
+    };
+  }, [undoToast]);
+
+  useEffect(() => () => {
+    if (cascadeTimer.current) clearTimeout(cascadeTimer.current);
+  }, []);
+
+  const toggleSelectAll = () => {
+    const allSelected = selected.size === accords.length && accords.length > 0;
+    if (allSelected) {
+      setSelected(new Set());
+    } else {
+      setSelected(new Set(accords.map((a) => a.id)));
+    }
+    setCascadingSelection(true);
+    if (cascadeTimer.current) clearTimeout(cascadeTimer.current);
+    cascadeTimer.current = setTimeout(() => setCascadingSelection(false), 700);
+  };
 
   const handleBulkConvert = async () => {
     if (selected.size === 0) return;
@@ -48,13 +85,42 @@ export function AccordsClient({
     setSelecting(false);
   };
 
-  const handleBulkDelete = async () => {
+  const handleBulkDelete = () => {
     if (selected.size === 0) return;
-    if (confirm(`Delete ${selected.size} accords?`)) {
-      await bulkDelete("accords", Array.from(selected));
-      setSelected(new Set());
-      setSelecting(false);
+    setDeleteIds(Array.from(selected));
+  };
+
+  const handleConfirmDelete = async () => {
+    if (!deleteIds || deleteIds.length === 0) return;
+    const ids = [...deleteIds];
+    setIsDeleting(true);
+    try {
+      await bulkDelete("accords", ids);
+      setUndoToast({
+        ids,
+        count: ids.length,
+        expiresAt: Date.now() + 10000,
+        message: `Deleted ${ids.length} accord${ids.length === 1 ? "" : "s"}`,
+      });
+      setUndoNow(Date.now());
+      setSelected((prev) => {
+        const next = new Set(prev);
+        ids.forEach((id) => next.delete(id));
+        return next;
+      });
+      if (selected.size <= ids.length) {
+        setSelecting(false);
+      }
+      setDeleteIds(null);
+    } finally {
+      setIsDeleting(false);
     }
+  };
+
+  const handleUndo = async () => {
+    if (!undoToast) return;
+    await restoreItems("accords", undoToast.ids);
+    setUndoToast(null);
   };
 
   return (
@@ -73,8 +139,9 @@ export function AccordsClient({
                 selecting ? "bg-jade text-ink-950" : "text-mute hover:bg-ink-800 hover:text-bright"
               }`}
             >
-              <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2m-6 9l2 2 4-4" />
+              <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                <polyline points="9 11 12 14 22 4"></polyline>
+                <path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"></path>
               </svg>
             </button>
             <Button
@@ -99,15 +166,12 @@ export function AccordsClient({
             <thead>
               <tr>
                 {selecting && (
-                  <Th className="w-10" align="center">
-                    <input
-                      type="checkbox"
+                  <Th className="w-8 shrink-0" align="center">
+                    <SelectionCheck
                       checked={selected.size === accords.length && accords.length > 0}
-                      onChange={(e) => {
-                        if (e.target.checked) setSelected(new Set(accords.map((a) => a.id)));
-                        else setSelected(new Set());
-                      }}
-                      className="accent-jade"
+                      indeterminate={selected.size > 0 && selected.size < accords.length}
+                      onChange={toggleSelectAll}
+                      ariaLabel={selected.size === accords.length ? "Clear selection" : "Select all accords"}
                     />
                   </Th>
                 )}
@@ -121,25 +185,25 @@ export function AccordsClient({
               </tr>
             </thead>
             <tbody>
-              {accords.map((a) => {
+              {accords.map((a, index) => {
                 const an = analyseFormula(a.components, ingredients, accords, {
                   concentration: 100,
                   alcoholPricePerG,
                 });
                 return (
-                  <Tr key={a.id}>
+                  <Tr key={a.id} className={selecting ? "select-none" : ""}>
                     {selecting && (
-                      <Td align="center">
-                        <input
-                          type="checkbox"
+                      <Td align="center" className="w-8 shrink-0" onClick={(e) => e.stopPropagation()}>
+                        <SelectionCheck
                           checked={selected.has(a.id)}
-                          onChange={(e) => {
+                          delayMs={cascadingSelection ? Math.min(index * 24, 480) : 0}
+                          onChange={() => {
                             const next = new Set(selected);
-                            if (e.target.checked) next.add(a.id);
-                            else next.delete(a.id);
+                            if (next.has(a.id)) next.delete(a.id);
+                            else next.add(a.id);
                             setSelected(next);
                           }}
-                          className="accent-jade"
+                          ariaLabel={`Select ${a.name}`}
                         />
                       </Td>
                     )}
@@ -158,14 +222,25 @@ export function AccordsClient({
                       {an.lines.length > 6 && ` +${an.lines.length - 6}`}
                     </Td>
                     <Td align="right">
-                      <Button
-                        onClick={() => {
-                          setEditing(a);
-                          setCreating(false);
-                        }}
-                      >
-                        Edit
-                      </Button>
+                      <div className="flex items-center justify-end gap-1.5">
+                        <Button
+                          onClick={() => {
+                            setEditing(a);
+                            setCreating(false);
+                          }}
+                        >
+                          Edit
+                        </Button>
+                        <button
+                          type="button"
+                          onClick={() => setDeleteIds([a.id])}
+                          className="flex items-center justify-center w-6 h-6 rounded border border-ink-700 bg-ink-900 text-mute hover:text-danger hover:border-danger/40 transition-colors"
+                          title={`Delete ${a.name}`}
+                          aria-label={`Delete ${a.name}`}
+                        >
+                          ×
+                        </button>
+                      </div>
                     </Td>
                   </Tr>
                 );
@@ -188,6 +263,24 @@ export function AccordsClient({
           }}
         />
       )}
+
+      {undoToast && (
+        <UndoToastBottom
+          message={undoToast.message}
+          secondsLeft={Math.max(0, Math.ceil((undoToast.expiresAt - undoNow) / 1000))}
+          onUndo={handleUndo}
+          onDismiss={() => setUndoToast(null)}
+        />
+      )}
+
+      <DeleteConfirmModal
+        open={Boolean(deleteIds && deleteIds.length > 0)}
+        count={deleteIds?.length ?? 0}
+        itemName="accord"
+        onCancel={() => setDeleteIds(null)}
+        onConfirm={handleConfirmDelete}
+        loading={isDeleting}
+      />
 
       {selecting && selected.size > 0 && (
         <div className="fixed bottom-6 left-1/2 -translate-x-1/2 bg-ink-900 border border-ink-700 shadow-xl rounded-full px-6 py-3 flex items-center gap-6 z-50">

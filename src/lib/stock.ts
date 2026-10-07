@@ -1,6 +1,6 @@
 import { eq, sql } from "drizzle-orm";
-import { getDb } from "@/db";
-import { accords, formulas, ingredients } from "@/db/schema";
+import { getDb, uid } from "@/db";
+import { accords, formulas, ingredients, stockTransactions } from "@/db/schema";
 import { analyseFormula, scaleToMass } from "./calc";
 
 /**
@@ -49,7 +49,11 @@ export async function computeBatchDraw(
  * Done as one statement: a formula of 18 materials would otherwise be 36
  * sequential round-trips, which took four seconds against a remote database.
  */
-export async function applyStockMovements(moves: Movement[], sign: 1 | -1) {
+export async function applyStockMovements(
+  moves: Movement[],
+  sign: 1 | -1,
+  meta?: { type?: string; refType?: string; refId?: string; note?: string },
+) {
   if (moves.length === 0) return;
   const db = getDb();
 
@@ -58,13 +62,28 @@ export async function applyStockMovements(moves: Movement[], sign: 1 | -1) {
     sql`, `,
   );
 
-  await db.execute(sql`
+  const res = await db.execute<{ id: string; stock_g: number; delta: number }>(sql`
     UPDATE ${ingredients} AS i
        SET stock_g   = GREATEST(0, i.stock_g + v.delta),
            updated_at = now()
       FROM (VALUES ${values}) AS v(id, delta)
      WHERE i.id = v.id
+    RETURNING i.id, i.stock_g, v.delta
   `);
+
+  if (res.rows && res.rows.length > 0) {
+    const txs = res.rows.map((r) => ({
+      id: uid(),
+      ingredientId: r.id,
+      type: meta?.type ?? (sign === -1 ? "batch_draw" : "reversal"),
+      deltaG: Number(r.delta),
+      balanceAfterG: Number(r.stock_g),
+      refType: meta?.refType ?? "batch",
+      refId: meta?.refId ?? null,
+      note: meta?.note ?? null,
+    }));
+    await db.insert(stockTransactions).values(txs);
+  }
 }
 
 /** Compound mass a batch of finished product requires, grams. */

@@ -440,6 +440,7 @@ export function Tr({
   onClick,
   title,
   className = "",
+  style,
 }: {
   children: ReactNode;
   /**
@@ -450,6 +451,7 @@ export function Tr({
   onClick?: React.MouseEventHandler<HTMLTableRowElement>;
   title?: string;
   className?: string;
+  style?: React.CSSProperties;
 }) {
   return (
     <tr
@@ -458,6 +460,7 @@ export function Tr({
       } ${className}`}
       onClick={onClick}
       title={title}
+      style={style}
       tabIndex={onClick ? 0 : undefined}
       onKeyDown={
         onClick &&
@@ -502,5 +505,204 @@ export function SortTh<T extends string>({
         </button>
       </div>
     </Th>
+  );
+}
+
+export function SelectionCheck({
+  checked,
+  indeterminate,
+  onChange,
+  ariaLabel,
+  delayMs = 0,
+  className = "",
+}: {
+  checked: boolean;
+  indeterminate?: boolean;
+  onChange?: () => void;
+  ariaLabel: string;
+  delayMs?: number;
+  className?: string;
+}) {
+  const isCheckedOrIndeterminate = checked || Boolean(indeterminate);
+  return (
+    <label
+      className={`relative inline-flex items-center justify-center cursor-pointer select-none p-0.5 ${className}`}
+      onClick={(e) => e.stopPropagation()}
+    >
+      <input
+        type="checkbox"
+        aria-label={ariaLabel}
+        checked={checked}
+        onChange={onChange}
+        className="sr-only"
+      />
+      <span
+        style={{ transitionDelay: `${delayMs}ms` }}
+        className={`flex h-4 w-4 items-center justify-center rounded border transition-all duration-200 ease-out active:scale-90 ${
+          isCheckedOrIndeterminate
+            ? "border-jade bg-jade text-ink-950 shadow-[0_0_8px_rgba(94,200,147,0.35)]"
+            : "border-ink-600 bg-ink-900/90 text-transparent hover:border-ink-500"
+        }`}
+      >
+        {indeterminate ? (
+          <span
+            style={{ transitionDelay: `${delayMs}ms` }}
+            className="h-0.5 w-2 rounded-full bg-ink-950 transition-all duration-200 ease-out scale-100 opacity-100"
+          />
+        ) : (
+          <svg
+            xmlns="http://www.w3.org/2000/svg"
+            viewBox="0 0 12 12"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="2.2"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+            style={{ transitionDelay: `${delayMs}ms` }}
+            className={`h-3 w-3 transition-all duration-200 ease-out ${
+              checked ? "scale-100 opacity-100" : "scale-0 opacity-0"
+            }`}
+          >
+            <polyline points="2.5 6 4.8 8.5 9.5 3.5" />
+          </svg>
+        )}
+      </span>
+    </label>
+  );
+}
+
+export function UndoToastBottom({
+  message,
+  submessage,
+  secondsLeft,
+  onUndo,
+  onDismiss,
+  undoing = false,
+}: {
+  message: string;
+  submessage?: string;
+  secondsLeft: number;
+  onUndo: () => void;
+  onDismiss: () => void;
+  undoing?: boolean;
+}) {
+  return (
+    <div className="fixed bottom-6 left-1/2 -translate-x-1/2 z-50 flex w-[min(28rem,calc(100vw-2rem))] flex-col items-center gap-2 pointer-events-none">
+      <div
+        role="status"
+        className="pointer-events-auto relative w-full overflow-hidden rounded-xl border border-ink-600 bg-ink-900/95 backdrop-blur-md px-4 py-3 shadow-2xl shadow-black/80 motion-safe:animate-in motion-safe:fade-in motion-safe:slide-in-from-bottom-4 motion-safe:duration-200"
+      >
+        <div className="flex items-center justify-between gap-3">
+          <div className="flex items-center gap-2.5 min-w-0">
+            <div className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-danger/10 text-danger border border-danger/25">
+              <svg xmlns="http://www.w3.org/2000/svg" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                <path d="M3 6h18"/>
+                <path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"/>
+                <path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"/>
+              </svg>
+            </div>
+            <div className="min-w-0">
+              <div className="text-xs font-semibold text-bright truncate">{message}</div>
+              <div className="text-[10px] text-mute font-mono">
+                {submessage || `Moved to trash · Auto-permanent in ${secondsLeft}s`}
+              </div>
+            </div>
+          </div>
+
+          <div className="flex shrink-0 items-center gap-2">
+            <button
+              type="button"
+              onClick={onUndo}
+              disabled={undoing}
+              className="flex items-center gap-1.5 rounded-md bg-jade/15 hover:bg-jade/25 text-jade px-2.5 py-1 text-xs font-semibold border border-jade/30 transition-all active:scale-95 disabled:opacity-50"
+            >
+              <svg xmlns="http://www.w3.org/2000/svg" width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
+                <path d="M3 7v6h6"/>
+                <path d="M21 17a9 9 0 0 0-9-9 9 9 0 0 0-6 2.3L3 13"/>
+              </svg>
+              <span>{undoing ? "Restoring…" : "Undo"}</span>
+              <span className="font-mono text-[10px] text-jade/80">({secondsLeft}s)</span>
+            </button>
+            <button
+              type="button"
+              aria-label="Dismiss undo message"
+              onClick={onDismiss}
+              className="h-6 w-6 flex items-center justify-center rounded text-mute hover:text-bright hover:bg-ink-800 transition-colors text-sm"
+            >
+              ×
+            </button>
+          </div>
+        </div>
+
+        {/* 10s countdown bar */}
+        <div className="absolute inset-x-0 bottom-0 h-[2.5px] bg-ink-800">
+          <div className="h-full bg-gradient-to-r from-jade to-emerald-400 origin-left motion-safe:animate-[undo-countdown-10s_10s_linear_forwards] motion-reduce:animate-none" />
+        </div>
+      </div>
+    </div>
+  );
+}
+
+export function DeleteConfirmModal({
+  open,
+  title,
+  subtitle,
+  count,
+  itemName = "item",
+  onConfirm,
+  onCancel,
+  loading = false,
+}: {
+  open: boolean;
+  title?: string;
+  subtitle?: string;
+  count: number;
+  itemName?: string;
+  onConfirm: () => void;
+  onCancel: () => void;
+  loading?: boolean;
+}) {
+  if (!open) return null;
+  const label = `${count} ${itemName}${count === 1 ? "" : "s"}`;
+  return (
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm p-4">
+      <div className="relative w-full max-w-sm rounded-xl border border-ink-700 bg-ink-900 p-5 shadow-2xl space-y-4 animate-in fade-in zoom-in-95 duration-150">
+        <div className="flex items-start gap-3">
+          <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-danger/10 text-danger border border-danger/25">
+            <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+              <path d="M3 6h18"/>
+              <path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"/>
+              <path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"/>
+            </svg>
+          </div>
+          <div>
+            <h3 className="text-sm font-semibold text-bright">
+              {title || `Delete ${label}?`}
+            </h3>
+            <p className="text-xs text-mute mt-1">
+              {subtitle || "This moves the selected records to trash. You can undo for 10 seconds after deletion."}
+            </p>
+          </div>
+        </div>
+        <div className="flex justify-end gap-2 pt-2 border-t border-ink-800">
+          <button
+            type="button"
+            onClick={onCancel}
+            disabled={loading}
+            className="rounded border border-ink-700 bg-ink-800 px-3 py-1.5 text-xs font-medium text-dim hover:bg-ink-700 hover:text-bright transition-colors disabled:opacity-50"
+          >
+            Cancel
+          </button>
+          <button
+            type="button"
+            onClick={onConfirm}
+            disabled={loading}
+            className="rounded border border-danger/40 bg-danger/15 px-3 py-1.5 text-xs font-semibold text-danger hover:bg-danger/25 transition-colors disabled:opacity-50"
+          >
+            {loading ? "Deleting…" : `Delete ${count}`}
+          </button>
+        </div>
+      </div>
+    </div>
   );
 }
