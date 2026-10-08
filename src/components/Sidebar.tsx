@@ -15,7 +15,8 @@ export interface NavCounts {
   materials: number;
   accords: number;
   formulas: number;
-  /** Materials at or below their reorder threshold. */
+  inspiredOils: number;
+  /** Materials with a quantity to order: what the Shopping page lists. */
   toBuy: number;
 }
 
@@ -36,7 +37,7 @@ const GROUPS: { title: string | null; items: Item[] }[] = [
     items: [
       { href: "/ingredients", label: "Materials", icon: "materials", count: "materials" },
       { href: "/shopping", label: "Shopping", icon: "shopping", badge: "toBuy" },
-      { href: "/inspired-oils", label: "Inspired Oils", icon: "materials" },
+      { href: "/inspired-oils", label: "Inspired Oils", icon: "materials", count: "inspiredOils" },
     ],
   },
   {

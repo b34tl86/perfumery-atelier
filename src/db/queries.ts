@@ -246,7 +246,7 @@ export type FeedItemRow = Awaited<ReturnType<typeof listFeedItems>>[number];
 /** Counts for the sidebar, kept to one cheap round trip per render. */
 export async function getNavCounts() {
   const db = getDb();
-  const [mats, accs, forms] = await Promise.all([
+  const [mats, accs, forms, oils] = await Promise.all([
     db
       .select({
         stockG: ingredients.stockG,
@@ -256,11 +256,13 @@ export async function getNavCounts() {
       .from(ingredients).where(isNull(ingredients.deletedAt)),
     db.select({ id: accords.id }).from(accords).where(isNull(accords.deletedAt)),
     db.select({ id: formulas.id }).from(formulas).where(isNull(formulas.deletedAt)),
+    db.select({ id: inspiredOils.id }).from(inspiredOils).where(isNull(inspiredOils.deletedAt)),
   ]);
   return {
     materials: mats.filter((m) => m.owned).length,
     accords: accs.length,
     formulas: forms.length,
+    inspiredOils: oils.length,
     toBuy: mats.filter(needsBuying).length,
   };
 }
