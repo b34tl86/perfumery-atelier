@@ -135,7 +135,7 @@ export default async function Dashboard() {
               <tbody>
                 {lowStock.slice(0, REORDER_ROWS).map((i) => (
                   <Tr key={i.id}>
-                    <Td dense className="min-w-0 max-w-[140px] sm:max-w-none">
+                    <Td dense className="w-full max-w-0">
                       <div className="flex items-center gap-1.5 min-w-0">
                         <span className="font-medium text-bright truncate">{i.name}</span>
                         <NoteTag note={i.note} />
@@ -199,7 +199,7 @@ export default async function Dashboard() {
                 {analysed.slice(0, 10).map(({ formula: f, analysis: a }) => {
                   return (
                     <Tr key={f.id}>
-                      <Td dense className="min-w-0 max-w-[140px] sm:max-w-none">
+                      <Td dense className="w-full max-w-0">
                         <div className="flex items-center gap-1.5 min-w-0">
                           <Link
                             href={`/formulas/${f.id}`}

@@ -43,6 +43,10 @@ const NOTE_PILL: Record<string, string> = {
   base: "border-base/40 bg-base/15 text-base",
 };
 
+/** Fixed to UTC so the server and the browser render the same day. */
+const addedOn = (at: Date) =>
+  new Date(at).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" });
+
 /** Segmented note filter. Doubles as the legend for the note colours. */
 
 function NotePills({
@@ -155,6 +159,7 @@ export function CompositionsPanel({
         version: f.version as number | null,
         code: f.code,
         blurb: f.brief ?? "",
+        added: f.createdAt,
         components: f.components,
       })),
       ...live(accords).map((a) => ({
@@ -166,6 +171,7 @@ export function CompositionsPanel({
         version: null,
         code: null,
         blurb: a.notes ?? "",
+        added: a.createdAt,
         components: a.components,
       })),
     ];
@@ -226,7 +232,8 @@ export function CompositionsPanel({
           <thead>
             <tr>
               <Th dense>Name</Th>
-              <Th dense>Kind</Th>
+              <Th dense className="hidden sm:table-cell">Kind</Th>
+              <Th dense>Status</Th>
               <Th dense align="right" className="hidden sm:table-cell">Lines</Th>
               <Th dense className="hidden md:table-cell w-24">Structure</Th>
               <Th dense align="right">{SYMBOL}/g</Th>
@@ -235,7 +242,9 @@ export function CompositionsPanel({
           <tbody>
             {shown.map((r) => (
               <ClickRow key={`${r.kind}-${r.id}`} href={r.href}>
-                <Td dense className="min-w-0 max-w-[140px] sm:max-w-none">
+                {/* The name takes whatever width is left and truncates, so the
+                    figures to its right are never pushed out of the panel. */}
+                <Td dense className="w-full max-w-0">
                   <div className="flex items-center gap-1.5 min-w-0">
                     <Link
                       href={r.href}
@@ -244,21 +253,20 @@ export function CompositionsPanel({
                       {r.name}
                     </Link>
                     {r.version != null && (
-                      <span className="num text-[10px] text-mute shrink-0">v{r.version}</span>
+                      <span className="num text-[11px] text-mute shrink-0">v{r.version}</span>
                     )}
                   </div>
-                  {r.blurb && (
-                    <div className="truncate text-[10px] text-mute max-w-[180px] sm:max-w-[260px]">{r.blurb}</div>
-                  )}
+                  {/* Imports often share a name and a brief; the code and the
+                      day it was added are what tell two of them apart. */}
+                  <div className="truncate text-[11px] text-mute">
+                    {[r.code, `added ${addedOn(r.added)}`, r.blurb].filter(Boolean).join(" · ")}
+                  </div>
+                </Td>
+                <Td dense className="hidden sm:table-cell whitespace-nowrap text-dim">
+                  {r.kind === "formula" ? "Formula" : "Accord"}
                 </Td>
                 <Td dense className="whitespace-nowrap">
-                  {r.kind === "formula" ? (
-                    <StatusTag status={r.status!} />
-                  ) : (
-                    <span className="rounded border border-jade-dim bg-jade-muted px-1.5 py-px text-[10px] uppercase tracking-wide text-jade">
-                      accord
-                    </span>
-                  )}
+                  {r.kind === "formula" ? <StatusTag status={r.status!} /> : <span className="text-mute">—</span>}
                 </Td>
                 <Td dense align="right" mono className="hidden sm:table-cell whitespace-nowrap">
                   {r.analysis.lines.length}
@@ -424,7 +432,7 @@ export function MaterialsPanel({
                     onClick={() => setSelectedMaterial(i)}
                     className="cursor-pointer transition-colors hover:bg-ink-850"
                   >
-                    <Td dense className="min-w-0 max-w-[140px] sm:max-w-none">
+                    <Td dense className="w-full max-w-0">
                       <div className="flex items-center gap-1.5 min-w-0">
                         <span className={`truncate font-medium text-left ${i.owned ? "text-bright" : "text-mute"} hover:text-jade`}>
                           {i.name}
@@ -437,7 +445,7 @@ export function MaterialsPanel({
                         <NoteTag note={i.note} />
                       </div>
                       {i.synonym && (
-                        <div className="truncate text-[10px] text-mute max-w-[160px] sm:max-w-[220px]">
+                        <div className="truncate text-[11px] text-mute">
                           {i.synonym}
                         </div>
                       )}
