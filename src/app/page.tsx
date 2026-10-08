@@ -19,7 +19,7 @@ import { FeedPanel } from "@/components/FeedPanel";
 import { RecentlyAdded } from "@/components/RecentlyAdded";
 import { analyseFormula } from "@/lib/calc";
 import { getBenchData, listBatches, listEvaluations, listFeedItems } from "@/db/queries";
-import { grams, n1 } from "@/lib/format";
+import { grams, materialView, n1 } from "@/lib/format";
 import { SYMBOL, money } from "@/lib/currency";
 
 export const dynamic = "force-dynamic";
@@ -103,7 +103,8 @@ export default async function Dashboard() {
             formulas={formulas}
             accords={accords}
             ingredients={ingredients}
-            benchRowsPerPage={settings.benchRowsPerPage}
+            benchRowsPerPage={settings.benchMaterialRows}
+            defaultView={materialView(settings.materialsDefaultView)}
           />
         <Panel
           title={`Reorder list — ${lowStock.length}`}
@@ -157,7 +158,7 @@ export default async function Dashboard() {
             accords={accords}
             ingredients={ingredients}
             alcoholPricePerG={settings.alcoholPricePerG}
-            benchRowsPerPage={settings.benchRowsPerPage}
+            benchRowsPerPage={settings.benchCompositionRows}
           />
         <Panel
           title="Formulas in progress"

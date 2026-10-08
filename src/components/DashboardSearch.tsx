@@ -17,7 +17,7 @@ import {
   Td,
   Th,
 } from "./ui";
-import { grams, labelize } from "@/lib/format";
+import { grams, labelize, type MaterialView } from "@/lib/format";
 import { SYMBOL, money } from "@/lib/currency";
 import { MaterialModal } from "./MaterialModal";
 
@@ -292,14 +292,17 @@ export function MaterialsPanel({
   accords,
   ingredients,
   benchRowsPerPage = 25,
+  defaultView = "all",
 }: {
   formulas: Formula[];
   accords: Accord[];
   ingredients: Ingredient[];
   benchRowsPerPage?: number;
+  /** The stock view chosen in Settings; the filter starts there. */
+  defaultView?: MaterialView;
 }) {
   const [q, setQ] = useState("");
-  const [avail, setAvail] = useState("");
+  const [avail, setAvail] = useState<string>(defaultView === "all" ? "" : defaultView);
   const [note, setNote] = useState("");
   const [showAll, setShowAll] = useState(false);
 
@@ -344,6 +347,9 @@ export function MaterialsPanel({
         if (avail === "ok" && !isOk) return false;
         if (avail === "low" && !isLow) return false;
         if (avail === "tobuy" && !(isOut || isWishlist)) return false;
+        if (avail === "instock" && !(i.owned && i.stockG > 0)) return false;
+        if (avail === "out" && !isOut) return false;
+        if (avail === "wishlist" && !isWishlist) return false;
 
         if (!needle) return true;
         return (
@@ -381,6 +387,9 @@ export function MaterialsPanel({
               <option value="ok">In Stock</option>
               <option value="low">Low</option>
               <option value="tobuy">To Buy</option>
+              <option value="instock">On Hand</option>
+              <option value="out">Out of Stock</option>
+              <option value="wishlist">Wishlist</option>
             </select>
           </div>
         </div>

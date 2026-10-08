@@ -3,6 +3,7 @@
 import { useState, useTransition } from "react";
 import { Button, Panel, SearchInput, TableWrap, Td, Th, Tr } from "@/components/ui";
 import { Tooltip } from "@/components/Tooltip";
+import { MATERIAL_VIEWS } from "@/lib/format";
 import { clearRateOverride, saveSettings, saveManualRate } from "@/app/actions";
 import { changePassword, signOut } from "@/app/login/actions";
 
@@ -34,6 +35,8 @@ function Field({
     </div>
   );
 }
+
+const BENCH_ROW_CHOICES = [5, 10, 15, 20, 25, 50, 100];
 
 type SettingsRecord = Record<string, string | number | boolean | null | undefined>;
 type RateEntry = { code: string; label: string; rate: number; manual?: boolean };
@@ -529,24 +532,51 @@ export function SettingsClient({
                       </select>
                     </Field>
 
-                    <Field label="Bench Dashboard Rows per Page" help="Row limit for quick-look tables on the central laboratory overview.">
+                    <Field label="Bench Materials Rows" help="How many materials the dashboard Materials table lists before the show-all link.">
                       <select
-                        name="benchRowsPerPage"
-                        defaultValue={String(settings.benchRowsPerPage ?? 25)}
+                        name="benchMaterialRows"
+                        defaultValue={String(settings.benchMaterialRows ?? 25)}
                         className="w-full bg-ink-950 border border-ink-700 rounded px-3 py-2 text-[12px] text-bright focus:border-jade outline-none"
                       >
-                        <option value="5">5 rows (Minimalist)</option>
-                        <option value="10">10 rows (Compact)</option>
-                        <option value="15">15 rows</option>
-                        <option value="20">20 rows</option>
-                        <option value="25">25 rows (Standard Default)</option>
-                        <option value="50">50 rows (Expanded)</option>
-                        <option value="100">100 rows (Maximum)</option>
-                        {![5, 10, 15, 20, 25, 50, 100].includes(Number(settings.benchRowsPerPage)) && (
-                          <option value={String(settings.benchRowsPerPage)}>
-                            {settings.benchRowsPerPage} rows (Custom)
+                        {BENCH_ROW_CHOICES.map((n) => (
+                          <option key={n} value={n}>
+                            {n} rows{n === 25 ? " (default)" : ""}
                           </option>
+                        ))}
+                        {!BENCH_ROW_CHOICES.includes(Number(settings.benchMaterialRows ?? 25)) && (
+                          <option value={String(settings.benchMaterialRows)}>{settings.benchMaterialRows} rows (custom)</option>
                         )}
+                      </select>
+                    </Field>
+
+                    <Field label="Bench Compositions Rows" help="How many formulas and accords the dashboard Compositions table lists before the show-all link.">
+                      <select
+                        name="benchCompositionRows"
+                        defaultValue={String(settings.benchCompositionRows ?? 25)}
+                        className="w-full bg-ink-950 border border-ink-700 rounded px-3 py-2 text-[12px] text-bright focus:border-jade outline-none"
+                      >
+                        {BENCH_ROW_CHOICES.map((n) => (
+                          <option key={n} value={n}>
+                            {n} rows{n === 25 ? " (default)" : ""}
+                          </option>
+                        ))}
+                        {!BENCH_ROW_CHOICES.includes(Number(settings.benchCompositionRows ?? 25)) && (
+                          <option value={String(settings.benchCompositionRows)}>{settings.benchCompositionRows} rows (custom)</option>
+                        )}
+                      </select>
+                    </Field>
+
+                    <Field label="Material Lists Open On" help="The stock view the dashboard Materials table and the Materials page start with. You can still switch view on either list.">
+                      <select
+                        name="materialsDefaultView"
+                        defaultValue={valueText(settings.materialsDefaultView, "all")}
+                        className="w-full bg-ink-950 border border-ink-700 rounded px-3 py-2 text-[12px] text-bright focus:border-jade outline-none"
+                      >
+                        {MATERIAL_VIEWS.map((v) => (
+                          <option key={v.key} value={v.key}>
+                            {v.label}
+                          </option>
+                        ))}
                       </select>
                     </Field>
 

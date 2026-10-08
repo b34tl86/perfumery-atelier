@@ -355,6 +355,11 @@ export const settings = pgTable("settings", {
   lotNextNumber: integer("lot_next_number").notNull().default(1000),
   tableRowsPerPage: integer("table_rows_per_page").notNull().default(25),
   benchRowsPerPage: integer("bench_rows_per_page").notNull().default(25),
+  /** The two dashboard tables are sized separately; a palette is longer than a list of formulas. */
+  benchMaterialRows: integer("bench_material_rows").notNull().default(25),
+  benchCompositionRows: integer("bench_composition_rows").notNull().default(25),
+  /** Which materials the lists open on: all | instock | low | out | wishlist. */
+  materialsDefaultView: text("materials_default_view").notNull().default("all"),
 
   // Atelier & Bench Defaults
   houseName: text("house_name").notNull().default("Maison Rivera Perfumery"),

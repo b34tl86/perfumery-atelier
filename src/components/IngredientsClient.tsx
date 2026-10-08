@@ -24,7 +24,7 @@ import {
   Tr,
   UndoToastBottom,
 } from "./ui";
-import { FAMILIES, NOTES, TYPES, grams, labelize, n1 } from "@/lib/format";
+import { FAMILIES, NOTES, TYPES, grams, labelize, n1, type MaterialView } from "@/lib/format";
 import { userTags } from "@/lib/materialSpec";
 import { amount, money } from "@/lib/currency";
 import type { Column } from "@/lib/export";
@@ -171,6 +171,7 @@ export function IngredientsClient({
   startNew = false,
   startOwnership = "",
   tableRowsPerPage = 25,
+  defaultView = "all",
   rates,
 }: {
   ingredients: Ingredient[];
@@ -181,6 +182,8 @@ export function IngredientsClient({
   /** Deep link: ?own=owned|wishlist preselects the ownership filter. */
   startOwnership?: string;
   tableRowsPerPage?: number;
+  /** The stock view chosen in Settings. A deep link's own filter wins over it. */
+  defaultView?: MaterialView;
   rates?: Record<string, number>;
 }) {
   const [q, setQ] = useState("");
@@ -188,7 +191,7 @@ export function IngredientsClient({
   const [note, setNote] = useState("");
   const [type, setType] = useState("");
   const [segment, setSegment] = useState<Segment>(
-    startOwnership === "wishlist" ? "wishlist" : "all",
+    startOwnership === "wishlist" ? "wishlist" : startOwnership ? "all" : defaultView,
   );
   /** Ticking is for exporting a subset, so the column only exists then. */
   const [selecting, setSelecting] = useState(false);

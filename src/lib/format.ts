@@ -47,3 +47,20 @@ export const grams = (v: number) => {
 
 export const labelize = (s: string) =>
   s.replace(/-/g, " ").replace(/\b\w/g, (c) => c.toUpperCase());
+
+/**
+ * The stock views a material list can open on. One setting drives both the
+ * dashboard's Materials table and the Materials page, so the keys live here.
+ */
+export const MATERIAL_VIEWS = [
+  { key: "all", label: "Everything" },
+  { key: "instock", label: "On hand (in stock)" },
+  { key: "low", label: "Low stock" },
+  { key: "out", label: "Out of stock" },
+  { key: "wishlist", label: "Wishlist" },
+] as const;
+
+export type MaterialView = (typeof MATERIAL_VIEWS)[number]["key"];
+
+export const materialView = (value: unknown): MaterialView =>
+  MATERIAL_VIEWS.some((v) => v.key === value) ? (value as MaterialView) : "all";
