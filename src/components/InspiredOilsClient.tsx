@@ -16,6 +16,7 @@ import {
 import { SYMBOL, money } from "@/lib/currency";
 import { n2 } from "@/lib/format";
 import { calculateTargetSellPrice } from "@/lib/inspired-oil-costing";
+import { oilMatchesSearch } from "@/lib/inspiredOils";
 import { Modal } from "./Modal";
 
 type IngredientLike = {
@@ -49,6 +50,7 @@ type InspiredOilSettings = {
 type InspiredOil = {
   id?: string;
   name: string;
+  internalName?: string | null;
   supplier?: string | null;
   description?: string | null;
   quantity: number;
@@ -183,12 +185,7 @@ export function InspiredOilsClient({
     if (cascadeTimer.current) clearTimeout(cascadeTimer.current);
   }, []);
 
-  const filtered = oils.filter((oil) =>
-    search
-      ? oil.name.toLowerCase().includes(search.toLowerCase()) ||
-          (oil.supplier || "").toLowerCase().includes(search.toLowerCase())
-      : true,
-  );
+  const filtered = oils.filter((oil) => oilMatchesSearch(oil, search));
   const totalPages = Math.ceil(filtered.length / PAGE_SIZE);
   const paginatedRows = filtered.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE);
   const displayedIds = paginatedRows.flatMap((oil) => oil.id ? [oil.id] : []);
@@ -293,7 +290,7 @@ export function InspiredOilsClient({
                 value={search}
                 onChange={(e) => handleSearchChange(e.target.value)}
                 onClear={() => handleSearchChange("")}
-                placeholder="Search inspired oils…"
+                placeholder="Search by name, internal name or supplier…"
                 containerClassName="w-full sm:w-64"
               />
             </div>
@@ -388,6 +385,11 @@ export function InspiredOilsClient({
                         </span>
                         {oil.description && <span className="text-mute truncate text-[11px] font-normal">— {oil.description}</span>}
                       </div>
+                      {oil.internalName && (
+                        <div className="mt-0.5 truncate text-[12px] text-dim" title="Internal name">
+                          {oil.internalName}
+                        </div>
+                      )}
                       <div className="mt-0.5 flex flex-wrap gap-1.5 text-[11px] text-mute">
                         Total paid: {SYMBOL} {money(oil.price)}
                       </div>
@@ -514,6 +516,10 @@ export function InspiredOilsClient({
                 <input name="name" required className="w-full bg-ink-900 border border-ink-700 rounded p-2 text-bright" placeholder="e.g. Baccarat Clone" />
               </div>
               <div>
+                <label className="text-[11px] font-medium text-mute mb-1 block">Internal name</label>
+                <input name="internalName" maxLength={120} className="w-full bg-ink-900 border border-ink-700 rounded p-2 text-bright" placeholder="Your own label for this oil" />
+              </div>
+              <div>
                 <label className="text-[11px] font-medium text-mute mb-1 block">Supplier</label>
                 <input name="supplier" className="w-full bg-ink-900 border border-ink-700 rounded p-2 text-bright" placeholder="e.g. Luzi" />
               </div>
@@ -575,6 +581,7 @@ function CostingDashboard({
 }) {
   const [targetVolume, setTargetVolume] = useState(oil.targetVolume ?? settings?.defaultTargetVolume ?? 100);
   const [name, setName] = useState(oil.name);
+  const [internalName, setInternalName] = useState(oil.internalName || "");
   const [supplier, setSupplier] = useState(oil.supplier || "");
   const [description, setDescription] = useState(oil.description || "");
   const [quantity, setQuantity] = useState(oil.quantity);
@@ -618,6 +625,7 @@ function CostingDashboard({
     const fd = new FormData();
     fd.append("id", oil.id ?? "");
     fd.append("name", name);
+    fd.append("internalName", internalName);
     fd.append("supplier", supplier ?? "");
     fd.append("description", description ?? "");
     fd.append("quantity", String(quantity));
@@ -702,6 +710,10 @@ function CostingDashboard({
                     <div className="text-bright font-medium">{name}</div>
                   </div>
                   <div>
+                    <label className="text-[11px] font-medium text-mute mb-1 block">Internal name</label>
+                    <div className="text-bright">{internalName || <span className="text-dim">—</span>}</div>
+                  </div>
+                  <div>
                     <label className="text-[11px] font-medium text-mute mb-1 block">Supplier</label>
                     <div className="text-bright">{supplier || <span className="text-dim">—</span>}</div>
                   </div>
@@ -725,6 +737,10 @@ function CostingDashboard({
                   <div>
                     <label className="text-[11px] font-medium text-mute mb-1 block">Name</label>
                     <input value={name} onChange={e => setName(e.target.value)} className="w-full bg-ink-900 border border-ink-700 rounded p-2 text-bright text-sm" />
+                  </div>
+                  <div>
+                    <label className="text-[11px] font-medium text-mute mb-1 block">Internal name</label>
+                    <input value={internalName} onChange={e => setInternalName(e.target.value)} maxLength={120} placeholder="Your own label for this oil" className="w-full bg-ink-900 border border-ink-700 rounded p-2 text-bright text-sm" />
                   </div>
                   <div>
                     <label className="text-[11px] font-medium text-mute mb-1 block">Supplier</label>

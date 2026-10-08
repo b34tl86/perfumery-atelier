@@ -23,6 +23,9 @@ export async function saveInspiredOil(formData: FormData) {
   const row = {
     id,
     name: str(formData.get("name")) || "New Inspired Oil",
+    // Only when the form sent it: a save from a form without the field must
+    // not clear a label someone typed.
+    ...(formData.has("internalName") ? { internalName: nullable(formData.get("internalName")) } : {}),
     supplier: str(formData.get("supplier")),
     description: str(formData.get("description")),
     quantity: num(formData.get("quantity")) || 0,
@@ -80,6 +83,7 @@ import { analyseFormula, scaleToMass } from "@/lib/calc";
 import { convertToAed } from "@/lib/currency";
 import { isValidTargetGrossMargin } from "@/lib/inspired-oil-costing";
 import { materialView } from "@/lib/format";
+import { batchOilRecord } from "@/lib/inspiredOils";
 import { clearManualRate, getRates, setManualRate } from "@/lib/fx";
 
 const num = (v: FormDataEntryValue | null, fallback = 0) => {
@@ -831,24 +835,16 @@ export async function saveBatch(formData: FormData) {
   };
   await db.insert(batches).values(row).onConflictDoUpdate({ target: batches.id, set: row });
   const fRows = await db.select().from(formulas).where(eq(formulas.id, formulaId));
-  const formulaName = fRows[0]?.name || "Formula";
   const price = deductions.reduce((sum, d) => sum + (d.cost ?? 0), 0);
-  const oilId = `batch-${id}`;
-  await db.insert(inspiredOils).values({
-    id: oilId,
-    name: `${formulaName} - Batch ${row.code}`,
-    supplier: "In-House",
-    description: `Produced from formula ${formulaName} on ${row.date}`,
-    quantity: compoundG,
-    price: price,
-  }).onConflictDoUpdate({
-    target: inspiredOils.id,
-    set: {
-      name: `${formulaName} - Batch ${row.code}`,
-      quantity: compoundG,
-      price: price,
-    }
+  // The batch also appears under Inspired oils, with its own details, so it
+  // can be costed and labelled like a bought oil.
+  const oil = batchOilRecord({
+    batch: { id, code: row.code, date: row.date, volumeMl, concentration, units },
+    formula: { name: fRows[0]?.name || "Formula", version: fRows[0]?.version },
+    compoundG,
+    materialCost: price,
   });
+  await db.insert(inspiredOils).values(oil.insert).onConflictDoUpdate({ target: inspiredOils.id, set: oil.update });
 
   if (deductions.length > 0) {
     await applyStockMovements(deductions, -1, {
@@ -1062,25 +1058,13 @@ export async function recordWeighBatch(data: WeighRecordInput) {
   await db.insert(batches).values(batchRow);
 
   const price = deductions.reduce((sum, d) => sum + (d.cost ?? 0), 0);
-  const oilId = `batch-${id}`;
-  await db
-    .insert(inspiredOils)
-    .values({
-      id: oilId,
-      name: `${formula.name} - Batch ${code}`,
-      supplier: "In-House",
-      description: `Weighed from formula ${formula.name} on ${todayStr}`,
-      quantity: data.actualG,
-      price,
-    })
-    .onConflictDoUpdate({
-      target: inspiredOils.id,
-      set: {
-        name: `${formula.name} - Batch ${code}`,
-        quantity: data.actualG,
-        price,
-      },
-    });
+  const oil = batchOilRecord({
+    batch: { id, code, date: todayStr, volumeMl: batchRow.volumeMl, concentration: batchRow.concentration, units: batchRow.units },
+    formula: { name: formula.name, version: formula.version },
+    compoundG: data.actualG,
+    materialCost: price,
+  });
+  await db.insert(inspiredOils).values(oil.insert).onConflictDoUpdate({ target: inspiredOils.id, set: oil.update });
 
   if (!data.skipStock && deductions.length > 0) {
     await applyStockMovements(deductions, -1, {
