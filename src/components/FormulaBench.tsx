@@ -737,8 +737,10 @@ export function FormulaBench({
           >
             Compare
           </LinkButton>
+          {/* The page's one main action; everything else on it is secondary. */}
           <Button
             variant="primary"
+            size="md"
             disabled={(!dirty || saving) ? true : undefined}
             onClick={() => persist()}
             className={dirty ? "shadow-[0_0_12px_rgba(212,175,55,0.3)] ring-1 ring-jade/50" : ""}
@@ -753,7 +755,9 @@ export function FormulaBench({
         <Stat
           label="Materials"
           value={<span className="font-mono">{analysis.lines.length}</span>}
-          tone={analysis.unresolved.length > 0 || missingCount > 0 ? "danger" : "default"}
+          // A broken reference is a problem with the formula; a material being
+          // out of stock is said once, in the line below, not by colouring the count.
+          tone={analysis.unresolved.length > 0 ? "danger" : "default"}
           sub={
             <div className="flex flex-col">
               <span className="font-mono text-mute">{components.length} dosed</span>
@@ -1030,10 +1034,10 @@ export function FormulaBench({
                   <span>{fullWidthSheet ? "Side panel" : "Full width"}</span>
                 </Button>
                 <Button onClick={() => window.print()}>Print</Button>
-                <Button 
-                  onClick={() => setWeighing(true)} 
+                <Button
+                  size="md"
+                  onClick={() => setWeighing(true)}
                   disabled={components.length === 0}
-                  variant="primary"
                 >
                   Weigh batch
                 </Button>

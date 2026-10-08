@@ -293,7 +293,7 @@ export function ComponentPicker({
         )}
       </div>
 
-      <Button variant="primary" onClick={add} disabled={(!chosen || parts <= 0) ? true : undefined}>
+      <Button size="md" onClick={add} disabled={(!chosen || parts <= 0) ? true : undefined}>
         Add
       </Button>
     </div>

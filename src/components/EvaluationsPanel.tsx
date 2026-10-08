@@ -80,7 +80,7 @@ export function EvaluationsPanel({
     <Panel
       title={`Evaluations — ${evaluations.length}`}
       right={
-        <Button variant="primary" onClick={() => setOpen((o) => !o)}>
+        <Button size="md" onClick={() => setOpen((o) => !o)}>
           {open ? "Close" : "+ Log assessment"}
         </Button>
       }

@@ -562,7 +562,7 @@ export function AccordBench({
           >
             Compare
           </LinkButton>
-          <Button variant="primary" disabled={(!dirty || saving) ? true : undefined} onClick={() => persist()}>
+          <Button variant="primary" size="md" disabled={(!dirty || saving) ? true : undefined} onClick={() => persist()}>
             {saving ? "Saving…" : dirty ? "Save accord" : "Saved"}
           </Button>
         </div>
@@ -573,7 +573,7 @@ export function AccordBench({
         <Stat
           label="Materials"
           value={analysis.lines.length}
-          tone={analysis.unresolved.length > 0 || missingCount > 0 ? "danger" : "default"}
+          tone={analysis.unresolved.length > 0 ? "danger" : "default"}
           sub={
             <div className="flex flex-col">
               <span>{components.length} dosed</span>
@@ -772,10 +772,10 @@ export function AccordBench({
                   <span>{fullWidthSheet ? "Side panel" : "Full width"}</span>
                 </Button>
                 <Button onClick={() => window.print()}>Print</Button>
-                <Button 
-                  onClick={() => setWeighing(true)} 
+                <Button
+                  size="md"
+                  onClick={() => setWeighing(true)}
                   disabled={components.length === 0}
-                  variant="primary"
                 >
                   Weigh batch
                 </Button>

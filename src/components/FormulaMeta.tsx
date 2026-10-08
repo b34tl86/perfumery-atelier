@@ -133,7 +133,7 @@ export function FormulaMeta({
       >
         <div className="p-4 flex-1 flex flex-col justify-between">
           <div className="flex gap-4 items-start">
-            {/* Left: Image */}
+            {/* Left: the reference image, when there is one. It is added from Edit brief. */}
             {image ? (
               <div className="shrink-0 w-24 sm:w-28 overflow-hidden rounded border border-ink-700 bg-ink-950 aspect-square flex items-center justify-center">
                 {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -143,16 +143,12 @@ export function FormulaMeta({
                   className="h-full w-full object-cover"
                 />
               </div>
-            ) : (
-              <div className="shrink-0 w-24 sm:w-28 flex flex-col items-center justify-center rounded border border-dashed border-ink-700 bg-ink-900/30 text-[11px] text-mute aspect-square">
-                No image
-              </div>
-            )}
+            ) : null}
 
             {/* Right: Details */}
             <div className="flex-1 min-w-0 space-y-2.5">
               <div>
-                <h3 className="text-xl font-serif text-bright leading-tight truncate" title={formula.name}>
+                <h3 className="text-xl font-medium text-bright leading-tight truncate" title={formula.name}>
                   {formula.name}
                 </h3>
                 <div className="mt-1.5 flex flex-wrap items-center gap-2 text-[11px]">
