@@ -61,6 +61,7 @@ const GROUPS: { title: string | null; items: Item[] }[] = [
     items: [
       { href: "/import", label: "Import", icon: "import" },
       { href: "/feeds", label: "Feeds", icon: "feeds" },
+      { href: "/deleted", label: "Deleted", icon: "deleted" },
       { href: "/settings", label: "Settings", icon: "settings" },
     ],
   },

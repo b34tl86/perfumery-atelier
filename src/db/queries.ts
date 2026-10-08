@@ -1,6 +1,6 @@
 import "server-only";
 import { cache } from "react";
-import { asc, desc, eq, sql, isNull, and } from "drizzle-orm";
+import { asc, desc, eq, sql, isNull, isNotNull, and } from "drizzle-orm";
 import { getDb } from "./index";
 import { needsBuying } from "@/lib/benchCounts";
 import {
@@ -298,4 +298,31 @@ export async function listStockTransactions(ingredientId: string, limit = 50) {
     .where(eq(stockTransactions.ingredientId, ingredientId))
     .orderBy(desc(stockTransactions.createdAt))
     .limit(limit);
+}
+
+/**
+ * Everything that has been deleted and can be put back. Only what the Deleted
+ * items page shows is read: a formula's lines are counted, not sent.
+ */
+export async function listDeleted() {
+  const db = getDb();
+  const [mats, forms, accs, oils] = await Promise.all([
+    db
+      .select({ id: ingredients.id, name: ingredients.name, deletedAt: ingredients.deletedAt, owned: ingredients.owned, stockG: ingredients.stockG })
+      .from(ingredients)
+      .where(isNotNull(ingredients.deletedAt)),
+    db
+      .select({ id: formulas.id, name: formulas.name, deletedAt: formulas.deletedAt, version: formulas.version, components: formulas.components })
+      .from(formulas)
+      .where(isNotNull(formulas.deletedAt)),
+    db
+      .select({ id: accords.id, name: accords.name, deletedAt: accords.deletedAt, components: accords.components })
+      .from(accords)
+      .where(isNotNull(accords.deletedAt)),
+    db
+      .select({ id: inspiredOils.id, name: inspiredOils.name, deletedAt: inspiredOils.deletedAt, supplier: inspiredOils.supplier })
+      .from(inspiredOils)
+      .where(isNotNull(inspiredOils.deletedAt)),
+  ]);
+  return { materials: mats, formulas: forms, accords: accs, inspiredOils: oils };
 }

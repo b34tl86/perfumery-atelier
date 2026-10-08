@@ -22,6 +22,7 @@ export type IconName =
   | "production"
   | "shopping"
   | "import"
+  | "deleted"
   | "feeds"
   | "settings"
   | "menu"
@@ -87,6 +88,14 @@ export function Icon({ name, ...rest }: { name: IconName } & SVGProps<SVGSVGElem
           <path d="M4 5h2l2 11h10l2-8H7" />
           <circle cx="10" cy="20" r="1.2" />
           <circle cx="17" cy="20" r="1.2" />
+        </svg>
+      );
+    case "deleted":
+      return (
+        <svg {...p}>
+          <path d="M4 7h16" />
+          <path d="M9 7V4h6v3" />
+          <path d="M6 7l1 13h10l1-13" />
         </svg>
       );
     case "import":
