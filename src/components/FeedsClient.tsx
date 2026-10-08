@@ -3,7 +3,18 @@
 import { useEffect, useState } from "react";
 import type { Feed } from "@/db/schema";
 import { addFeed, refreshAllFeeds, removeFeedDirect, restoreFeed, toggleFeed } from "@/app/actions/feeds";
-import { Button, DeleteConfirmModal, Empty, Panel, TableWrap, Td, Th, Tr, UndoToastBottom } from "./ui";
+import {
+  Button,
+  DeleteConfirmModal,
+  Empty,
+  Panel,
+  TableWrap,
+  Td,
+  Th,
+  Tr,
+  UndoToastBottom,
+  PageHeader,
+} from "./ui";
 
 const SUGGESTIONS: { label: string; url: string; category: string }[] = [
   { label: "Now Smell This", url: "https://nstperfume.com/feed/", category: "journals" },
@@ -71,10 +82,12 @@ export function FeedsClient({ feeds }: { feeds: Feed[] }) {
 
   return (
     <div className="space-y-3">
-      <Panel
-        title={`Sources — ${feeds.length}`}
-        right={
+      <PageHeader
+        title="Feeds"
+        meta={`${feeds.length} ${feeds.length === 1 ? "source" : "sources"}`}
+        actions={
           <Button
+            size="md"
             onClick={async () => {
               setBusy(true);
               await refreshAllFeeds();
@@ -85,7 +98,8 @@ export function FeedsClient({ feeds }: { feeds: Feed[] }) {
             {busy ? "Working…" : "Refresh all"}
           </Button>
         }
-      >
+      />
+      <Panel title="Sources">
         <form action={submit} className="flex flex-wrap items-end gap-2 border-b border-ink-700 p-3">
           <div className="min-w-[260px] flex-1">
             <label>Feed URL, or a YouTube channel</label>
@@ -133,7 +147,7 @@ export function FeedsClient({ feeds }: { feeds: Feed[] }) {
                     <span className={f.enabled ? "text-bright" : "text-mute line-through"}>
                       {f.title}
                     </span>
-                    <div className="max-w-[320px] truncate text-[10px] text-mute">{f.url}</div>
+                    <div className="max-w-[320px] truncate text-[11px] text-mute">{f.url}</div>
                   </Td>
                   <Td className="text-dim">{f.kind === "youtube" ? "YouTube" : "Web"}</Td>
                   <Td className="text-dim">{f.category}</Td>

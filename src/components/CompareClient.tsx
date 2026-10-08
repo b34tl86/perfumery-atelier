@@ -5,7 +5,18 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { useMemo } from "react";
 import type { Accord, Evaluation, Formula, Ingredient } from "@/db/schema";
 import { analyseFormula, diffFormulas, type DiffStatus } from "@/lib/calc";
-import { Empty, Panel, PyramidBar, Stat, StatusTag, TableWrap, Td, Th, Tr } from "./ui";
+import {
+  Empty,
+  Panel,
+  PyramidBar,
+  Stat,
+  StatusTag,
+  TableWrap,
+  Td,
+  Th,
+  Tr,
+  PageHeader,
+} from "./ui";
 import { labelize, n1, n2 } from "@/lib/format";
 import { money } from "@/lib/currency";
 
@@ -116,13 +127,14 @@ export function CompareClient({
 
   return (
     <div className="space-y-3">
-      <Panel title="Compare formulas">
+      <PageHeader title="Compare formulas" />
+      <Panel title="Formulas to compare">
         <div className="grid gap-3 p-3 sm:grid-cols-2">
           <div>
             <label>Baseline (A)</label>
             <Picker formulas={formulas} value={aId} onPick={(id) => setSide("a", id)} />
             {aFormula && (
-              <div className="mt-1 flex items-center gap-2 text-[10px] text-mute">
+              <div className="mt-1 flex items-center gap-2 text-[11px] text-mute">
                 <StatusTag status={aFormula.status} />
                 <Link href={`/formulas/${aFormula.id}`} className="hover:text-jade">
                   open
@@ -135,7 +147,7 @@ export function CompareClient({
             <label>Compared (B)</label>
             <Picker formulas={formulas} value={bId} onPick={(id) => setSide("b", id)} />
             {bFormula && (
-              <div className="mt-1 flex items-center gap-2 text-[10px] text-mute">
+              <div className="mt-1 flex items-center gap-2 text-[11px] text-mute">
                 <StatusTag status={bFormula.status} />
                 <Link href={`/formulas/${bFormula.id}`} className="hover:text-jade">
                   open
@@ -180,7 +192,7 @@ export function CompareClient({
             <Panel
               title={`Material differences — ${diff.changed} edited`}
               right={
-                <span className="text-[10px] text-mute">
+                <span className="text-[11px] text-mute">
                   “shifted” = dose untouched, share moved because the rest changed
                 </span>
               }
@@ -203,7 +215,7 @@ export function CompareClient({
                       <Td className={r.status === "same" ? "text-dim" : "text-bright"}>
                         {r.ingredient.name}
                       </Td>
-                      <Td className={`text-[10px] ${STATUS[r.status].cls}`}>
+                      <Td className={`text-[11px] ${STATUS[r.status].cls}`}>
                         {STATUS[r.status].label}
                       </Td>
                       <Td align="right" mono className="text-dim">

@@ -1,7 +1,16 @@
 "use client";
 
 import { useState, useTransition } from "react";
-import { Button, Panel, SearchInput, TableWrap, Td, Th, Tr } from "@/components/ui";
+import {
+  Button,
+  Panel,
+  SearchInput,
+  TableWrap,
+  Td,
+  Th,
+  Tr,
+  PageHeader,
+} from "@/components/ui";
 import { Tooltip } from "@/components/Tooltip";
 import { MATERIAL_VIEWS } from "@/lib/format";
 import { clearRateOverride, saveSettings, saveManualRate } from "@/app/actions";
@@ -25,7 +34,7 @@ function Field({
         <label className="text-[11px] font-medium text-mute tracking-wide">{label}</label>
         {help && (
           <Tooltip label={help} side="top">
-            <span className="flex h-3.5 w-3.5 cursor-help items-center justify-center rounded-full bg-ink-800 text-[9px] font-bold text-mute transition-colors hover:bg-ink-700 hover:text-bright">
+            <span className="flex h-3.5 w-3.5 cursor-help items-center justify-center rounded-full bg-ink-800 text-[11px] font-bold text-mute transition-colors hover:bg-ink-700 hover:text-bright">
               ?
             </span>
           </Tooltip>
@@ -131,25 +140,22 @@ export function SettingsClient({
 
   return (
     <div className="max-w-5xl mx-auto pb-16">
-      {/* Editorial Atelier Header */}
-      <header className="mb-8 border-b border-ink-800 pb-5">
-        <div className="flex flex-wrap items-baseline justify-between gap-4">
-          <div>
-            <h1 className="text-xl font-medium tracking-tight text-bright">
-              Atelier Configuration
-            </h1>
-            <p className="mt-1 text-xs text-mute max-w-xl leading-relaxed">
-              Precision compounding standards, safety thresholds, inventory intelligence, and atelier identity.
-            </p>
-          </div>
-          {settings.houseName && (
-            <div className="rounded border border-ink-800 bg-ink-900/60 px-3 py-1.5 text-right">
-              <span className="block text-[10px] text-mute uppercase tracking-widest font-mono">House</span>
-              <span className="text-xs font-medium text-dim">{String(settings.houseName)}</span>
-            </div>
-          )}
-        </div>
-      </header>
+      <div className="mb-8 border-b border-ink-800 pb-5">
+        <PageHeader
+          title="Settings"
+          actions={
+            settings.houseName ? (
+              <div className="rounded border border-ink-800 bg-ink-900/60 px-3 py-1.5 text-right">
+                <span className="block text-[11px] text-mute">House</span>
+                <span className="text-xs font-medium text-dim">{String(settings.houseName)}</span>
+              </div>
+            ) : undefined
+          }
+        />
+        <p className="mt-1 text-xs text-mute max-w-xl leading-relaxed">
+          Precision compounding standards, safety thresholds, inventory intelligence, and atelier identity.
+        </p>
+      </div>
 
       <div className="flex flex-col md:flex-row gap-8 items-start">
         {/* Navigation Sidebar */}
@@ -169,7 +175,7 @@ export function SettingsClient({
                 <span>{tab.label}</span>
                 {tab.badge && (
                   <span
-                    className={`ml-2 text-[10px] px-1.5 py-0.5 rounded font-mono ${
+                    className={`ml-2 text-[11px] px-1.5 py-0.5 rounded font-mono ${
                       isActive ? "bg-ink-700 text-bright" : "bg-ink-900 text-mute"
                     }`}
                   >

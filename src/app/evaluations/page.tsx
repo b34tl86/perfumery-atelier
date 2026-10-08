@@ -1,6 +1,6 @@
 import { requireSession } from "@/lib/auth";
 import Link from "next/link";
-import { Empty, Panel, Stat, TableWrap, Td, Th, Tr } from "@/components/ui";
+import { Empty, PageHeader, Panel, Stat, TableWrap, Td, Th, Tr } from "@/components/ui";
 import { listEvaluations, listFormulas } from "@/db/queries";
 import { labelize, n1 } from "@/lib/format";
 
@@ -20,6 +20,7 @@ export default async function EvaluationsPage() {
 
   return (
     <div className="space-y-3">
+      <PageHeader title="Evaluations" />
       <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
         <Stat label="Assessments" value={evaluations.length} />
         <Stat label="Mean rating" value={n1(avg)} sub="across all formulas" />

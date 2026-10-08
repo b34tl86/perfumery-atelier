@@ -48,6 +48,30 @@ describe("Shared building blocks", () => {
     assert.ok(!row({ k: "stock", sort: "name", desc: false, onSort: () => {} }).includes("aria-sort"));
   });
 
+  it("every list and tool page opens with the shared page header and has no text under 11px", () => {
+    const root = path.join(__dirname, "..", "src");
+    const pages = [
+      "components/LibraryClient.tsx",
+      "components/ProductionClient.tsx",
+      "components/InspiredOilsClient.tsx",
+      "components/FeedsClient.tsx",
+      "components/ImportClient.tsx",
+      "components/CompareClient.tsx",
+      "components/SettingsClient.tsx",
+      "app/evaluations/page.tsx",
+    ];
+    for (const file of pages) {
+      const src = fs.readFileSync(path.join(root, file), "utf8");
+      assert.ok(src.includes("<PageHeader"), `${file} uses PageHeader`);
+      assert.ok(!/<h1\b/.test(src), `${file} leaves the h1 to PageHeader`);
+      assert.ok(!/text-\[(9|10)px\]/.test(src), `${file} has no text under 11px`);
+    }
+    const library = source("LibraryClient.tsx");
+    // IFRA is an acronym and stays as it is written; ordinary words do not shout.
+    const shouted = [...library.matchAll(/>([A-Z]{4,}[A-Z /%]*)<\/(?:SortTh|Th)>/g)].map((m) => m[1]).filter((t) => t !== "IFRA");
+    assert.deepEqual(shouted, [], "the formula library's column headers are not typed in capitals");
+  });
+
   it("Materials and Shopping are built from the shared blocks", () => {
     const materials = source("IngredientsClient.tsx");
     const shopping = source("ShoppingClient.tsx");

@@ -25,6 +25,7 @@ import {
   SortTh,
   Tr,
   UndoToastBottom,
+  PageHeader,
 } from "./ui";
 import { CLASSIFICATIONS, FAMILIES, STATUSES, labelize, n1 } from "@/lib/format";
 import { amount } from "@/lib/currency";
@@ -405,32 +406,26 @@ export function LibraryClient({
     cascadeTimer.current = setTimeout(() => setCascadingSelection(false), 700);
   };
 
-  const getTitle = () => {
-    if (search || classification || status) {
-      return `RESULTS — ${filtered.length}`;
-    }
-    if (tab === "formulas") return `FORMULAS — ${filtered.length}`;
-    if (tab === "accords") return `ACCORDS — ${filtered.length}`;
-    return `LIBRARY — ${filtered.length}`;
-  };
+  const filtering = Boolean(search || classification || status);
 
   return (
     <div className="space-y-4">
-            <Panel
-        title={getTitle()}
-        right={
-          <div className="flex items-center gap-2">
+      <PageHeader
+        title={tab === "accords" ? "Accords" : tab === "formulas" ? "Formulas" : "Library"}
+        meta={filtering ? `${filtered.length} matching` : filtered.length}
+        actions={
+          <>
             {selecting && (
-              <span className="flex items-center gap-1.5 text-[10px] text-mute mr-2">
+              <span className="flex items-center gap-1.5 text-[11px] text-mute mr-2">
                 <span className="num text-jade">{picked.length}</span> selected
               </span>
             )}
 
             
             <div className="relative group">
-              <button className="px-3 py-1.5 text-xs font-medium border border-ink-600 bg-ink-800 text-mute hover:text-bright rounded flex items-center gap-1.5 transition-colors">
+              <Button size="md" className="flex items-center gap-1.5">
                 Import / Export ▾
-              </button>
+              </Button>
               
               <div className="absolute right-0 top-full mt-1 w-48 bg-ink-900 border border-ink-700 rounded-md shadow-xl opacity-0 invisible group-hover:opacity-100 group-hover:visible transition-all z-20 flex flex-col py-1">
                 <div className="px-3 py-1.5 text-[11px] font-medium text-mute font-semibold tracking-wider">Import</div>
@@ -447,13 +442,15 @@ export function LibraryClient({
             </div>
             <Button
               variant="primary"
+              size="md"
               onClick={() => setCreating(creating ? null : (tab === "accords" ? "accord" : "formula"))}
             >
               {creating ? "Cancel" : (tab === "accords" ? "+ New accord" : "+ New formula")}
             </Button>
-          </div>
+          </>
         }
-      >
+      />
+      <Panel>
         <div className="flex flex-wrap items-end gap-2 border-b border-ink-700 px-3 py-2">
           <div className="min-w-[180px] flex-1">
             <label>Search</label>
@@ -575,16 +572,16 @@ export function LibraryClient({
                     </button>
                   }
                 >
-                  {tab === "accords" ? "ACCORD" : tab === "formulas" ? "FORMULA" : "ITEM"}
+                  {tab === "accords" ? "Accord" : tab === "formulas" ? "Formula" : "Item"}
                 </SortTh>
-                <SortTh k="status" sort={sort} desc={desc} onSort={toggleSort}>STATUS</SortTh>
-                <SortTh k="version" sort={sort} desc={desc} onSort={toggleSort} align="right">VER</SortTh>
-                <SortTh k="concentration" sort={sort} desc={desc} onSort={toggleSort} align="right">CONC %</SortTh>
-                <SortTh k="lines" sort={sort} desc={desc} onSort={toggleSort} align="right">LINES</SortTh>
-                <Th>STRUCTURE T / H / B</Th>
-                <SortTh k="cost" sort={sort} desc={desc} onSort={toggleSort} align="right">AED/G CPD</SortTh>
+                <SortTh k="status" sort={sort} desc={desc} onSort={toggleSort}>Status</SortTh>
+                <SortTh k="version" sort={sort} desc={desc} onSort={toggleSort} align="right">Ver</SortTh>
+                <SortTh k="concentration" sort={sort} desc={desc} onSort={toggleSort} align="right">Conc %</SortTh>
+                <SortTh k="lines" sort={sort} desc={desc} onSort={toggleSort} align="right">Lines</SortTh>
+                <Th>Structure T / H / B</Th>
+                <SortTh k="cost" sort={sort} desc={desc} onSort={toggleSort} align="right">AED/g cpd</SortTh>
                 <SortTh k="ifra" sort={sort} desc={desc} onSort={toggleSort} align="right">IFRA</SortTh>
-                <SortTh k="updatedAt" sort={sort} desc={desc} onSort={toggleSort}>UPDATED</SortTh>
+                <SortTh k="updatedAt" sort={sort} desc={desc} onSort={toggleSort}>Updated</SortTh>
                 <Th />
               </tr>
             </thead>
@@ -616,9 +613,9 @@ export function LibraryClient({
                           >
                             {r.name}
                           </Link>
-                          {r.code && <span className="num text-[10px] text-mute">{r.code}</span>}
+                          {r.code && <span className="num text-[11px] text-mute">{r.code}</span>}
                           {tab === "all" && (
-                            <span className={`text-[9px] px-1 py-0.5 rounded border uppercase tracking-wider font-medium ${r.type === 'formula' ? 'text-jade border-jade-dim bg-jade-muted' : 'text-top border-top/30 bg-top/10'}`}>
+                            <span className={`text-[11px] px-1 py-0.5 rounded border uppercase tracking-wider font-medium ${r.type === 'formula' ? 'text-jade border-jade-dim bg-jade-muted' : 'text-top border-top/30 bg-top/10'}`}>
                               {r.type === 'formula' ? 'F' : 'A'}
                             </span>
                           )}
@@ -649,7 +646,7 @@ export function LibraryClient({
                     <Td className="w-40">
                       <div className="flex flex-col gap-1">
                         <PyramidBar pyramid={r.analysis.pyramid} height={4} />
-                        <div className="num flex gap-1.5 text-[9px] text-mute">
+                        <div className="num flex gap-1.5 text-[11px] text-mute">
                           <span>{n1(r.analysis.pyramid.top)}</span>
                           <span className="text-mute/40">/</span>
                           <span>{n1(r.analysis.pyramid.heart)}</span>
@@ -659,7 +656,7 @@ export function LibraryClient({
                       </div>
                     </Td>
                     <Td align="right" mono>
-                      <span className="text-[9px] text-mute mr-1">AED</span>
+                      <span className="text-[11px] text-mute mr-1">AED</span>
                       <span className="text-bright">{amount(r.analysis.costPerGCompound, 3)}</span>
                     </Td>
                     <Td align="right">
@@ -742,7 +739,7 @@ export function LibraryClient({
               </span>
               <div>
                 <h2 className="font-semibold text-bright text-base">{previewItem.name}</h2>
-                <div className="flex gap-2 text-[10px] text-mute mt-0.5 font-mono">
+                <div className="flex gap-2 text-[11px] text-mute mt-0.5 font-mono">
                   {previewItem.code && <span>{previewItem.code}</span>}
                   {previewItem.version && <span>v{previewItem.version}</span>}
                 </div>
@@ -814,7 +811,7 @@ export function LibraryClient({
                 </div>
                 <button 
                   onClick={() => setPreviewEditing(true)}
-                  className="absolute -top-1 -right-1 text-[10px] bg-ink-800 hover:bg-ink-700 text-mute hover:text-bright px-2 py-1 rounded border border-ink-700 transition-colors"
+                  className="absolute -top-1 -right-1 text-[11px] bg-ink-800 hover:bg-ink-700 text-mute hover:text-bright px-2 py-1 rounded border border-ink-700 transition-colors"
                 >
                   Edit Details
                 </button>
@@ -828,7 +825,7 @@ export function LibraryClient({
               <span className="block text-[11px] font-medium text-mute tracking-wider mb-3">Composition Overview</span>
               <div className="mb-4 bg-ink-900 border border-ink-800 p-3 rounded">
                 <PyramidBar pyramid={previewItem.analysis.pyramid} height={8} />
-                <div className="flex justify-between text-[10px] text-mute mt-2 font-mono">
+                <div className="flex justify-between text-[11px] text-mute mt-2 font-mono">
                   <span>Top: {n1(previewItem.analysis.pyramid.top)}%</span>
                   <span>Heart: {n1(previewItem.analysis.pyramid.heart)}%</span>
                   <span>Base: {n1(previewItem.analysis.pyramid.base)}%</span>
@@ -840,14 +837,14 @@ export function LibraryClient({
                   <button 
                     type="button"
                     onClick={() => setPreviewVisualMode("odour")}
-                    className={`px-3 py-1 text-[9px] uppercase tracking-wider font-medium transition-colors ${previewVisualMode === "odour" ? "bg-ink-700 text-bright" : "text-mute hover:text-bright"}`}
+                    className={`px-3 py-1 text-[11px] uppercase tracking-wider font-medium transition-colors ${previewVisualMode === "odour" ? "bg-ink-700 text-bright" : "text-mute hover:text-bright"}`}
                   >
                     Odour Profile
                   </button>
                   <button 
                     type="button"
                     onClick={() => setPreviewVisualMode("temporal")}
-                    className={`px-3 py-1 text-[9px] uppercase tracking-wider font-medium transition-colors ${previewVisualMode === "temporal" ? "bg-ink-700 text-bright" : "text-mute hover:text-bright"}`}
+                    className={`px-3 py-1 text-[11px] uppercase tracking-wider font-medium transition-colors ${previewVisualMode === "temporal" ? "bg-ink-700 text-bright" : "text-mute hover:text-bright"}`}
                   >
                     Temporal Arc
                   </button>
@@ -872,7 +869,7 @@ export function LibraryClient({
                 <div>
                   <span className="block text-[11px] font-medium text-mute tracking-wider mb-1">Cost / g</span>
                   <div className="font-mono text-lg text-bright">
-                    <span className="text-[10px] text-mute mr-1">AED</span>
+                    <span className="text-[11px] text-mute mr-1">AED</span>
                     {amount(previewItem.analysis.costPerGCompound, 3)}
                   </div>
                 </div>

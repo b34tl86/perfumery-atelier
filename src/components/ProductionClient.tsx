@@ -5,7 +5,20 @@ import Link from "next/link";
 import type { Accord, Batch, Formula, Ingredient, Settings } from "@/db/schema";
 import { analyseFormula, costBatch, scaleToMass } from "@/lib/calc";
 import { deleteBatch, deleteBatchDirect, restoreBatch, saveBatch } from "@/app/actions";
-import { Button, DeleteConfirmModal, Empty, Meter, Panel, Stat, TableWrap, Td, Th, Tr, UndoToastBottom } from "./ui";
+import {
+  Button,
+  DeleteConfirmModal,
+  Empty,
+  Meter,
+  Panel,
+  Stat,
+  TableWrap,
+  Td,
+  Th,
+  Tr,
+  UndoToastBottom,
+  PageHeader,
+} from "./ui";
 import { grams, n1 } from "@/lib/format";
 import { ExportMenu } from "./ExportMenu";
 import { amount } from "@/lib/currency";
@@ -111,6 +124,17 @@ export function ProductionClient({
 
   return (
     <div className="space-y-3">
+      <PageHeader
+        title="Production"
+        actions={
+          <>
+            <ExportMenu rows={rows} columns={batchColumns} title="Production batches" />
+            <Button variant="primary" size="md" onClick={() => setOpen((o) => !o)}>
+              {open ? "Cancel" : "+ New batch"}
+            </Button>
+          </>
+        }
+      />
       <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
         <Stat label="Batches" value={rows.length} />
         <Stat label="Units produced" value={totalUnits} />
@@ -118,17 +142,7 @@ export function ProductionClient({
         <Stat label="Total cost" value={money(totalCost)} sub="materials + alcohol + packaging" />
       </div>
 
-      <Panel
-        title="Production batches"
-        right={
-          <div className="flex items-center gap-2">
-            <ExportMenu rows={rows} columns={batchColumns} title="Production batches" />
-          <Button variant="primary" onClick={() => setOpen((o) => !o)}>
-            {open ? "Cancel" : "+ New batch"}
-          </Button>
-          </div>
-        }
-      >
+      <Panel title="Batches">
         {open && (
           <BatchForm
             formulas={formulas}
@@ -487,7 +501,7 @@ function BatchForm({
         <Button type="button" onClick={onDone}>
           Cancel
         </Button>
-        <span className="ml-auto text-[10px] text-mute">
+        <span className="ml-auto text-[11px] text-mute">
           Default maceration {settings.macerationDays} days.
         </span>
       </div>

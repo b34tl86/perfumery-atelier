@@ -2,7 +2,17 @@
 
 import { useEffect, useRef, useState } from "react";
 import { saveInspiredOil, bulkDelete, restoreItems } from "@/app/actions";
-import { Button, DeleteConfirmModal, Panel, SearchInput, TableWrap, Th, Tr, Td } from "./ui";
+import {
+  Button,
+  DeleteConfirmModal,
+  Panel,
+  SearchInput,
+  TableWrap,
+  Th,
+  Tr,
+  Td,
+  PageHeader,
+} from "./ui";
 import { SYMBOL, money } from "@/lib/currency";
 import { n2 } from "@/lib/format";
 import { calculateTargetSellPrice } from "@/lib/inspired-oil-costing";
@@ -275,6 +285,7 @@ export function InspiredOilsClient({
   return (
     <div className="flex h-screen bg-ink-950">
       <div className="flex-1 overflow-y-auto p-4 space-y-4">
+        <PageHeader title="Inspired oils" meta={search ? `${filtered.length} matching` : filtered.length} />
         <Panel className="flex-1">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-ink-700 p-3 bg-ink-900/50">
             <div className="flex items-center gap-2 w-full sm:w-auto">
@@ -289,7 +300,7 @@ export function InspiredOilsClient({
             <div className="flex items-center gap-2">
               {selecting && (
                 <>
-                  <span className="flex items-center gap-1.5 text-[10px] text-mute mr-2">
+                  <span className="flex items-center gap-1.5 text-[11px] text-mute mr-2">
                     <span className="num text-jade">{selected.size}</span> selected
                   </span>
                   <Button variant="default" onClick={selectFiltered} disabled={filtered.length === 0}>
@@ -297,7 +308,7 @@ export function InspiredOilsClient({
                   </Button>
                 </>
               )}
-              <Button variant="primary" onClick={() => setCreating(true)}>Add New Oil</Button>
+              <Button variant="primary" size="md" onClick={() => setCreating(true)}>Add New Oil</Button>
             </div>
           </div>
           <TableWrap>
@@ -377,13 +388,13 @@ export function InspiredOilsClient({
                         </span>
                         {oil.description && <span className="text-mute truncate text-[11px] font-normal">— {oil.description}</span>}
                       </div>
-                      <div className="mt-0.5 flex flex-wrap gap-1.5 text-[10px] text-mute">
+                      <div className="mt-0.5 flex flex-wrap gap-1.5 text-[11px] text-mute">
                         Total paid: {SYMBOL} {money(oil.price)}
                       </div>
                     </div>
                   </Td>
                   <Td align="right">
-                    <span className="inline-flex items-center rounded-sm bg-ink-800 px-1.5 py-0.5 text-[10px] font-medium text-dim">
+                    <span className="inline-flex items-center rounded-sm bg-ink-800 px-1.5 py-0.5 text-[11px] font-medium text-dim">
                       {oil.supplier || "Unknown"}
                     </span>
                   </Td>
@@ -451,7 +462,7 @@ export function InspiredOilsClient({
                     <div className="text-xs font-semibold text-bright truncate">
                       Deleted {toast.ids.length} inspired oil{toast.ids.length === 1 ? "" : "s"}
                     </div>
-                    <div className="text-[10px] text-mute font-mono">
+                    <div className="text-[11px] text-mute font-mono">
                       Moved to trash · Auto-permanent in {secondsLeft}s
                     </div>
                   </div>
@@ -469,7 +480,7 @@ export function InspiredOilsClient({
                       <path d="M21 17a9 9 0 0 0-9-9 9 9 0 0 0-6 2.3L3 13"/>
                     </svg>
                     <span>{undoing ? "Restoring…" : "Undo"}</span>
-                    <span className="font-mono text-[10px] text-jade/80">({secondsLeft}s)</span>
+                    <span className="font-mono text-[11px] text-jade/80">({secondsLeft}s)</span>
                   </button>
                   <button
                     type="button"
@@ -776,7 +787,7 @@ function CostingDashboard({
                 <div className="col-span-2">
                   <label className="text-[11px] font-medium text-mute mb-1 block text-jade">Target Gross Margin (%)</label>
                   <input type="number" min="0" max="99.9" step="0.1" value={targetMargin} onChange={e => setTargetMargin(Number(e.target.value))} className="w-full bg-ink-900 border border-jade/30 rounded p-2 text-jade text-sm" />
-                  <p className="mt-1 text-[10px] text-mute">Profit as a percentage of sell price. Must be at least 0% and below 100%.</p>
+                  <p className="mt-1 text-[11px] text-mute">Profit as a percentage of sell price. Must be at least 0% and below 100%.</p>
                 </div>
               </div>
             </div>

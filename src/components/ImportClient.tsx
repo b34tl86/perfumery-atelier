@@ -12,7 +12,16 @@ import {
 import { extractFromDocument } from "@/app/actions/extract";
 import { createQuickIngredient, saveAccord, saveFormula } from "@/app/actions";
 import { ImportMaterialPicker } from "./ImportMaterialPicker";
-import { Button, Empty, Panel, TableWrap, Td, Th, Tr } from "./ui";
+import {
+  Button,
+  Empty,
+  Panel,
+  TableWrap,
+  Td,
+  Th,
+  Tr,
+  PageHeader,
+} from "./ui";
 
 type Target = "formula" | "accord";
 
@@ -173,25 +182,25 @@ export function ImportClient({
 
   return (
     <div className="space-y-4">
-      {/* Header Controls */}
-      <div className="flex items-center justify-between pb-1 pt-2">
-        <p className="text-[12px] text-mute">
-          Paste text or upload a file to import a formula or accord.
-        </p>
-        <div className="flex items-center gap-2">
-          <span className="text-[11px] font-medium text-dim">
-            Import as
-          </span>
-          <select
-            value={target}
-            onChange={(e) => setTarget(e.target.value as Target)}
-            className="w-32"
-          >
-            <option value="formula">Formula</option>
-            <option value="accord">Accord</option>
-          </select>
-        </div>
-      </div>
+      <PageHeader
+        title="Import"
+        meta="Paste text or upload a file to import a formula or accord."
+        actions={
+          <>
+            <span className="text-[11px] font-medium text-dim">
+              Import as
+            </span>
+            <select
+              value={target}
+              onChange={(e) => setTarget(e.target.value as Target)}
+              className="w-32"
+            >
+              <option value="formula">Formula</option>
+              <option value="accord">Accord</option>
+            </select>
+          </>
+        }
+      />
 
       <div className="grid gap-6 lg:grid-cols-2">
         {/* Left: Paste Area */}
@@ -251,7 +260,7 @@ export function ImportClient({
               <span className="block text-[12px] font-medium text-bright group-hover:text-jade transition-colors">
                 {busy ?? "Click to browse or drag and drop"}
               </span>
-              <span className="mt-1 block text-[10px] text-mute">
+              <span className="mt-1 block text-[11px] text-mute">
                 Text, CSV &amp; Markdown are parsed locally with auto-detection.
                 <br />
                 Images and PDFs are transcribed with vision AI.
@@ -295,7 +304,7 @@ export function ImportClient({
               or <strong>fuzzy typo matching</strong>.
             </span>
             {newWishlistCount > 0 && (
-              <span className="inline-flex items-center gap-1.5 rounded-full border border-indigo-700/50 bg-indigo-950/60 px-2.5 py-0.5 text-[10px] font-medium text-indigo-300">
+              <span className="inline-flex items-center gap-1.5 rounded-full border border-indigo-700/50 bg-indigo-950/60 px-2.5 py-0.5 text-[11px] font-medium text-indigo-300">
                 <span className="h-1.5 w-1.5 rounded-full bg-indigo-400" />
                 {newWishlistCount} missing material{newWishlistCount === 1 ? "" : "s"} will be created as Wishlist items
               </span>
@@ -337,7 +346,7 @@ export function ImportClient({
                       <Td>
                         <div className="font-medium text-bright">{r.name}</div>
                         {r.cas && (
-                          <div className="text-[10px] font-mono text-cyan-400/90 mt-0.5 flex items-center gap-1">
+                          <div className="text-[11px] font-mono text-cyan-400/90 mt-0.5 flex items-center gap-1">
                             <span className="rounded bg-cyan-950/80 px-1 py-0.2 border border-cyan-800/60">
                               CAS {r.cas}
                             </span>
@@ -347,45 +356,45 @@ export function ImportClient({
                       <Td>
                         {isNewWishlist ? (
                           <div className="space-y-0.5">
-                            <span className="inline-flex items-center gap-1 rounded border border-indigo-700/60 bg-indigo-950/80 px-1.5 py-0.5 text-[9px] font-medium text-indigo-300 shadow-sm">
+                            <span className="inline-flex items-center gap-1 rounded border border-indigo-700/60 bg-indigo-950/80 px-1.5 py-0.5 text-[11px] font-medium text-indigo-300 shadow-sm">
                               <span className="text-xs leading-none">+</span> Wishlist
                             </span>
-                            <span className="block text-[9px] text-mute">
+                            <span className="block text-[11px] text-mute">
                               Will import to wishlist
                             </span>
                           </div>
                         ) : isCasMatch ? (
                           <div className="space-y-0.5">
-                            <span className="inline-flex items-center gap-1 rounded border border-cyan-700/60 bg-cyan-950/80 px-1.5 py-0.5 text-[9px] font-medium text-cyan-300 shadow-sm">
+                            <span className="inline-flex items-center gap-1 rounded border border-cyan-700/60 bg-cyan-950/80 px-1.5 py-0.5 text-[11px] font-medium text-cyan-300 shadow-sm">
                               CAS Match
                             </span>
-                            <span className="block text-[9px] text-dim">{r.matchReason}</span>
+                            <span className="block text-[11px] text-dim">{r.matchReason}</span>
                           </div>
                         ) : r.confidence === "exact" ? (
                           <div className="space-y-0.5">
-                            <span className="inline-flex items-center gap-1 rounded border border-emerald-700/60 bg-emerald-950/80 px-1.5 py-0.5 text-[9px] font-medium text-emerald-300 shadow-sm">
+                            <span className="inline-flex items-center gap-1 rounded border border-emerald-700/60 bg-emerald-950/80 px-1.5 py-0.5 text-[11px] font-medium text-emerald-300 shadow-sm">
                               Exact Match
                             </span>
                             {r.matchedName &&
                               r.matchedName.toLowerCase() !== r.name.toLowerCase() && (
-                                <span className="block text-[9px] text-dim">
+                                <span className="block text-[11px] text-dim">
                                   as {r.matchedName}
                                 </span>
                               )}
                           </div>
                         ) : r.confidence === "close" ? (
                           <div className="space-y-0.5">
-                            <span className="inline-flex items-center gap-1 rounded border border-amber-700/60 bg-amber-950/80 px-1.5 py-0.5 text-[9px] font-medium text-amber-300 shadow-sm">
+                            <span className="inline-flex items-center gap-1 rounded border border-amber-700/60 bg-amber-950/80 px-1.5 py-0.5 text-[11px] font-medium text-amber-300 shadow-sm">
                               Typo / Close
                             </span>
-                            <span className="block text-[9px] text-dim">{r.matchReason}</span>
+                            <span className="block text-[11px] text-dim">{r.matchReason}</span>
                           </div>
                         ) : (
                           <div className="space-y-0.5">
-                            <span className="inline-flex items-center gap-1 rounded border border-ink-600 bg-ink-800 px-1.5 py-0.5 text-[9px] font-medium text-mute shadow-sm">
+                            <span className="inline-flex items-center gap-1 rounded border border-ink-600 bg-ink-800 px-1.5 py-0.5 text-[11px] font-medium text-mute shadow-sm">
                               Guess
                             </span>
-                            <span className="block text-[9px] text-dim">{r.matchReason}</span>
+                            <span className="block text-[11px] text-dim">{r.matchReason}</span>
                           </div>
                         )}
                       </Td>
@@ -436,7 +445,7 @@ export function ImportClient({
                           placeholder="100"
                         />
                       </Td>
-                      <Td className="text-[10px] text-mute">{r.comment ?? "—"}</Td>
+                      <Td className="text-[11px] text-mute">{r.comment ?? "—"}</Td>
                     </Tr>
                   );
                 })}
@@ -451,7 +460,7 @@ export function ImportClient({
               </div>
               <ul className="mt-1 space-y-0.5">
                 {notes.map((n, i) => (
-                  <li key={i} className="truncate text-[10px] text-mute">
+                  <li key={i} className="truncate text-[11px] text-mute">
                     {n}
                   </li>
                 ))}

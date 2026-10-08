@@ -172,7 +172,7 @@ export function MaterialImport({
               }
               className="font-mono text-[11px] leading-relaxed resize-none transition-colors border border-ink-700 bg-ink-900 rounded p-2 focus:border-jade focus:outline-none w-full"
             />
-            <p className="text-[9px] text-mute leading-snug">
+            <p className="text-[11px] text-mute leading-snug">
               A table needs a header row. A file exported from this page imports back unchanged. A plain list of names works too.
             </p>
           </div>
@@ -195,8 +195,8 @@ export function MaterialImport({
               </div>
               <div className="text-center">
                 <span className="block text-[11px] font-medium text-bright group-hover:text-jade transition-colors">Choose file to upload</span>
-                <span className="mt-0.5 block text-[9px] text-mute">PDF, PNG, JPG, or CSV</span>
-                {fileName && <span className="mt-1 block text-[10px] text-ok font-mono">{fileName}</span>}
+                <span className="mt-0.5 block text-[11px] text-mute">PDF, PNG, JPG, or CSV</span>
+                {fileName && <span className="mt-1 block text-[11px] text-ok font-mono">{fileName}</span>}
               </div>
             </label>
           </div>
@@ -253,7 +253,7 @@ export function MaterialImport({
             </div>
 
             {report.skipped.length > 0 && (
-              <ul className="space-y-0.5 text-[10px] text-danger">
+              <ul className="space-y-0.5 text-[11px] text-danger">
                 {report.skipped.slice(0, 6).map((s) => (
                   <li key={s.line}>
                     Line {s.line}: {s.reason}
@@ -330,7 +330,7 @@ export function MaterialImport({
                 </div>
                 {totalPages > 1 && (
                   <div className="flex items-center justify-between px-4 pt-2">
-                    <span className="text-[10px] text-mute">
+                    <span className="text-[11px] text-mute">
                       Page {importPage} of {totalPages} · {rows.length} materials
                     </span>
                     <div className="flex items-center gap-1">
