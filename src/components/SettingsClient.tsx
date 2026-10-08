@@ -131,11 +131,10 @@ export function SettingsClient({
 
   const tabs = [
     { id: "bench", label: "Atelier & Bench", badge: "Core" },
-    { id: "safety", label: "Safety & IFRA", badge: "Standards" },
+    { id: "safety", label: "Quick-Add Materials" },
     { id: "materials", label: "Materials & Inventory" },
     { id: "costing", label: "Costing & Currencies" },
     { id: "intelligence", label: "AI & System" },
-    { id: "profile", label: "Profile & Identity" },
   ];
 
   return (
@@ -343,56 +342,6 @@ export function SettingsClient({
           {/* TAB 2: SAFETY & IFRA */}
           {activeTab === "safety" && (
             <div className="flex flex-col gap-6">
-              <Panel title="IFRA Standards & Regulatory Limits">
-                <form action={handleSave} className="flex flex-col gap-5 p-4">
-                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                    <Field label="Active IFRA Amendment" help="The International Fragrance Association guideline version used to calculate safety ceilings.">
-                      <select
-                        name="ifraAmendment"
-                        defaultValue={valueText(settings.ifraAmendment, "51")}
-                        className="w-full bg-ink-950 border border-ink-700 rounded px-3 py-2 text-[12px] text-bright focus:border-jade outline-none"
-                      >
-                        <option value="51">51st Amendment (Current Standard)</option>
-                        <option value="50">50th Amendment (Legacy Reference)</option>
-                        <option value="49">49th Amendment</option>
-                      </select>
-                    </Field>
-
-                    <Field label="Default IFRA Application Category" help="Target cosmetic application class evaluated by default in formulas.">
-                      <select
-                        name="ifraDefaultCategory"
-                        defaultValue={valueText(settings.ifraDefaultCategory, "Category 4 (Fine Fragrance Hydroalcoholic)")}
-                        className="w-full bg-ink-950 border border-ink-700 rounded px-3 py-2 text-[12px] text-bright focus:border-jade outline-none"
-                      >
-                        <option value="Category 4 (Fine Fragrance Hydroalcoholic)">Category 4: Hydroalcoholic Fine Fragrances (Skin)</option>
-                        <option value="Category 2 (Deodorant / Antiperspirant)">Category 2: Deodorants & Body Sprays</option>
-                        <option value="Category 5A (Body Lotion / Cream)">Category 5A: Body Lotions & Creams</option>
-                        <option value="Category 9 (Soaps / Rinse-off)">Category 9: Soaps & Rinse-off Wash</option>
-                        <option value="Category 10A (Household / Laundry)">Category 10A: Household Care & Laundry</option>
-                        <option value="Category 12 (Air Care / Diffusers)">Category 12: Candles & Reed Diffusers</option>
-                      </select>
-                    </Field>
-
-                    <Field label="Allergen Disclosure Threshold (%)" help="Concentration above which EU/IFRA allergens must be flagged on the formula report.">
-                      <input
-                        type="number"
-                        step="0.0001"
-                        min="0"
-                        name="allergenThreshold"
-                        defaultValue={valueText(settings.allergenThreshold, "0.001")}
-                        className="w-full bg-ink-950 border border-ink-700 rounded px-3 py-2 text-[12px] text-bright focus:border-jade outline-none num"
-                      />
-                    </Field>
-                  </div>
-
-                  <div className="border-t border-ink-800 pt-4 flex justify-end">
-                    <Button type="submit" variant="primary" disabled={isPending}>
-                      {isPending ? "Saving..." : "Save Safety Standards"}
-                    </Button>
-                  </div>
-                </form>
-              </Panel>
-
               <Panel title="Fixatives & Modifiers Quick-Add Library">
                 <form action={handleSave} className="flex flex-col gap-4 p-4">
                   <Field
@@ -583,29 +532,6 @@ export function SettingsClient({
                             {v.label}
                           </option>
                         ))}
-                      </select>
-                    </Field>
-
-                    <Field label="Scale & Bench Display Mode" help="Standard density vs enlarged numeric display optimized for reading near a balance.">
-                      <select
-                        name="benchDisplayMode"
-                        defaultValue={valueText(settings.benchDisplayMode, "standard")}
-                        className="w-full bg-ink-950 border border-ink-700 rounded px-3 py-2 text-[12px] text-bright focus:border-jade outline-none"
-                      >
-                        <option value="standard">Standard Atelier (Compact & Structured)</option>
-                        <option value="high-contrast">High-Contrast Balance (Enlarged Target Weights)</option>
-                      </select>
-                    </Field>
-
-                    <Field label="Odor Family Palette" help="Color scheme used across fragrance pyramid charts and olfactory radar graphs.">
-                      <select
-                        name="odorPaletteScheme"
-                        defaultValue={valueText(settings.odorPaletteScheme, "classic")}
-                        className="w-full bg-ink-950 border border-ink-700 rounded px-3 py-2 text-[12px] text-bright focus:border-jade outline-none"
-                      >
-                        <option value="classic">Grasse Classical (Warm Citrus, Floral Rose, Deep Amber)</option>
-                        <option value="botanical">Modern Botanical (Earthy Greens, Woods, White Musks)</option>
-                        <option value="slate">Monochrome Slate (Technical Laboratory)</option>
                       </select>
                     </Field>
                   </div>
@@ -939,82 +865,6 @@ export function SettingsClient({
           )}
 
           {/* TAB 6: PROFILE & IDENTITY */}
-          {activeTab === "profile" && (
-            <Panel title="Perfumer Profile & Identity">
-              <form action={handleSave} className="flex flex-col gap-5 p-4">
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                  <Field label="Full Name">
-                    <input
-                      type="text"
-                      name="profileName"
-                      defaultValue={valueText(settings.profileName)}
-                      className="w-full bg-ink-950 border border-ink-700 rounded px-3 py-2 text-[12px] text-bright focus:border-jade outline-none"
-                      placeholder="Master Perfumer"
-                    />
-                  </Field>
-
-                  <Field label="Email Address">
-                    <input
-                      type="email"
-                      name="profileEmail"
-                      defaultValue={valueText(settings.profileEmail)}
-                      className="w-full bg-ink-950 border border-ink-700 rounded px-3 py-2 text-[12px] text-bright focus:border-jade outline-none"
-                      placeholder="atelier@example.com"
-                    />
-                  </Field>
-
-                  <Field label="Telephone / Contact">
-                    <input
-                      type="tel"
-                      name="profilePhone"
-                      defaultValue={valueText(settings.profilePhone)}
-                      className="w-full bg-ink-950 border border-ink-700 rounded px-3 py-2 text-[12px] text-bright focus:border-jade outline-none"
-                      placeholder="+971 50 000 0000"
-                    />
-                  </Field>
-
-                  <Field label="Language">
-                    <select
-                      name="profileLanguage"
-                      defaultValue={valueText(settings.profileLanguage, "en")}
-                      className="w-full bg-ink-950 border border-ink-700 rounded px-3 py-2 text-[12px] text-bright focus:border-jade outline-none"
-                    >
-                      <option value="en">English (US/UK)</option>
-                      <option value="fr">Français (Grasse / Paris)</option>
-                      <option value="ar">العربية (Gulf / Levant)</option>
-                    </select>
-                  </Field>
-
-                  <Field label="Timezone">
-                    <input
-                      type="text"
-                      name="profileTimezone"
-                      defaultValue={valueText(settings.profileTimezone, "Asia/Dubai")}
-                      className="w-full bg-ink-950 border border-ink-700 rounded px-3 py-2 text-[12px] text-bright focus:border-jade outline-none font-mono"
-                      placeholder="Asia/Dubai"
-                    />
-                  </Field>
-
-                  <Field label="Avatar URL">
-                    <input
-                      type="url"
-                      name="profileAvatar"
-                      defaultValue={valueText(settings.profileAvatar)}
-                      className="w-full bg-ink-950 border border-ink-700 rounded px-3 py-2 text-[12px] text-bright focus:border-jade outline-none"
-                      placeholder="https://..."
-                    />
-                  </Field>
-                </div>
-
-                <div className="border-t border-ink-800 pt-4 flex justify-end">
-                  <Button type="submit" variant="primary" disabled={isPending}>
-                    {isPending ? "Saving..." : "Save Profile"}
-                  </Button>
-                </div>
-              </form>
-            </Panel>
-          )}
-
         </div>
       </div>
 
