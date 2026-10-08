@@ -74,7 +74,7 @@ function StockCell({ material }: { material: Ingredient }) {
         }}
         aria-label={`Take ${step} g of ${material.name} off the shelf`}
         title={`−${step} g`}
-        className="rounded border border-ink-600 bg-ink-800 px-1.5 leading-4 text-mute transition-colors hover:border-ink-500 hover:text-bright disabled:opacity-30"
+        className="tap rounded border border-ink-600 bg-ink-800 px-1.5 leading-4 text-mute transition-colors hover:border-ink-500 hover:text-bright disabled:opacity-30"
       >
         −
       </button>
@@ -90,7 +90,7 @@ function StockCell({ material }: { material: Ingredient }) {
         }}
         aria-label={`Put ${step} g of ${material.name} back on the shelf`}
         title={`+${step} g`}
-        className="rounded border border-ink-600 bg-ink-800 px-1.5 leading-4 text-mute transition-colors hover:border-ink-500 hover:text-bright disabled:opacity-30"
+        className="tap rounded border border-ink-600 bg-ink-800 px-1.5 leading-4 text-mute transition-colors hover:border-ink-500 hover:text-bright disabled:opacity-30"
       >
         +
       </button>

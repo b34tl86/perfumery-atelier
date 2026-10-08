@@ -1403,7 +1403,7 @@ export function ShoppingClient({
                         <button
                           type="button"
                           onClick={() => setEditingMaterial(n.ingredient)}
-                          className="text-[11px] text-jade hover:underline flex items-center gap-1"
+                          className="tap text-[11px] text-jade hover:underline flex items-center gap-1"
                         >
                           + Add supplier
                         </button>
@@ -1432,7 +1432,7 @@ export function ShoppingClient({
                             <button
                               type="button"
                               onClick={() => handleToggleOrdered(n.ingredient.id, n.ingredient.name)}
-                              className={`rounded px-2 py-0.5 text-[11px] font-medium transition-colors ${
+                              className={`tap rounded px-2 py-0.5 text-[11px] font-medium transition-colors ${
                                 isOrdered
                                   ? "border border-amber-500/50 bg-amber-500/20 text-amber-300 hover:bg-amber-500/30"
                                   : "border border-ink-700 bg-ink-900 text-mute hover:text-dim hover:border-ink-600"
@@ -1446,7 +1446,7 @@ export function ShoppingClient({
                               type="button"
                               disabled={isReceiving}
                               onClick={() => handleReceiveOrder(n.ingredient.id, n.ingredient.name, buyG)}
-                              className="rounded border border-jade/40 bg-jade/10 px-2 py-0.5 text-[11px] font-medium text-jade hover:bg-jade/20 hover:border-jade transition-colors disabled:opacity-50"
+                              className="tap rounded border border-jade/40 bg-jade/10 px-2 py-0.5 text-[11px] font-medium text-jade hover:bg-jade/20 hover:border-jade transition-colors disabled:opacity-50"
                               title={`Mark ${grams(buyG)} received and propagate directly into laboratory stock`}
                             >
                               {isReceiving ? "…" : "Received"}
@@ -1458,7 +1458,7 @@ export function ShoppingClient({
                           <button
                             type="button"
                             onClick={() => handleToggleSkip(n.ingredient.id, n.ingredient.name)}
-                            className="rounded px-1.5 py-0.5 text-[11px] font-medium text-jade hover:bg-jade/10 border border-jade/30 transition-colors"
+                            className="tap rounded px-1.5 py-0.5 text-[11px] font-medium text-jade hover:bg-jade/10 border border-jade/30 transition-colors"
                             title="Restore material to order"
                             aria-label={`Restore ${n.ingredient.name}`}
                           >
@@ -1468,7 +1468,7 @@ export function ShoppingClient({
                           <button
                             type="button"
                             onClick={() => handleToggleSkip(n.ingredient.id, n.ingredient.name)}
-                            className="h-6 w-6 flex items-center justify-center rounded text-mute hover:text-danger hover:bg-danger/10 transition-colors text-sm font-medium leading-none"
+                            className="tap h-6 w-6 flex items-center justify-center rounded text-mute hover:text-danger hover:bg-danger/10 transition-colors text-sm font-medium leading-none"
                             title="Skip this material (session only)"
                             aria-label={`Skip ${n.ingredient.name}`}
                           >

@@ -295,3 +295,20 @@ body.privacy-mode .obfuscated {
   from { stroke-dashoffset: 1; }
   to   { stroke-dashoffset: 0; }
 }
+
+/* ── Touch targets ────────────────────────────────────────────────── *
+ * The tables are dense on purpose, so their row controls are small. On a
+ * touch screen a control with the tap class keeps its size but answers a finger
+ * anywhere in a 44px area around it. A mouse is not affected. */
+@media (pointer: coarse) {
+  .tap { position: relative; }
+  .tap::after {
+    content: "";
+    position: absolute;
+    left: 50%;
+    top: 50%;
+    width: max(100%, 44px);
+    height: max(100%, 44px);
+    transform: translate(-50%, -50%);
+  }
+}

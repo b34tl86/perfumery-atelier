@@ -60,7 +60,7 @@ function DeleteItem({ item, onDelete }: { item: LibraryItem; onDelete: () => voi
         e.stopPropagation();
         onDelete();
       }}
-      className="flex items-center justify-center w-6 h-6 rounded border border-ink-700 bg-ink-900 text-mute hover:text-danger hover:border-danger/40 transition-colors"
+      className="tap flex items-center justify-center w-6 h-6 rounded border border-ink-700 bg-ink-900 text-mute hover:text-danger hover:border-danger/40 transition-colors"
       title={`Delete ${item.name}`}
       aria-label={`Delete ${item.name}`}
     >
