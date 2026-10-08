@@ -1,5 +1,6 @@
 import { CommandPalette, type PaletteItem } from "./CommandPalette";
 import { getBenchData } from "@/db/queries";
+import { hasSession } from "@/lib/auth";
 import { labelize } from "@/lib/format";
 
 const PAGES: PaletteItem[] = [
@@ -18,6 +19,11 @@ const PAGES: PaletteItem[] = [
  * unreachable must not take the whole shell down, so it degrades to pages.
  */
 export async function PaletteProvider() {
+  // This sits in the root layout, which also wraps the sign-in page. Its index
+  // is the name of every formula, accord and material, so a visitor who has
+  // not signed in gets no palette at all.
+  if (!(await hasSession())) return null;
+
   let items = PAGES;
   try {
     const { ingredients, accords, formulas } = await getBenchData();
