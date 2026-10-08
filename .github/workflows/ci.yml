@@ -1,0 +1,48 @@
+# Runs on every push to main and every pull request: the same checks that are
+# run by hand before a release. A red run means do not deploy.
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+# The workflow only reads the repository; it needs no other permission.
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+
+      # Install scripts are not needed to type-check, test or build, so no
+      # third-party code runs at install time here.
+      - run: npm ci --ignore-scripts
+
+      - run: npm run typecheck
+
+      - run: npm test
+
+      # No secrets and no database: every page is rendered on demand, so the
+      # build needs neither.
+      - run: npm run build
+
+      # Report only. Most open advisories come from one dependency that is
+      # awaiting a decision; failing the run on them would hide real failures.
+      - name: Audit runtime dependencies
+        run: npm audit --omit=dev --audit-level=high
+        continue-on-error: true

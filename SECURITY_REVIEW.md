@@ -6,7 +6,18 @@
 - **Standards:** OWASP ASVS 5.0 Level 2, OWASP Top 10:2025, OWASP API Security Top 10:2023, Node.js and serverless practice.
 - **Not done:** `npm audit` (needs a network call that was not approved), dynamic testing, and any check of the Vercel, Neon or GitHub dashboards.
 
-## Remediation status (updated 2026-10-08, same day)
+## Status on 2026-10-09
+
+The fixes described in the table below are live at `v0.20.0` and later; this section records what has happened since.
+
+- **Deployed.** Sign-in and the fixes for F-01 to F-06, F-08, F-09 and F-12 are in production. Signed out, every page redirects to sign-in, writes are refused, and the security headers are present; this is re-checked after each release.
+- **Dependency audit run** (it had been skipped for want of a network call). `npm audit` reported 29 advisories. Six applied to the app's own `next@16.3.6`, the most serious a server-side request forgery in image optimisation; all are fixed by the upgrade to `next@16.3.8`. `sharp` and `source-map-js` were patched for one advisory each. After the upgrade no advisory applies to the app's own copy of Next.js.
+- **F-07 `omniroute` — still your decision, now with evidence.** Every remaining critical advisory (2) and most remaining highs come from `omniroute` and the older Next.js nested inside it, including a remote code execution advisory against OmniRoute itself (GHSA-hf57-cqmx-p4gr, all versions up to 3.8.50). The app does not import the package, and the OmniRoute you run is a separate global install (`/opt/homebrew/lib/node_modules/omniroute`), so removing it from this project's dependencies would not affect the router you use. Your global install is a separate matter: 3.8.51 is the first version outside that advisory's range.
+- **CI added.** `.github/workflows/ci.yml` runs type-check, the test suite and a production build on every push to `main` and every pull request, with read-only permissions and no install scripts. The audit runs as a report-only step until F-07 is settled. CodeQL, Dependabot and secret scanning are GitHub settings and are still not confirmed.
+- **Related corrections since the review.** The dashboard and the Shopping page no longer count or list deleted records; both were reading the full lists that are kept so formulas can resolve deleted materials.
+- **Still open, unchanged:** F-05 (no rate limit on AI actions; set provider spend caps), F-10, F-11, encryption of stored provider keys, and the owner actions listed below.
+
+## Remediation status (written 2026-10-08)
 
 Fixes were applied to the working tree after the review below was written. Nothing is committed or deployed yet. The findings further down describe the code **as reviewed at `0c29114`**; this table is the current state.
 
