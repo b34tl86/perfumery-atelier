@@ -20,7 +20,7 @@ import { RecentlyAdded } from "@/components/RecentlyAdded";
 import { analyseFormula } from "@/lib/calc";
 import { getBenchData, listBatches, listEvaluations, listFeedItems } from "@/db/queries";
 import { grams, materialView, n1 } from "@/lib/format";
-import { live } from "@/lib/benchCounts";
+import { live, reorderList } from "@/lib/benchCounts";
 import { SYMBOL, money } from "@/lib/currency";
 
 export const dynamic = "force-dynamic";
@@ -51,10 +51,10 @@ export default async function Dashboard() {
     }),
   }));
 
-  // Below threshold, or never bought at all: both are things to order.
-  const lowStock = liveIngredients
-    .filter((i) => !i.owned || i.stockG <= i.reorderG)
-    .sort((a, b) => a.stockG / Math.max(a.reorderG, 1) - b.stockG / Math.max(b.reorderG, 1));
+  // What is owned and running out, most urgent first. Materials never bought
+  // are a shopping decision, not a reorder, and are counted on the Shopping page.
+  const lowStock = reorderList(ingredients);
+  const REORDER_ROWS = 12;
 
   // Palette coverage: which note positions and families the library can reach.
   const familyCount = new Map<string, number>();
@@ -116,7 +116,7 @@ export default async function Dashboard() {
           />
         <Panel
           title={`Reorder list — ${lowStock.length}`}
-          right={<LinkButton href="/ingredients">Inventory</LinkButton>}
+          right={<LinkButton href="/shopping">Shopping</LinkButton>}
         >
           {lowStock.length === 0 ? (
             <Empty>Everything is above its reorder threshold.</Empty>
@@ -133,7 +133,7 @@ export default async function Dashboard() {
                 </tr>
               </thead>
               <tbody>
-                {lowStock.slice(0, 12).map((i) => (
+                {lowStock.slice(0, REORDER_ROWS).map((i) => (
                   <Tr key={i.id}>
                     <Td dense className="min-w-0 max-w-[140px] sm:max-w-none">
                       <div className="flex items-center gap-1.5 min-w-0">
@@ -156,6 +156,16 @@ export default async function Dashboard() {
                 ))}
               </tbody>
             </TableWrap>
+          )}
+          {lowStock.length > REORDER_ROWS && (
+            <div className="flex items-center justify-between gap-2 border-t border-ink-700 px-3 py-1.5">
+              <span className="text-[11px] text-mute">
+                {lowStock.length - REORDER_ROWS} more running low
+              </span>
+              <Link href="/shopping" className="py-1 text-[11px] text-jade hover:underline">
+                See all in Shopping
+              </Link>
+            </div>
           )}
         </Panel>
         </div>
