@@ -1,6 +1,7 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState, useTransition } from "react";
+import { useEffect, useMemo, useRef, useState, useTransition, useSyncExternalStore } from "react";
+import { getServerSnapshot, getSnapshot, subscribe, toggleCompactRows } from "./compact-rows-store";
 import type { Ingredient } from "@/db/schema";
 import { MaterialModal } from "./MaterialModal";
 import { MaterialImport } from "./MaterialImport";
@@ -162,6 +163,8 @@ export function IngredientsClient({
   );
   /** Ticking is for exporting a subset, so the column only exists then. */
   const [selecting, setSelecting] = useState(false);
+  /** One line per material instead of three; remembered on this device. */
+  const compact = useSyncExternalStore(subscribe, getSnapshot, getServerSnapshot);
   const [page, setPage] = useState(1);
   const PAGE_SIZE = tableRowsPerPage;
   const [selected, setSelected] = useState<Set<string>>(new Set());
@@ -389,6 +392,14 @@ export function IngredientsClient({
                 <span className="num text-jade">{picked.length}</span> selected
               </span>
             )}
+            <Button
+              size="md"
+              aria-pressed={compact}
+              onClick={toggleCompactRows}
+              title="Show one line per material, or the synonym, CAS and descriptors as well"
+            >
+              {compact ? "Detailed rows" : "Compact rows"}
+            </Button>
             <Button size="md" onClick={() => setImporting(true)}>Import</Button>
             <Button size="md" onClick={() => setDiluting(true)}>Dilute</Button>
             <ExportMenu
@@ -556,7 +567,7 @@ export function IngredientsClient({
                           </span>
                         )}
                       </div>
-                      {(i.synonym || i.cas) && (
+                      {!compact && (i.synonym || i.cas) && (
                         <div className="text-[11px] text-mute">
                           {[
                             i.synonym,
@@ -571,7 +582,7 @@ export function IngredientsClient({
                             ))}
                         </div>
                       )}
-                      {i.descriptors.length > 0 && (
+                      {!compact && i.descriptors.length > 0 && (
                         <div className="mt-0.5 flex flex-wrap gap-1">
                           {i.descriptors.slice(0, 4).map((d) => (
                             <Tag key={d}>{d}</Tag>
