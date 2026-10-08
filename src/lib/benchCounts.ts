@@ -1,0 +1,56 @@
+/**
+ * What counts as what on the bench. The dashboard and the sidebar both read
+ * these, so "materials", "to buy" and "low" mean the same thing wherever they
+ * are shown.
+ *
+ * Deleted records are kept in the database and still loaded: a formula goes on
+ * resolving a material that was later deleted. They are never counted or
+ * listed — that is what live() is for.
+ */
+
+type Deletable = { deletedAt?: Date | null };
+type Stocked = Deletable & { owned: boolean; stockG: number; reorderG: number };
+
+export const live = <T extends Deletable>(rows: T[]): T[] => rows.filter((r) => !r.deletedAt);
+
+export const isOnHand = (i: Stocked) => i.owned && i.stockG > 0;
+export const isOutOfStock = (i: Stocked) => i.owned && i.stockG <= 0;
+/** Owned and at or under its own threshold. A wishlist material has no stock to run low on. */
+export const isLowStock = (i: Stocked) => i.owned && i.stockG <= i.reorderG;
+/** Below threshold, or never bought at all: both are things to order. */
+export const needsBuying = (i: Stocked) => !i.owned || i.stockG <= i.reorderG;
+
+export function benchCounts(
+  ingredients: (Stocked & { pricePerG: number; note: string })[],
+  accords: Deletable[],
+  formulas: Deletable[],
+) {
+  const materials = live(ingredients);
+  const owned = materials.filter((i) => i.owned);
+  const notes = { top: 0, heart: 0, base: 0 };
+  for (const i of owned) if (i.note in notes) notes[i.note as keyof typeof notes]++;
+  return {
+    owned: owned.length,
+    onHand: materials.filter(isOnHand).length,
+    wishlist: materials.length - owned.length,
+    low: materials.filter(isLowStock).length,
+    toBuy: materials.filter(needsBuying).length,
+    formulas: live(formulas).length,
+    accords: live(accords).length,
+    /** Owned materials by note position. */
+    notes,
+    /** What the stock on the shelf cost. */
+    stockValue: owned.reduce((sum, i) => sum + i.stockG * i.pricePerG, 0),
+  };
+}
+
+/**
+ * Owned materials that need reordering, most urgent first: nothing left, then
+ * the least stock against its threshold. Wishlist items belong to Shopping.
+ */
+export function reorderList<T extends Stocked & { name: string }>(ingredients: T[]): T[] {
+  const urgency = (i: T) => (i.stockG <= 0 ? -1 : i.stockG / Math.max(i.reorderG, 1));
+  return live(ingredients)
+    .filter(isLowStock)
+    .sort((a, b) => urgency(a) - urgency(b) || a.name.localeCompare(b.name));
+}

@@ -1,6 +1,7 @@
 import "server-only";
 import { asc, desc, eq, sql, isNull, and } from "drizzle-orm";
 import { getDb } from "./index";
+import { needsBuying } from "@/lib/benchCounts";
 import {
   accords,
   batches,
@@ -260,7 +261,7 @@ export async function getNavCounts() {
     materials: mats.filter((m) => m.owned).length,
     accords: accs.length,
     formulas: forms.length,
-    toBuy: mats.filter((m) => !m.owned || m.stockG <= m.reorderG).length,
+    toBuy: mats.filter(needsBuying).length,
   };
 }
 

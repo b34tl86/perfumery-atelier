@@ -20,6 +20,7 @@ import { RecentlyAdded } from "@/components/RecentlyAdded";
 import { analyseFormula } from "@/lib/calc";
 import { getBenchData, listBatches, listEvaluations, listFeedItems } from "@/db/queries";
 import { grams, materialView, n1 } from "@/lib/format";
+import { live } from "@/lib/benchCounts";
 import { SYMBOL, money } from "@/lib/currency";
 
 export const dynamic = "force-dynamic";
@@ -35,7 +36,14 @@ export default async function Dashboard() {
       listFeedItems(6).catch(() => []),
     ]);
 
-  const analysed = formulas.map((f) => ({
+  // Deleted records are loaded so a formula still resolves a material or accord
+  // that was later deleted. They take part in the maths below and nowhere else:
+  // everything counted or listed on this page comes from the live lists.
+  const liveIngredients = live(ingredients);
+  const liveAccords = live(accords);
+  const liveFormulas = live(formulas);
+
+  const analysed = liveFormulas.map((f) => ({
     formula: f,
     analysis: analyseFormula(f.components, ingredients, accords, {
       concentration: f.concentration,
@@ -44,18 +52,18 @@ export default async function Dashboard() {
   }));
 
   // Below threshold, or never bought at all: both are things to order.
-  const lowStock = ingredients
+  const lowStock = liveIngredients
     .filter((i) => !i.owned || i.stockG <= i.reorderG)
     .sort((a, b) => a.stockG / Math.max(a.reorderG, 1) - b.stockG / Math.max(b.reorderG, 1));
 
   // Palette coverage: which note positions and families the library can reach.
   const familyCount = new Map<string, number>();
-  for (const i of ingredients) {
+  for (const i of liveIngredients) {
     familyCount.set(i.family, (familyCount.get(i.family) ?? 0) + 1);
   }
   const recentEvals = evaluations.slice(0, 8);
   const empty =
-    ingredients.length === 0 && formulas.length === 0 && accords.length === 0;
+    liveIngredients.length === 0 && liveFormulas.length === 0 && liveAccords.length === 0;
 
   if (empty) {
     return (
@@ -81,17 +89,17 @@ export default async function Dashboard() {
       {/* Row 1 — the lead card, then what is new. */}
       <div className="grid gap-3 lg:grid-cols-2 xl:grid-cols-3">
         <BenchHero
-          ingredients={ingredients}
-          accords={accords}
-          formulas={formulas}
+          ingredients={liveIngredients}
+          accords={liveAccords}
+          formulas={liveFormulas}
         />
 
         <FeedPanel items={feedItems} />
 
         <RecentlyAdded
-          ingredients={ingredients}
-          accords={accords}
-          formulas={formulas}
+          ingredients={liveIngredients}
+          accords={liveAccords}
+          formulas={liveFormulas}
           limit={8}
         />
       </div>

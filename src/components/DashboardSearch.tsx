@@ -19,6 +19,7 @@ import {
 } from "./ui";
 import { grams, labelize, type MaterialView } from "@/lib/format";
 import { SYMBOL, money } from "@/lib/currency";
+import { live } from "@/lib/benchCounts";
 import { MaterialModal } from "./MaterialModal";
 
 /** The bench is an entry point, not the catalogue: one page, then a link. */
@@ -142,8 +143,10 @@ export function CompositionsPanel({
 
   const rows = useMemo(() => {
     const needle = q.toLowerCase();
+    // Deleted compositions are not listed; the full lists still resolve what
+    // the live ones are made of.
     const all = [
-      ...formulas.map((f) => ({
+      ...live(formulas).map((f) => ({
         kind: "formula" as const,
         id: f.id,
         name: f.name,
@@ -154,7 +157,7 @@ export function CompositionsPanel({
         blurb: f.brief ?? "",
         components: f.components,
       })),
-      ...accords.map((a) => ({
+      ...live(accords).map((a) => ({
         kind: "accord" as const,
         id: a.id,
         name: a.name,
@@ -308,17 +311,20 @@ export function MaterialsPanel({
 
   const [selectedMaterial, setSelectedMaterial] = useState<Ingredient | null>(null);
 
+  /** What is in the library now. Deleted materials are not listed or counted. */
+  const shelf = useMemo(() => live(ingredients), [ingredients]);
+
   const noteCounts = useMemo(() => {
     const c = { top: 0, heart: 0, base: 0 };
-    for (const i of ingredients) if (i.note in c) c[i.note as keyof typeof c]++;
+    for (const i of shelf) if (i.note in c) c[i.note as keyof typeof c]++;
     return c;
-  }, [ingredients]);
+  }, [shelf]);
 
   /** How many compositions dose a given material, counted through accords. */
   const usageCount = useMemo(() => {
     const counts = new Map<string, number>();
     const bump = (id: string) => counts.set(id, (counts.get(id) ?? 0) + 1);
-    for (const f of formulas) {
+    for (const f of live(formulas)) {
       const seen = new Set<string>();
       for (const c of f.components) {
         if (c.kind === "ingredient") seen.add(c.refId);
@@ -328,14 +334,14 @@ export function MaterialsPanel({
       }
       seen.forEach(bump);
     }
-    for (const a of accords)
+    for (const a of live(accords))
       for (const c of a.components) if (c.kind === "ingredient") bump(c.refId);
     return counts;
   }, [formulas, accords]);
 
   const rows = useMemo(() => {
     const needle = q.toLowerCase();
-    return ingredients
+    return shelf
       .filter((i) => {
         if (note && i.note !== note) return false;
         
@@ -362,7 +368,7 @@ export function MaterialsPanel({
         );
       })
       .sort((a, b) => a.name.localeCompare(b.name));
-  }, [ingredients, q, avail, note]);
+  }, [shelf, q, avail, note]);
 
   const shown = showAll ? rows : rows.slice(0, benchRowsPerPage);
 
