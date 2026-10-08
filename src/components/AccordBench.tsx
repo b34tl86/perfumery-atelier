@@ -533,7 +533,7 @@ export function AccordBench({
       <div className="flex flex-wrap items-center gap-2">
         <h1 className="text-base font-semibold text-bright">{accord.name}</h1>
         <span className="text-xs text-dim">{labelize(accord.family)}</span>
-                <div className="ml-auto flex items-center gap-2">
+        <div className="ml-auto flex min-w-0 flex-wrap items-center gap-2">
           <select
             value={status}
             onChange={(e) => {
