@@ -56,7 +56,7 @@ export function ExportMenu<T>({
         aria-haspopup="menu"
         aria-expanded={open}
         disabled={rows.length === 0}
-        className="rounded border border-ink-600 bg-ink-800 px-2.5 py-1 text-[11px] font-medium text-dim transition-colors hover:border-ink-500 hover:text-bright disabled:opacity-40"
+        className="rounded-md border border-ink-600 bg-ink-800 px-3 py-1.5 text-xs font-medium text-dim transition-colors hover:border-ink-500 hover:text-bright disabled:opacity-40"
       >
         {label}
         <span className="num ml-1 text-mute">{rows.length}</span>
@@ -75,10 +75,10 @@ export function ExportMenu<T>({
               className="flex w-full items-baseline justify-between gap-2 px-3 py-2 text-left transition-colors hover:bg-ink-800"
             >
               <span className="text-[12px] text-bright">{f.label}</span>
-              <span className="text-[10px] text-mute">{f.hint}</span>
+              <span className="text-[11px] text-mute">{f.hint}</span>
             </button>
           ))}
-          <p className="border-t border-ink-700 px-3 py-1.5 text-[10px] text-mute">
+          <p className="border-t border-ink-700 px-3 py-1.5 text-[11px] text-mute">
             Exports the {rows.length} row{rows.length === 1 ? "" : "s"} currently shown.
           </p>
         </div>

@@ -14,9 +14,11 @@ import {
   Empty,
   Meter,
   NoteTag,
+  PageHeader,
   Panel,
   SearchInput,
   SelectionCheck,
+  SortTh,
   TableWrap,
   Tag,
   Td,
@@ -38,41 +40,6 @@ type SortKey =
   | "stockG"
   | "impact"
   | "dilution";
-
-/**
- * Defined at module scope, not inside the table: a component created during
- * render is a fresh type each pass, which would remount the filter inputs on
- * every keystroke.
- */
-function SortTh({
-  k,
-  sort,
-  desc,
-  onSort,
-  children,
-  align = "left",
-  leftAccessory,
-}: {
-  k: SortKey;
-  sort: SortKey;
-  desc: boolean;
-  onSort: (k: SortKey) => void;
-  children: React.ReactNode;
-  align?: "left" | "right";
-  leftAccessory?: React.ReactNode;
-}) {
-  return (
-    <Th align={align}>
-      <div className={`flex items-center gap-1.5 ${align === "right" ? "justify-end" : ""}`}>
-        {leftAccessory}
-        <button type="button" onClick={() => onSort(k)} className="uppercase hover:text-bright flex items-center gap-1">
-          {children}
-          {sort === k && <span className="text-jade">{desc ? "▼" : "▲"}</span>}
-        </button>
-      </div>
-    </Th>
-  );
-}
 
 /**
  * Stock as it changes at the bench: a decant out, a delivery in. Routine
@@ -412,17 +379,18 @@ export function IngredientsClient({
 
   return (
     <div className="space-y-3">
-      <Panel
-        title={`Materials — ${rows.length} of ${ingredients.length}`}
-        right={
-          <div className="flex items-center gap-2">
+      <PageHeader
+        title="Materials"
+        meta={`${rows.length} of ${ingredients.length}`}
+        actions={
+          <>
             {selecting && (
-              <span className="flex items-center gap-1.5 text-[10px] text-mute">
+              <span className="flex items-center gap-1.5 text-[11px] text-mute">
                 <span className="num text-jade">{picked.length}</span> selected
               </span>
             )}
-            <Button onClick={() => setImporting(true)}>Import</Button>
-            <Button onClick={() => setDiluting(true)}>Dilute</Button>
+            <Button size="md" onClick={() => setImporting(true)}>Import</Button>
+            <Button size="md" onClick={() => setDiluting(true)}>Dilute</Button>
             <ExportMenu
               rows={picked.length > 0 ? picked : rows}
               columns={columns}
@@ -431,6 +399,7 @@ export function IngredientsClient({
             />
             <Button
               variant="primary"
+              size="md"
               onClick={() => {
                 setCreating(true);
                 setEditing(null);
@@ -438,9 +407,10 @@ export function IngredientsClient({
             >
               + New material
             </Button>
-          </div>
+          </>
         }
-      >
+      />
+      <Panel>
         <div className="flex flex-wrap items-end gap-2 border-b border-ink-700 px-3 py-2">
           <div className="min-w-[180px] flex-1">
             <label>Search</label>
@@ -581,13 +551,13 @@ export function IngredientsClient({
                           {i.name}
                         </span>
                         {!i.owned && (
-                          <span className="rounded border border-ink-600 bg-ink-800 px-1 text-[9px] uppercase tracking-wide text-mute">
+                          <span className="rounded border border-ink-600 bg-ink-800 px-1 text-[11px] uppercase tracking-wide text-mute">
                             wishlist
                           </span>
                         )}
                       </div>
                       {(i.synonym || i.cas) && (
-                        <div className="text-[10px] text-mute">
+                        <div className="text-[11px] text-mute">
                           {[
                             i.synonym,
                             i.cas ? <span key="cas" className="num">CAS {i.cas}</span> : null,
@@ -634,7 +604,7 @@ export function IngredientsClient({
                     <Td className="text-dim">
                       {i.supplier ?? "—"}
                       {i.suppliers.length > 1 && (
-                        <span className="num ml-1 text-[10px] text-mute">
+                        <span className="num ml-1 text-[11px] text-mute">
                           +{i.suppliers.length - 1}
                         </span>
                       )}
@@ -660,7 +630,7 @@ export function IngredientsClient({
           </div>
         )}
 
-        <div className="flex flex-wrap items-center justify-between gap-2 border-t border-ink-700 px-3 py-1.5 text-[10px] text-mute">
+        <div className="flex flex-wrap items-center justify-between gap-2 border-t border-ink-700 px-3 py-1.5 text-[11px] text-mute">
           <span>
             Inventory value{" "}
             <span className="num text-dim">

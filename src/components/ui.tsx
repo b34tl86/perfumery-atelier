@@ -99,6 +99,32 @@ export function SearchInput({
 }
 
 /**
+ * The top of a page: its one main heading, the count that describes what is
+ * listed, and the actions that apply to the whole page. Every page opens the
+ * same way, so the title is always where the eye and a screen reader expect it.
+ */
+export function PageHeader({
+  title,
+  meta,
+  actions,
+}: {
+  title: ReactNode;
+  /** A short qualifier shown beside the title, e.g. "360 of 538". */
+  meta?: ReactNode;
+  actions?: ReactNode;
+}) {
+  return (
+    <header className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
+      <div className="flex min-w-0 flex-wrap items-baseline gap-x-2.5 gap-y-0.5">
+        <h1 className="text-lg font-semibold tracking-tight text-bright">{title}</h1>
+        {meta != null && <span className="text-xs text-dim">{meta}</span>}
+      </div>
+      {actions != null && <div className="flex flex-wrap items-center gap-2">{actions}</div>}
+    </header>
+  );
+}
+
+/**
  * A flush, unbounded container for dense, structural data (like main tables).
  * Avoids the generic "card" look by stripping outer borders and backgrounds,
  * letting the data sit clean against the canvas.
@@ -321,13 +347,25 @@ export function Meter({
   );
 }
 
+/** One height per size, whatever the variant, so a row of buttons lines up. */
+const BUTTON_SIZE = {
+  md: "px-3 py-1.5 text-xs",
+  sm: "px-2 py-1 text-[11px]",
+} as const;
+
 export function Button({
   children,
   variant = "default",
+  size,
   ref,
   ...props
 }: React.ButtonHTMLAttributes<HTMLButtonElement> & {
   variant?: "default" | "primary" | "danger";
+  /**
+   * Pages built on the shared blocks pass a size. Without one the button keeps
+   * its older sizing, where a primary is larger than its neighbours.
+   */
+  size?: keyof typeof BUTTON_SIZE;
   /** So a caller can put focus back on the button that opened a mode. */
   ref?: React.Ref<HTMLButtonElement>;
 }) {
@@ -336,7 +374,11 @@ export function Button({
     primary: "border-jade-dim bg-jade text-ink-950 font-semibold hover:brightness-110 shadow-sm",
     danger:  "border-danger/30 bg-danger/10 text-danger hover:bg-danger/20",
   }[variant];
-  const sizeCls = variant === "primary" ? "px-4 py-2 text-sm" : "px-3 py-1.5 text-xs font-medium";
+  const sizeCls = size
+    ? `${BUTTON_SIZE[size]} ${variant === "primary" ? "" : "font-medium"}`
+    : variant === "primary"
+      ? "px-4 py-2 text-sm"
+      : "px-3 py-1.5 text-xs font-medium";
 
   return (
     <button
@@ -391,14 +433,18 @@ export function Th({
   align = "left",
   className = "",
   dense = false,
+  ariaSort,
 }: {
   children?: ReactNode;
   align?: "left" | "right" | "center";
   className?: string;
   dense?: boolean;
+  /** Set on the column a table is sorted by, so the order is announced. */
+  ariaSort?: "ascending" | "descending";
 }) {
   return (
     <th
+      aria-sort={ariaSort}
       className={`sticky top-0 z-10 whitespace-nowrap border-b border-ink-700 bg-ink-850 ${
         dense ? "px-2.5 py-1.5 text-[10px]" : "px-3.5 py-2 text-[11px]"
       } font-medium text-dim ${ALIGN[align]} ${className}`}
@@ -496,10 +542,10 @@ export function SortTh<T extends string>({
   leftAccessory?: React.ReactNode;
 }) {
   return (
-    <Th align={align}>
+    <Th align={align} ariaSort={sort === k ? (desc ? "descending" : "ascending") : undefined}>
       <div className={`flex items-center gap-1.5 ${align === "right" ? "justify-end" : ""}`}>
         {leftAccessory}
-        <button type="button" onClick={() => onSort(k)} className="uppercase hover:text-bright flex items-center gap-1">
+        <button type="button" onClick={() => onSort(k)} className="hover:text-bright flex items-center gap-1">
           {children}
           {sort === k && <span className="text-jade">{desc ? "▼" : "▲"}</span>}
         </button>

@@ -17,6 +17,7 @@ import {
   Th,
   Tr,
   UndoToastBottom,
+  PageHeader,
 } from "./ui";
 import { grams } from "@/lib/format";
 import { ExportMenu } from "./ExportMenu";
@@ -179,7 +180,7 @@ function OrderListModal({
 
         {/* Actions */}
         <div className="flex items-center justify-between gap-2 px-4 py-3 border-t border-ink-800 bg-ink-900/60 shrink-0">
-          <span className="text-[10px] text-mute">
+          <span className="text-[11px] text-mute">
             {bySupplier.reduce((s, g) => s + g.lines.length, 0)} items · {bySupplier.length} supplier{bySupplier.length !== 1 ? "s" : ""}
           </span>
           <div className="flex items-center gap-2">
@@ -860,17 +861,17 @@ export function ShoppingClient({
       )}
 
       {/* ── Page header ── */}
-      <div className="flex items-center justify-between">
-        <div>
-          <h1 className="text-lg font-semibold text-bright tracking-tight">Purchase order</h1>
-          <p className="text-[11px] text-mute mt-0.5">Plan batch runs · restock inventory</p>
-        </div>
-        <div className="flex items-center gap-2">
+      <PageHeader
+        title="Shopping"
+        meta="Purchase order: plan batch runs, restock inventory"
+        actions={
+          <>
           {history.length > 0 && (
-            <button
+            <Button
               type="button"
+              size="md"
               onClick={handleUndo}
-              className="flex items-center gap-1.5 rounded border border-ink-700 bg-ink-900 px-2.5 py-1.5 text-[11px] font-medium text-dim hover:border-jade hover:text-jade transition-colors"
+              className="flex items-center gap-1.5"
               title={`Undo: ${history[history.length - 1]?.label} (⌘Z)`}
             >
               <svg width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round">
@@ -878,21 +879,18 @@ export function ShoppingClient({
                 <path d="M7 4L4 7l3 3" />
               </svg>
               <span>Undo</span>
-              <span className="text-[9px] text-mute font-mono">({history.length})</span>
-            </button>
+              <span className="text-[11px] text-mute font-mono">({history.length})</span>
+            </Button>
           )}
           {bySupplier.length > 0 && (
-            <button
-              type="button"
-              onClick={() => setShowOrderModal(true)}
-              className="rounded border border-ink-700 bg-ink-900 px-3 py-1.5 text-[11px] font-medium text-dim hover:border-jade hover:text-jade transition-colors"
-            >
+            <Button type="button" size="md" onClick={() => setShowOrderModal(true)}>
               Export list
-            </button>
+            </Button>
           )}
           <ExportMenu rows={orderRows} columns={orderColumns} title="Purchase order" />
-        </div>
-      </div>
+          </>
+        }
+      />
 
       {/* ── Stats ── */}
       <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
@@ -921,7 +919,7 @@ export function ShoppingClient({
             <button
               type="button"
               onClick={() => setIncludeLow((v) => !v)}
-              className={`flex items-center gap-1.5 rounded border px-2.5 py-1 text-[10px] font-medium transition-colors ${
+              className={`flex items-center gap-1.5 rounded border px-2.5 py-1 text-[11px] font-medium transition-colors ${
                 includeLow
                   ? "border-jade/40 bg-jade-muted/20 text-jade"
                   : "border-ink-700 bg-ink-900 text-mute hover:text-dim hover:border-ink-600"
@@ -943,7 +941,7 @@ export function ShoppingClient({
             <button
               type="button"
               onClick={() => setBatchPickerOpen(true)}
-              className="flex items-center gap-1.5 rounded border border-ink-700 bg-ink-900 px-2.5 py-1 text-[10px] font-medium text-dim hover:border-jade hover:text-jade transition-colors"
+              className="flex items-center gap-1.5 rounded border border-ink-700 bg-ink-900 px-2.5 py-1 text-[11px] font-medium text-dim hover:border-jade hover:text-jade transition-colors"
               aria-label="Add formula or accord to batch plan"
             >
               <svg width="10" height="10" viewBox="0 0 12 12" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round">
@@ -968,7 +966,7 @@ export function ShoppingClient({
                   className="inline-flex items-center gap-1 rounded border border-ink-700 bg-ink-900 pl-2 pr-1 py-1"
                 >
                   <span
-                    className={`shrink-0 text-[9px] font-medium px-1 py-0.5 rounded ${
+                    className={`shrink-0 text-[11px] font-medium px-1 py-0.5 rounded ${
                       item.type === "accord"
                         ? "bg-ink-700 text-jade"
                         : "bg-ink-700 text-dim"
@@ -994,7 +992,7 @@ export function ShoppingClient({
                     placeholder="g"
                     aria-label={`${item.name} batch size in grams`}
                   />
-                  <span className="text-[9px] text-mute shrink-0">g</span>
+                  <span className="text-[11px] text-mute shrink-0">g</span>
                   <button
                     type="button"
                     onClick={() => handleRemoveBatchItem(item.id, item.name)}
@@ -1054,7 +1052,7 @@ export function ShoppingClient({
 
               {formulaOptions.length > 0 && (
                 <div>
-                  <div className="sticky top-0 px-4 py-1.5 text-[9px] font-semibold text-mute bg-ink-950/90 backdrop-blur-sm border-b border-ink-800/50 tracking-wide">
+                  <div className="sticky top-0 px-4 py-1.5 text-[11px] font-semibold text-mute bg-ink-950/90 backdrop-blur-sm border-b border-ink-800/50 tracking-wide">
                     FORMULAS — {formulaOptions.length}
                   </div>
                   {formulaOptions.map((f) => {
@@ -1073,10 +1071,10 @@ export function ShoppingClient({
                           <span className="text-[12px] font-medium text-bright group-hover:text-jade transition-colors">
                             {f.name}
                           </span>
-                          <span className="text-[10px] text-mute ml-2">v{f.version}</span>
+                          <span className="text-[11px] text-mute ml-2">v{f.version}</span>
                         </div>
                         {inPlan ? (
-                          <span className="text-[9px] text-jade">Added</span>
+                          <span className="text-[11px] text-jade">Added</span>
                         ) : (
                           <svg width="12" height="12" viewBox="0 0 12 12" fill="none" className="text-ink-600 group-hover:text-jade transition-colors">
                             <path d="M6 2v8M2 6h8" stroke="currentColor" strokeWidth="2" strokeLinecap="round"/>
@@ -1090,7 +1088,7 @@ export function ShoppingClient({
 
               {accordOptions.length > 0 && (
                 <div>
-                  <div className="sticky top-0 px-4 py-1.5 text-[9px] font-semibold text-mute bg-ink-950/90 backdrop-blur-sm border-b border-ink-800/50 tracking-wide">
+                  <div className="sticky top-0 px-4 py-1.5 text-[11px] font-semibold text-mute bg-ink-950/90 backdrop-blur-sm border-b border-ink-800/50 tracking-wide">
                     ACCORDS — {accordOptions.length}
                   </div>
                   {accordOptions.map((a) => {
@@ -1109,10 +1107,10 @@ export function ShoppingClient({
                           <span className="text-[12px] font-medium text-bright group-hover:text-jade transition-colors">
                             {a.name}
                           </span>
-                          <span className="text-[10px] text-mute ml-2">{a.family}</span>
+                          <span className="text-[11px] text-mute ml-2">{a.family}</span>
                         </div>
                         {inPlan ? (
-                          <span className="text-[9px] text-jade">Added</span>
+                          <span className="text-[11px] text-jade">Added</span>
                         ) : (
                           <svg width="12" height="12" viewBox="0 0 12 12" fill="none" className="text-ink-600 group-hover:text-jade transition-colors">
                             <path d="M6 2v8M2 6h8" stroke="currentColor" strokeWidth="2" strokeLinecap="round"/>
@@ -1127,7 +1125,7 @@ export function ShoppingClient({
 
             {/* Modal footer */}
             <div className="flex items-center justify-between px-4 py-3 border-t border-ink-800 bg-ink-900/60 shrink-0">
-              <span className="text-[10px] text-mute">
+              <span className="text-[11px] text-mute">
                 {plannedItems.length} item{plannedItems.length !== 1 ? "s" : ""} in plan
               </span>
               <button
@@ -1217,7 +1215,7 @@ export function ShoppingClient({
             </select>
           </div>
           <div className="flex flex-col justify-end pb-[7px] pl-1">
-            <span className="text-[10px] text-mute tabular-nums leading-none">
+            <span className="text-[11px] text-mute tabular-nums leading-none">
               {filteredNeeds.length}/{needs.length}
             </span>
           </div>
@@ -1349,26 +1347,26 @@ export function ShoppingClient({
                           {n.ingredient.name}
                         </button>
                         {isOrdered && !isSkipped && (
-                          <span className="text-[9px] px-1.5 py-0.5 rounded border border-amber-500/40 bg-amber-500/15 text-amber-300 font-semibold tracking-wide uppercase">
+                          <span className="text-[11px] px-1.5 py-0.5 rounded border border-amber-500/40 bg-amber-500/15 text-amber-300 font-semibold tracking-wide uppercase">
                             Ordered
                           </span>
                         )}
                         {isSkipped && (
-                          <span className="text-[9px] px-1 py-0.5 rounded bg-ink-800 text-mute">
+                          <span className="text-[11px] px-1 py-0.5 rounded bg-ink-800 text-mute">
                             Skipped
                           </span>
                         )}
                       </div>
                       <div className="flex items-center gap-2 mt-0.5 pl-3.5 flex-wrap">
                         {noSupplier ? (
-                          <span className="text-[9px] text-danger font-medium">No supplier</span>
+                          <span className="text-[11px] text-danger font-medium">No supplier</span>
                         ) : (
-                          <span className="text-[10px] text-mute truncate">
+                          <span className="text-[11px] text-mute truncate">
                             {offer?.name ?? n.ingredient.suppliers[0]?.name}
                           </span>
                         )}
                         {n.reasons.map((r) => (
-                          <span key={r} className="text-[9px] text-mute/60">
+                          <span key={r} className="text-[11px] text-mute/60">
                             {r}
                           </span>
                         ))}
@@ -1383,7 +1381,7 @@ export function ShoppingClient({
                       >
                         −{grams(n.shortfall)}
                       </div>
-                      <div className="text-[9px] text-mute">short</div>
+                      <div className="text-[11px] text-mute">short</div>
                     </Td>
 
                     {/* Order amount */}
@@ -1392,7 +1390,7 @@ export function ShoppingClient({
                         {grams(buyG)}
                       </div>
                       {packs > 0 && (
-                        <div className="text-[9px] text-mute">{packs} pk</div>
+                        <div className="text-[11px] text-mute">{packs} pk</div>
                       )}
                     </Td>
 
@@ -1402,14 +1400,14 @@ export function ShoppingClient({
                         <button
                           type="button"
                           onClick={() => setEditingMaterial(n.ingredient)}
-                          className="text-[10px] text-jade hover:underline flex items-center gap-1"
+                          className="text-[11px] text-jade hover:underline flex items-center gap-1"
                         >
                           + Add supplier
                         </button>
                       ) : (
                         <select
                           disabled={isSkipped}
-                          className="w-full bg-ink-900 border border-ink-700 rounded px-1.5 py-1 text-[10px] text-dim focus:border-jade outline-none disabled:opacity-40"
+                          className="w-full bg-ink-900 border border-ink-700 rounded px-1.5 py-1 text-[11px] text-dim focus:border-jade outline-none disabled:opacity-40"
                           value={explicit ?? (offer?.name ?? "")}
                           onChange={(e) => handleSupplierChange(n.ingredient.id, n.ingredient.name, e.target.value)}
                           aria-label={`Supplier for ${n.ingredient.name}`}
@@ -1431,7 +1429,7 @@ export function ShoppingClient({
                             <button
                               type="button"
                               onClick={() => handleToggleOrdered(n.ingredient.id, n.ingredient.name)}
-                              className={`rounded px-2 py-0.5 text-[10px] font-medium transition-colors ${
+                              className={`rounded px-2 py-0.5 text-[11px] font-medium transition-colors ${
                                 isOrdered
                                   ? "border border-amber-500/50 bg-amber-500/20 text-amber-300 hover:bg-amber-500/30"
                                   : "border border-ink-700 bg-ink-900 text-mute hover:text-dim hover:border-ink-600"
@@ -1445,7 +1443,7 @@ export function ShoppingClient({
                               type="button"
                               disabled={isReceiving}
                               onClick={() => handleReceiveOrder(n.ingredient.id, n.ingredient.name, buyG)}
-                              className="rounded border border-jade/40 bg-jade/10 px-2 py-0.5 text-[10px] font-medium text-jade hover:bg-jade/20 hover:border-jade transition-colors disabled:opacity-50"
+                              className="rounded border border-jade/40 bg-jade/10 px-2 py-0.5 text-[11px] font-medium text-jade hover:bg-jade/20 hover:border-jade transition-colors disabled:opacity-50"
                               title={`Mark ${grams(buyG)} received and propagate directly into laboratory stock`}
                             >
                               {isReceiving ? "…" : "Received"}
@@ -1457,7 +1455,7 @@ export function ShoppingClient({
                           <button
                             type="button"
                             onClick={() => handleToggleSkip(n.ingredient.id, n.ingredient.name)}
-                            className="rounded px-1.5 py-0.5 text-[10px] font-medium text-jade hover:bg-jade/10 border border-jade/30 transition-colors"
+                            className="rounded px-1.5 py-0.5 text-[11px] font-medium text-jade hover:bg-jade/10 border border-jade/30 transition-colors"
                             title="Restore material to order"
                             aria-label={`Restore ${n.ingredient.name}`}
                           >
