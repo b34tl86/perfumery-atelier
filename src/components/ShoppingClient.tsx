@@ -23,6 +23,7 @@ import { grams } from "@/lib/format";
 import { ExportMenu } from "./ExportMenu";
 import { amount, money } from "@/lib/currency";
 import { calculateMaterialPurchase, calculateMaterialShortfall } from "@/lib/material-costing";
+import { live } from "@/lib/benchCounts";
 import type { Column } from "@/lib/export";
 import { MaterialModal } from "./MaterialModal";
 import { receiveOrder, adjustStock } from "@/app/actions";
@@ -477,7 +478,9 @@ export function ShoppingClient({
       acc.set(ing.id, { ingredient: ing, required: 0, shortfall: 0, reasons: [] }).get(ing.id)!;
 
     if (includeLow) {
-      for (const i of ingredients) {
+      // A deleted material stays loaded so a formula can still resolve it, but
+      // it is not something to restock or to buy for the first time.
+      for (const i of live(ingredients)) {
         if (!i.owned) {
           const n = touch(i);
           if (!n.reasons.includes("Wishlist")) n.reasons.push("Wishlist");

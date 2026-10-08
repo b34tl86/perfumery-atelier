@@ -8,6 +8,8 @@
  * listed — that is what live() is for.
  */
 
+import { calculateMaterialShortfall } from "./material-costing";
+
 type Deletable = { deletedAt?: Date | null };
 type Stocked = Deletable & { owned: boolean; stockG: number; reorderG: number };
 
@@ -17,8 +19,18 @@ export const isOnHand = (i: Stocked) => i.owned && i.stockG > 0;
 export const isOutOfStock = (i: Stocked) => i.owned && i.stockG <= 0;
 /** Owned and at or under its own threshold. A wishlist material has no stock to run low on. */
 export const isLowStock = (i: Stocked) => i.owned && i.stockG <= i.reorderG;
-/** Below threshold, or never bought at all: both are things to order. */
-export const needsBuying = (i: Stocked) => !i.owned || i.stockG <= i.reorderG;
+/**
+ * There is a quantity to order: never bought, or under its reorder level.
+ *
+ * This is the Shopping page's own rule (a shortfall above zero), so the badge
+ * that leads there counts the lines it lists. A material sitting exactly at
+ * its level is low, but topping it up to that level would order nothing.
+ */
+export const needsBuying = (i: Stocked) =>
+  calculateMaterialShortfall({ requiredG: 0, stockG: i.stockG, reorderG: i.reorderG, owned: i.owned }) > 0;
+
+/** What Shopping lists before any batch is planned. Deleted materials are never bought. */
+export const toBuyList = <T extends Stocked>(ingredients: T[]): T[] => live(ingredients).filter(needsBuying);
 
 export function benchCounts(
   ingredients: (Stocked & { pricePerG: number; note: string })[],
@@ -34,7 +46,7 @@ export function benchCounts(
     onHand: materials.filter(isOnHand).length,
     wishlist: materials.length - owned.length,
     low: materials.filter(isLowStock).length,
-    toBuy: materials.filter(needsBuying).length,
+    toBuy: toBuyList(ingredients).length,
     formulas: live(formulas).length,
     accords: live(accords).length,
     /** Owned materials by note position. */
