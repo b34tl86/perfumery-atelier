@@ -4,6 +4,7 @@ import { cookies, headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { z } from "zod";
 import { currentUser } from "@/lib/auth";
+import type { SignInState } from "./state";
 import { hashPassword, passwordProblem, verifyAgainstNothing, verifyPassword } from "@/lib/password";
 import {
   SESSION_COOKIE,
@@ -86,16 +87,22 @@ async function startSession(user: { id: string; sessionVersion: number }) {
   });
 }
 
-export async function signIn(formData: FormData) {
+/**
+ * Signs in. A failure goes back to the form as state, with the email still in
+ * it; it is never put in a URL. A success redirects and does not return.
+ */
+export async function signIn(_previous: SignInState, formData: FormData): Promise<SignInState> {
   const next = safeNext(field(formData, "next"));
-  const back = (error: string) =>
-    `/login?error=${error}${next === "/" ? "" : `&next=${encodeURIComponent(next)}`}`;
+  const fail = (error: NonNullable<SignInState["error"]>): SignInState => ({
+    error,
+    email: field(formData, "email").trim().slice(0, 254),
+  });
 
   if (!authConfigured()) redirect("/login");
 
   const ip = await clientIp();
   const now = Date.now();
-  if (blocked(ip, now)) redirect(back("wait"));
+  if (blocked(ip, now)) return fail("wait");
 
   const email = normalEmail(field(formData, "email"));
   const password = field(formData, "password");
@@ -103,21 +110,21 @@ export async function signIn(formData: FormData) {
   // email has an account.
   if (!Email.safeParse(email).success || password.length === 0 || password.length > 1024) {
     await recordFailure(ip, now);
-    redirect(back("wrong"));
+    return fail("wrong");
   }
 
   const user = await findUserByEmail(email);
   if (!user) {
     await verifyAgainstNothing(password);
     await recordFailure(ip, now);
-    redirect(back("wrong"));
+    return fail("wrong");
   }
-  if (user.lockedUntil && user.lockedUntil.getTime() > now) redirect(back("wait"));
+  if (user.lockedUntil && user.lockedUntil.getTime() > now) return fail("wait");
 
   if (!(await verifyPassword(password, user.passwordHash))) {
     await recordFailedSignIn(user.id);
     await recordFailure(ip, now);
-    redirect(back("wrong"));
+    return fail("wrong");
   }
 
   failures.delete(ip);

@@ -2,23 +2,18 @@ import { redirect } from "next/navigation";
 import { hasSession } from "@/lib/auth";
 import { authConfigured } from "@/lib/session";
 import { countUsers } from "@/lib/users";
-import { AuthError, AuthField, AuthNotice, AuthShell, AuthSubmit } from "@/components/AuthShell";
-import { signIn } from "./actions";
+import { AuthNotice, AuthShell } from "@/components/AuthShell";
+import { SignInForm } from "./SignInForm";
 
 export const dynamic = "force-dynamic";
 export const metadata = { title: "Sign in — Atelier" };
 
-const MESSAGES: Record<string, string> = {
-  wrong: "That email and password do not match an account.",
-  wait: "Too many attempts. Wait fifteen minutes and try again.",
-};
-
 export default async function LoginPage({
   searchParams,
 }: {
-  searchParams: Promise<{ next?: string; error?: string }>;
+  searchParams: Promise<{ next?: string }>;
 }) {
-  const { next, error } = await searchParams;
+  const { next } = await searchParams;
   if (await hasSession()) redirect("/");
 
   if (!authConfigured()) {
@@ -47,13 +42,7 @@ export default async function LoginPage({
 
   return (
     <AuthShell title="Sign in to your bench">
-      <form action={signIn} className="flex flex-col gap-4">
-        <input type="hidden" name="next" value={typeof next === "string" ? next : ""} />
-        <AuthField label="Email" type="email" name="email" required autoFocus autoComplete="username" />
-        <AuthField label="Password" type="password" name="password" required autoComplete="current-password" />
-        {error && MESSAGES[error] && <AuthError>{MESSAGES[error]}</AuthError>}
-        <AuthSubmit>Sign in</AuthSubmit>
-      </form>
+      <SignInForm next={typeof next === "string" ? next : ""} />
     </AuthShell>
   );
 }

@@ -37,6 +37,35 @@ const TICKS = [
   { at: 1, label: "Next day" },
 ];
 
+/** The three curves alone, for screens too narrow to read the labelled chart. */
+function DryDownStrip() {
+  return (
+    <svg
+      viewBox={`0 ${CEILING - 6} ${W} ${FLOOR - CEILING + 12}`}
+      preserveAspectRatio="none"
+      aria-hidden="true"
+      className="h-20 w-full lg:hidden"
+    >
+      <line x1={LEFT} x2={RIGHT} y1={FLOOR} y2={FLOOR} stroke="var(--color-ink-600)" strokeWidth="1" vectorEffect="non-scaling-stroke" />
+      {NOTES.map((note) => (
+        <path
+          key={note.name}
+          d={note.d}
+          pathLength={1}
+          fill="none"
+          stroke={note.colour}
+          strokeWidth="2"
+          strokeLinecap="round"
+          strokeDasharray="1"
+          vectorEffect="non-scaling-stroke"
+          className="motion-safe:animate-[dry-down_1.8s_cubic-bezier(0.3,0,0.2,1)_backwards]"
+          style={{ animationDelay: `${note.delay}s` }}
+        />
+      ))}
+    </svg>
+  );
+}
+
 function DryDown() {
   return (
     <svg viewBox={`0 0 ${W} ${H}`} className="w-full max-w-[640px]" role="img" aria-labelledby="dry-down-title">
@@ -99,7 +128,10 @@ export function AuthShell({
         <div className="flex flex-col px-6 py-8 sm:px-12 lg:px-16">
           <p className="text-[15px] font-semibold tracking-tight text-bright">Atelier</p>
           <div className="flex flex-1 flex-col justify-center py-10">
-            <div className="w-full max-w-[340px]">
+            <div className="mx-auto w-full max-w-[340px] lg:mx-0">
+              <div className="mb-8 lg:hidden">
+                <DryDownStrip />
+              </div>
               <h1 className="text-[28px] font-light leading-tight tracking-tight text-bright">{title}</h1>
               {lede && <p className="mt-3 text-[13px] leading-relaxed text-dim">{lede}</p>}
               <div className="mt-8">{children}</div>
@@ -108,7 +140,7 @@ export function AuthShell({
         </div>
         <div className="hidden flex-col justify-center border-l border-ink-700 bg-ink-900 px-12 lg:flex">
           <DryDown />
-          <p className="mt-6 max-w-[46ch] text-[13px] leading-relaxed text-dim">
+          <p className="mt-3 max-w-[46ch] text-[13px] leading-relaxed text-dim">
             Top notes leave first. The base is what stays.
           </p>
         </div>
@@ -118,19 +150,31 @@ export function AuthShell({
 }
 
 const inputClass =
-  "w-full rounded-md border border-ink-600 bg-ink-900 px-3 py-2.5 text-[14px] text-bright outline-none transition-colors placeholder:text-mute focus:border-jade focus-visible:ring-2 focus-visible:ring-jade/30";
+  "w-full rounded-md border border-[#5a6b7a] bg-ink-900 px-3 py-2.5 text-[14px] text-bright outline-none transition-colors placeholder:text-mute focus:border-jade focus-visible:ring-2 focus-visible:ring-jade/30";
 
 export function AuthField({
   label,
   hint,
+  aside,
   ...input
-}: React.InputHTMLAttributes<HTMLInputElement> & { label: string; hint?: string }) {
+}: React.InputHTMLAttributes<HTMLInputElement> & {
+  label: string;
+  hint?: string;
+  /** A control that belongs to the field, shown level with its label. */
+  aside?: React.ReactNode;
+}) {
+  const id = `auth-${input.name}`;
   return (
-    <label className="flex flex-col gap-1.5">
-      <span className="text-[12px] font-medium text-dim">{label}</span>
-      <input {...input} className={inputClass} />
-      {hint && <span className="text-[11px] leading-relaxed text-mute">{hint}</span>}
-    </label>
+    <div className="flex flex-col gap-1.5">
+      <div className="flex items-center justify-between">
+        <label htmlFor={id} className="text-[12px] font-medium text-dim">
+          {label}
+        </label>
+        {aside}
+      </div>
+      <input id={id} {...input} className={inputClass} />
+      {hint && <span className="text-[12px] leading-relaxed text-dim">{hint}</span>}
+    </div>
   );
 }
 
@@ -146,13 +190,23 @@ export function AuthError({ children }: { children: React.ReactNode }) {
   );
 }
 
-export function AuthSubmit({ children }: { children: React.ReactNode }) {
+export function AuthSubmit({
+  children,
+  pending = false,
+  pendingLabel,
+}: {
+  children: React.ReactNode;
+  /** While the request is out: the button is disabled and says what is happening. */
+  pending?: boolean;
+  pendingLabel?: string;
+}) {
   return (
     <button
       type="submit"
-      className="mt-1 rounded-md border border-jade-dim bg-jade px-4 py-2.5 text-[14px] font-semibold text-ink-950 transition hover:brightness-110 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-jade"
+      disabled={pending}
+      className="mt-1 rounded-md border border-jade-dim bg-jade px-4 py-2.5 text-[14px] font-semibold text-ink-950 transition hover:brightness-110 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-jade disabled:opacity-60"
     >
-      {children}
+      {pending && pendingLabel ? pendingLabel : children}
     </button>
   );
 }
