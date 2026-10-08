@@ -1,3 +1,4 @@
+import { requireSession } from "@/lib/auth";
 import { LibraryClient } from "@/components/LibraryClient";
 import { getBenchData } from "@/db/queries";
 import { getRates } from "@/lib/fx";
@@ -10,6 +11,7 @@ export default async function AccordsPage({
 }: {
   searchParams: Promise<{ open?: string; new?: string }>;
 }) {
+  await requireSession();
   const [{ formulas, accords, ingredients, settings }, rates, { new: isNew }] = await Promise.all([
     getBenchData(),
     getRates(),

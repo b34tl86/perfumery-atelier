@@ -1,3 +1,4 @@
+import { requireSession } from "@/lib/auth";
 import { ProductionClient } from "@/components/ProductionClient";
 import { getBenchData, listBatches } from "@/db/queries";
 
@@ -9,6 +10,7 @@ export default async function ProductionPage({
 }: {
   searchParams: Promise<{ new?: string; formula?: string }>;
 }) {
+  await requireSession();
   const [{ formulas, ingredients, accords, settings }, batches, params] = await Promise.all([
     getBenchData(),
     listBatches(),

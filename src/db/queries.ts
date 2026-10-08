@@ -61,6 +61,14 @@ export async function getSettings(): Promise<Settings> {
   return rows[0] ?? DEFAULT_SETTINGS;
 }
 
+/**
+ * Settings as they may be sent to the browser. Provider keys stay on the
+ * server: a prop passed to a Client Component is serialised into the page.
+ */
+export function toClientSettings(row: Settings): Settings {
+  return { ...row, googleApiKey: "", openaiApiKey: "" };
+}
+
 export async function listIngredients(includeDeleted = false) {
   if (includeDeleted) return getDb().select().from(ingredients).orderBy(asc(ingredients.name));
   return getDb().select().from(ingredients).where(isNull(ingredients.deletedAt)).orderBy(asc(ingredients.name));
@@ -261,7 +269,9 @@ export async function getBenchData() {
     listFormulas(true),
     getSettings(),
   ]);
-  return { ingredients: ing, accords: acc, formulas: forms, settings: settingsRow };
+  // Pages hand this to Client Components; actions that need the provider keys
+  // call getSettings() themselves.
+  return { ingredients: ing, accords: acc, formulas: forms, settings: toClientSettings(settingsRow) };
 }
 export async function getAccord(id: string) {
   const [accord] = await getDb().select().from(accords).where(eq(accords.id, id)).limit(1);

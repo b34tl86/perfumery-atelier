@@ -27,9 +27,28 @@ function csvCell(v: string) {
   return /[",\n\r]/.test(v) ? `"${v.replace(/"/g, '""')}"` : v;
 }
 
+/**
+ * A spreadsheet runs a cell that starts with = + - or @ as a formula, and a
+ * name or note can come from an import or a feed. Such text is written with a
+ * leading apostrophe so it opens as text. Signed figures, with or without a
+ * unit, are left exactly as they are.
+ */
+function inertText(v: string) {
+  if (v.length < 2 || !/^[=+\-@\t\r]/.test(v)) return v;
+  if (/^[+-]\s?\d[\d.,]*\s*[a-zA-Z%°µ/ ]*$/.test(v)) return v;
+  return `'${v}`;
+}
+
 export function toCsv<T>(rows: T[], cols: Column<T>[]): string {
   const head = cols.map((c) => csvCell(c.header)).join(",");
-  const body = rows.map((r) => cols.map((c) => csvCell(cell(c.value(r)))).join(","));
+  const body = rows.map((r) =>
+    cols
+      .map((c) => {
+        const v = c.value(r);
+        return csvCell(typeof v === "string" ? inertText(v) : cell(v));
+      })
+      .join(","),
+  );
   return [head, ...body].join("\r\n");
 }
 

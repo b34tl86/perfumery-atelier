@@ -1,5 +1,7 @@
 "use server";
 
+import { requireSession } from "@/lib/auth";
+
 import { generateText, Output } from "ai";
 import { z } from "zod";
 import { getSettings } from "@/db/queries";
@@ -67,8 +69,13 @@ export interface ExtractResult extends ParsedDoc {
 export async function extractFromDocument(
   formData: FormData
 ): Promise<ExtractResult> {
-  const file = formData.get("file") as File;
-  if (!file) throw new Error("No file uploaded");
+  await requireSession();
+  const file = formData.get("file");
+  if (!(file instanceof File)) throw new Error("No file uploaded");
+  // The import screens only send images and PDFs; anything else is read locally.
+  if (file.type !== "application/pdf" && !file.type.startsWith("image/")) {
+    throw new Error("Only images and PDFs can be scanned.");
+  }
   const mediaType = file.type;
   const buffer = await file.arrayBuffer();
   const base64 = Buffer.from(buffer).toString("base64");

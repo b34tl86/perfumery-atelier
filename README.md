@@ -59,6 +59,35 @@ npm run db:seed    # optional starter palette: 30 materials, 2 accords, 1 formul
 npm run dev
 ```
 
+### Sign-in
+
+The bench is private: every page and every server action needs a signed-in
+account. There is one account, the owner's, and it is created once.
+
+1. Create the accounts table: run `scripts/create-users-table.sql` in the Neon
+   SQL editor. It only adds the `users` table.
+2. Set two environment variables, in Vercel for every environment and in
+   `.env.local`:
+
+   ```dotenv
+   AUTH_SECRET=            # 32+ random characters: openssl rand -base64 48
+   ATELIER_SETUP_CODE=     # 12+ characters; needed once, to create the account
+   ```
+
+3. Open the app. With no account yet it sends you to `/register`: enter your
+   name, email, a password of 12 characters or more, and the setup code.
+
+After that, sign-up is closed and `/login` asks for the email and password.
+Until all three steps are done the app shows a "locked" notice and nothing else.
+
+- Sessions last 30 days. Changing the password (Settings → AI & System →
+  Account) signs every other device out; changing `AUTH_SECRET` signs out all
+  of them.
+- Ten wrong passwords pause the account for fifteen minutes.
+- There is no "forgot password" email. To start again, run
+  `DELETE FROM users;` in the Neon SQL editor and register once more with the
+  setup code.
+
 To route AI requests through a local OmniRoute instance, add its API key to
 `.env.local` before starting Next.js:
 

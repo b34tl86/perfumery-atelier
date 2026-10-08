@@ -1,3 +1,4 @@
+import { requireSession } from "@/lib/auth";
 import { notFound } from "next/navigation";
 import { AccordBench } from "@/components/AccordBench";
 import { AccordMeta } from "@/components/AccordMeta";
@@ -11,6 +12,7 @@ export default async function AccordPage({
 }: {
   params: Promise<{ id: string }>;
 }) {
+  await requireSession();
   const { id } = await params;
   const [accord, bench, evals] = await Promise.all([
     getAccord(id),

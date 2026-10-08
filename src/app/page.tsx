@@ -1,3 +1,4 @@
+import { requireSession } from "@/lib/auth";
 import Link from "next/link";
 import {
   Empty,
@@ -24,6 +25,7 @@ import { SYMBOL, money } from "@/lib/currency";
 export const dynamic = "force-dynamic";
 
 export default async function Dashboard() {
+  await requireSession();
   const [{ ingredients, accords, formulas, settings }, evaluations, batches, feedItems] =
     await Promise.all([
       getBenchData(),

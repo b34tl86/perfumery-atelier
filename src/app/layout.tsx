@@ -3,6 +3,7 @@ import type { Metadata, Viewport } from "next";
 import { DM_Sans, DM_Mono } from "next/font/google";
 import { Sidebar, type NavCounts } from "@/components/Sidebar";
 import { getNavCounts } from "@/db/queries";
+import { hasSession } from "@/lib/auth";
 import { PaletteProvider } from "@/components/PaletteProvider";
 import { Shell } from "@/components/Shell";
 import { PWARegister } from "@/components/PWARegister";
@@ -43,9 +44,11 @@ const EMPTY_COUNTS: NavCounts = { materials: 0, accords: 0, formulas: 0, toBuy: 
 
 export default async function RootLayout({ children }: { children: React.ReactNode }) {
   // The shell must render even if the database is briefly unreachable.
+  // The sign-in and offline pages share this layout, so nothing is read for a
+  // visitor who has not signed in.
   let counts = EMPTY_COUNTS;
   try {
-    counts = await getNavCounts();
+    if (await hasSession()) counts = await getNavCounts();
   } catch {
     /* fall back to zeroes */
   }

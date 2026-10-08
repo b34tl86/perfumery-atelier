@@ -1,3 +1,4 @@
+import { requireSession } from "@/lib/auth";
 import Link from "next/link";
 import { Empty, Panel, Stat, TableWrap, Td, Th, Tr } from "@/components/ui";
 import { listEvaluations, listFormulas } from "@/db/queries";
@@ -7,6 +8,7 @@ export const dynamic = "force-dynamic";
 export const metadata = { title: "Evaluations — Atelier" };
 
 export default async function EvaluationsPage() {
+  await requireSession();
   const [evaluations, formulas] = await Promise.all([listEvaluations(), listFormulas()]);
   const byId = new Map(formulas.map((f) => [f.id, f]));
 

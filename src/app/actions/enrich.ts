@@ -1,5 +1,7 @@
 "use server";
 
+import { requireSession } from "@/lib/auth";
+
 import { getSettings } from "@/db/queries";
 import { generateText } from "ai";
 import { getAICandidates, type AICandidate } from "@/lib/aiWrapper";
@@ -98,6 +100,7 @@ function normalizeEnum<T extends readonly string[]>(val: unknown, allowed: T): T
  * falls back to the keyless PubChem + Wikipedia lookup when none answers.
  */
 export async function enrichMaterial(name: string, hint?: string, sourceUrl?: string): Promise<EnrichResult> {
+  await requireSession();
   const subject = name.trim();
   if (!subject) return { ok: false, error: "Enter a material name first." };
 
@@ -146,6 +149,7 @@ export async function enrichMaterial(name: string, hint?: string, sourceUrl?: st
 
 /** Keyless lookup from PubChem and Wikipedia; no AI involved. */
 export async function lookupMaterialOnline(name: string): Promise<EnrichResult> {
+  await requireSession();
   const subject = name.trim();
   if (!subject) return { ok: false, error: "Enter a material name first." };
   try {

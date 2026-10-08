@@ -1,10 +1,13 @@
 "use server";
 
+import { requireSession } from "@/lib/auth";
+
 import { revalidatePath } from "next/cache";
 import { desc, eq, inArray } from "drizzle-orm";
 import { getDb, uid } from "@/db";
 import { feedItems, feeds } from "@/db/schema";
-import { fetchFeed, itemId, resolveYouTube } from "@/lib/feeds";
+import { z } from "zod";
+import { fetchFeed, isYouTubeUrl, itemId, resolveYouTube } from "@/lib/feeds";
 
 const str = (v: FormDataEntryValue | null) => (v == null ? "" : String(v).trim());
 
@@ -12,6 +15,7 @@ const str = (v: FormDataEntryValue | null) => (v == null ? "" : String(v).trim()
 const KEEP_PER_FEED = 40;
 
 export async function addFeed(formData: FormData) {
+  await requireSession();
   const db = getDb();
   const raw = str(formData.get("url"));
   const category = str(formData.get("category")) || "general";
@@ -21,7 +25,7 @@ export async function addFeed(formData: FormData) {
   let kind = "rss";
 
   // A YouTube channel or handle has to be turned into its Atom feed first.
-  if (/youtube\.com|youtu\.be/.test(raw)) {
+  if (isYouTubeUrl(raw)) {
     const resolved = await resolveYouTube(raw);
     if (!resolved)
       return {
@@ -58,19 +62,36 @@ export async function addFeed(formData: FormData) {
 }
 
 export async function removeFeed(formData: FormData) {
+  await requireSession();
   await getDb().delete(feeds).where(eq(feeds.id, str(formData.get("id"))));
   revalidatePath("/feeds");
   revalidatePath("/");
 }
 
 export async function removeFeedDirect(id: string) {
+  await requireSession();
   await getDb().delete(feeds).where(eq(feeds.id, id));
   revalidatePath("/feeds");
   revalidatePath("/");
   return { ok: true };
 }
 
-export async function restoreFeed(feed: any) {
+/** Exactly the columns of a feed row, as the undo toast hands one back. */
+const RestoredFeed = z.object({
+  id: z.string().min(1),
+  title: z.string(),
+  url: z.string().regex(/^https?:\/\//i),
+  kind: z.string(),
+  category: z.string(),
+  enabled: z.boolean(),
+  lastFetchedAt: z.coerce.date().nullable().optional(),
+  lastError: z.string().nullable().optional(),
+  createdAt: z.coerce.date().optional(),
+});
+
+export async function restoreFeed(input: unknown) {
+  await requireSession();
+  const feed = RestoredFeed.parse(input);
   await getDb().insert(feeds).values(feed).onConflictDoUpdate({ target: feeds.id, set: feed });
   revalidatePath("/feeds");
   revalidatePath("/");
@@ -78,6 +99,7 @@ export async function restoreFeed(feed: any) {
 }
 
 export async function toggleFeed(formData: FormData) {
+  await requireSession();
   const db = getDb();
   const id = str(formData.get("id"));
   const rows = await db.select().from(feeds).where(eq(feeds.id, id));
@@ -150,6 +172,7 @@ async function refreshOne(id: string) {
 
 /** Refreshes every enabled feed. Safe to call from a cron or a button. */
 export async function refreshAllFeeds() {
+  await requireSession();
   const db = getDb();
   const enabled = await db.select().from(feeds).where(eq(feeds.enabled, true));
   // Sequential on purpose: a handful of feeds, and it keeps one slow host from

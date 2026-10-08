@@ -34,7 +34,7 @@ const ALLOWED_DOMAINS = [
 const MAX_PAGE_BYTES = 1_000_000;
 const MAX_PAGE_TEXT = 24_000;
 
-function isPublicAddress(address: string): boolean {
+export function isPublicAddress(address: string): boolean {
   const version = isIP(address);
   if (version === 4) {
     const [a, b] = address.split(".").map(Number);

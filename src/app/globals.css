@@ -287,3 +287,11 @@ body.privacy-mode .obfuscated {
   pointer-events: none;
   user-select: none;
 }
+
+/* ── Sign-in figure ───────────────────────────────────────────────── *
+ * The three evaporation curves draw themselves once. Paths carry
+ * pathLength="1", so the same keyframes fit every curve. */
+@keyframes dry-down {
+  from { stroke-dashoffset: 1; }
+  to   { stroke-dashoffset: 0; }
+}

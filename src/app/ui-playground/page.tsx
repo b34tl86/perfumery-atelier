@@ -1,6 +1,8 @@
+import { requireSession } from "@/lib/auth";
 import { Button, Tag, StatusTag, NoteTag, Meter, Panel, PyramidBar } from "@/components/ui";
 
-export default function UIPlayground() {
+export default async function UIPlayground() {
+  await requireSession();
   return (
     <div className="p-8 space-y-8 max-w-3xl mx-auto">
       <h1 className="text-2xl font-bold text-bright">Dense UI Component Playground</h1>

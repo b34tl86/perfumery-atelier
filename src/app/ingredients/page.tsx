@@ -1,3 +1,4 @@
+import { requireSession } from "@/lib/auth";
 import { IngredientsClient } from "@/components/IngredientsClient";
 import { listIngredients, getSettings } from "@/db/queries";
 import { getRates } from "@/lib/fx";
@@ -10,6 +11,7 @@ export default async function IngredientsPage({
 }: {
   searchParams: Promise<{ open?: string; new?: string; own?: string }>;
 }) {
+  await requireSession();
   const [ingredients, settings, rates, { open, new: isNew, own }] = await Promise.all([
     listIngredients(),
     getSettings(),

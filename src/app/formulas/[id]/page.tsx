@@ -1,3 +1,4 @@
+import { requireSession } from "@/lib/auth";
 import { notFound } from "next/navigation";
 import { FormulaBench } from "@/components/FormulaBench";
 import { FormulaMeta } from "@/components/FormulaMeta";
@@ -11,6 +12,7 @@ export default async function FormulaPage({
 }: {
   params: Promise<{ id: string }>;
 }) {
+  await requireSession();
   const { id } = await params;
   const [formula, bench, evals] = await Promise.all([
     getFormula(id),

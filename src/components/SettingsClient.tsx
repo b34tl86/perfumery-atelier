@@ -4,6 +4,7 @@ import { useState, useTransition } from "react";
 import { Button, Panel, SearchInput, TableWrap, Td, Th, Tr } from "@/components/ui";
 import { Tooltip } from "@/components/Tooltip";
 import { clearRateOverride, saveSettings, saveManualRate } from "@/app/actions";
+import { changePassword, signOut } from "@/app/login/actions";
 
 function Field({
   label,
@@ -41,11 +42,19 @@ export function SettingsClient({
   settings,
   entries,
   aiGatewayConnected,
+  hasGoogleKey = false,
+  hasOpenaiKey = false,
+  account,
   ingredients = [],
 }: {
+  /** The signed-in account, for the Account panel. */
+  account?: { email: string; name: string };
   settings: SettingsRecord;
   entries: RateEntry[];
   aiGatewayConnected: boolean;
+  /** Whether a key is saved. The key itself is never sent to the browser. */
+  hasGoogleKey?: boolean;
+  hasOpenaiKey?: boolean;
   ingredients?: Array<{ id: string; name: string }>;
 }) {
   const [isPending, startTransition] = useTransition();
@@ -76,6 +85,13 @@ export function SettingsClient({
     startTransition(async () => {
       await saveSettings(formData);
       showToast("Settings saved successfully");
+    });
+  };
+
+  const handleChangePassword = (formData: FormData) => {
+    startTransition(async () => {
+      const result = await changePassword(formData);
+      showToast(result.message);
     });
   };
 
@@ -752,20 +768,34 @@ export function SettingsClient({
                       <input
                         type="password"
                         name="googleApiKey"
-                        defaultValue={valueText(settings.googleApiKey)}
+                        defaultValue=""
+                        autoComplete="off"
                         className="w-full bg-ink-950 border border-ink-700 rounded px-3 py-2 text-[12px] text-bright focus:border-jade outline-none font-mono"
-                        placeholder="AIzaSy..."
+                        placeholder={hasGoogleKey ? "Saved — leave blank to keep" : "AIzaSy..."}
                       />
+                      {hasGoogleKey && (
+                        <label className="mt-1.5 flex items-center gap-1.5 text-[11px] text-mute">
+                          <input type="checkbox" name="clearGoogleApiKey" value="1" />
+                          Remove the saved key
+                        </label>
+                      )}
                     </Field>
 
                     <Field label="OpenAI API Key (ChatGPT)" help="Required for GPT models if OmniRoute is not configured.">
                       <input
                         type="password"
                         name="openaiApiKey"
-                        defaultValue={valueText(settings.openaiApiKey)}
+                        defaultValue=""
+                        autoComplete="off"
                         className="w-full bg-ink-950 border border-ink-700 rounded px-3 py-2 text-[12px] text-bright focus:border-jade outline-none font-mono"
-                        placeholder="sk-..."
+                        placeholder={hasOpenaiKey ? "Saved — leave blank to keep" : "sk-..."}
                       />
+                      {hasOpenaiKey && (
+                        <label className="mt-1.5 flex items-center gap-1.5 text-[11px] text-mute">
+                          <input type="checkbox" name="clearOpenaiApiKey" value="1" />
+                          Remove the saved key
+                        </label>
+                      )}
                     </Field>
                   </div>
 
@@ -798,6 +828,43 @@ export function SettingsClient({
                     />
                   </button>
                 </div>
+              </Panel>
+
+              <Panel title="Account">
+                <div className="flex items-center justify-between gap-4 border-b border-ink-800 p-4">
+                  <div>
+                    <span className="text-[13px] font-semibold text-bright block mb-1">
+                      {account?.name || account?.email || "Signed in"}
+                    </span>
+                    <p className="text-[11px] text-mute max-w-md leading-relaxed">
+                      {account?.name ? `${account.email}. ` : ""}Signing out affects this device only.
+                    </p>
+                  </div>
+                  <form action={signOut}>
+                    <Button type="submit">Sign out</Button>
+                  </form>
+                </div>
+                <form action={handleChangePassword} className="flex flex-col gap-5 p-4">
+                  <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                    <Field label="Current password">
+                      <input type="password" name="currentPassword" required autoComplete="current-password" className="w-full bg-ink-950 border border-ink-700 rounded px-3 py-2 text-[12px] text-bright focus:border-jade outline-none" />
+                    </Field>
+                    <Field label="New password" help="At least 12 characters.">
+                      <input type="password" name="newPassword" required minLength={12} maxLength={128} autoComplete="new-password" className="w-full bg-ink-950 border border-ink-700 rounded px-3 py-2 text-[12px] text-bright focus:border-jade outline-none" />
+                    </Field>
+                    <Field label="Repeat new password">
+                      <input type="password" name="confirmPassword" required autoComplete="new-password" className="w-full bg-ink-950 border border-ink-700 rounded px-3 py-2 text-[12px] text-bright focus:border-jade outline-none" />
+                    </Field>
+                  </div>
+                  <div className="border-t border-ink-800 pt-4 flex items-center justify-between gap-4">
+                    <p className="text-[11px] text-mute leading-relaxed">
+                      Changing the password signs every other device out.
+                    </p>
+                    <Button type="submit" variant="primary" disabled={isPending}>
+                      {isPending ? "Saving..." : "Change password"}
+                    </Button>
+                  </div>
+                </form>
               </Panel>
 
               <Panel title="System Status & Infrastructure">

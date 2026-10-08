@@ -1,4 +1,5 @@
-import { getSettings, listIngredients } from "@/db/queries";
+import { requireSession } from "@/lib/auth";
+import { getSettings, listIngredients, toClientSettings } from "@/db/queries";
 import { BASE, CURRENCIES, FALLBACK_RATES } from "@/lib/currency";
 import { getRates, listRates } from "@/lib/fx";
 import { SettingsClient } from "@/components/SettingsClient";
@@ -7,6 +8,7 @@ export const dynamic = "force-dynamic";
 export const metadata = { title: "Settings — Atelier" };
 
 export default async function SettingsPage() {
+  const account = await requireSession();
   const [settings, rates, rows, ingredients] = await Promise.all([getSettings(), getRates(), listRates(), listIngredients()]);
   const cached = new Map(rows.map((r) => [r.code, r]));
   const entries = CURRENCIES.filter((c) => c.code !== BASE).map((c) => {
@@ -29,7 +31,10 @@ export default async function SettingsPage() {
 
   return (
     <SettingsClient 
-      settings={settings} 
+      settings={toClientSettings(settings)}
+      hasGoogleKey={!!settings.googleApiKey}
+      hasOpenaiKey={!!settings.openaiApiKey}
+      account={{ email: account.email, name: account.name }}
       entries={entries} 
       aiGatewayConnected={aiGatewayConnected}
       ingredients={ingredients}

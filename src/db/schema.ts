@@ -7,6 +7,7 @@ import {
   pgTable,
   text,
   timestamp,
+  uniqueIndex,
 } from "drizzle-orm/pg-core";
 import { sql } from "drizzle-orm";
 
@@ -397,6 +398,36 @@ export const settings = pgTable("settings", {
 });
 
 export type Ingredient = typeof ingredients.$inferSelect;
+/**
+ * People who can sign in. Everyone works on the same bench, so nothing else
+ * refers to a user: an account decides who gets in, not what they see.
+ *
+ * Only the first account can be registered. The partial unique index below is
+ * what makes that true under concurrency — two sign-ups racing for an empty
+ * table cannot both become the owner.
+ */
+export const users = pgTable(
+  "users",
+  {
+    id: text("id").primaryKey(),
+    /** Lower-cased before it is stored, so sign-in is not case sensitive. */
+    email: text("email").notNull().unique(),
+    name: text("name").notNull().default(""),
+    /** scrypt, with its own salt and cost parameters — see lib/password. */
+    passwordHash: text("password_hash").notNull(),
+    role: text("role").notNull().default("owner"),
+    /** Bumped when the password changes, which ends every session issued before. */
+    sessionVersion: integer("session_version").notNull().default(1),
+    /** Consecutive wrong passwords, and the pause they earn. */
+    failedAttempts: integer("failed_attempts").notNull().default(0),
+    lockedUntil: timestamp("locked_until", { withTimezone: true }),
+    lastLoginAt: timestamp("last_login_at", { withTimezone: true }),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [uniqueIndex("users_one_owner_idx").on(t.role).where(sql`${t.role} = 'owner'`)],
+);
+
+export type User = typeof users.$inferSelect;
 export type NewIngredient = typeof ingredients.$inferInsert;
 export type Accord = typeof accords.$inferSelect;
 export type Formula = typeof formulas.$inferSelect;

@@ -1,5 +1,6 @@
 import { XMLParser } from "fast-xml-parser";
 import { createHash } from "node:crypto";
+import { fetchPublic } from "./publicFetch";
 
 /**
  * Pull-based feed reading. RSS 2.0, Atom and YouTube's per-channel feed all
@@ -54,6 +55,36 @@ export function plain(html: string | undefined, max = 220): string | undefined {
   return s.length > max ? `${s.slice(0, max - 1)}…` : s || undefined;
 }
 
+/** A feed is somebody else's document; a scripted link is dropped, not shown. */
+const unsafeLink = (link: string) => /^\s*(javascript|data|vbscript):/i.test(link);
+
+/** Thumbnails are only ever loaded from the web. */
+const webImage = (src: string | undefined) =>
+  src && /^(https?:)?\/\//i.test(src.trim()) ? src.trim() : undefined;
+
+/** A feed document is small; a channel page is a megabyte or two. */
+const MAX_FEED_BYTES = 5_000_000;
+
+/** The address as a URL, accepting one typed without its scheme. */
+function asHttpUrl(input: string): URL | null {
+  const raw = input.trim();
+  for (const candidate of [raw, `https://${raw}`]) {
+    try {
+      const url = new URL(candidate);
+      if (url.protocol === "https:" || url.protocol === "http:") return url;
+    } catch {
+      // try the next form
+    }
+  }
+  return null;
+}
+
+/** True only when the host is YouTube — not when the word appears in a path. */
+export function isYouTubeUrl(input: string): boolean {
+  const host = asHttpUrl(input)?.hostname.toLowerCase().replace(/\.$/, "");
+  return !!host && (host === "youtu.be" || host === "youtube.com" || host.endsWith(".youtube.com"));
+}
+
 export const itemId = (feedId: string, key: string) =>
   createHash("sha1").update(`${feedId}:${key}`).digest("hex").slice(0, 24);
 
@@ -66,15 +97,18 @@ export async function resolveYouTube(input: string): Promise<string | null> {
   const url = input.trim();
   const byId = url.match(/youtube\.com\/channel\/(UC[\w-]{20,})/);
   if (byId) return `https://www.youtube.com/feeds/videos.xml?channel_id=${byId[1]}`;
-  if (/youtube\.com\/feeds\/videos\.xml/.test(url)) return url;
-  if (!/youtube\.com\//.test(url)) return null;
+  const parsed = asHttpUrl(url);
+  if (!parsed || !isYouTubeUrl(url) || parsed.hostname.toLowerCase() === "youtu.be") return null;
+  if (parsed.pathname === "/feeds/videos.xml") return parsed.toString();
 
   try {
-    const res = await fetch(url, {
+    const res = await fetchPublic(parsed.toString(), {
       headers: { "user-agent": "Mozilla/5.0 (compatible; AtelierFeeds/1.0)" },
+      timeoutMs: 12_000,
+      maxBytes: MAX_FEED_BYTES,
     });
     if (!res.ok) return null;
-    const html = await res.text();
+    const html = res.body;
     const id = html.match(/"channelId":"(UC[\w-]{20,})"/) ?? html.match(/channel_id=(UC[\w-]{20,})/);
     return id ? `https://www.youtube.com/feeds/videos.xml?channel_id=${id[1]}` : null;
   } catch {
@@ -83,18 +117,18 @@ export async function resolveYouTube(input: string): Promise<string | null> {
 }
 
 export async function fetchFeed(url: string): Promise<FetchedFeed> {
-  const res = await fetch(url, {
+  // The database is the cache, so fetchPublic never serves a stale body.
+  const res = await fetchPublic(url, {
     headers: {
       accept: "application/rss+xml, application/atom+xml, application/xml, text/xml, */*",
       "user-agent": "Mozilla/5.0 (compatible; AtelierFeeds/1.0)",
     },
-    // The database is the cache; never serve a stale body from fetch itself.
-    cache: "no-store",
-    signal: AbortSignal.timeout(12_000),
+    timeoutMs: 12_000,
+    maxBytes: MAX_FEED_BYTES,
   });
   if (!res.ok) throw new Error(`HTTP ${res.status}`);
 
-  const doc = parser.parse(await res.text());
+  const doc = parser.parse(res.body);
   const channel = doc?.rss?.channel;
   const atom = doc?.feed;
 
@@ -104,7 +138,7 @@ export async function fetchFeed(url: string): Promise<FetchedFeed> {
       title: text(channel.title),
       items: entries.flatMap((e: Record<string, unknown>) => {
         const link = text(e.link) ?? text((e.guid as Record<string, unknown>)?.["#text"]);
-        if (!link) return [];
+        if (!link || unsafeLink(link)) return [];
         const enclosure = first(e.enclosure as Record<string, string>[]);
         return [
           {
@@ -112,7 +146,7 @@ export async function fetchFeed(url: string): Promise<FetchedFeed> {
             link,
             author: text(e["dc:creator"]) ?? text(e.author),
             summary: plain(text(e.description) ?? text(e["content:encoded"])),
-            image: enclosure?.["@url"],
+            image: webImage(enclosure?.["@url"]),
             publishedAt: new Date(text(e.pubDate) ?? text(e["dc:date"]) ?? Date.now()),
           },
         ];
@@ -127,7 +161,7 @@ export async function fetchFeed(url: string): Promise<FetchedFeed> {
       items: entries.flatMap((e: Record<string, unknown>) => {
         const rawLink = first(e.link as Record<string, string>[] | Record<string, string>);
         const link = typeof rawLink === "string" ? rawLink : rawLink?.["@href"];
-        if (!link) return [];
+        if (!link || unsafeLink(link)) return [];
         const group = e["media:group"] as Record<string, unknown> | undefined;
         const thumb = first(group?.["media:thumbnail"] as Record<string, string>[]);
         return [
@@ -138,7 +172,7 @@ export async function fetchFeed(url: string): Promise<FetchedFeed> {
             summary: plain(
               text(group?.["media:description"]) ?? text(e.summary) ?? text(e.content),
             ),
-            image: thumb?.["@url"],
+            image: webImage(thumb?.["@url"]),
             publishedAt: new Date(text(e.published) ?? text(e.updated) ?? Date.now()),
           },
         ];
