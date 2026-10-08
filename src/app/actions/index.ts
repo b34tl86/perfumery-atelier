@@ -669,9 +669,35 @@ export async function deleteEvaluation(formData: FormData) {
   revalidateAll();
 }
 
+export async function deleteEvaluationDirect(id: string) {
+  await getDb().delete(evaluations).where(eq(evaluations.id, id));
+  revalidateAll();
+  return { ok: true };
+}
+
 export async function deleteAccordEvaluation(formData: FormData) {
   await getDb().delete(accordEvaluations).where(eq(accordEvaluations.id, str(formData.get("id"))));
   revalidateAll();
+}
+
+export async function deleteAccordEvaluationDirect(id: string) {
+  await getDb().delete(accordEvaluations).where(eq(accordEvaluations.id, id));
+  revalidateAll();
+  return { ok: true };
+}
+
+export async function restoreEvaluation(item: any) {
+  const db = getDb();
+  await db.insert(evaluations).values(item).onConflictDoUpdate({ target: evaluations.id, set: item });
+  revalidateAll();
+  return { ok: true };
+}
+
+export async function restoreAccordEvaluation(item: any) {
+  const db = getDb();
+  await db.insert(accordEvaluations).values(item).onConflictDoUpdate({ target: accordEvaluations.id, set: item });
+  revalidateAll();
+  return { ok: true };
 }
 
 /* ------------------------------------------------------------------ batches */
@@ -768,6 +794,49 @@ export async function deleteBatch(formData: FormData) {
   }
   await db.delete(batches).where(eq(batches.id, id));
   revalidateAll();
+}
+
+export async function deleteBatchDirect(id: string) {
+  const db = getDb();
+  const rows = await db.select().from(batches).where(eq(batches.id, id));
+  if (rows[0]) {
+    await applyStockMovements(rows[0].deductions, 1, {
+      type: "reversal",
+      refType: "batch",
+      refId: id,
+      note: `Reversal on deleted batch ${rows[0].code}`,
+    });
+  }
+  await db.delete(batches).where(eq(batches.id, id));
+  revalidateAll();
+  return { ok: true };
+}
+
+export async function restoreBatch(batchData: any) {
+  const db = getDb();
+  await db.insert(batches).values({
+    id: batchData.id,
+    formulaId: batchData.formulaId,
+    code: batchData.code,
+    date: batchData.date,
+    volumeMl: batchData.volumeMl,
+    concentration: batchData.concentration,
+    density: batchData.density ?? 0.87,
+    packagingCost: batchData.packagingCost ?? 0,
+    units: batchData.units ?? 1,
+    deductions: batchData.deductions ?? [],
+    notes: batchData.notes,
+  });
+  if (batchData.deductions && batchData.deductions.length > 0) {
+    await applyStockMovements(batchData.deductions, -1, {
+      type: "batch_draw",
+      refType: "batch",
+      refId: batchData.id,
+      note: `Production draw for restored batch ${batchData.code}`,
+    });
+  }
+  revalidateAll();
+  return { ok: true };
 }
 
 /**

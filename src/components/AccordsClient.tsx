@@ -175,7 +175,28 @@ export function AccordsClient({
                     />
                   </Th>
                 )}
-                <Th>Accord</Th>
+                <Th>
+                  <div className="flex items-center gap-1.5">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        if (selecting) setSelected(new Set());
+                        setSelecting(!selecting);
+                      }}
+                      disabled={accords.length === 0}
+                      title={selecting ? "Done selecting" : "Select rows"}
+                      className={`flex h-5 w-5 items-center justify-center rounded transition-colors disabled:opacity-50 ${
+                        selecting ? "bg-jade text-ink-950" : "text-mute hover:bg-ink-800 hover:text-bright"
+                      }`}
+                    >
+                      <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                        <polyline points="9 11 12 14 22 4"></polyline>
+                        <path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"></path>
+                      </svg>
+                    </button>
+                    Accord
+                  </div>
+                </Th>
                 <Th>Family</Th>
                 <Th align="right">Materials</Th>
                 <Th>Structure</Th>
@@ -261,6 +282,11 @@ export function AccordsClient({
             setEditing(null);
             setCreating(false);
           }}
+          onDelete={() => {
+            const id = editing?.id;
+            setEditing(null);
+            if (id) setDeleteIds([id]);
+          }}
         />
       )}
 
@@ -302,12 +328,14 @@ function AccordEditor({
   ingredients,
   alcoholPricePerG,
   onClose,
+  onDelete,
 }: {
   accord: Accord | null;
   accords: Accord[];
   ingredients: Ingredient[];
   alcoholPricePerG: number;
   onClose: () => void;
+  onDelete?: () => void;
 }) {
   const [components, setComponents] = useState<Component[]>(accord?.components ?? []);
   const [picker, setPicker] = useState("");
@@ -451,8 +479,8 @@ function AccordEditor({
           <Button type="button" onClick={onClose}>
             Cancel
           </Button>
-          {accord && (
-            <Button type="submit" variant="danger" formAction={deleteAccord} formNoValidate>
+          {accord && onDelete && (
+            <Button type="button" variant="danger" onClick={onDelete}>
               Delete
             </Button>
           )}

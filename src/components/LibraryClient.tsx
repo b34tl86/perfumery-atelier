@@ -906,10 +906,17 @@ export function LibraryClient({
 
                 <Button className="relative justify-center rounded-none focus:z-10">Duplicate</Button>
                 
-                <form action={previewItem.type === "formula" ? deleteFormula : deleteAccord} onSubmit={() => setPreviewItem(null)} className="flex flex-col m-0">
-                  <input type="hidden" name="id" value={previewItem.id} />
-                  <Button type="submit" className="relative justify-center rounded-none rounded-b-md text-danger hover:bg-danger/10 hover:border-danger/30 hover:z-10 w-full">Archive</Button>
-                </form>
+                <Button
+                  type="button"
+                  className="relative justify-center rounded-none rounded-b-md text-danger hover:bg-danger/10 hover:border-danger/30 hover:z-10 w-full"
+                  onClick={() => {
+                    const id = previewItem.id;
+                    setPreviewItem(null);
+                    setDeleteIds([id]);
+                  }}
+                >
+                  Archive
+                </Button>
               </div>
             </div>
 

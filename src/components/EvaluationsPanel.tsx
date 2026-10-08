@@ -1,9 +1,9 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import type { Evaluation, AccordEvaluation } from "@/db/schema";
-import { deleteEvaluation, saveEvaluation, saveAccordEvaluation, deleteAccordEvaluation } from "@/app/actions";
-import { Button, Empty, Panel, TableWrap, Td, Th, Tr } from "./ui";
+import { deleteEvaluationDirect, deleteAccordEvaluationDirect, restoreEvaluation, restoreAccordEvaluation, saveEvaluation, saveAccordEvaluation } from "@/app/actions";
+import { Button, DeleteConfirmModal, Empty, Panel, TableWrap, Td, Th, Tr, UndoToastBottom } from "./ui";
 import { SUBSTRATES, labelize } from "@/lib/format";
 
 /** Rating shown as a 10-cell bar — scannable down a column of assessments. */
@@ -32,7 +32,49 @@ export function EvaluationsPanel({
   evaluations: Evaluation[] | AccordEvaluation[];
 }) {
   const [open, setOpen] = useState(false);
+  const [deleteTarget, setDeleteTarget] = useState<Evaluation | AccordEvaluation | null>(null);
+  const [isDeleting, setIsDeleting] = useState(false);
+  const [undoToast, setUndoToast] = useState<{ item: Evaluation | AccordEvaluation; message: string; expiresAt: number } | null>(null);
+  const [undoNow, setUndoNow] = useState(0);
   const today = new Date().toISOString().slice(0, 10);
+
+  useEffect(() => {
+    if (!undoToast) return;
+    const interval = setInterval(() => setUndoNow(Date.now()), 1000);
+    const timeout = setTimeout(() => {
+      setUndoToast(null);
+    }, Math.max(0, undoToast.expiresAt - Date.now()));
+    return () => {
+      clearInterval(interval);
+      clearTimeout(timeout);
+    };
+  }, [undoToast]);
+
+  const handleConfirmDelete = async () => {
+    if (!deleteTarget) return;
+    const item = deleteTarget;
+    setIsDeleting(true);
+    try {
+      if (accordId) await deleteAccordEvaluationDirect(item.id);
+      else await deleteEvaluationDirect(item.id);
+      setUndoToast({
+        item,
+        message: `Deleted evaluation on ${item.date}`,
+        expiresAt: Date.now() + 10000,
+      });
+      setUndoNow(Date.now());
+      setDeleteTarget(null);
+    } finally {
+      setIsDeleting(false);
+    }
+  };
+
+  const handleUndo = async () => {
+    if (!undoToast) return;
+    if (accordId) await restoreAccordEvaluation(undoToast.item);
+    else await restoreEvaluation(undoToast.item);
+    setUndoToast(null);
+  };
 
   return (
     <Panel
@@ -120,17 +162,40 @@ export function EvaluationsPanel({
                 <Td className="max-w-[320px] whitespace-normal">{e.impression}</Td>
                 <Td className="max-w-[220px] whitespace-normal text-jade">{e.action ?? "—"}</Td>
                 <Td align="right">
-                  <form action={accordId ? deleteAccordEvaluation : deleteEvaluation}>
-                    <input type="hidden" name="id" value={e.id} />
-                    <Button variant="danger" type="submit">
-                      ×
-                    </Button>
-                  </form>
+                  <Button
+                    variant="danger"
+                    type="button"
+                    onClick={() => setDeleteTarget(e)}
+                    title={`Delete evaluation on ${e.date}`}
+                    aria-label={`Delete evaluation on ${e.date}`}
+                  >
+                    ×
+                  </Button>
                 </Td>
               </Tr>
             ))}
           </tbody>
         </TableWrap>
+      )}
+
+      <DeleteConfirmModal
+        open={Boolean(deleteTarget)}
+        title={deleteTarget ? `Delete assessment on ${deleteTarget.date}?` : undefined}
+        subtitle="This assessment will be deleted. You can undo for 10 seconds after deletion."
+        count={1}
+        itemName="evaluation"
+        loading={isDeleting}
+        onCancel={() => setDeleteTarget(null)}
+        onConfirm={handleConfirmDelete}
+      />
+
+      {undoToast && (
+        <UndoToastBottom
+          message={undoToast.message}
+          secondsLeft={Math.max(0, Math.ceil((undoToast.expiresAt - undoNow) / 1000))}
+          onUndo={handleUndo}
+          onDismiss={() => setUndoToast(null)}
+        />
       )}
     </Panel>
   );

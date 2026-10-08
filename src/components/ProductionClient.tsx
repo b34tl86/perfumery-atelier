@@ -1,11 +1,11 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import type { Accord, Batch, Formula, Ingredient, Settings } from "@/db/schema";
 import { analyseFormula, costBatch, scaleToMass } from "@/lib/calc";
-import { deleteBatch, saveBatch } from "@/app/actions";
-import { Button, Empty, Meter, Panel, Stat, TableWrap, Td, Th, Tr } from "./ui";
+import { deleteBatch, deleteBatchDirect, restoreBatch, saveBatch } from "@/app/actions";
+import { Button, DeleteConfirmModal, Empty, Meter, Panel, Stat, TableWrap, Td, Th, Tr, UndoToastBottom } from "./ui";
 import { grams, n1 } from "@/lib/format";
 import { ExportMenu } from "./ExportMenu";
 import { amount } from "@/lib/currency";
@@ -32,6 +32,46 @@ export function ProductionClient({
   startFormulaId?: string;
 }) {
   const [open, setOpen] = useState(startOpen);
+  const [deleteTarget, setDeleteTarget] = useState<Batch | null>(null);
+  const [isDeleting, setIsDeleting] = useState(false);
+  const [undoToast, setUndoToast] = useState<{ batch: Batch; message: string; expiresAt: number } | null>(null);
+  const [undoNow, setUndoNow] = useState(0);
+
+  useEffect(() => {
+    if (!undoToast) return;
+    const interval = setInterval(() => setUndoNow(Date.now()), 1000);
+    const timeout = setTimeout(() => {
+      setUndoToast(null);
+    }, Math.max(0, undoToast.expiresAt - Date.now()));
+    return () => {
+      clearInterval(interval);
+      clearTimeout(timeout);
+    };
+  }, [undoToast]);
+
+  const handleConfirmDelete = async () => {
+    if (!deleteTarget) return;
+    const batch = deleteTarget;
+    setIsDeleting(true);
+    try {
+      await deleteBatchDirect(batch.id);
+      setUndoToast({
+        batch,
+        message: `Deleted batch ${batch.code}`,
+        expiresAt: Date.now() + 10000,
+      });
+      setUndoNow(Date.now());
+      setDeleteTarget(null);
+    } finally {
+      setIsDeleting(false);
+    }
+  };
+
+  const handleUndo = async () => {
+    if (!undoToast) return;
+    await restoreBatch(undoToast.batch);
+    setUndoToast(null);
+  };
 
   const rows = batches.map((b) => {
     const f = formulas.find((x) => x.id === b.formulaId);
@@ -160,12 +200,15 @@ export function ProductionClient({
                       {readyStr}
                     </Td>
                     <Td align="right">
-                      <form action={deleteBatch}>
-                        <input type="hidden" name="id" value={b.id} />
-                        <Button variant="danger" type="submit">
-                          ×
-                        </Button>
-                      </form>
+                      <Button
+                        variant="danger"
+                        type="button"
+                        onClick={() => setDeleteTarget(b)}
+                        title={`Delete batch ${b.code}`}
+                        aria-label={`Delete batch ${b.code}`}
+                      >
+                        ×
+                      </Button>
                     </Td>
                   </Tr>
                 );
@@ -198,6 +241,26 @@ export function ProductionClient({
           </p>
         </div>
       </Panel>
+
+      <DeleteConfirmModal
+        open={Boolean(deleteTarget)}
+        title={deleteTarget ? `Delete batch ${deleteTarget.code}?` : undefined}
+        subtitle="This will delete the batch record and return its consumed ingredients back to stock. You can undo for 10 seconds."
+        count={1}
+        itemName="batch"
+        loading={isDeleting}
+        onCancel={() => setDeleteTarget(null)}
+        onConfirm={handleConfirmDelete}
+      />
+
+      {undoToast && (
+        <UndoToastBottom
+          message={undoToast.message}
+          secondsLeft={Math.max(0, Math.ceil((undoToast.expiresAt - undoNow) / 1000))}
+          onUndo={handleUndo}
+          onDismiss={() => setUndoToast(null)}
+        />
+      )}
     </div>
   );
 }

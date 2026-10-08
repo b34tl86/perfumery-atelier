@@ -187,6 +187,7 @@ export function AccordBench({
   const [bulkEditOpen, setBulkEditOpen] = useState(false);
   const [enrichingProgress, setEnrichingProgress] = useState<{ current: number; total: number } | null>(null);
   const [deleteModalOpen, setDeleteModalOpen] = useState(false);
+  const [deleteTargetIdx, setDeleteTargetIdx] = useState<number | null>(null);
   const [undoToast, setUndoToast] = useState<{
     items: { index: number; component: Component }[];
     message: string;
@@ -1175,7 +1176,7 @@ export function AccordBench({
                               )}
                               <Button
                                 variant="danger"
-                                onClick={() => handleRemoveSingle(idx)}
+                                onClick={() => setDeleteTargetIdx(idx)}
                               >
                                 ×
                               </Button>
@@ -1482,11 +1483,23 @@ export function AccordBench({
       )}
 
       <DeleteConfirmModal
-        open={deleteModalOpen}
-        count={selected.size}
+        open={deleteModalOpen || deleteTargetIdx !== null}
+        count={deleteTargetIdx !== null ? 1 : selected.size}
+        title={deleteTargetIdx !== null && components[deleteTargetIdx] ? `Remove "${nameOf(components[deleteTargetIdx])}"?` : undefined}
+        subtitle={deleteTargetIdx !== null ? "This will remove the item from the accord. You can undo for 10 seconds." : undefined}
         itemName="line item"
-        onCancel={() => setDeleteModalOpen(false)}
-        onConfirm={handleConfirmBulkDelete}
+        onCancel={() => {
+          setDeleteModalOpen(false);
+          setDeleteTargetIdx(null);
+        }}
+        onConfirm={() => {
+          if (deleteTargetIdx !== null) {
+            handleRemoveSingle(deleteTargetIdx);
+            setDeleteTargetIdx(null);
+          } else {
+            handleConfirmBulkDelete();
+          }
+        }}
       />
 
       {enrichingProgress && (

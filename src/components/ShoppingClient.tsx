@@ -7,9 +7,15 @@ import { analyseFormula, scaleToMass } from "@/lib/calc";
 import {
   Button,
   DeleteConfirmModal,
+  Empty,
   SearchInput,
   SelectionCheck,
+  SortTh,
   Stat,
+  TableWrap,
+  Td,
+  Th,
+  Tr,
   UndoToastBottom,
 } from "./ui";
 import { grams } from "@/lib/format";
@@ -667,6 +673,15 @@ export function ShoppingClient({
     cascadeTimer.current = setTimeout(() => setCascadingSelection(false), 700);
   };
 
+  const handleSort = (field: typeof sortField) => {
+    if (sortField === field) {
+      setSortDir((d) => (d === "asc" ? "desc" : "asc"));
+    } else {
+      setSortField(field);
+      setSortDir(field === "name" ? "asc" : "desc");
+    }
+  };
+
   const handleBulkMarkOrdered = () => {
     if (selected.size === 0) return;
     const targetIds = Array.from(selected);
@@ -1128,9 +1143,9 @@ export function ShoppingClient({
       )}
 
       {/* ── Materials order list ── */}
-      <div className="rounded border border-ink-800 overflow-hidden">
+      <div className="rounded-lg border border-ink-700 bg-ink-900 overflow-hidden">
         {/* Single compact filter bar */}
-        <div className="flex flex-wrap items-end gap-3 px-3 py-2 bg-ink-900/60 border-b border-ink-800">
+        <div className="flex flex-wrap items-end gap-3 px-3 py-2 bg-ink-900 border-b border-ink-700">
           <div className="min-w-[140px] flex-1">
             <label>Search</label>
             <SearchInput
@@ -1208,141 +1223,115 @@ export function ShoppingClient({
           </div>
         </div>
 
-        {/* Sortable column headers */}
-        {filteredNeeds.length > 0 && (() => {
-          const col = (
-            field: typeof sortField,
-            label: string,
-            align: "left" | "right" = "left"
-          ) => {
-            const active = sortField === field;
-            const nextDir = active && sortDir === "desc" ? "asc" : "desc";
-            return (
-              <button
-                type="button"
-                onClick={() => {
-                  if (active) setSortDir(nextDir);
-                  else { setSortField(field); setSortDir("desc"); }
-                }}
-                className={`flex items-center gap-1 text-[10px] font-medium transition-colors select-none ${
-                  align === "right" ? "ml-auto flex-row-reverse" : ""
-                } ${active ? "text-bright" : "text-mute hover:text-dim"}`}
-                aria-label={`Sort by ${label}`}
-              >
-                {label}
-                <span className={`text-[9px] ${active ? "text-jade" : "opacity-0"}`}>
-                  {active && sortDir === "asc" ? "↑" : "↓"}
-                </span>
-              </button>
-            );
-          };
-
-          return (
-            <div className="flex items-stretch border-b border-ink-800/60 bg-ink-950/40 text-[10px]">
-              <div className="w-0.5 shrink-0 bg-transparent" />
-              <div className="flex flex-1 items-center gap-3 px-3 py-1.5 min-w-0">
+        {filteredNeeds.length === 0 ? (
+          <Empty>
+            {needs.length === 0
+              ? "Nothing to order. Add items to the batch plan above."
+              : "No materials match the current filter."}
+          </Empty>
+        ) : (
+          <TableWrap fit>
+            <thead>
+              <tr>
                 {selecting && (
-                  <div className="w-6 shrink-0 flex items-center justify-center">
+                  <Th className="w-8 shrink-0" align="center">
                     <SelectionCheck
                       checked={allShown}
                       indeterminate={picked.length > 0 && !allShown}
                       onChange={toggleAllShown}
                       ariaLabel={allShown ? "Clear selection" : "Select every material shown"}
                     />
-                  </div>
+                  </Th>
                 )}
-                <div className="flex-1 min-w-0 flex items-center gap-2">
-                  <button
-                    type="button"
-                    onClick={() => {
-                      if (selecting) setSelected(new Set());
-                      setSelecting(!selecting);
-                    }}
-                    disabled={filteredNeeds.length === 0}
-                    title={selecting ? "Done selecting" : "Select rows"}
-                    className={`flex h-5 w-5 items-center justify-center rounded transition-colors disabled:opacity-50 ${
-                      selecting ? "bg-jade text-ink-950" : "text-mute hover:bg-ink-800 hover:text-bright"
-                    }`}
-                  >
-                    <svg className="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2m-6 9l2 2 4-4" />
-                    </svg>
-                  </button>
-                  {col("name", "Material")}
-                </div>
-                <div className="shrink-0 w-24 text-right">{col("shortfall", "Short", "right")}</div>
-                <div className="shrink-0 w-24 text-right">{col("order", "Order", "right")}</div>
-                <div className="shrink-0 w-36">{col("supplier", "Supplier")}</div>
-                <div className="shrink-0 w-36 text-right text-mute/70">Action</div>
-              </div>
-            </div>
-          );
-        })()}
-
-        {filteredNeeds.length === 0 ? (
-          <div className="px-4 py-10 text-center">
-            <p className="text-xs text-mute">
-              {needs.length === 0
-                ? "Nothing to order. Add items to the batch plan above."
-                : "No materials match the current filter."}
-            </p>
-          </div>
-        ) : (
-          <div className="divide-y divide-ink-800/40">
-            {paginatedNeeds.map((n, index) => {
-              const urgency = n.shortfall / maxShortfall;
-              const barColor =
-                urgency > 0.66
-                  ? "var(--color-danger)"
-                  : urgency > 0.33
-                  ? "var(--color-warn)"
-                  : "var(--color-jade)";
-
-              const isSkipped = skippedIds.has(n.ingredient.id);
-              const isOrdered = orderedIds.has(n.ingredient.id);
-              const isReceiving = receivingIds.has(n.ingredient.id);
-              const explicit = selectedSuppliers[n.ingredient.id];
-              const offer = explicit
-                ? n.ingredient.suppliers.find((o) => o.name === explicit)
-                : (n.ingredient.suppliers.find((o) => o.preferred) ?? n.ingredient.suppliers[0]);
-              const { buyG, packs } = calculateMaterialPurchase(n.shortfall, offer);
-              const noSupplier = n.ingredient.suppliers.length === 0;
-
-              return (
-                <div
-                  key={n.ingredient.id}
-                  onClick={selecting ? () => toggleOne(n.ingredient.id) : undefined}
-                  className={`flex items-stretch hover:bg-ink-900/30 transition-colors group ${
-                    selecting ? "cursor-pointer select-none" : ""
-                  } ${isSkipped ? "opacity-40 bg-ink-950/50" : ""}`}
+                <SortTh
+                  k="name"
+                  sort={sortField}
+                  desc={sortDir === "desc"}
+                  onSort={handleSort}
+                  leftAccessory={
+                    <button
+                      type="button"
+                      onClick={() => {
+                        if (selecting) setSelected(new Set());
+                        setSelecting(!selecting);
+                      }}
+                      disabled={filteredNeeds.length === 0}
+                      title={selecting ? "Done selecting" : "Select rows"}
+                      className={`flex h-5 w-5 items-center justify-center rounded transition-colors disabled:opacity-50 ${
+                        selecting ? "bg-jade text-ink-950" : "text-mute hover:bg-ink-800 hover:text-bright"
+                      }`}
+                    >
+                      <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                        <polyline points="9 11 12 14 22 4"></polyline>
+                        <path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"></path>
+                      </svg>
+                    </button>
+                  }
                 >
-                  {/* Urgency bar */}
-                  <div
-                    className="w-0.5 shrink-0"
-                    style={{
-                      backgroundColor: isSkipped ? "var(--color-ink-700)" : isOrdered ? "var(--color-warn)" : noSupplier ? "var(--color-danger)" : barColor,
-                      opacity: isSkipped ? 0.3 : 0.7,
-                    }}
-                  />
+                  Material
+                </SortTh>
+                <SortTh k="shortfall" sort={sortField} desc={sortDir === "desc"} onSort={handleSort} align="right">
+                  Short
+                </SortTh>
+                <SortTh k="order" sort={sortField} desc={sortDir === "desc"} onSort={handleSort} align="right">
+                  Order
+                </SortTh>
+                <SortTh k="supplier" sort={sortField} desc={sortDir === "desc"} onSort={handleSort}>
+                  Supplier
+                </SortTh>
+                <Th align="right">Action</Th>
+              </tr>
+            </thead>
+            <tbody>
+              {paginatedNeeds.map((n, index) => {
+                const urgency = n.shortfall / maxShortfall;
+                const barColor =
+                  urgency > 0.66
+                    ? "var(--color-danger)"
+                    : urgency > 0.33
+                    ? "var(--color-warn)"
+                    : "var(--color-jade)";
 
-                  {/* Main content */}
-                  <div className="flex flex-1 items-center gap-3 px-3 py-2 min-w-0">
+                const isSkipped = skippedIds.has(n.ingredient.id);
+                const isOrdered = orderedIds.has(n.ingredient.id);
+                const isReceiving = receivingIds.has(n.ingredient.id);
+                const explicit = selectedSuppliers[n.ingredient.id];
+                const offer = explicit
+                  ? n.ingredient.suppliers.find((o) => o.name === explicit)
+                  : (n.ingredient.suppliers.find((o) => o.preferred) ?? n.ingredient.suppliers[0]);
+                const { buyG, packs } = calculateMaterialPurchase(n.shortfall, offer);
+                const noSupplier = n.ingredient.suppliers.length === 0;
+
+                return (
+                  <Tr
+                    key={n.ingredient.id}
+                    className={`
+                      ${selecting ? "select-none" : ""}
+                      ${isSkipped ? "opacity-40 bg-ink-950/50" : ""}
+                    `}
+                    onClick={selecting ? () => toggleOne(n.ingredient.id) : undefined}
+                  >
                     {selecting && (
-                      <div
-                        className="w-6 shrink-0 flex items-center justify-center"
-                        onClick={(e) => e.stopPropagation()}
-                      >
+                      <Td align="center" className="w-8 shrink-0" onClick={(e) => e.stopPropagation()}>
                         <SelectionCheck
                           checked={selected.has(n.ingredient.id)}
                           delayMs={cascadingSelection ? Math.min(index * 24, 480) : 0}
                           onChange={() => toggleOne(n.ingredient.id)}
                           ariaLabel={`Select ${n.ingredient.name}`}
                         />
-                      </div>
+                      </Td>
                     )}
-                    {/* Name + meta */}
-                    <div className="flex-1 min-w-0">
+
+                    {/* Material Name + meta */}
+                    <Td>
                       <div className="flex items-center gap-2">
+                        <span
+                          className="w-1.5 h-3.5 rounded-full shrink-0"
+                          style={{
+                            backgroundColor: isSkipped ? "var(--color-ink-700)" : isOrdered ? "var(--color-warn)" : noSupplier ? "var(--color-danger)" : barColor,
+                            opacity: isSkipped ? 0.3 : 0.85,
+                          }}
+                        />
                         <button
                           type="button"
                           onClick={(e) => {
@@ -1353,7 +1342,7 @@ export function ShoppingClient({
                               setEditingMaterial(n.ingredient);
                             }
                           }}
-                          className={`text-[12px] font-medium text-left leading-tight transition-colors truncate max-w-full ${
+                          className={`font-medium text-left leading-tight transition-colors truncate max-w-md ${
                             isSkipped ? "line-through text-mute" : "text-bright hover:text-jade"
                           }`}
                         >
@@ -1370,7 +1359,7 @@ export function ShoppingClient({
                           </span>
                         )}
                       </div>
-                      <div className="flex items-center gap-2 mt-0.5 flex-wrap">
+                      <div className="flex items-center gap-2 mt-0.5 pl-3.5 flex-wrap">
                         {noSupplier ? (
                           <span className="text-[9px] text-danger font-medium">No supplier</span>
                         ) : (
@@ -1384,31 +1373,31 @@ export function ShoppingClient({
                           </span>
                         ))}
                       </div>
-                    </div>
+                    </Td>
 
                     {/* Shortfall */}
-                    <div className="text-right shrink-0 w-24">
+                    <Td align="right">
                       <div
-                        className={`text-[11px] num font-medium ${isSkipped ? "line-through text-mute" : ""}`}
+                        className={`text-xs num font-medium ${isSkipped ? "line-through text-mute" : ""}`}
                         style={!isSkipped ? { color: barColor } : undefined}
                       >
                         −{grams(n.shortfall)}
                       </div>
                       <div className="text-[9px] text-mute">short</div>
-                    </div>
+                    </Td>
 
                     {/* Order amount */}
-                    <div className="text-right shrink-0 w-24">
-                      <div className={`text-[12px] font-medium num ${isSkipped ? "line-through text-mute" : "text-jade"}`}>
+                    <Td align="right">
+                      <div className={`text-xs font-medium num ${isSkipped ? "line-through text-mute" : "text-jade"}`}>
                         {grams(buyG)}
                       </div>
                       {packs > 0 && (
                         <div className="text-[9px] text-mute">{packs} pk</div>
                       )}
-                    </div>
+                    </Td>
 
                     {/* Supplier picker */}
-                    <div className="shrink-0 w-36" onClick={(e) => e.stopPropagation()}>
+                    <Td onClick={(e) => e.stopPropagation()} className="w-40">
                       {noSupplier ? (
                         <button
                           type="button"
@@ -1432,70 +1421,72 @@ export function ShoppingClient({
                           ))}
                         </select>
                       )}
-                    </div>
+                    </Td>
 
-                    {/* Action buttons: Ordered / Received + Skip / Undo */}
-                    <div className="shrink-0 w-36 flex items-center justify-end gap-1.5" onClick={(e) => e.stopPropagation()}>
-                      {!isSkipped && (
-                        <>
+                    {/* Action buttons */}
+                    <Td align="right" onClick={(e) => e.stopPropagation()} className="w-36">
+                      <div className="flex items-center justify-end gap-1.5">
+                        {!isSkipped && (
+                          <>
+                            <button
+                              type="button"
+                              onClick={() => handleToggleOrdered(n.ingredient.id, n.ingredient.name)}
+                              className={`rounded px-2 py-0.5 text-[10px] font-medium transition-colors ${
+                                isOrdered
+                                  ? "border border-amber-500/50 bg-amber-500/20 text-amber-300 hover:bg-amber-500/30"
+                                  : "border border-ink-700 bg-ink-900 text-mute hover:text-dim hover:border-ink-600"
+                              }`}
+                              title={isOrdered ? "Click to unmark as ordered" : "Mark as ordered with supplier (pending delivery)"}
+                            >
+                              {isOrdered ? "Ordered" : "Order"}
+                            </button>
+
+                            <button
+                              type="button"
+                              disabled={isReceiving}
+                              onClick={() => handleReceiveOrder(n.ingredient.id, n.ingredient.name, buyG)}
+                              className="rounded border border-jade/40 bg-jade/10 px-2 py-0.5 text-[10px] font-medium text-jade hover:bg-jade/20 hover:border-jade transition-colors disabled:opacity-50"
+                              title={`Mark ${grams(buyG)} received and propagate directly into laboratory stock`}
+                            >
+                              {isReceiving ? "…" : "Received"}
+                            </button>
+                          </>
+                        )}
+
+                        {isSkipped ? (
                           <button
                             type="button"
-                            onClick={() => handleToggleOrdered(n.ingredient.id, n.ingredient.name)}
-                            className={`rounded px-2 py-0.5 text-[10px] font-medium transition-colors ${
-                              isOrdered
-                                ? "border border-amber-500/50 bg-amber-500/20 text-amber-300 hover:bg-amber-500/30"
-                                : "border border-ink-700 bg-ink-900 text-mute hover:text-dim hover:border-ink-600"
-                            }`}
-                            title={isOrdered ? "Click to unmark as ordered" : "Mark as ordered with supplier (pending delivery)"}
+                            onClick={() => handleToggleSkip(n.ingredient.id, n.ingredient.name)}
+                            className="rounded px-1.5 py-0.5 text-[10px] font-medium text-jade hover:bg-jade/10 border border-jade/30 transition-colors"
+                            title="Restore material to order"
+                            aria-label={`Restore ${n.ingredient.name}`}
                           >
-                            {isOrdered ? "Ordered" : "Order"}
+                            Undo
                           </button>
-
+                        ) : (
                           <button
                             type="button"
-                            disabled={isReceiving}
-                            onClick={() => handleReceiveOrder(n.ingredient.id, n.ingredient.name, buyG)}
-                            className="rounded border border-jade/40 bg-jade/10 px-2 py-0.5 text-[10px] font-medium text-jade hover:bg-jade/20 hover:border-jade transition-colors disabled:opacity-50"
-                            title={`Mark ${grams(buyG)} received and propagate directly into laboratory stock`}
+                            onClick={() => handleToggleSkip(n.ingredient.id, n.ingredient.name)}
+                            className="h-6 w-6 flex items-center justify-center rounded text-mute hover:text-danger hover:bg-danger/10 transition-colors text-sm font-medium leading-none"
+                            title="Skip this material (session only)"
+                            aria-label={`Skip ${n.ingredient.name}`}
                           >
-                            {isReceiving ? "…" : "Received"}
+                            ×
                           </button>
-                        </>
-                      )}
-
-                      {isSkipped ? (
-                        <button
-                          type="button"
-                          onClick={() => handleToggleSkip(n.ingredient.id, n.ingredient.name)}
-                          className="rounded px-1.5 py-0.5 text-[10px] font-medium text-jade hover:bg-jade/10 border border-jade/30 transition-colors"
-                          title="Restore material to order"
-                          aria-label={`Restore ${n.ingredient.name}`}
-                        >
-                          Undo
-                        </button>
-                      ) : (
-                        <button
-                          type="button"
-                          onClick={() => handleToggleSkip(n.ingredient.id, n.ingredient.name)}
-                          className="h-6 w-6 flex items-center justify-center rounded text-mute hover:text-danger hover:bg-danger/10 transition-colors text-sm font-medium leading-none"
-                          title="Skip this material (session only)"
-                          aria-label={`Skip ${n.ingredient.name}`}
-                        >
-                          ×
-                        </button>
-                      )}
-                    </div>
-                  </div>
-                </div>
-              );
-            })}
-          </div>
+                        )}
+                      </div>
+                    </Td>
+                  </Tr>
+                );
+              })}
+            </tbody>
+          </TableWrap>
         )}
 
         {/* Table footer total */}
         {needs.length > 0 && (
-          <div className="flex items-center justify-between px-3 py-2 border-t border-ink-700 bg-ink-900/60">
-            <span className="text-[10px] text-mute">
+          <div className="flex items-center justify-between px-4 py-3 border-t border-ink-700 bg-ink-850/60">
+            <span className="text-[11px] text-mute">
               {withoutSupplier > 0 && (
                 <span className="text-danger mr-2">
                   {withoutSupplier} missing supplier
@@ -1510,7 +1501,7 @@ export function ShoppingClient({
 
         {/* Pagination controls */}
         {totalPages > 1 && (
-          <div className="flex items-center justify-between border-t border-ink-800 bg-ink-950/60 px-4 py-3 text-xs">
+          <div className="flex items-center justify-between border-t border-ink-700 bg-ink-850/60 px-4 py-3 text-xs">
             <span className="text-mute">
               Showing {(page - 1) * PAGE_SIZE + 1}–{Math.min(page * PAGE_SIZE, filteredNeeds.length)} of {filteredNeeds.length}
             </span>

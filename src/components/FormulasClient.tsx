@@ -226,8 +226,9 @@ export function FormulasClient({
                 selecting ? "bg-jade text-ink-950" : "text-mute hover:bg-ink-800 hover:text-bright"
               }`}
             >
-              <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2m-6 9l2 2 4-4" />
+              <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                <polyline points="9 11 12 14 22 4"></polyline>
+                <path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1 2-2h11"></path>
               </svg>
             </button>
             <ExportMenu rows={rows} columns={columns} title="Formulas" />
@@ -317,7 +318,28 @@ export function FormulasClient({
                     />
                   </Th>
                 )}
-                <Th>Formula</Th>
+                <Th>
+                  <div className="flex items-center gap-1.5">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        if (selecting) setSelected(new Set());
+                        setSelecting(!selecting);
+                      }}
+                      disabled={rows.length === 0}
+                      title={selecting ? "Done selecting" : "Select rows"}
+                      className={`flex h-5 w-5 items-center justify-center rounded transition-colors disabled:opacity-50 ${
+                        selecting ? "bg-jade text-ink-950" : "text-mute hover:bg-ink-800 hover:text-bright"
+                      }`}
+                    >
+                      <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                        <polyline points="9 11 12 14 22 4"></polyline>
+                        <path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"></path>
+                      </svg>
+                    </button>
+                    Formula
+                  </div>
+                </Th>
                 <Th>Status</Th>
                 <Th align="right">Ver</Th>
                 <Th align="right">Conc %</Th>

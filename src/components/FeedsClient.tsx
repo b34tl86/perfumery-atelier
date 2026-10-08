@@ -1,9 +1,9 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import type { Feed } from "@/db/schema";
-import { addFeed, refreshAllFeeds, removeFeed, toggleFeed } from "@/app/actions/feeds";
-import { Button, Empty, Panel, TableWrap, Td, Th, Tr } from "./ui";
+import { addFeed, refreshAllFeeds, removeFeedDirect, restoreFeed, toggleFeed } from "@/app/actions/feeds";
+import { Button, DeleteConfirmModal, Empty, Panel, TableWrap, Td, Th, Tr, UndoToastBottom } from "./ui";
 
 const SUGGESTIONS: { label: string; url: string; category: string }[] = [
   { label: "Now Smell This", url: "https://nstperfume.com/feed/", category: "journals" },
@@ -19,6 +19,46 @@ export function FeedsClient({ feeds }: { feeds: Feed[] }) {
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [url, setUrl] = useState("");
+  const [deleteTarget, setDeleteTarget] = useState<Feed | null>(null);
+  const [isDeleting, setIsDeleting] = useState(false);
+  const [undoToast, setUndoToast] = useState<{ feed: Feed; message: string; expiresAt: number } | null>(null);
+  const [undoNow, setUndoNow] = useState(0);
+
+  useEffect(() => {
+    if (!undoToast) return;
+    const interval = setInterval(() => setUndoNow(Date.now()), 1000);
+    const timeout = setTimeout(() => {
+      setUndoToast(null);
+    }, Math.max(0, undoToast.expiresAt - Date.now()));
+    return () => {
+      clearInterval(interval);
+      clearTimeout(timeout);
+    };
+  }, [undoToast]);
+
+  const handleConfirmDelete = async () => {
+    if (!deleteTarget) return;
+    const feed = deleteTarget;
+    setIsDeleting(true);
+    try {
+      await removeFeedDirect(feed.id);
+      setUndoToast({
+        feed,
+        message: `Deleted source "${feed.title}"`,
+        expiresAt: Date.now() + 10000,
+      });
+      setUndoNow(Date.now());
+      setDeleteTarget(null);
+    } finally {
+      setIsDeleting(false);
+    }
+  };
+
+  const handleUndo = async () => {
+    if (!undoToast) return;
+    await restoreFeed(undoToast.feed);
+    setUndoToast(null);
+  };
 
   async function submit(fd: FormData) {
     setBusy(true);
@@ -115,12 +155,15 @@ export function FeedsClient({ feeds }: { feeds: Feed[] }) {
                         <input type="hidden" name="id" value={f.id} />
                         <Button type="submit">{f.enabled ? "Mute" : "Unmute"}</Button>
                       </form>
-                      <form action={removeFeed}>
-                        <input type="hidden" name="id" value={f.id} />
-                        <Button type="submit" variant="danger">
-                          ×
-                        </Button>
-                      </form>
+                      <Button
+                        type="button"
+                        variant="danger"
+                        onClick={() => setDeleteTarget(f)}
+                        title={`Delete source "${f.title}"`}
+                        aria-label={`Delete source "${f.title}"`}
+                      >
+                        ×
+                      </Button>
                     </div>
                   </Td>
                 </Tr>
@@ -129,6 +172,26 @@ export function FeedsClient({ feeds }: { feeds: Feed[] }) {
           </TableWrap>
         )}
       </Panel>
+
+      <DeleteConfirmModal
+        open={Boolean(deleteTarget)}
+        title={deleteTarget ? `Delete source "${deleteTarget.title}"?` : undefined}
+        subtitle="This source and its articles will be deleted. You can undo for 10 seconds."
+        count={1}
+        itemName="feed"
+        loading={isDeleting}
+        onCancel={() => setDeleteTarget(null)}
+        onConfirm={handleConfirmDelete}
+      />
+
+      {undoToast && (
+        <UndoToastBottom
+          message={undoToast.message}
+          secondsLeft={Math.max(0, Math.ceil((undoToast.expiresAt - undoNow) / 1000))}
+          onUndo={handleUndo}
+          onDismiss={() => setUndoToast(null)}
+        />
+      )}
 
       <Panel title="Known to work">
         <div className="space-y-2 p-3">

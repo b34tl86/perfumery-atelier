@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { saveInspiredOil, bulkDelete, restoreItems } from "@/app/actions";
-import { Button, Panel, SearchInput, TableWrap, Th, Tr, Td } from "./ui";
+import { Button, DeleteConfirmModal, Panel, SearchInput, TableWrap, Th, Tr, Td } from "./ui";
 import { SYMBOL, money } from "@/lib/currency";
 import { n2 } from "@/lib/format";
 import { calculateTargetSellPrice } from "@/lib/inspired-oil-costing";
@@ -420,27 +420,14 @@ export function InspiredOilsClient({
         )}
       </div>
 
-      {deleteIds && (
-        <Modal
-          open
-          onClose={() => { if (!isDeleting) setDeleteIds(null); }}
-          title={`Delete ${deleteIds.length} inspired oil${deleteIds.length === 1 ? "" : "s"}?`}
-          subtitle="This moves the selected records to trash. You can undo for 10 seconds after deletion."
-          width="sm"
-          footer={
-            <div className="flex justify-end gap-2">
-              <Button variant="default" onClick={() => setDeleteIds(null)} disabled={isDeleting}>Cancel</Button>
-              <Button variant="danger" onClick={handleConfirmDelete} disabled={isDeleting}>
-                {isDeleting ? "Deleting…" : `Delete ${deleteIds.length}`}
-              </Button>
-            </div>
-          }
-        >
-          <p className="p-4 text-sm text-dim">
-            {deleteIds.length} selected inspired oil{deleteIds.length === 1 ? "" : "s"} will be removed from this list.
-          </p>
-        </Modal>
-      )}
+      <DeleteConfirmModal
+        open={Boolean(deleteIds && deleteIds.length > 0)}
+        count={deleteIds?.length ?? 0}
+        itemName="inspired oil"
+        loading={isDeleting}
+        onCancel={() => { if (!isDeleting) setDeleteIds(null); }}
+        onConfirm={handleConfirmDelete}
+      />
 
       <div className="fixed bottom-6 left-1/2 -translate-x-1/2 z-50 flex w-[min(28rem,calc(100vw-2rem))] flex-col items-center gap-2 pointer-events-none">
         {undoToasts.map((toast) => {
@@ -550,7 +537,10 @@ export function InspiredOilsClient({
           alcoholPrice={alcoholPrice}
           settings={settings}
           onClose={() => setSelectedOil(null)}
-          onDelete={handleDeleteOne}
+          onDelete={async (id: string) => {
+            setSelectedOil(null);
+            setDeleteIds([id]);
+          }}
         />
       )}
     </div>
@@ -674,11 +664,8 @@ function CostingDashboard({
       maxHeight="max-h-[92vh]"
       footer={
         <div className="flex w-full justify-between">
-          <Button variant="danger" onClick={async () => {
-            if (confirm("Move this oil to trash? You can undo for 10 seconds.")) {
-              await onDelete(oil.id ?? "");
-              onClose();
-            }
+          <Button variant="danger" onClick={() => {
+            onDelete(oil.id ?? "");
           }}>Delete Oil</Button>
           <div className="flex gap-2">
             <Button variant="default" onClick={onClose}>Close</Button>

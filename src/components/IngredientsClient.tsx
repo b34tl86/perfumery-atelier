@@ -756,6 +756,15 @@ export function IngredientsClient({
             setEditing(null);
             setCreating(false);
           }}
+          onDeleted={(id, name) => {
+            setUndoToast({
+              ids: [id],
+              count: 1,
+              expiresAt: Date.now() + 10000,
+              message: `Deleted ${name}`,
+            });
+            setUndoNow(Date.now());
+          }}
         />
       )}
     </div>

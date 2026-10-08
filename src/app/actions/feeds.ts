@@ -63,6 +63,20 @@ export async function removeFeed(formData: FormData) {
   revalidatePath("/");
 }
 
+export async function removeFeedDirect(id: string) {
+  await getDb().delete(feeds).where(eq(feeds.id, id));
+  revalidatePath("/feeds");
+  revalidatePath("/");
+  return { ok: true };
+}
+
+export async function restoreFeed(feed: any) {
+  await getDb().insert(feeds).values(feed).onConflictDoUpdate({ target: feeds.id, set: feed });
+  revalidatePath("/feeds");
+  revalidatePath("/");
+  return { ok: true };
+}
+
 export async function toggleFeed(formData: FormData) {
   const db = getDb();
   const id = str(formData.get("id"));

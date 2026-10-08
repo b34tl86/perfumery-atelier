@@ -7,7 +7,7 @@ import { deleteIngredient, lookupWhereUsed, saveIngredient, receiveOrder, adjust
 import { Modal } from "./Modal";
 import { MaterialEditor, ThemeToggle, useMaterialEditor } from "./MaterialEditor";
 import { UsedIn } from "./UsedIn";
-import { Button, NoteTag, Tag } from "./ui";
+import { Button, DeleteConfirmModal, NoteTag, Tag } from "./ui";
 import { grams, labelize, n1 } from "@/lib/format";
 import { auditNote, money } from "@/lib/currency";
 import { type SectionKey, toFormData, trim } from "@/lib/materialDraft";
@@ -793,6 +793,7 @@ export function MaterialModal({
   library,
   open,
   onClose,
+  onDeleted,
   defaultTab = "properties",
   shoppingMode = false,
   rates,
@@ -801,6 +802,7 @@ export function MaterialModal({
   library: Ingredient[];
   open: boolean;
   onClose: () => void;
+  onDeleted?: (id: string, name: string) => void;
   defaultTab?: "properties" | "purchasing";
   shoppingMode?: boolean;
   rates?: Record<string, number>;
@@ -828,6 +830,7 @@ export function MaterialModal({
   /** What still doses this material, when a delete was refused. */
   const [blocked, setBlocked] = useState<{ formulas: string[]; accords: string[] } | null>(null);
   const [deleting, setDeleting] = useState(false);
+  const [deleteConfirmOpen, setDeleteConfirmOpen] = useState(false);
 
   const editing = mode === "edit";
   const dirtyCount = editor.dirty.size;
@@ -894,6 +897,7 @@ export function MaterialModal({
     if (res?.ok) {
       setBlocked(null);
       onClose();
+      if (i) onDeleted?.(i.id, i.name);
     } else if (res?.blockedBy) {
       setBlocked(res.blockedBy);
     }
@@ -1032,7 +1036,7 @@ export function MaterialModal({
                   type="button"
                   variant="danger"
                   disabled={deleting || saving}
-                  onClick={() => remove(false)}
+                  onClick={() => setDeleteConfirmOpen(true)}
                 >
                   {deleting ? "Checking…" : "Remove from library"}
                 </Button>
@@ -1122,6 +1126,19 @@ export function MaterialModal({
           />
         </form>
       )}
+
+      <DeleteConfirmModal
+        open={deleteConfirmOpen}
+        count={1}
+        itemName="material"
+        title={i ? `Delete material "${i.name}"?` : undefined}
+        loading={deleting}
+        onCancel={() => setDeleteConfirmOpen(false)}
+        onConfirm={async () => {
+          setDeleteConfirmOpen(false);
+          await remove(false);
+        }}
+      />
     </Modal>
   );
 }

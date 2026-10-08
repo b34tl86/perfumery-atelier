@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useMemo, useRef, useState } from "react";
 import type { Formula } from "@/db/schema";
 import { branchFormula, deleteFormula, saveFormulaMeta, convertFormulaToAccord } from "@/app/actions";
-import { Button, Info, InfoGrid, Panel, DataSection, Unset } from "./ui";
+import { Button, DeleteConfirmModal, Info, InfoGrid, Panel, DataSection, Unset } from "./ui";
 import { Modal } from "./Modal";
 import { CLASSIFICATIONS } from "@/lib/format";
 
@@ -49,6 +49,8 @@ export function FormulaMeta({
 }) {
   /** A brief is read far more often than it is rewritten. */
   const [editing, setEditing] = useState(false);
+  const [deleteModalOpen, setDeleteModalOpen] = useState(false);
+  const [isDeleting, setIsDeleting] = useState(false);
   /** Bumped on cancel so the form remounts and every default comes back. */
   const [session, setSession] = useState(0);
   const [image, setImage] = useState<string | null>(formula.imageUrl ?? null);
@@ -377,13 +379,29 @@ export function FormulaMeta({
               Cancel
             </Button>
             <span className="ml-auto">
-              <Button type="submit" variant="danger" formAction={deleteFormula} formNoValidate>
+              <Button type="button" variant="danger" onClick={() => setDeleteModalOpen(true)}>
                 Delete formula
               </Button>
             </span>
           </div>
         </form>
       </Modal>
+
+      <DeleteConfirmModal
+        open={deleteModalOpen}
+        title={`Delete formula "${formula.name}"?`}
+        subtitle="This will delete the formula and return its consumed ingredients back to stock."
+        count={1}
+        itemName="formula"
+        loading={isDeleting}
+        onCancel={() => setDeleteModalOpen(false)}
+        onConfirm={async () => {
+          setIsDeleting(true);
+          const fd = new FormData();
+          fd.set("id", formula.id);
+          await deleteFormula(fd);
+        }}
+      />
     </>
   );
 }
