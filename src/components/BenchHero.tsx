@@ -119,7 +119,7 @@ export function BenchHero({
                   />
                   <div className="flex items-baseline justify-between px-2 pt-1.5 pb-1">
                     <span
-                      className="text-[10px] font-medium uppercase tracking-wide"
+                      className="text-[11px] font-medium uppercase tracking-wide"
                       style={{ color: NOTE_TEXT[p] }}
                     >
                       {NOTE_LABEL[p]}

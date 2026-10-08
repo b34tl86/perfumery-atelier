@@ -17,7 +17,7 @@
   /* ── Text ─────────────────────────────────────────────────────── */
   --color-bright: #dde4ed;    /* primary text */
   --color-dim:    #8fa1b3;    /* secondary text */
-  --color-mute:   #5a6b7a;    /* tertiary / ghost labels */
+  --color-mute:   #7a8b9c;    /* tertiary / ghost labels — 4.5:1 or better on every surface */
 
   /* ── Accent — botanical jade (new primary accent) ─────────── */
   --color-jade:        #5ec893;

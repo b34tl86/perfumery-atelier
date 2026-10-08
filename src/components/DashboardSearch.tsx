@@ -73,7 +73,7 @@ function NotePills({
             key={o.key || "all"}
             onClick={() => onChange(o.key)}
             aria-pressed={on}
-            className={`rounded border px-2 py-0.5 text-[10px] uppercase tracking-wide transition-colors ${
+            className={`min-h-6 rounded border px-2 py-0.5 text-[11px] uppercase tracking-wide transition-colors ${
               on
                 ? (NOTE_PILL[o.key] ?? "border-ink-500 bg-ink-700 text-bright")
                 : "border-ink-700 bg-ink-850 text-mute hover:text-dim"
@@ -109,14 +109,14 @@ function MoreRow({
   if (total <= shown && !expanded) return null;
   return (
     <div className="flex flex-wrap items-center justify-between gap-2 border-t border-ink-700 px-3 py-1.5">
-      <span className="text-[10px] text-mute">
+      <span className="text-[11px] text-mute">
         {expanded ? `showing all ${total}` : `${total - shown} more not shown`}
       </span>
       <span className="flex items-center gap-3">
-        <button onClick={onToggle} className="text-[11px] text-jade hover:underline">
+        <button onClick={onToggle} className="min-h-6 text-[11px] text-jade hover:underline">
           {expanded ? `show first ${pageSize}` : `show all ${total}`}
         </button>
-        <Link href={href} className="text-[11px] text-mute hover:text-dim">
+        <Link href={href} className="py-1 text-[11px] text-mute hover:text-dim">
           {hrefLabel}
         </Link>
       </span>
@@ -438,7 +438,7 @@ export function MaterialsPanel({
                           {i.name}
                         </span>
                         {!i.owned && (
-                          <span className="rounded border border-ink-600 bg-ink-800 px-1 text-[9px] uppercase tracking-wide text-mute">
+                          <span className="rounded border border-ink-600 bg-ink-800 px-1 text-[11px] uppercase tracking-wide text-mute">
                             wishlist
                           </span>
                         )}

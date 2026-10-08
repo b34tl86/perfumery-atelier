@@ -207,7 +207,7 @@ export default async function Dashboard() {
                           >
                             {f.name}
                           </Link>
-                          <span className="num text-[10px] text-mute shrink-0">v{f.version}</span>
+                          <span className="num text-[11px] text-mute shrink-0">v{f.version}</span>
                         </div>
                       </Td>
                       <Td dense className="whitespace-nowrap">
