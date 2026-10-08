@@ -202,7 +202,7 @@ export function FormulaMeta({
               <input type="hidden" name="id" value={formula.id} />
               <button
                 type="submit"
-                className="text-[11px] font-medium text-jade hover:underline flex items-center gap-1"
+                className="tap text-[11px] font-medium text-jade hover:underline flex items-center gap-1"
               >
                 <span>+ Fork Mod v{formula.version + 1}</span>
               </button>

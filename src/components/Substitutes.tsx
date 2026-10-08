@@ -34,7 +34,7 @@ export function Substitutes({
     <div>
       <button
         onClick={() => setOpen((o) => !o)}
-        className="text-[10px] text-jade hover:underline"
+        className="tap text-[10px] text-jade hover:underline"
       >
         {open ? "hide" : `${subs.length} alternative${subs.length === 1 ? "" : "s"}`}
       </button>

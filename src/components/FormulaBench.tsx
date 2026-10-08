@@ -1229,7 +1229,7 @@ export function FormulaBench({
                           }}
                           disabled={components.length === 0}
                           title={selecting ? "Done selecting" : "Select rows"}
-                          className={`flex h-5 w-5 items-center justify-center rounded transition-colors disabled:opacity-50 ${
+                          className={`tap flex h-5 w-5 items-center justify-center rounded transition-colors disabled:opacity-50 ${
                             selecting ? "bg-jade text-ink-950" : "text-mute hover:bg-ink-800 hover:text-bright"
                           }`}
                         >
@@ -1519,7 +1519,7 @@ export function FormulaBench({
                               <button
                                 type="button"
                                 onClick={() => setSwappingTarget({ idx, refId: c.refId })}
-                                className="h-6 w-6 flex items-center justify-center rounded text-mute hover:text-jade hover:bg-jade/10 transition-colors text-sm font-medium leading-none"
+                                className="tap h-6 w-6 flex items-center justify-center rounded text-mute hover:text-jade hover:bg-jade/10 transition-colors text-sm font-medium leading-none"
                                 title={`Replace ${nameOf(c)}`}
                               >
                                 ⇄
@@ -1527,7 +1527,7 @@ export function FormulaBench({
                               <button
                                 type="button"
                                 onClick={() => setDeleteTargetIdx(idx)}
-                                className="h-6 w-6 flex items-center justify-center rounded text-mute hover:text-danger hover:bg-danger/10 transition-colors text-sm font-medium leading-none"
+                                className="tap h-6 w-6 flex items-center justify-center rounded text-mute hover:text-danger hover:bg-danger/10 transition-colors text-sm font-medium leading-none"
                                 title={`Remove ${nameOf(c)} from formula`}
                               >
                                 ×

@@ -17,10 +17,26 @@ describe("Touch targets", () => {
     assert.ok(!css.replace(block![0], "").includes(".tap"), "no .tap rules outside the touch block");
   });
 
-  it("the small row controls on Materials, Formulas and Shopping carry it", () => {
+  it("the small controls across the app carry it", () => {
     const tapped = (src: string) => (src.match(/className=(?:"|\{`)tap /g) ?? []).length;
-    assert.equal(tapped(read("components", "IngredientsClient.tsx")), 2, "stock − and + on Materials");
-    assert.ok(tapped(read("components", "LibraryClient.tsx")) >= 1, "row delete on Formulas and Accords");
-    assert.equal(tapped(read("components", "ShoppingClient.tsx")), 5, "add supplier, order, received, restore, skip");
+    const expected: [string, number, string][] = [
+      ["IngredientsClient.tsx", 3, "stock − and +, select rows"],
+      ["LibraryClient.tsx", 2, "row delete, select rows"],
+      ["ShoppingClient.tsx", 6, "add supplier, order, received, restore, skip, select rows"],
+      ["InspiredOilsClient.tsx", 2, "select rows, row action"],
+      ["FormulaBench.tsx", 3, "select rows, swap line, remove line"],
+      ["AccordBench.tsx", 1, "select rows"],
+      ["Substitutes.tsx", 1, "alternatives"],
+      ["FormulaVisuals.tsx", 1, "family legend"],
+      ["FormulaMeta.tsx", 1, "fork"],
+    ];
+    for (const [file, count, what] of expected) {
+      assert.equal(tapped(read("components", file)), count, `${file}: ${what}`);
+    }
+    // Chart/Data sit in a frame that clips its children, so they grow on touch instead.
+    assert.equal((read("components", "FormulaVisuals.tsx").match(/pointer-coarse:min-h-11/g) ?? []).length, 2);
+    const ui = read("components", "ui.tsx");
+    const linkButton = ui.slice(ui.indexOf("export function LinkButton"), ui.indexOf("export function Empty"));
+    assert.ok(/className="tap /.test(linkButton), "every link styled as a button");
   });
 });

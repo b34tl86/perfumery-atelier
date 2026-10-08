@@ -397,7 +397,7 @@ export function LinkButton({ href, children }: { href: string; children: ReactNo
   return (
     <Link
       href={href}
-      className="rounded-md border border-ink-600 bg-ink-800 px-2.5 py-1 text-[11px] font-medium text-dim transition-colors hover:border-ink-500 hover:text-bright"
+      className="tap rounded-md border border-ink-600 bg-ink-800 px-2.5 py-1 text-[11px] font-medium text-dim transition-colors hover:border-ink-500 hover:text-bright"
     >
       {children}
     </Link>

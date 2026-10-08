@@ -336,7 +336,7 @@ export function InspiredOilsClient({
                       disabled={filtered.length === 0}
                       title={selecting ? "Done selecting" : "Select rows"}
                       aria-label={selecting ? "Done selecting" : "Select rows"}
-                      className={`flex h-5 w-5 items-center justify-center rounded transition-colors disabled:opacity-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-jade ${
+                      className={`tap flex h-5 w-5 items-center justify-center rounded transition-colors disabled:opacity-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-jade ${
                         selecting ? "bg-jade text-ink-950" : "text-mute hover:bg-ink-800 hover:text-bright"
                       }`}
                     >
@@ -486,7 +486,7 @@ export function InspiredOilsClient({
                     type="button"
                     aria-label="Dismiss undo message"
                     onClick={() => setUndoToasts((current) => current.filter((item) => item.id !== toast.id))}
-                    className="h-6 w-6 flex items-center justify-center rounded text-mute hover:text-bright hover:bg-ink-800 transition-colors text-sm"
+                    className="tap h-6 w-6 flex items-center justify-center rounded text-mute hover:text-bright hover:bg-ink-800 transition-colors text-sm"
                   >
                     ×
                   </button>

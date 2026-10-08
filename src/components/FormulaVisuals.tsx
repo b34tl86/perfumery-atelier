@@ -605,7 +605,7 @@ export function TemporalArcCard({ analysis }: { analysis: FormulaAnalysis }) {
             <button
               type="button"
               onClick={(e) => { e.stopPropagation(); setViewMode("chart"); setCollapsed(false); }}
-              className={`px-2.5 py-0.5 text-[9px] uppercase tracking-wider font-medium transition-colors ${
+              className={`pointer-coarse:min-h-11 px-2.5 py-0.5 text-[9px] uppercase tracking-wider font-medium transition-colors ${
                 viewMode === "chart" ? "bg-ink-700 text-bright" : "text-mute hover:text-bright"
               }`}
             >
@@ -614,7 +614,7 @@ export function TemporalArcCard({ analysis }: { analysis: FormulaAnalysis }) {
             <button
               type="button"
               onClick={(e) => { e.stopPropagation(); setViewMode("data"); setCollapsed(false); }}
-              className={`px-2.5 py-0.5 text-[9px] uppercase tracking-wider font-medium transition-colors ${
+              className={`pointer-coarse:min-h-11 px-2.5 py-0.5 text-[9px] uppercase tracking-wider font-medium transition-colors ${
                 viewMode === "data" ? "bg-ink-700 text-bright" : "text-mute hover:text-bright"
               }`}
             >
@@ -817,7 +817,7 @@ export function TemporalArcCard({ analysis }: { analysis: FormulaAnalysis }) {
                       type="button"
                       onMouseEnter={() => setHoverLegendFam(fam)}
                       onMouseLeave={() => setHoverLegendFam(null)}
-                      className={`flex items-center gap-1.5 text-xs whitespace-nowrap transition-all cursor-pointer ${
+                      className={`tap flex items-center gap-1.5 text-xs whitespace-nowrap transition-all cursor-pointer ${
                         activeFam && !isFamActive ? "opacity-30" : "opacity-100"
                       }`}
                     >

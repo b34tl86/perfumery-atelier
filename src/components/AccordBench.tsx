@@ -969,7 +969,7 @@ export function AccordBench({
                           }}
                           disabled={components.length === 0}
                           title={selecting ? "Done selecting" : "Select rows"}
-                          className={`flex h-5 w-5 items-center justify-center rounded transition-colors disabled:opacity-50 ${
+                          className={`tap flex h-5 w-5 items-center justify-center rounded transition-colors disabled:opacity-50 ${
                             selecting ? "bg-jade text-ink-950" : "text-mute hover:bg-ink-800 hover:text-bright"
                           }`}
                         >
