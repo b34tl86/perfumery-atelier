@@ -28,6 +28,7 @@ import {
   UndoToastBottom,
 } from "./ui";
 import { FAMILIES, NOTES, TYPES, grams, labelize, n1, type MaterialView } from "@/lib/format";
+import { isBelowLevel, isLowStock } from "@/lib/benchCounts";
 import { userTags } from "@/lib/materialSpec";
 import { amount, money } from "@/lib/currency";
 import type { Column } from "@/lib/export";
@@ -62,7 +63,7 @@ function StockCell({ material }: { material: Ingredient }) {
       await adjustStock(fd);
     });
 
-  const low = material.stockG <= material.reorderG;
+  const low = isBelowLevel(material);
 
   return (
     <div className="flex items-center justify-end gap-1">
@@ -115,9 +116,8 @@ type Segment = "all" | "instock" | "low" | "out" | "wishlist" | "naturals" | "re
 const SEGMENTS: { key: Segment; label: string; match: (i: Ingredient) => boolean }[] = [
   { key: "all", label: "All", match: () => true },
   { key: "instock", label: "In stock", match: (i) => i.owned && i.stockG > 0 },
-  // Low means owned and at or under its own threshold: a wishlist material
-  // has no stock to run low on.
-  { key: "low", label: "Low stock", match: (i) => i.owned && i.stockG <= i.reorderG },
+  // Low means owned and below its own level (or out): see lib/benchCounts.
+  { key: "low", label: "Low stock", match: isLowStock },
   { key: "out", label: "Out of stock", match: (i) => i.owned && i.stockG <= 0 },
   { key: "wishlist", label: "Wishlist", match: (i) => !i.owned },
   { key: "naturals", label: "Naturals", match: (i) => NATURAL_TYPES.includes(i.type) },
@@ -534,7 +534,7 @@ export function IngredientsClient({
             </thead>
             <tbody>
               {paginatedRows.map((i, index) => {
-                const low = i.stockG <= i.reorderG;
+                const low = isBelowLevel(i);
                 return (
                   <Tr
                     key={i.id}

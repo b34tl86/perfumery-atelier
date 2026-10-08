@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { benchCounts, live, needsBuying, reorderList, toBuyList } from "../src/lib/benchCounts";
+import { benchCounts, isBelowLevel, isLowStock, live, needsBuying, reorderList, toBuyList } from "../src/lib/benchCounts";
 import { calculateMaterialShortfall } from "../src/lib/material-costing";
 
 const gone = new Date("2026-10-01T00:00:00Z");
@@ -64,6 +64,26 @@ test("the Shopping badge counts exactly the lines Shopping lists", () => {
   const more = [...materials, mat("at-level", { stockG: 10, reorderG: 10 }), mat("deleted-low", { stockG: 1, reorderG: 5, deletedAt: gone })];
   assert.equal(benchCounts(more, [], []).toBuy, listed(more).length);
   assert.deepEqual(toBuyList(more).map((m) => m.id), listed(more).map((m) => m.id));
+});
+
+test("low means below the reorder level, not at it; out of stock is always low", () => {
+  assert.equal(isLowStock(mat("above", { stockG: 11, reorderG: 10 })), false);
+  // Exactly at the level: topping up to it would order nothing, so it is not low.
+  assert.equal(isLowStock(mat("at", { stockG: 10, reorderG: 10 })), false);
+  assert.equal(isLowStock(mat("below", { stockG: 9.5, reorderG: 10 })), true);
+  assert.equal(isLowStock(mat("out", { stockG: 0, reorderG: 10 })), true);
+  // Nothing left and no level set: still out of stock, so still low.
+  assert.equal(isLowStock(mat("out-no-level", { stockG: 0, reorderG: 0 })), true);
+  assert.equal(isLowStock(mat("no-level", { stockG: 5, reorderG: 0 })), false);
+  assert.equal(isLowStock(mat("wish", { owned: false, stockG: 0, reorderG: 10 })), false);
+  assert.equal(isBelowLevel({ stockG: 10, reorderG: 10 }), false);
+  assert.equal(isBelowLevel({ stockG: 0, reorderG: 0 }), true);
+});
+
+test("a material at its level is in neither the low count nor the reorder list", () => {
+  const rows = [...materials, mat("at-level", { stockG: 10, reorderG: 10 })];
+  assert.equal(benchCounts(rows, [], []).low, benchCounts(materials, [], []).low);
+  assert.ok(!reorderList(rows).some((m) => m.id === "at-level"));
 });
 
 test("the reorder list is owned, live, low — most urgent first", () => {

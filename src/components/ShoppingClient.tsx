@@ -23,7 +23,7 @@ import { grams } from "@/lib/format";
 import { ExportMenu } from "./ExportMenu";
 import { amount, money } from "@/lib/currency";
 import { calculateMaterialPurchase, calculateMaterialShortfall } from "@/lib/material-costing";
-import { live } from "@/lib/benchCounts";
+import { isBelowLevel, live } from "@/lib/benchCounts";
 import { TONE_COLOUR, shoppingTone } from "@/lib/tone";
 import type { Column } from "@/lib/export";
 import { MaterialModal } from "./MaterialModal";
@@ -487,7 +487,7 @@ export function ShoppingClient({
           if (!n.reasons.includes("Wishlist")) n.reasons.push("Wishlist");
           continue;
         }
-        if (i.stockG > i.reorderG) continue;
+        if (!isBelowLevel(i)) continue;
         const n = touch(i);
         if (!n.reasons.includes("Low stock")) n.reasons.push("Low stock");
       }

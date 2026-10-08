@@ -19,7 +19,7 @@ import {
 } from "./ui";
 import { grams, labelize, type MaterialView } from "@/lib/format";
 import { SYMBOL, money } from "@/lib/currency";
-import { live } from "@/lib/benchCounts";
+import { isBelowLevel, live } from "@/lib/benchCounts";
 import { MaterialModal } from "./MaterialModal";
 
 /** The bench is an entry point, not the catalogue: one page, then a link. */
@@ -355,7 +355,7 @@ export function MaterialsPanel({
         
         const isWishlist = !i.owned;
         const isOut = i.owned && i.stockG <= 0;
-        const isLow = i.owned && !isOut && i.stockG <= i.reorderG;
+        const isLow = i.owned && !isOut && isBelowLevel(i);
         const isOk = i.owned && !isOut && !isLow;
 
         if (avail === "ok" && !isOk) return false;
@@ -425,7 +425,7 @@ export function MaterialsPanel({
             <tbody>
               {shown.map((i) => {
                 const out = i.stockG <= 0;
-                const low = !out && i.stockG <= i.reorderG;
+                const low = !out && isBelowLevel(i);
                 return (
                   <tr
                     key={i.id}

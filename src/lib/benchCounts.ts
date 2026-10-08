@@ -17,8 +17,16 @@ export const live = <T extends Deletable>(rows: T[]): T[] => rows.filter((r) => 
 
 export const isOnHand = (i: Stocked) => i.owned && i.stockG > 0;
 export const isOutOfStock = (i: Stocked) => i.owned && i.stockG <= 0;
-/** Owned and at or under its own threshold. A wishlist material has no stock to run low on. */
-export const isLowStock = (i: Stocked) => i.owned && i.stockG <= i.reorderG;
+/**
+ * Nothing left, or less than the reorder level. A material sitting exactly at
+ * its level is not below it: Shopping tops up to the level, so there would be
+ * nothing to order, and "low" must not flag what cannot be acted on.
+ */
+export const isBelowLevel = (i: { stockG: number; reorderG: number }) =>
+  i.stockG <= 0 || i.stockG < i.reorderG;
+
+/** Owned and below its level. A wishlist material has no stock to run low on. */
+export const isLowStock = (i: Stocked) => i.owned && isBelowLevel(i);
 /**
  * There is a quantity to order: never bought, or under its reorder level.
  *

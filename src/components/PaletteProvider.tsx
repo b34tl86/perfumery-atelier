@@ -41,7 +41,7 @@ export async function PaletteProvider() {
       ...ingredients.map((i) => ({
         id: `i-${i.id}`,
         label: i.name,
-        hint: i.stockG <= 0 ? "out" : i.stockG <= i.reorderG ? "low" : undefined,
+        hint: i.stockG <= 0 ? "out" : i.stockG < i.reorderG ? "low" : undefined,
         group: "Materials",
         href: `/ingredients?open=${i.id}`,
         keywords: `${i.synonym ?? ""} ${i.cas ?? ""} ${i.family} ${i.note} ${
