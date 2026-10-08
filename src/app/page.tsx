@@ -54,7 +54,8 @@ export default async function Dashboard() {
   // What is owned and running out, most urgent first. Materials never bought
   // are a shopping decision, not a reorder, and are counted on the Shopping page.
   const lowStock = reorderList(ingredients);
-  const REORDER_ROWS = 12;
+  // Sits beside the lead card, so it shows about as much as that card is tall.
+  const REORDER_ROWS = 8;
 
   // Palette coverage: which note positions and families the library can reach.
   const familyCount = new Map<string, number>();
@@ -84,36 +85,7 @@ export default async function Dashboard() {
     );
   }
 
-  return (
-    <div className="space-y-3">
-      {/* Row 1 — the lead card, then what is new. */}
-      <div className="grid gap-3 lg:grid-cols-2 xl:grid-cols-3">
-        <BenchHero
-          ingredients={liveIngredients}
-          accords={liveAccords}
-          formulas={liveFormulas}
-        />
-
-        <FeedPanel items={feedItems} />
-
-        <RecentlyAdded
-          ingredients={liveIngredients}
-          accords={liveAccords}
-          formulas={liveFormulas}
-          limit={8}
-        />
-      </div>
-
-      {/* Row 2 — the two libraries, side by side. */}
-      <div className="grid gap-3 xl:grid-cols-2">
-        <div className="min-w-0 space-y-3">
-          <MaterialsPanel
-            formulas={formulas}
-            accords={accords}
-            ingredients={ingredients}
-            benchRowsPerPage={settings.benchMaterialRows}
-            defaultView={materialView(settings.materialsDefaultView)}
-          />
+  const reorderPanel = (
         <Panel
           title={`Reorder list — ${lowStock.length}`}
           right={<LinkButton href="/shopping">Shopping</LinkButton>}
@@ -125,11 +97,9 @@ export default async function Dashboard() {
               <thead>
                 <tr>
                   <Th dense>Material</Th>
-                  <Th dense className="hidden sm:table-cell">Supplier</Th>
                   <Th dense align="right">Stock</Th>
                   <Th dense align="right" className="hidden md:table-cell">Reorder</Th>
                   <Th dense className="hidden sm:table-cell w-16">Level</Th>
-                  <Th dense align="right">{SYMBOL}/g</Th>
                 </tr>
               </thead>
               <tbody>
@@ -141,7 +111,6 @@ export default async function Dashboard() {
                         <NoteTag note={i.note} />
                       </div>
                     </Td>
-                    <Td dense className="text-dim hidden sm:table-cell truncate max-w-[90px]">{i.supplier ?? "—"}</Td>
                     <Td dense align="right" mono className="text-warn whitespace-nowrap">{grams(i.stockG)}</Td>
                     <Td dense align="right" mono className="text-mute hidden md:table-cell whitespace-nowrap">{grams(i.reorderG)}</Td>
                     <Td dense className="w-16 hidden sm:table-cell">
@@ -151,7 +120,6 @@ export default async function Dashboard() {
                         tone={i.stockG === 0 ? "danger" : "warn"}
                       />
                     </Td>
-                    <Td dense align="right" mono className="whitespace-nowrap">{money(i.pricePerG, { decimals: 2 })}</Td>
                   </Tr>
                 ))}
               </tbody>
@@ -168,16 +136,9 @@ export default async function Dashboard() {
             </div>
           )}
         </Panel>
-        </div>
+  );
 
-        <div className="min-w-0 space-y-3">
-          <CompositionsPanel
-            formulas={formulas}
-            accords={accords}
-            ingredients={ingredients}
-            alcoholPricePerG={settings.alcoholPricePerG}
-            benchRowsPerPage={settings.benchCompositionRows}
-          />
+  const formulasPanel = (
         <Panel
           title="Formulas in progress"
           right={<LinkButton href="/formulas">All formulas</LinkButton>}
@@ -225,18 +186,15 @@ export default async function Dashboard() {
             </TableWrap>
           )}
         </Panel>
-        </div>
-      </div>
+  );
 
-      {/* Row 3 — the record of work. */}
-      <div className="grid gap-3 xl:grid-cols-2">
-        <div className="min-w-0">
+  const assessmentsPanel = (
         <Panel
           title="Recent assessments"
           right={<LinkButton href="/evaluations">All evaluations</LinkButton>}
         >
           {recentEvals.length === 0 ? (
-            <Empty>Nothing assessed yet.</Empty>
+            <p className="px-4 py-3 text-xs text-mute">Nothing assessed yet.</p>
           ) : (
             <TableWrap fit>
               <thead>
@@ -280,11 +238,12 @@ export default async function Dashboard() {
             </TableWrap>
           )}
         </Panel>
-        </div>
-        <div className="min-w-0">
+  );
+
+  const productionPanel = (
         <Panel title="Production" right={<LinkButton href="/production">Batches</LinkButton>}>
           {batches.length === 0 ? (
-            <Empty>No batches recorded.</Empty>
+            <p className="px-4 py-3 text-xs text-mute">No batches recorded.</p>
           ) : (
             <TableWrap fit>
               <thead>
@@ -308,7 +267,57 @@ export default async function Dashboard() {
             </TableWrap>
           )}
         </Panel>
+  );
+
+  return (
+    <div className="space-y-3">
+      <h1 className="sr-only">Bench</h1>
+      {/* Row 1 — where the bench stands, what is running out, what is new. */}
+      <div className="grid gap-3 lg:grid-cols-2 xl:grid-cols-3">
+        <BenchHero
+          ingredients={liveIngredients}
+          accords={liveAccords}
+          formulas={liveFormulas}
+        />
+        <div className="min-w-0">{reorderPanel}</div>
+        <RecentlyAdded
+          ingredients={liveIngredients}
+          accords={liveAccords}
+          formulas={liveFormulas}
+          limit={8}
+        />
+      </div>
+
+      {/* Row 2 — the two libraries, side by side. */}
+      <div className="grid gap-3 xl:grid-cols-2">
+        <div className="min-w-0 space-y-3">
+          <MaterialsPanel
+            formulas={formulas}
+            accords={accords}
+            ingredients={ingredients}
+            benchRowsPerPage={settings.benchMaterialRows}
+            defaultView={materialView(settings.materialsDefaultView)}
+          />
         </div>
+        <div className="min-w-0">
+          <CompositionsPanel
+            formulas={formulas}
+            accords={accords}
+            ingredients={ingredients}
+            alcoholPricePerG={settings.alcoholPricePerG}
+            benchRowsPerPage={settings.benchCompositionRows}
+          />
+        </div>
+      </div>
+
+      {/* Row 3 — work in progress, the record of work, then reading for later. */}
+      <div className="grid gap-3 lg:grid-cols-2 xl:grid-cols-3">
+        <div className="min-w-0">{formulasPanel}</div>
+        <div className="min-w-0 space-y-3">
+          {assessmentsPanel}
+          {productionPanel}
+        </div>
+        <FeedPanel items={feedItems} />
       </div>
     </div>
   );

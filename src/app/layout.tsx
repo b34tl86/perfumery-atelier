@@ -56,6 +56,13 @@ export default async function RootLayout({ children }: { children: React.ReactNo
   return (
     <html lang="en" className={`${dmSans.variable} ${dmMono.variable}`}>
       <body className="min-h-dvh">
+        {/* First stop for the keyboard: past the navigation, straight to the page. */}
+        <a
+          href="#content"
+          className="sr-only focus:not-sr-only focus:fixed focus:left-3 focus:top-3 focus:z-[200] focus:rounded-md focus:border focus:border-jade focus:bg-ink-900 focus:px-3 focus:py-2 focus:text-xs focus:text-bright"
+        >
+          Skip to content
+        </a>
         <Sidebar counts={counts} />
         <Shell>{children}</Shell>
         <PaletteProvider />
