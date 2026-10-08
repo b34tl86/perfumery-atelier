@@ -52,3 +52,13 @@ tsconfig.tsbuildinfo
 
 # Claude Code local settings
 .claude/settings.local.json
+
+# Tool caches and test output: local working files, not source
+.claudemem/
+playwright-report/
+test-results/
+perfumery.db
+tmp_div_check.txt
+
+# Per-folder notes written by local tooling
+CLAUDE.local.md
