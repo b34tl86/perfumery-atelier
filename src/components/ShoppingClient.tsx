@@ -24,6 +24,7 @@ import { ExportMenu } from "./ExportMenu";
 import { amount, money } from "@/lib/currency";
 import { calculateMaterialPurchase, calculateMaterialShortfall } from "@/lib/material-costing";
 import { live } from "@/lib/benchCounts";
+import { TONE_COLOUR, shoppingTone } from "@/lib/tone";
 import type { Column } from "@/lib/export";
 import { MaterialModal } from "./MaterialModal";
 import { receiveOrder, adjustStock } from "@/app/actions";
@@ -557,7 +558,6 @@ export function ShoppingClient({
   }, [needs, selectedSuppliers, skippedIds]);
 
   const total = bySupplier.reduce((s, g) => s + g.lines.reduce((t, l) => t + l.cost, 0), 0);
-  const maxShortfall = Math.max(...needs.map((n) => n.shortfall), 1);
 
   // Supplier filter counts
   const unskippedNeeds = needs.filter((n) => !skippedIds.has(n.ingredient.id));
@@ -958,7 +958,7 @@ export function ShoppingClient({
         {/* Selected pills */}
         <div className="px-3 py-2.5 min-h-[44px]">
           {plannedItems.length === 0 ? (
-            <p className="text-[11px] text-mute/60 italic">
+            <p className="text-[11px] text-mute italic">
               No items planned yet — add formulas or accords above.
             </p>
           ) : (
@@ -1285,16 +1285,18 @@ export function ShoppingClient({
             </thead>
             <tbody>
               {paginatedNeeds.map((n, index) => {
-                const urgency = n.shortfall / maxShortfall;
-                const barColor =
-                  urgency > 0.66
-                    ? "var(--color-danger)"
-                    : urgency > 0.33
-                    ? "var(--color-warn)"
-                    : "var(--color-jade)";
-
                 const isSkipped = skippedIds.has(n.ingredient.id);
                 const isOrdered = orderedIds.has(n.ingredient.id);
+                // One colour signal per row, on the bar: see lib/tone.
+                const barColor =
+                  TONE_COLOUR[
+                    shoppingTone({
+                      owned: n.ingredient.owned,
+                      stockG: n.ingredient.stockG,
+                      skipped: isSkipped,
+                      ordered: isOrdered,
+                    })
+                  ];
                 const isReceiving = receivingIds.has(n.ingredient.id);
                 const explicit = selectedSuppliers[n.ingredient.id];
                 const offer = explicit
@@ -1329,7 +1331,7 @@ export function ShoppingClient({
                         <span
                           className="w-1.5 h-3.5 rounded-full shrink-0"
                           style={{
-                            backgroundColor: isSkipped ? "var(--color-ink-700)" : isOrdered ? "var(--color-warn)" : noSupplier ? "var(--color-danger)" : barColor,
+                            backgroundColor: barColor,
                             opacity: isSkipped ? 0.3 : 0.85,
                           }}
                         />
@@ -1362,14 +1364,14 @@ export function ShoppingClient({
                       </div>
                       <div className="flex items-center gap-2 mt-0.5 pl-3.5 flex-wrap">
                         {noSupplier ? (
-                          <span className="text-[11px] text-danger font-medium">No supplier</span>
+                          <span className="text-[11px] text-dim font-medium">No supplier</span>
                         ) : (
                           <span className="text-[11px] text-mute truncate">
                             {offer?.name ?? n.ingredient.suppliers[0]?.name}
                           </span>
                         )}
                         {n.reasons.map((r) => (
-                          <span key={r} className="text-[11px] text-mute/60">
+                          <span key={r} className="text-[11px] text-mute">
                             {r}
                           </span>
                         ))}
@@ -1379,8 +1381,7 @@ export function ShoppingClient({
                     {/* Shortfall */}
                     <Td align="right">
                       <div
-                        className={`text-xs num font-medium ${isSkipped ? "line-through text-mute" : ""}`}
-                        style={!isSkipped ? { color: barColor } : undefined}
+                        className={`text-xs num font-medium ${isSkipped ? "line-through text-mute" : "text-bright"}`}
                       >
                         −{grams(n.shortfall)}
                       </div>

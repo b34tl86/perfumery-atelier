@@ -585,8 +585,10 @@ export function IngredientsClient({
                     </Td>
                     <Td align="right" mono>{i.impact}</Td>
                     <Td align="right" mono>{n1(i.dilution)}</Td>
-                    <Td align="right" mono className={i.ifraLimit == null ? "text-mute" : "text-warn"}>
-                      {i.ifraLimit == null ? "—" : n1(i.ifraLimit)}
+                    {/* A limit is a fact about the material, not a warning; the warning
+                        belongs to a formula that breaches it. Zero means none is set. */}
+                    <Td align="right" mono className={i.ifraLimit ? "" : "text-mute"}>
+                      {i.ifraLimit ? n1(i.ifraLimit) : "—"}
                     </Td>
                     <Td align="right" mono>{amount(i.pricePerG, 2)}</Td>
                     {/* The buttons swallow their clicks; the cell still opens the row. */}
