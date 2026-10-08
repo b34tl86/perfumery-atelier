@@ -8,6 +8,7 @@ import { addMaterialDilution, branchFormula, saveFormula, bulkEnrichIngredient, 
 import { FormulaVisuals, OdourProfile } from "./FormulaVisuals";
 import { Substitutes } from "./Substitutes";
 import { WeighMode, type WeighLine } from "./WeighMode";
+import { useBenchPrefs } from "./bench-prefs";
 import { MaterialHover } from "./MaterialHover";
 import { ComponentPicker } from "./ComponentPicker";
 import {
@@ -153,7 +154,8 @@ export function FormulaBench({
     });
   });
   const [concentration, setConcentration] = useState(formula.concentration);
-  const [batchSize, setBatchSize] = useState(100);
+  const { defaultBatchG } = useBenchPrefs();
+  const [batchSize, setBatchSize] = useState(defaultBatchG);
   const [dirty, setDirty] = useState(false);
   /**
    * With this on, changing a line's dilution keeps the neat material constant

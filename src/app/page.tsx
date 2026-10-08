@@ -21,6 +21,7 @@ import { analyseFormula } from "@/lib/calc";
 import { getBenchData, listBatches, listEvaluations, listFeedItems } from "@/db/queries";
 import { grams, materialView, n1 } from "@/lib/format";
 import { live, reorderList } from "@/lib/benchCounts";
+import { toBenchPrefs } from "@/lib/benchPrefs";
 import { SYMBOL, money } from "@/lib/currency";
 
 export const dynamic = "force-dynamic";
@@ -53,7 +54,8 @@ export default async function Dashboard() {
 
   // What is owned and running out, most urgent first. Materials never bought
   // are a shopping decision, not a reorder, and are counted on the Shopping page.
-  const lowStock = reorderList(ingredients);
+  const { lowStockFloorG } = toBenchPrefs(settings);
+  const lowStock = reorderList(ingredients, lowStockFloorG);
   // Sits beside the lead card, so it shows about as much as that card is tall.
   const REORDER_ROWS = 8;
 
@@ -275,6 +277,7 @@ export default async function Dashboard() {
       {/* Row 1 — where the bench stands, what is running out, what is new. */}
       <div className="grid gap-3 lg:grid-cols-2 xl:grid-cols-3">
         <BenchHero
+          lowStockFloorG={lowStockFloorG}
           ingredients={liveIngredients}
           accords={liveAccords}
           formulas={liveFormulas}

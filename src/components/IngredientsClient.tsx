@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState, useTransition, useSyncExternalStore } from "react";
 import { getServerSnapshot, getSnapshot, subscribe, toggleCompactRows } from "./compact-rows-store";
+import { useBenchPrefs } from "./bench-prefs";
 import type { Ingredient } from "@/db/schema";
 import { MaterialModal } from "./MaterialModal";
 import { MaterialImport } from "./MaterialImport";
@@ -63,7 +64,8 @@ function StockCell({ material }: { material: Ingredient }) {
       await adjustStock(fd);
     });
 
-  const low = isBelowLevel(material);
+  const { lowStockFloorG } = useBenchPrefs();
+  const low = isBelowLevel(material, lowStockFloorG);
 
   return (
     <div className="flex items-center justify-end gap-1">
@@ -104,7 +106,6 @@ function StockCell({ material }: { material: Ingredient }) {
 const NATURAL_TYPES = ["essential-oil", "absolute", "resinoid", "tincture", "co2-extract"];
 
 /** Within this many days of expiry a material is worth smelling again. */
-const RETEST_WINDOW_DAYS = 30;
 
 type Segment = "all" | "instock" | "low" | "out" | "wishlist" | "naturals" | "retest";
 
@@ -113,11 +114,15 @@ type Segment = "all" | "instock" | "low" | "out" | "wishlist" | "naturals" | "re
  * predicate rather than a combination of dropdowns, because "what is running
  * out" and "what needs smelling" are single thoughts.
  */
-const SEGMENTS: { key: Segment; label: string; match: (i: Ingredient) => boolean }[] = [
+/** Built per render from Settings: the low-stock floor and the retest window. */
+const segmentsFor = (
+  lowStockFloorG: number,
+  retestWindowDays: number,
+): { key: Segment; label: string; match: (i: Ingredient) => boolean }[] => [
   { key: "all", label: "All", match: () => true },
   { key: "instock", label: "In stock", match: (i) => i.owned && i.stockG > 0 },
   // Low means owned and below its own level (or out): see lib/benchCounts.
-  { key: "low", label: "Low stock", match: isLowStock },
+  { key: "low", label: "Low stock", match: (i) => isLowStock(i, lowStockFloorG) },
   { key: "out", label: "Out of stock", match: (i) => i.owned && i.stockG <= 0 },
   { key: "wishlist", label: "Wishlist", match: (i) => !i.owned },
   { key: "naturals", label: "Naturals", match: (i) => NATURAL_TYPES.includes(i.type) },
@@ -128,7 +133,7 @@ const SEGMENTS: { key: Segment; label: string; match: (i: Ingredient) => boolean
       if (!i.expiryDate) return false;
       const due = new Date(i.expiryDate).getTime();
       if (Number.isNaN(due)) return false;
-      return due <= Date.now() + RETEST_WINDOW_DAYS * 86_400_000;
+      return due <= Date.now() + retestWindowDays * 86_400_000;
     },
   },
 ];
@@ -163,6 +168,8 @@ export function IngredientsClient({
   );
   /** Ticking is for exporting a subset, so the column only exists then. */
   const [selecting, setSelecting] = useState(false);
+  const { lowStockFloorG, retestWindowDays } = useBenchPrefs();
+  const SEGMENTS = useMemo(() => segmentsFor(lowStockFloorG, retestWindowDays), [lowStockFloorG, retestWindowDays]);
   /** One line per material instead of three; remembered on this device. */
   const compact = useSyncExternalStore(subscribe, getSnapshot, getServerSnapshot);
   const [page, setPage] = useState(1);
@@ -534,7 +541,7 @@ export function IngredientsClient({
             </thead>
             <tbody>
               {paginatedRows.map((i, index) => {
-                const low = isBelowLevel(i);
+                const low = isBelowLevel(i, lowStockFloorG);
                 return (
                   <Tr
                     key={i.id}

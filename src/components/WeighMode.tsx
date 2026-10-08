@@ -5,6 +5,7 @@ import Link from "next/link";
 import { Modal } from "./Modal";
 import { Button, Empty, NoteTag } from "./ui";
 import { grams, n1, n2 } from "@/lib/format";
+import { useBenchPrefs } from "./bench-prefs";
 import { recordWeighBatch } from "@/app/actions";
 
 /** One thing to weigh, in the order it will be weighed. */
@@ -51,6 +52,9 @@ export function WeighMode({
   /** Grows the whole batch so an overdosed line becomes correct in ratio. */
   onRescale: (nextBatchSize: number) => void;
 }) {
+  // The balance's precision, from Settings. Stock is still kept to the milligram.
+  const { weighDecimals } = useBenchPrefs();
+  const g = (v: number) => grams(v, weighDecimals);
   const [order, setOrder] = useState<"note" | "weight">("note");
   const [doneKeys, setDoneKeys] = useState<Set<string>>(new Set());
   /** Actual balance readings, keyed by line; absent means "as asked". */
@@ -123,7 +127,7 @@ export function WeighMode({
 
   function openRecordDialog() {
     setBatchCode(defaultBatchCode);
-    setBatchNotes(`Weighed at scale bench. Target: ${grams(batchSize)}, Weighed: ${grams(totalWeighed)}`);
+    setBatchNotes(`Weighed at scale bench. Target: ${g(batchSize)}, Weighed: ${g(totalWeighed)}`);
     setRecordError(null);
     setRecordSuccess(null);
     setRecordingOpen(true);
@@ -172,7 +176,7 @@ export function WeighMode({
         onClose={onClose}
         width="md"
         title={`Weighing — ${formulaName}`}
-        subtitle={`${n1(batchSize)} g batch · ${done} of ${rows.length} lines · ${grams(totalWeighed)} in the vessel`}
+        subtitle={`${n1(batchSize)} g batch · ${done} of ${rows.length} lines · ${g(totalWeighed)} in the vessel`}
         footer={
           <div key="weigh-actions" className="contents">
             {formulaId ? (
@@ -314,7 +318,7 @@ export function WeighMode({
                         ticked ? "text-mute" : "text-jade"
                       }`}
                     >
-                      {grams(r.targetG)}
+                      {g(r.targetG)}
                     </div>
                   </div>
 
@@ -417,11 +421,11 @@ export function WeighMode({
               <div className="grid grid-cols-3 gap-2 rounded border border-ink-700 bg-ink-900/50 p-3 text-center">
                 <div>
                   <div className="text-[10px] text-mute uppercase font-mono">Target Compound</div>
-                  <div className="num mt-1 text-sm font-semibold text-bright">{grams(batchSize)}</div>
+                  <div className="num mt-1 text-sm font-semibold text-bright">{g(batchSize)}</div>
                 </div>
                 <div>
                   <div className="text-[10px] text-mute uppercase font-mono">Actual Weighed</div>
-                  <div className="num mt-1 text-sm font-semibold text-jade">{grams(totalWeighed)}</div>
+                  <div className="num mt-1 text-sm font-semibold text-jade">{g(totalWeighed)}</div>
                 </div>
                 <div>
                   <div className="text-[10px] text-mute uppercase font-mono">Variance</div>
@@ -435,7 +439,7 @@ export function WeighMode({
                     }`}
                   >
                     {totalWeighed - batchSize >= 0 ? "+" : ""}
-                    {grams(totalWeighed - batchSize)}
+                    {g(totalWeighed - batchSize)}
                     <span className="text-[10px] font-normal text-mute block">
                       {(((totalWeighed - batchSize) / (batchSize || 1)) * 100).toFixed(2)}%
                     </span>
@@ -506,7 +510,7 @@ export function WeighMode({
                           {r.name}
                         </span>
                         <span className="num font-mono text-bright">
-                          {deductStock ? grams(neat) : grams(r.weighed)}
+                          {deductStock ? g(neat) : g(r.weighed)}
                         </span>
                       </div>
                     );

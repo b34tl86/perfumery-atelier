@@ -34,6 +34,7 @@ import { PyramidPicker } from "./PyramidPicker";
 import { Tooltip } from "./Tooltip";
 import { UsedIn } from "./UsedIn";
 import { Button } from "./ui";
+import { useBenchPrefs } from "./bench-prefs";
 
 /* ------------------------------------------------------------------ state */
 
@@ -269,6 +270,8 @@ export function MaterialEditor({
   theme: "dark" | "light";
   onTheme: (t: "dark" | "light") => void;
 }) {
+  /** The house's usual carrier, from Settings: offered first, never filled in unasked. */
+  const { defaultSolvent } = useBenchPrefs();
   const { draft: d, set, patch, dirty, issues, issueFor, section, setSection, enrich } = editor;
   const [customStrength, setCustomStrength] = useState(false);
   const [newStrength, setNewStrength] = useState("");
@@ -951,10 +954,10 @@ export function MaterialEditor({
                       value={d.solvent}
                       onChange={(e) => set("solvent", e.target.value)}
                       list="material-solvents"
-                      placeholder={strengthOk && strength < 100 ? "DPG, ethanol" : "Not needed when neat"}
+                      placeholder={strengthOk && strength < 100 ? defaultSolvent || "DPG, ethanol" : "Not needed when neat"}
                     />
                     <datalist id="material-solvents">
-                      {SOLVENTS.map((x) => (
+                      {[defaultSolvent, ...SOLVENTS.filter((x) => x !== defaultSolvent)].filter(Boolean).map((x) => (
                         <option key={x} value={x} />
                       ))}
                     </datalist>

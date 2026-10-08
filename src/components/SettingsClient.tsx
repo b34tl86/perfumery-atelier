@@ -195,7 +195,7 @@ export function SettingsClient({
               <Panel title="Compounding & Laboratory Precision">
                 <form action={handleSave} className="flex flex-col gap-5 p-4">
                   <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                    <Field label="Maison / House Name" help="Identifies your atelier on formula sheets, certificates, and batch records.">
+                    <Field label="Maison / House Name" help="Shown under the app name in the sidebar.">
                       <input
                         type="text"
                         name="houseName"
@@ -205,7 +205,7 @@ export function SettingsClient({
                       />
                     </Field>
 
-                    <Field label="Balance Precision" help="Number of decimal places shown on the formula compounding scale screen.">
+                    <Field label="Balance Precision" help="Decimal places shown on the weighing screen. Stock is always kept to the milligram.">
                       <select
                         name="balancePrecision"
                         defaultValue={valueText(settings.balancePrecision, "0.001")}
@@ -217,7 +217,7 @@ export function SettingsClient({
                       </select>
                     </Field>
 
-                    <Field label="Default Trial Batch Size (g)" help="Default target concentrate weight for new formulas and accords in trial phase.">
+                    <Field label="Default Trial Batch Size (g)" help="The batch size a formula or accord page opens at.">
                       <input
                         type="number"
                         step="0.1"
@@ -228,7 +228,7 @@ export function SettingsClient({
                       />
                     </Field>
 
-                    <Field label="Primary Carrier Solvent" help="Default dilution medium used when calculating alcohol bases and raw material predilutions.">
+                    <Field label="Primary Carrier Solvent" help="Offered first when you name the solvent of a dilution in the material editor. It is never filled in for you.">
                       <select
                         name="defaultCarrierSolvent"
                         defaultValue={valueText(settings.defaultCarrierSolvent, "Ethanol 96° (SDA 40-B)")}
@@ -265,7 +265,7 @@ export function SettingsClient({
               <Panel title="Maturation & Aging Timelines">
                 <form action={handleSave} className="flex flex-col gap-5 p-4">
                   <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                    <Field label="Concentrate Maturation (Days)" help="Resting period for pure raw essential oils and aromachemicals before alcohol addition.">
+                    <Field label="Concentrate Maturation (Days)" help="Days the concentrate rests before dilution. Added, with maceration, to a batch date to give its Ready date on Production.">
                       <input
                         type="number"
                         step="1"
@@ -427,7 +427,7 @@ export function SettingsClient({
                   <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                     <Field
                       label="Oxidation / Re-Test Alert (Days)"
-                      help="Flag delicate raw materials (cold-pressed citrus oils, aldehydes, pinene terpenes) for olfactory blotter check before use."
+                      help="Materials whose retest date falls within this many days are listed under Requires retest on the Materials page."
                     >
                       <input
                         type="number"
@@ -441,7 +441,7 @@ export function SettingsClient({
 
                     <Field
                       label="Low Stock Warning Threshold (g)"
-                      help="Highlight raw materials whose bench inventory balance falls below this weight."
+                      help="The reorder level for any material that has none of its own: below this weight it counts as low and appears on Shopping. Set 0 to switch off."
                     >
                       <input
                         type="number"

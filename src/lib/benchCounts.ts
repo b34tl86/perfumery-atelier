@@ -18,32 +18,40 @@ export const live = <T extends Deletable>(rows: T[]): T[] => rows.filter((r) => 
 export const isOnHand = (i: Stocked) => i.owned && i.stockG > 0;
 export const isOutOfStock = (i: Stocked) => i.owned && i.stockG <= 0;
 /**
- * Nothing left, or less than the reorder level. A material sitting exactly at
- * its level is not below it: Shopping tops up to the level, so there would be
+ * The level a material is held against: its own reorder level, or, when it has
+ * none, the bench-wide low-stock floor from Settings. A floor of 0 means none.
+ */
+export const levelOf = (i: { reorderG: number }, floorG = 0) => (i.reorderG > 0 ? i.reorderG : floorG);
+
+/**
+ * Nothing left, or less than its level. A material sitting exactly at its
+ * level is not below it: Shopping tops up to the level, so there would be
  * nothing to order, and "low" must not flag what cannot be acted on.
  */
-export const isBelowLevel = (i: { stockG: number; reorderG: number }) =>
-  i.stockG <= 0 || i.stockG < i.reorderG;
+export const isBelowLevel = (i: { stockG: number; reorderG: number }, floorG = 0) =>
+  i.stockG <= 0 || i.stockG < levelOf(i, floorG);
 
 /** Owned and below its level. A wishlist material has no stock to run low on. */
-export const isLowStock = (i: Stocked) => i.owned && isBelowLevel(i);
+export const isLowStock = (i: Stocked, floorG = 0) => i.owned && isBelowLevel(i, floorG);
+
 /**
- * There is a quantity to order: never bought, or under its reorder level.
+ * There is a quantity to order: never bought, or under its level.
  *
  * This is the Shopping page's own rule (a shortfall above zero), so the badge
- * that leads there counts the lines it lists. A material sitting exactly at
- * its level is low, but topping it up to that level would order nothing.
+ * that leads there counts the lines it lists.
  */
-export const needsBuying = (i: Stocked) =>
-  calculateMaterialShortfall({ requiredG: 0, stockG: i.stockG, reorderG: i.reorderG, owned: i.owned }) > 0;
+export const needsBuying = (i: Stocked, floorG = 0) =>
+  calculateMaterialShortfall({ requiredG: 0, stockG: i.stockG, reorderG: levelOf(i, floorG), owned: i.owned }) > 0;
 
 /** What Shopping lists before any batch is planned. Deleted materials are never bought. */
-export const toBuyList = <T extends Stocked>(ingredients: T[]): T[] => live(ingredients).filter(needsBuying);
+export const toBuyList = <T extends Stocked>(ingredients: T[], floorG = 0): T[] =>
+  live(ingredients).filter((i) => needsBuying(i, floorG));
 
 export function benchCounts(
   ingredients: (Stocked & { pricePerG: number; note: string })[],
   accords: Deletable[],
   formulas: Deletable[],
+  floorG = 0,
 ) {
   const materials = live(ingredients);
   const owned = materials.filter((i) => i.owned);
@@ -53,8 +61,8 @@ export function benchCounts(
     owned: owned.length,
     onHand: materials.filter(isOnHand).length,
     wishlist: materials.length - owned.length,
-    low: materials.filter(isLowStock).length,
-    toBuy: toBuyList(ingredients).length,
+    low: materials.filter((i) => isLowStock(i, floorG)).length,
+    toBuy: toBuyList(ingredients, floorG).length,
     formulas: live(formulas).length,
     accords: live(accords).length,
     /** Owned materials by note position. */
@@ -68,9 +76,9 @@ export function benchCounts(
  * Owned materials that need reordering, most urgent first: nothing left, then
  * the least stock against its threshold. Wishlist items belong to Shopping.
  */
-export function reorderList<T extends Stocked & { name: string }>(ingredients: T[]): T[] {
-  const urgency = (i: T) => (i.stockG <= 0 ? -1 : i.stockG / Math.max(i.reorderG, 1));
+export function reorderList<T extends Stocked & { name: string }>(ingredients: T[], floorG = 0): T[] {
+  const urgency = (i: T) => (i.stockG <= 0 ? -1 : i.stockG / Math.max(levelOf(i, floorG), 1));
   return live(ingredients)
-    .filter(isLowStock)
+    .filter((i) => isLowStock(i, floorG))
     .sort((a, b) => urgency(a) - urgency(b) || a.name.localeCompare(b.name));
 }

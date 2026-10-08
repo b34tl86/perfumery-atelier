@@ -23,7 +23,8 @@ import { grams } from "@/lib/format";
 import { ExportMenu } from "./ExportMenu";
 import { amount, money } from "@/lib/currency";
 import { calculateMaterialPurchase, calculateMaterialShortfall } from "@/lib/material-costing";
-import { isBelowLevel, live } from "@/lib/benchCounts";
+import { isBelowLevel, levelOf, live } from "@/lib/benchCounts";
+import { useBenchPrefs } from "./bench-prefs";
 import { TONE_COLOUR, shoppingTone } from "@/lib/tone";
 import type { Column } from "@/lib/export";
 import { MaterialModal } from "./MaterialModal";
@@ -225,6 +226,7 @@ export function ShoppingClient({
 }) {
   // Batch plan state — maps id → {mass, type}
   const [plan, setPlan] = useState<Record<string, { mass: number; type: "formula" | "accord" }>>({});
+  const { lowStockFloorG } = useBenchPrefs();
   const [includeLow, setIncludeLow] = useState(true);
   const [editingMaterial, setEditingMaterial] = useState<Ingredient | null>(null);
   const [selectedSuppliers, setSelectedSuppliers] = useState<Record<string, string>>({});
@@ -487,7 +489,7 @@ export function ShoppingClient({
           if (!n.reasons.includes("Wishlist")) n.reasons.push("Wishlist");
           continue;
         }
-        if (!isBelowLevel(i)) continue;
+        if (!isBelowLevel(i, lowStockFloorG)) continue;
         const n = touch(i);
         if (!n.reasons.includes("Low stock")) n.reasons.push("Low stock");
       }
@@ -528,13 +530,13 @@ export function ShoppingClient({
       n.shortfall = calculateMaterialShortfall({
         requiredG: n.required,
         stockG: n.ingredient.stockG,
-        reorderG: n.ingredient.reorderG,
+        reorderG: levelOf(n.ingredient, lowStockFloorG),
         owned: n.ingredient.owned,
       });
     }
 
     return [...acc.values()].filter((n) => n.shortfall > 0);
-  }, [plan, includeLow, formulas, accords, ingredients, alcoholPricePerG]);
+  }, [plan, includeLow, formulas, accords, ingredients, alcoholPricePerG, lowStockFloorG]);
 
   const bySupplier = useMemo(() => {
     const groups = new Map<

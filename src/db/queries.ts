@@ -1,4 +1,5 @@
 import "server-only";
+import { cache } from "react";
 import { asc, desc, eq, sql, isNull, and } from "drizzle-orm";
 import { getDb } from "./index";
 import { needsBuying } from "@/lib/benchCounts";
@@ -60,10 +61,11 @@ export const DEFAULT_SETTINGS: Settings = {
   profileTimezone: "Asia/Dubai",
 };
 
-export async function getSettings(): Promise<Settings> {
+/** Read once per request: the layout, the page and the palette all ask for it. */
+export const getSettings = cache(async (): Promise<Settings> => {
   const rows = await getDb().select().from(settings).where(eq(settings.id, "settings"));
   return rows[0] ?? DEFAULT_SETTINGS;
-}
+});
 
 /**
  * Settings as they may be sent to the browser. Provider keys stay on the
@@ -244,7 +246,7 @@ export async function listFeedItems(limit = 20) {
 export type FeedItemRow = Awaited<ReturnType<typeof listFeedItems>>[number];
 
 /** Counts for the sidebar, kept to one cheap round trip per render. */
-export async function getNavCounts() {
+export async function getNavCounts(lowStockFloorG = 0) {
   const db = getDb();
   const [mats, accs, forms, oils] = await Promise.all([
     db
@@ -263,7 +265,7 @@ export async function getNavCounts() {
     accords: accs.length,
     formulas: forms.length,
     inspiredOils: oils.length,
-    toBuy: mats.filter(needsBuying).length,
+    toBuy: mats.filter((m) => needsBuying(m, lowStockFloorG)).length,
   };
 }
 

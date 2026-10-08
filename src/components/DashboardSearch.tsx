@@ -21,6 +21,7 @@ import { grams, labelize, type MaterialView } from "@/lib/format";
 import { SYMBOL, money } from "@/lib/currency";
 import { isBelowLevel, live } from "@/lib/benchCounts";
 import { MaterialModal } from "./MaterialModal";
+import { useBenchPrefs } from "./bench-prefs";
 
 /** The bench is an entry point, not the catalogue: one page, then a link. */
 
@@ -312,6 +313,7 @@ export function MaterialsPanel({
   /** The stock view chosen in Settings; the filter starts there. */
   defaultView?: MaterialView;
 }) {
+  const { lowStockFloorG } = useBenchPrefs();
   const [q, setQ] = useState("");
   const [avail, setAvail] = useState<string>(defaultView === "all" ? "" : defaultView);
   const [note, setNote] = useState("");
@@ -355,7 +357,7 @@ export function MaterialsPanel({
         
         const isWishlist = !i.owned;
         const isOut = i.owned && i.stockG <= 0;
-        const isLow = i.owned && !isOut && isBelowLevel(i);
+        const isLow = i.owned && !isOut && isBelowLevel(i, lowStockFloorG);
         const isOk = i.owned && !isOut && !isLow;
 
         if (avail === "ok" && !isOk) return false;
@@ -376,7 +378,7 @@ export function MaterialsPanel({
         );
       })
       .sort((a, b) => a.name.localeCompare(b.name));
-  }, [shelf, q, avail, note]);
+  }, [shelf, q, avail, note, lowStockFloorG]);
 
   const shown = showAll ? rows : rows.slice(0, benchRowsPerPage);
 
@@ -425,7 +427,7 @@ export function MaterialsPanel({
             <tbody>
               {shown.map((i) => {
                 const out = i.stockG <= 0;
-                const low = !out && isBelowLevel(i);
+                const low = !out && isBelowLevel(i, lowStockFloorG);
                 return (
                   <tr
                     key={i.id}

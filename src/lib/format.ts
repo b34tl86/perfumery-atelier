@@ -39,10 +39,10 @@ export const n2 = (v: number) => (Number.isFinite(v) ? v.toFixed(2) : "—");
 export const n1 = (v: number) => (Number.isFinite(v) ? v.toFixed(1) : "—");
 export const n3 = (v: number) => (Number.isFinite(v) ? v.toFixed(3) : "—");
 
-export const grams = (v: number) => {
+/** Three decimals everywhere; the weighing screen passes its balance's precision. */
+export const grams = (v: number, decimals = 3) => {
   if (!Number.isFinite(v)) return "—";
-  if (v === 0) return "0.000 g";
-  return `${v.toFixed(3)} g`;
+  return `${v.toFixed(decimals)} g`;
 };
 
 export const labelize = (s: string) =>

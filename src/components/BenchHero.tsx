@@ -35,12 +35,15 @@ export function BenchHero({
   ingredients,
   accords,
   formulas,
+  lowStockFloorG = 0,
 }: {
+  /** From Settings: the level for materials that have none of their own. */
+  lowStockFloorG?: number;
   ingredients: Ingredient[];
   accords: Accord[];
   formulas: Formula[];
 }) {
-  const c = benchCounts(ingredients, accords, formulas);
+  const c = benchCounts(ingredients, accords, formulas, lowStockFloorG);
   const noteTotal = c.notes.top + c.notes.heart + c.notes.base;
 
   const tiles: { label: string; value: number; href: string; warn?: boolean }[] = [

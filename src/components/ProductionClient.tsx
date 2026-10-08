@@ -180,7 +180,8 @@ export function ProductionClient({
             <tbody>
               {rows.map(({ batch: b, formula: f, costing: c }) => {
                 const ready = new Date(b.date);
-                ready.setDate(ready.getDate() + settings.macerationDays);
+                // The concentrate rests, then the diluted batch macerates: both from Settings.
+                ready.setDate(ready.getDate() + settings.maturationDays + settings.macerationDays);
                 const readyStr = ready.toISOString().slice(0, 10);
                 const matured = ready <= new Date();
                 return (
@@ -245,8 +246,9 @@ export function ProductionClient({
             grams.
           </p>
           <p>
-            <span className="text-dim">Ready</span> adds the default maceration window of{" "}
-            {settings.macerationDays} days to the batch date. Change it in Settings.
+            <span className="text-dim">Ready</span> adds {settings.maturationDays} days of concentrate
+            maturation and {settings.macerationDays} days of maceration to the batch date. Change
+            either in Settings.
           </p>
           <p>
             <span className="text-dim">Stock.</span> Recording a batch draws its materials
@@ -502,7 +504,7 @@ function BatchForm({
           Cancel
         </Button>
         <span className="ml-auto text-[11px] text-mute">
-          Default maceration {settings.macerationDays} days.
+          Ready after {settings.maturationDays} days maturation and {settings.macerationDays} days maceration.
         </span>
       </div>
     </form>

@@ -1,6 +1,8 @@
 import { CommandPalette, type PaletteItem } from "./CommandPalette";
 import { getBenchData } from "@/db/queries";
 import { hasSession } from "@/lib/auth";
+import { isBelowLevel } from "@/lib/benchCounts";
+import { toBenchPrefs } from "@/lib/benchPrefs";
 import { labelize } from "@/lib/format";
 
 const PAGES: PaletteItem[] = [
@@ -26,7 +28,8 @@ export async function PaletteProvider() {
 
   let items = PAGES;
   try {
-    const { ingredients, accords, formulas } = await getBenchData();
+    const { ingredients, accords, formulas, settings } = await getBenchData();
+    const { lowStockFloorG } = toBenchPrefs(settings);
     items = [
       ...formulas.map((f) => ({
         id: `f-${f.id}`,
@@ -47,7 +50,7 @@ export async function PaletteProvider() {
       ...ingredients.map((i) => ({
         id: `i-${i.id}`,
         label: i.name,
-        hint: i.stockG <= 0 ? "out" : i.stockG < i.reorderG ? "low" : undefined,
+        hint: i.stockG <= 0 ? "out" : isBelowLevel(i, lowStockFloorG) ? "low" : undefined,
         group: "Materials",
         href: `/ingredients?open=${i.id}`,
         keywords: `${i.synonym ?? ""} ${i.cas ?? ""} ${i.family} ${i.note} ${

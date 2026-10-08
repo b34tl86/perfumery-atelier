@@ -2,7 +2,9 @@ export const maxDuration = 60;
 import type { Metadata, Viewport } from "next";
 import { DM_Sans, DM_Mono } from "next/font/google";
 import { Sidebar, type NavCounts } from "@/components/Sidebar";
-import { getNavCounts } from "@/db/queries";
+import { getNavCounts, getSettings } from "@/db/queries";
+import { DEFAULT_BENCH_PREFS, toBenchPrefs } from "@/lib/benchPrefs";
+import { BenchPrefsProvider } from "@/components/bench-prefs";
 import { hasSession } from "@/lib/auth";
 import { PaletteProvider } from "@/components/PaletteProvider";
 import { Shell } from "@/components/Shell";
@@ -47,10 +49,14 @@ export default async function RootLayout({ children }: { children: React.ReactNo
   // The sign-in and offline pages share this layout, so nothing is read for a
   // visitor who has not signed in.
   let counts = EMPTY_COUNTS;
+  let prefs = DEFAULT_BENCH_PREFS;
   try {
-    if (await hasSession()) counts = await getNavCounts();
+    if (await hasSession()) {
+      prefs = toBenchPrefs(await getSettings());
+      counts = await getNavCounts(prefs.lowStockFloorG);
+    }
   } catch {
-    /* fall back to zeroes */
+    /* fall back to zeroes and the default preferences */
   }
 
   return (
@@ -63,11 +69,13 @@ export default async function RootLayout({ children }: { children: React.ReactNo
         >
           Skip to content
         </a>
-        <Sidebar counts={counts} />
-        <Shell>{children}</Shell>
-        <PaletteProvider />
-        <PWARegister />
-        <PrivacyProvider />
+        <BenchPrefsProvider value={prefs}>
+          <Sidebar counts={counts} />
+          <Shell>{children}</Shell>
+          <PaletteProvider />
+          <PWARegister />
+          <PrivacyProvider />
+        </BenchPrefsProvider>
       </body>
     </html>
   );

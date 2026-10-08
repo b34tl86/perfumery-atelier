@@ -10,6 +10,7 @@ import {
   subscribe,
   toggleCollapsed,
 } from "./nav-store";
+import { useBenchPrefs } from "./bench-prefs";
 
 export interface NavCounts {
   materials: number;
@@ -94,6 +95,7 @@ function FlaskMark({ size = 22 }: { size?: number }) {
 }
 
 export function Sidebar({ counts }: { counts: NavCounts }) {
+  const { houseName } = useBenchPrefs();
   const pathname = usePathname();
   const collapsed = useSyncExternalStore(subscribe, getSnapshot, getServerSnapshot);
   const [drawer, setDrawer] = useState(false);
@@ -220,8 +222,9 @@ export function Sidebar({ counts }: { counts: NavCounts }) {
               <FlaskMark size={collapsed ? 20 : 18} />
             </span>
             {!collapsed && (
-              <span className="text-[12px] font-semibold tracking-[0.02em] text-bright">
-                Atelier
+              <span className="flex min-w-0 flex-col">
+                <span className="text-[12px] font-semibold tracking-[0.02em] text-bright">Atelier</span>
+                {houseName && <span className="truncate text-[11px] text-mute">{houseName}</span>}
               </span>
             )}
           </Link>

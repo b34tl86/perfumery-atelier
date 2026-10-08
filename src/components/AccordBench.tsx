@@ -8,6 +8,7 @@ import { BulkEditModal } from "./BulkEditModal";
 import { FormulaVisuals } from "./FormulaVisuals";
 import { Substitutes } from "./Substitutes";
 import { WeighMode, type WeighLine } from "./WeighMode";
+import { useBenchPrefs } from "./bench-prefs";
 import { MaterialHover } from "./MaterialHover";
 import { ComponentPicker } from "./ComponentPicker";
 import { Modal } from "./Modal";
@@ -142,7 +143,8 @@ export function AccordBench({
     });
   });
   const [concentration] = useState(100);
-  const [batchSize, setBatchSize] = useState(100);
+  const { defaultBatchG } = useBenchPrefs();
+  const [batchSize, setBatchSize] = useState(defaultBatchG);
   const [dirty, setDirty] = useState(false);
   /**
    * With this on, changing a line's dilution keeps the neat material constant
