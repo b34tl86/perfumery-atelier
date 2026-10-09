@@ -41,8 +41,7 @@ jobs:
       # build needs neither.
       - run: npm run build
 
-      # Report only. Most open advisories come from one dependency that is
-      # awaiting a decision; failing the run on them would hide real failures.
+      # A high or critical advisory in something the app ships with fails the
+      # run. Development-only tools are left out: they never reach production.
       - name: Audit runtime dependencies
         run: npm audit --omit=dev --audit-level=high
-        continue-on-error: true

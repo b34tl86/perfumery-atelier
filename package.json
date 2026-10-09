@@ -26,7 +26,6 @@
     "drizzle-orm": "^0.45.3",
     "fast-xml-parser": "^5.11.1",
     "next": "16.3.8",
-    "omniroute": "^3.8.50",
     "pg": "^8.23.0",
     "react": "19.2.8",
     "react-dom": "19.2.8",
@@ -48,8 +47,5 @@
     "tailwindcss": "^4",
     "tsx": "^4.23.15",
     "typescript": "^5"
-  },
-  "allowScripts": {
-    "omniroute@3.8.50": true
   }
 }

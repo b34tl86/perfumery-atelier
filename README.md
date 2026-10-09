@@ -88,6 +88,10 @@ Until all three steps are done the app shows a "locked" notice and nothing else.
   `DELETE FROM users;` in the Neon SQL editor and register once more with the
   setup code.
 
+OmniRoute is not a dependency of this app: it talks to a router over HTTP and
+never imports one. Install and run OmniRoute separately (`npm i -g omniroute`),
+and keep it up to date.
+
 To route AI requests through a local OmniRoute instance, add its API key to
 `.env.local` before starting Next.js:
 
