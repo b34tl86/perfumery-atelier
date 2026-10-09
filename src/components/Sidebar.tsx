@@ -158,7 +158,7 @@ export function Sidebar({ counts }: { counts: NavCounts }) {
     <>
       {/* ──────────────────────────────────────── mobile top bar */}
       <header
-        className="sticky z-30 flex items-center gap-2.5 border-b border-ink-700 bg-ink-900/95 px-3 py-2 backdrop-blur lg:hidden"
+        className="sticky z-30 flex min-h-(--app-bar) items-center gap-2.5 border-b border-ink-700 bg-ink-900/95 px-3 py-2 backdrop-blur lg:hidden"
         style={{ top: "env(safe-area-inset-top, 0px)" }}
       >
         <button

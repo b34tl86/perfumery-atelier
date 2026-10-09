@@ -959,11 +959,11 @@ export function AccordBench({
             {components.length === 0 ? (
               <Empty>Nothing dosed yet. Add a material or an accord below.</Empty>
             ) : (
-              <TableWrap>
+              <TableWrap className="sheet-wrap" tableClassName="sheet">
                 <thead>
                   <tr>
                     {selecting && (
-                      <Th align="center" className="w-8 shrink-0">
+                      <Th align="center" className="sheet-check w-8 shrink-0">
                         <SelectionCheck
                           checked={components.length > 0 && selected.size === components.length}
                           indeterminate={selected.size > 0 && selected.size < components.length}
@@ -972,7 +972,7 @@ export function AccordBench({
                         />
                       </Th>
                     )}
-                    <Th>
+                    <Th className="sheet-name">
                       <div className="flex items-center gap-1.5">
                         <button
                           type="button"
@@ -996,44 +996,44 @@ export function AccordBench({
                         </button>
                       </div>
                     </Th>
-                    <Th align="right">
+                    <Th className="sheet-parts" align="right">
                       <div className="flex items-center justify-end gap-1.5">
                         <button type="button" className="uppercase hover:text-bright flex items-center gap-1" onClick={() => handleSort("parts")}>
                           Parts {sortOption === "parts" && <span className="text-jade">{sortDirection === "asc" ? "▲" : "▼"}</span>}
                         </button>
                       </div>
                     </Th>
-                    <Th align="right">
+                    <Th className="sheet-dil" align="right">
                       <div className="flex items-center justify-end gap-1.5">
                         <button type="button" className="uppercase hover:text-bright flex items-center gap-1" onClick={() => handleSort("dilution")}>
                           Dil % {sortOption === "dilution" && <span className="text-jade">{sortDirection === "asc" ? "▲" : "▼"}</span>}
                         </button>
                       </div>
                     </Th>
-                    <Th align="right">
+                    <Th className="sheet-pct" align="right">
                       <div className="flex items-center justify-end gap-1.5">
                         <button type="button" className="uppercase hover:text-bright flex items-center gap-1" onClick={() => handleSort("parts")}>
                           % of cpd {sortOption === "parts" && <span className="text-jade">{sortDirection === "asc" ? "▲" : "▼"}</span>}
                         </button>
                       </div>
                     </Th>
-                    <Th>Share</Th>
-                    <Th align="right" className="bg-jade/10 text-jade font-semibold border-x border-jade/20">
+                    <Th className="sheet-share">Share</Th>
+                    <Th align="right" className="sheet-weigh bg-jade/10 text-jade font-semibold border-x border-jade/20">
                       <div className="flex items-center justify-end gap-1.5">
                         <button type="button" className="uppercase hover:text-jade-300 flex items-center gap-1" onClick={() => handleSort("parts")}>
                           Weigh {sortOption === "parts" && <span>{sortDirection === "asc" ? "▲" : "▼"}</span>}
                         </button>
                       </div>
                     </Th>
-                    <Th align="right">
+                    <Th className="sheet-cost" align="right">
                       <div className="flex items-center justify-end gap-1.5">
                         <button type="button" className="uppercase hover:text-bright flex items-center gap-1" onClick={() => handleSort("cost")}>
                           Cost {sortOption === "cost" && <span className="text-jade">{sortDirection === "asc" ? "▲" : "▼"}</span>}
                         </button>
                       </div>
                     </Th>
-                    <Th>Comment</Th>
-                    <Th />
+                    <Th className="sheet-comment">Comment</Th>
+                    <Th className="sheet-actions" />
                   </tr>
                 </thead>
                 <tbody>
@@ -1082,7 +1082,7 @@ export function AccordBench({
                       <Fragment key={`frag-${c.refId}-${idx}`}>
                         <Tr key={`${c.refId}-${idx}`} className={selecting ? "select-none" : undefined}>
                           {selecting && (
-                            <Td align="center" className="w-8 shrink-0" onClick={(e) => e.stopPropagation()}>
+                            <Td align="center" className="sheet-check w-8 shrink-0" onClick={(e) => e.stopPropagation()}>
                               <SelectionCheck
                                 checked={selected.has(idx)}
                                 delayMs={cascadingSelection ? Math.min(idx * 24, 480) : 0}
@@ -1098,7 +1098,7 @@ export function AccordBench({
                               />
                             </Td>
                           )}
-                          <Td>
+                          <Td className="sheet-name">
                             <div className="flex items-center gap-1.5">
                               {c.kind === "accord" && (
                                 <span className="rounded border border-jade-dim bg-jade-muted px-1 text-[9px] uppercase text-jade">
@@ -1122,8 +1122,9 @@ export function AccordBench({
                               </div>
                             )}
                           </Td>
-                          <Td align="right">
+                          <Td className="sheet-parts" align="right">
                             <input
+                              aria-label={`Parts for ${nameOf(c)}`}
                               type="number"
                               step="0.01"
                               min="0"
@@ -1137,7 +1138,7 @@ export function AccordBench({
                               className="num w-20 text-right"
                             />
                           </Td>
-                          <Td align="right">
+                          <Td className="sheet-dil" align="right">
                             {c.kind === "ingredient" && ing ? (
                               <DilutionPicker
                                 material={ing}
@@ -1157,14 +1158,15 @@ export function AccordBench({
                               <span className="text-mute">—</span>
                             )}
                           </Td>
-                          <Td align="right" mono>{n2(pct)}</Td>
-                          <Td className="w-24">
+                          <Td className="sheet-pct" align="right" mono>{n2(pct)}</Td>
+                          <Td className="sheet-share w-24">
                             <Meter value={pct} max={100} tone="jade" />
                           </Td>
-                          <Td align="right" mono className="text-jade font-bold bg-jade/10 border-x border-jade/20">{grams(g)}</Td>
-                          <Td align="right" mono className="text-dim">{money(cost)}</Td>
-                          <Td>
+                          <Td align="right" mono className="sheet-weigh text-jade font-bold bg-jade/10 border-x border-jade/20">{grams(g)}</Td>
+                          <Td align="right" mono className="sheet-cost text-dim">{money(cost)}</Td>
+                          <Td className="sheet-comment">
                             <input
+                              aria-label={`Comment on ${nameOf(c)}`}
                               value={c.comment ?? ""}
                               onChange={(e) =>
                                 mutate((d) => {
@@ -1176,7 +1178,7 @@ export function AccordBench({
                               placeholder="—"
                             />
                           </Td>
-                          <Td align="right">
+                          <Td className="sheet-actions" align="right">
                             <div className="flex items-center justify-end gap-1.5">
                               {c.kind === "accord" && (
                                 <Button
@@ -1201,9 +1203,9 @@ export function AccordBench({
                             matched.map((subLine, subK) => {
                               const subG = totalParts > 0 ? ((subLine.parts * share) / totalParts) * batchSize : 0;
                               return (
-                                <Tr key={`sub-${idx}-${subLine.ingredient.id}-${subK}`} className="bg-ink-900/50">
-                                  {selecting && <Td />}
-                                  <Td className="pl-6 text-[11px]">
+                                <Tr key={`sub-${idx}-${subLine.ingredient.id}-${subK}`} className="sheet-sub bg-ink-900/50">
+                                  {selecting && <Td className="sheet-check" />}
+                                  <Td className="sheet-name pl-6 text-[11px]">
                                     <div className="flex items-center gap-1.5 pl-3">
                                       <span className="text-mute/60">↳</span>
                                       <MaterialHover material={subLine.ingredient} library={ingredients}>
@@ -1214,20 +1216,20 @@ export function AccordBench({
                                       <NoteTag note={subLine.ingredient.note} />
                                     </div>
                                   </Td>
-                                  <Td align="right" mono className="text-mute">{n2(subLine.parts * share)}</Td>
-                                  <Td align="right" mono className="text-mute">{subLine.dilution === 100 ? "—" : `${subLine.dilution}%`}</Td>
-                                  <Td align="right" mono className="text-mute">{n2(subLine.pct * share)}</Td>
-                                  <Td />
-                                  <Td align="right" mono className="text-mute bg-jade/5 border-x border-jade/20">{grams(subG)}</Td>
-                                  <Td align="right" mono className="text-mute">{money(subLine.cost * share * batchFactor)}</Td>
-                                  <Td />
-                                  <Td />
+                                  <Td align="right" mono className="sheet-parts text-mute">{n2(subLine.parts * share)}</Td>
+                                  <Td align="right" mono className="sheet-dil text-mute">{subLine.dilution === 100 ? "—" : `${subLine.dilution}%`}</Td>
+                                  <Td align="right" mono className="sheet-pct text-mute">{n2(subLine.pct * share)}</Td>
+                                  <Td className="sheet-share" />
+                                  <Td align="right" mono className="sheet-weigh text-mute bg-jade/5 border-x border-jade/20">{grams(subG)}</Td>
+                                  <Td align="right" mono className="sheet-cost text-mute">{money(subLine.cost * share * batchFactor)}</Td>
+                                  <Td className="sheet-comment" />
+                                  <Td className="sheet-actions" />
                                 </Tr>
                               );
                             })
                           ) : (
-                            <Tr className="bg-ink-900/30">
-                              <td colSpan={selecting ? 10 : 9} className="px-3 py-2 pl-10 text-[11px] text-mute italic">
+                            <Tr className="sheet-sub bg-ink-900/30">
+                              <td colSpan={selecting ? 10 : 9} className="sheet-note px-3 py-2 pl-10 text-[11px] text-mute italic">
                                 No ingredients found in this accord.
                               </td>
                             </Tr>
@@ -1236,19 +1238,19 @@ export function AccordBench({
                       </Fragment>
                     );
                   })}
-                  <tr className="bg-ink-850 font-semibold">
-                    {selecting && <Td />}
-                    <Td>Total</Td>
-                    <Td align="right" mono>{n2(totalParts)}</Td>
-                    <Td />
-                    <Td align="right" mono>100.00</Td>
-                    <Td />
-                    <Td align="right" mono className="text-jade font-bold bg-jade/10 border-x border-b border-jade/20 rounded-b">{grams(batchSize)}</Td>
-                    <Td align="right" mono>
+                  <tr className="sheet-total bg-ink-850 font-semibold">
+                    {selecting && <Td className="sheet-check" />}
+                    <Td className="sheet-name">Total</Td>
+                    <Td className="sheet-parts" align="right" mono>{n2(totalParts)}</Td>
+                    <Td className="sheet-dil" />
+                    <Td className="sheet-pct" align="right" mono>100.00</Td>
+                    <Td className="sheet-share" />
+                    <Td align="right" mono className="sheet-weigh text-jade font-bold bg-jade/10 border-x border-b border-jade/20 rounded-b">{grams(batchSize)}</Td>
+                    <Td className="sheet-cost" align="right" mono>
                       {money(analysis.costPerGCompound * batchSize)}
                     </Td>
-                    <Td />
-                    <Td />
+                    <Td className="sheet-comment" />
+                    <Td className="sheet-actions" />
                   </tr>
                 </tbody>
               </TableWrap>

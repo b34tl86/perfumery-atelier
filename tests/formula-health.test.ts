@@ -55,8 +55,8 @@ test("the formula page uses them, and its sheet follows the rest of the app", ()
   const accord = read("components", "AccordBench.tsx");
   assert.ok(accord.includes("ifraStatus(") && accord.includes("costNote("), "the accord page is as honest as the formula page");
   assert.ok(!/nearLimit\.length\} near` : "Clear"/.test(accord), "and has no unconditional Clear either");
-  // In select mode the first column is the checkbox, so the name must not pin over it.
-  assert.ok(/selecting \? "" : "max-sm:sticky/.test(bench), "the pinned name column steps aside for the checkboxes");
+  // The name was pinned while the sheet scrolled sideways; stacked rows (phone-sheet.test.ts) replaced that.
+  assert.ok(!bench.includes("max-sm:sticky"), "the name column is no longer pinned");
   assert.ok(!/breaches\.length > 0 \? `\$\{breaches\.length\} over` : nearLimit\.length > 0 \? `\$\{nearLimit\.length\} near` : "Clear"/.test(bench), "the unconditional Clear is gone");
   const sheet = bench.slice(bench.indexOf('handleSort("alpha")') - 400, bench.indexOf('handleSort("cost")') + 300);
   assert.ok(!sheet.includes('className="uppercase'), "sheet headers are sentence case");

@@ -413,14 +413,17 @@ export function TableWrap({
   children,
   fit = false,
   className = "",
+  tableClassName = "",
 }: {
   children: ReactNode;
   fit?: boolean;
   className?: string;
+  /** For the table itself; className is for the scrolling box around it. */
+  tableClassName?: string;
 }) {
   return (
     <div className={`max-w-full overflow-x-auto ${fit ? "overflow-y-visible" : "overflow-auto max-h-[calc(100vh-160px)]"} ${className}`}>
-      <table className={`w-full border-collapse text-xs ${fit ? "min-w-0" : "min-w-max"}`}>{children}</table>
+      <table className={`w-full border-collapse text-xs ${fit ? "min-w-0" : "min-w-max"} ${tableClassName}`}>{children}</table>
     </div>
   );
 }

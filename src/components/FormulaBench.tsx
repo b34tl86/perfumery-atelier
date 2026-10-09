@@ -1233,11 +1233,11 @@ export function FormulaBench({
             {components.length === 0 ? (
               <Empty>Nothing dosed yet. Add a material or an accord below.</Empty>
             ) : (
-              <TableWrap fit>
+              <TableWrap fit className="sheet-wrap" tableClassName="sheet">
                 <thead>
                   <tr>
                     {selecting && (
-                      <Th align="center" dense className="w-8 shrink-0">
+                      <Th align="center" dense className="sheet-check w-8 shrink-0">
                         <SelectionCheck
                           checked={components.length > 0 && selected.size === components.length}
                           indeterminate={selected.size > 0 && selected.size < components.length}
@@ -1246,7 +1246,7 @@ export function FormulaBench({
                         />
                       </Th>
                     )}
-                    <Th dense className={`min-w-[130px] sm:min-w-[180px] ${selecting ? "" : "max-sm:left-0 max-sm:z-20"}`}>
+                    <Th dense className="sheet-name min-w-[130px] sm:min-w-[180px]">
                       <div className="flex items-center gap-1.5">
                         <button
                           type="button"
@@ -1270,44 +1270,44 @@ export function FormulaBench({
                         </button>
                       </div>
                     </Th>
-                    <Th align="right" dense className="w-16 sm:w-20 shrink-0">
+                    <Th align="right" dense className="sheet-parts w-16 sm:w-20 shrink-0">
                       <div className="flex items-center justify-end gap-1.5">
                         <button type="button" className="hover:text-bright flex items-center gap-1" onClick={() => handleSort("parts")}>
                           Parts {sortOption === "parts" && <span className="text-jade">{sortDirection === "asc" ? "▲" : "▼"}</span>}
                         </button>
                       </div>
                     </Th>
-                    <Th align="right" dense className="w-16 sm:w-20 shrink-0">
+                    <Th align="right" dense className="sheet-dil w-16 sm:w-20 shrink-0">
                       <div className="flex items-center justify-end gap-1.5">
                         <button type="button" className="hover:text-bright flex items-center gap-1" onClick={() => handleSort("dilution")}>
                           Dil % {sortOption === "dilution" && <span className="text-jade">{sortDirection === "asc" ? "▲" : "▼"}</span>}
                         </button>
                       </div>
                     </Th>
-                    <Th align="right" dense className="hidden sm:table-cell w-14 sm:w-16 shrink-0 whitespace-nowrap">
+                    <Th align="right" dense className="sheet-pct hidden sm:table-cell w-14 sm:w-16 shrink-0 whitespace-nowrap">
                       <div className="flex items-center justify-end gap-1.5">
                         <button type="button" className="hover:text-bright flex items-center gap-1" onClick={() => handleSort("parts")}>
                           % cpd {sortOption === "parts" && <span className="text-jade">{sortDirection === "asc" ? "▲" : "▼"}</span>}
                         </button>
                       </div>
                     </Th>
-                    <Th dense className="hidden lg:table-cell w-16 xl:w-20 2xl:w-24 shrink-0">Share</Th>
-                    <Th align="right" dense className="w-16 sm:w-20 shrink-0 whitespace-nowrap bg-jade/10 text-jade font-semibold border-x border-jade/20">
+                    <Th dense className="sheet-share hidden lg:table-cell w-16 xl:w-20 2xl:w-24 shrink-0">Share</Th>
+                    <Th align="right" dense className="sheet-weigh w-16 sm:w-20 shrink-0 whitespace-nowrap bg-jade/10 text-jade font-semibold border-x border-jade/20">
                       <div className="flex items-center justify-end gap-1.5">
                         <button type="button" className="hover:text-jade-300 flex items-center gap-1" onClick={() => handleSort("parts")}>
                           Weigh {sortOption === "parts" && <span>{sortDirection === "asc" ? "▲" : "▼"}</span>}
                         </button>
                       </div>
                     </Th>
-                    <Th align="right" dense className="w-16 sm:w-20 shrink-0 whitespace-nowrap">
+                    <Th align="right" dense className="sheet-cost w-16 sm:w-20 shrink-0 whitespace-nowrap">
                       <div className="flex items-center justify-end gap-1.5">
                         <button type="button" className="hover:text-bright flex items-center gap-1" onClick={() => handleSort("cost")}>
                           Cost {sortOption === "cost" && <span className="text-jade">{sortDirection === "asc" ? "▲" : "▼"}</span>}
                         </button>
                       </div>
                     </Th>
-                    <Th dense className="hidden sm:table-cell min-w-[70px] max-w-[130px]">Comment</Th>
-                    <Th dense className="w-12 sm:w-14 shrink-0" />
+                    <Th dense className="sheet-comment hidden sm:table-cell min-w-[70px] max-w-[130px]">Comment</Th>
+                    <Th dense className="sheet-actions w-12 sm:w-14 shrink-0" />
                   </tr>
                 </thead>
                 <tbody>
@@ -1386,7 +1386,7 @@ export function FormulaBench({
                           `}
                         >
                           {selecting && (
-                            <Td align="center" dense className="w-8 shrink-0" onClick={(e) => e.stopPropagation()}>
+                            <Td align="center" dense className="sheet-check w-8 shrink-0" onClick={(e) => e.stopPropagation()}>
                               <SelectionCheck
                                 checked={selected.has(idx)}
                                 delayMs={cascadingSelection ? Math.min(idx * 24, 480) : 0}
@@ -1402,7 +1402,7 @@ export function FormulaBench({
                               />
                             </Td>
                           )}
-                          <Td dense className={`min-w-[130px] sm:min-w-[180px] ${selecting ? "" : "max-sm:sticky max-sm:left-0 max-sm:z-[1] max-sm:bg-ink-900"}`}>
+                          <Td dense className="sheet-name min-w-[130px] sm:min-w-[180px]">
                             <div className="flex items-center gap-1.5 min-w-0">
                               {c.kind === "accord" && (
                                 <span className="rounded border border-jade-dim bg-jade-muted px-1 text-[11px] uppercase text-jade shrink-0">
@@ -1446,7 +1446,7 @@ export function FormulaBench({
                               </div>
                             )}
                           </Td>
-                          <Td align="right" dense className="w-16 sm:w-20 shrink-0">
+                          <Td align="right" dense className="sheet-parts w-16 sm:w-20 shrink-0">
                             <input
                               aria-label={`Parts for ${nameOf(c)}`}
                               type="number"
@@ -1491,7 +1491,7 @@ export function FormulaBench({
                               </div>
                             )}
                           </Td>
-                          <Td align="right" dense className="w-16 sm:w-20 shrink-0">
+                          <Td align="right" dense className="sheet-dil w-16 sm:w-20 shrink-0">
                             {c.kind === "ingredient" && ing ? (
                               <DilutionPicker
                                 material={ing}
@@ -1511,7 +1511,7 @@ export function FormulaBench({
                               <span className="text-mute">—</span>
                             )}
                           </Td>
-                          <Td align="right" mono dense className="hidden sm:table-cell w-14 sm:w-16 shrink-0 whitespace-nowrap">
+                          <Td align="right" mono dense className="sheet-pct hidden sm:table-cell w-14 sm:w-16 shrink-0 whitespace-nowrap">
                             <div>{n2(pct)}</div>
                             {diffMode && diff && !diff.isNew && Math.abs(diff.pctDelta) > 0.05 && (
                               <div className={`text-[11px] font-mono leading-none ${diff.pctDelta > 0 ? "text-emerald-400" : "text-rose-400"}`}>
@@ -1519,12 +1519,12 @@ export function FormulaBench({
                               </div>
                             )}
                           </Td>
-                          <Td dense className="hidden lg:table-cell w-16 xl:w-20 2xl:w-24 shrink-0">
+                          <Td dense className="sheet-share hidden lg:table-cell w-16 xl:w-20 2xl:w-24 shrink-0">
                             <Meter value={pct} max={100} tone="jade" />
                           </Td>
-                          <Td align="right" mono dense className="text-jade font-bold bg-jade/10 border-x border-jade/20 whitespace-nowrap w-16 sm:w-20 shrink-0">{grams(g)}</Td>
-                          <Td align="right" mono dense className="text-dim whitespace-nowrap w-16 sm:w-20 shrink-0">{money(cost)}</Td>
-                          <Td dense className="hidden sm:table-cell min-w-[70px] max-w-[130px]">
+                          <Td align="right" mono dense className="sheet-weigh text-jade font-bold bg-jade/10 border-x border-jade/20 whitespace-nowrap w-16 sm:w-20 shrink-0">{grams(g)}</Td>
+                          <Td align="right" mono dense className="sheet-cost text-dim whitespace-nowrap w-16 sm:w-20 shrink-0">{money(cost)}</Td>
+                          <Td dense className="sheet-comment hidden sm:table-cell min-w-[70px] max-w-[130px]">
                             <input
                               aria-label={`Comment on ${nameOf(c)}`}
                               value={c.comment ?? ""}
@@ -1538,7 +1538,7 @@ export function FormulaBench({
                               placeholder="—"
                             />
                           </Td>
-                          <Td align="right" dense className="w-12 sm:w-14 shrink-0">
+                          <Td align="right" dense className="sheet-actions w-12 sm:w-14 shrink-0">
                             <div className="flex items-center justify-end gap-1">
                               {c.kind === "accord" && (
                                 <button
@@ -1574,9 +1574,9 @@ export function FormulaBench({
                             matched.map((subLine, subK) => {
                               const subG = totalParts > 0 ? ((subLine.parts * share) / totalParts) * batchSize : 0;
                               return (
-                                <Tr key={`sub-${idx}-${subLine.ingredient.id}-${subK}`} className="bg-ink-900/50">
-                                  {selecting && <Td dense className="w-8 shrink-0" />}
-                                  <Td dense className="pl-4 sm:pl-6 text-[11px] min-w-[130px] sm:min-w-[180px]">
+                                <Tr key={`sub-${idx}-${subLine.ingredient.id}-${subK}`} className="sheet-sub bg-ink-900/50">
+                                  {selecting && <Td dense className="sheet-check w-8 shrink-0" />}
+                                  <Td dense className="sheet-name pl-4 sm:pl-6 text-[11px] min-w-[130px] sm:min-w-[180px]">
                                     <div className="flex items-center gap-1.5 pl-2 sm:pl-3 min-w-0">
                                       <span className="text-mute/60 shrink-0">↳</span>
                                       <MaterialHover material={subLine.ingredient} library={ingredients}>
@@ -1590,20 +1590,20 @@ export function FormulaBench({
                                       <NoteTag note={subLine.ingredient.note} />
                                     </div>
                                   </Td>
-                                  <Td align="right" mono dense className="text-mute w-16 sm:w-20 shrink-0">{n2(subLine.parts * share)}</Td>
-                                  <Td align="right" mono dense className="text-mute w-16 sm:w-20 shrink-0">{subLine.dilution === 100 ? "—" : `${subLine.dilution}%`}</Td>
-                                  <Td align="right" mono dense className="hidden sm:table-cell text-mute whitespace-nowrap w-14 sm:w-16 shrink-0">{n2(subLine.pct * share)}</Td>
-                                  <Td dense className="hidden lg:table-cell w-16 xl:w-20 2xl:w-24 shrink-0" />
-                                  <Td align="right" mono dense className="text-mute bg-jade/5 border-x border-jade/20 whitespace-nowrap w-16 sm:w-20 shrink-0">{grams(subG)}</Td>
-                                  <Td align="right" mono dense className="text-mute whitespace-nowrap w-16 sm:w-20 shrink-0">{money(subLine.cost * share * batchFactor)}</Td>
-                                  <Td dense className="hidden sm:table-cell min-w-[70px] max-w-[130px]" />
-                                  <Td dense className="w-12 sm:w-14 shrink-0" />
+                                  <Td align="right" mono dense className="sheet-parts text-mute w-16 sm:w-20 shrink-0">{n2(subLine.parts * share)}</Td>
+                                  <Td align="right" mono dense className="sheet-dil text-mute w-16 sm:w-20 shrink-0">{subLine.dilution === 100 ? "—" : `${subLine.dilution}%`}</Td>
+                                  <Td align="right" mono dense className="sheet-pct hidden sm:table-cell text-mute whitespace-nowrap w-14 sm:w-16 shrink-0">{n2(subLine.pct * share)}</Td>
+                                  <Td dense className="sheet-share hidden lg:table-cell w-16 xl:w-20 2xl:w-24 shrink-0" />
+                                  <Td align="right" mono dense className="sheet-weigh text-mute bg-jade/5 border-x border-jade/20 whitespace-nowrap w-16 sm:w-20 shrink-0">{grams(subG)}</Td>
+                                  <Td align="right" mono dense className="sheet-cost text-mute whitespace-nowrap w-16 sm:w-20 shrink-0">{money(subLine.cost * share * batchFactor)}</Td>
+                                  <Td dense className="sheet-comment hidden sm:table-cell min-w-[70px] max-w-[130px]" />
+                                  <Td dense className="sheet-actions w-12 sm:w-14 shrink-0" />
                                 </Tr>
                               );
                             })
                           ) : (
-                            <Tr className="bg-ink-900/30">
-                              <td colSpan={selecting ? 10 : 9} className="px-3 py-2 pl-8 sm:pl-10 text-[11px] text-mute italic">
+                            <Tr className="sheet-sub bg-ink-900/30">
+                              <td colSpan={selecting ? 10 : 9} className="sheet-note px-3 py-2 pl-8 sm:pl-10 text-[11px] text-mute italic">
                                 No ingredients found in this accord.
                               </td>
                             </Tr>
@@ -1612,19 +1612,19 @@ export function FormulaBench({
                       </Fragment>
                     );
                   })}
-                  <tr className="bg-ink-850 font-semibold">
-                    {selecting && <Td dense className="w-8 shrink-0" />}
-                    <Td dense className={`min-w-[130px] sm:min-w-[180px] ${selecting ? "" : "max-sm:sticky max-sm:left-0 max-sm:z-[1] max-sm:bg-ink-900"}`}>Total</Td>
-                    <Td align="right" mono dense className="w-16 sm:w-20 shrink-0">{n2(totalParts)}</Td>
-                    <Td dense className="w-16 sm:w-20 shrink-0" />
-                    <Td align="right" mono dense className="hidden sm:table-cell whitespace-nowrap w-14 sm:w-16 shrink-0">100.00</Td>
-                    <Td dense className="hidden lg:table-cell w-16 xl:w-20 2xl:w-24 shrink-0" />
-                    <Td align="right" mono dense className="text-jade font-bold bg-jade/10 border-x border-b border-jade/20 whitespace-nowrap w-16 sm:w-20 shrink-0 rounded-b">{grams(batchSize)}</Td>
-                    <Td align="right" mono dense className="whitespace-nowrap w-16 sm:w-20 shrink-0">
+                  <tr className="sheet-total bg-ink-850 font-semibold">
+                    {selecting && <Td dense className="sheet-check w-8 shrink-0" />}
+                    <Td dense className="sheet-name min-w-[130px] sm:min-w-[180px]">Total</Td>
+                    <Td align="right" mono dense className="sheet-parts w-16 sm:w-20 shrink-0">{n2(totalParts)}</Td>
+                    <Td dense className="sheet-dil w-16 sm:w-20 shrink-0" />
+                    <Td align="right" mono dense className="sheet-pct hidden sm:table-cell whitespace-nowrap w-14 sm:w-16 shrink-0">100.00</Td>
+                    <Td dense className="sheet-share hidden lg:table-cell w-16 xl:w-20 2xl:w-24 shrink-0" />
+                    <Td align="right" mono dense className="sheet-weigh text-jade font-bold bg-jade/10 border-x border-b border-jade/20 whitespace-nowrap w-16 sm:w-20 shrink-0 rounded-b">{grams(batchSize)}</Td>
+                    <Td align="right" mono dense className="sheet-cost whitespace-nowrap w-16 sm:w-20 shrink-0">
                       {money(analysis.costPerGCompound * batchSize)}
                     </Td>
-                    <Td dense className="hidden sm:table-cell min-w-[70px] max-w-[130px]" />
-                    <Td dense className="w-12 sm:w-14 shrink-0" />
+                    <Td dense className="sheet-comment hidden sm:table-cell min-w-[70px] max-w-[130px]" />
+                    <Td dense className="sheet-actions w-12 sm:w-14 shrink-0" />
                   </tr>
                 </tbody>
               </TableWrap>
