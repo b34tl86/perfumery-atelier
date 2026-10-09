@@ -446,7 +446,7 @@ export function Th({
     <th
       aria-sort={ariaSort}
       className={`sticky top-0 z-10 whitespace-nowrap border-b border-ink-700 bg-ink-850 ${
-        dense ? "px-2.5 py-1.5 text-[10px]" : "px-3.5 py-2 text-[11px]"
+        dense ? "px-2.5 py-1.5 text-[11px]" : "px-3.5 py-2 text-[11px]"
       } font-medium text-dim ${ALIGN[align]} ${className}`}
     >
       {children}

@@ -8,6 +8,7 @@ import { BulkEditModal } from "./BulkEditModal";
 import { FormulaVisuals } from "./FormulaVisuals";
 import { Substitutes } from "./Substitutes";
 import { WeighMode, type WeighLine } from "./WeighMode";
+import { costNote, ifraStatus } from "@/lib/formulaHealth";
 import { useBenchPrefs } from "./bench-prefs";
 import { MaterialHover } from "./MaterialHover";
 import { ComponentPicker } from "./ComponentPicker";
@@ -466,6 +467,8 @@ export function AccordBench({
 
   const breaches = analysis.ifra.filter((f) => f.ratio > 1);
   const nearLimit = analysis.ifra.filter((f) => f.ratio > 0.8 && f.ratio <= 1);
+  const ifra = ifraStatus(analysis.lines, breaches.length, nearLimit.length);
+  const unpriced = costNote(analysis.lines);
   const missingCount =
     analysis.lines.filter((l) => l.ingredient.stockG <= 0).length +
     (analysis.unresolved?.length || 0);
@@ -605,29 +608,37 @@ export function AccordBench({
           label="Compound cost"
           value={money(analysis.costPerGCompound * costQty, { decimals: 3 })}
           sub={
-            <select
-              value={costQty}
-              onChange={(e) => {
-                setCostQty(Number(e.target.value));
-                localStorage.setItem("costQty", e.target.value);
-              }}
-              className="bg-transparent text-mute hover:text-bright outline-none cursor-pointer border-b border-dashed border-ink-600 hover:border-bright p-0 m-0 w-auto text-left"
-              style={{ paddingBottom: '1px' }}
-            >
-              <option value="1">per 1 g</option>
-              <option value="10">per 10 g</option>
-              <option value="30">per 30 g</option>
-              <option value="50">per 50 g</option>
-              <option value="100">per 100 g</option>
-              <option value="1000">per 1 kg</option>
-            </select>
+            <span className="flex flex-col items-start">
+              <select
+                value={costQty}
+                onChange={(e) => {
+                  setCostQty(Number(e.target.value));
+                  localStorage.setItem("costQty", e.target.value);
+                }}
+                className="bg-transparent text-mute hover:text-bright outline-none cursor-pointer border-b border-dashed border-ink-600 hover:border-bright p-0 m-0 w-auto text-left"
+                style={{ paddingBottom: '1px' }}
+              >
+                <option value="1">per 1 g</option>
+                <option value="10">per 10 g</option>
+                <option value="30">per 30 g</option>
+                <option value="50">per 50 g</option>
+                <option value="100">per 100 g</option>
+                <option value="1000">per 1 kg</option>
+              </select>
+              {unpriced && <span className="mt-0.5 text-warn">{unpriced}</span>}
+            </span>
           }
         />
         <Stat
           label="IFRA"
-          value={breaches.length > 0 ? `${breaches.length} over` : nearLimit.length > 0 ? `${nearLimit.length} near` : "Clear"}
-          tone={breaches.length > 0 ? "danger" : nearLimit.length > 0 ? "warn" : "ok"}
-          sub={`at ${n1(concentration)}% in product`}
+          value={ifra.headline}
+          tone={ifra.tone}
+          sub={
+            <span className="flex flex-col">
+              <span>at {n1(concentration)}% in product</span>
+              <span>{ifra.detail}</span>
+            </span>
+          }
         />
         <Stat
           label="Stock"

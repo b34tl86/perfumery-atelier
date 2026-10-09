@@ -11,6 +11,7 @@ import { WeighMode, type WeighLine } from "./WeighMode";
 import { useBenchPrefs } from "./bench-prefs";
 import { MaterialHover } from "./MaterialHover";
 import { ComponentPicker } from "./ComponentPicker";
+import { LINE_FLAG_LABEL, costNote, ifraStatus, lineFlags } from "@/lib/formulaHealth";
 import {
   getCostQtyServerSnapshot,
   getCostQtySnapshot,
@@ -594,6 +595,8 @@ export function FormulaBench({
 
   const breaches = analysis.ifra.filter((f) => f.ratio > 1);
   const nearLimit = analysis.ifra.filter((f) => f.ratio > 0.8 && f.ratio <= 1);
+  const ifra = ifraStatus(analysis.lines, breaches.length, nearLimit.length);
+  const unpriced = costNote(analysis.lines);
   const missingCount =
     analysis.lines.filter((l) => l.ingredient.stockG <= 0).length +
     (analysis.unresolved?.length || 0);
@@ -685,6 +688,7 @@ export function FormulaBench({
 
         <div className="flex flex-wrap items-center gap-2">
           <select
+            aria-label="Status"
             defaultValue={formula.status}
             onChange={(e) => persist({ status: e.target.value })}
             className="w-28 rounded border border-ink-700 bg-ink-800 px-2.5 py-1 text-xs text-bright transition-colors hover:border-ink-600 focus:border-jade outline-none"
@@ -804,30 +808,34 @@ export function FormulaBench({
             </span>
           }
           sub={
-            <select
-              value={costQty}
-              onChange={(e) => setCostQty(Number(e.target.value))}
-              className="bg-transparent text-mute hover:text-bright outline-none cursor-pointer border-b border-dashed border-ink-600 hover:border-bright p-0 m-0 w-auto text-left font-mono text-[11px]"
-              style={{ paddingBottom: '1px' }}
-            >
-              <option value="1">per 1 g</option>
-              <option value="10">per 10 g</option>
-              <option value="30">per 30 g</option>
-              <option value="50">per 50 g</option>
-              <option value="100">per 100 g</option>
-              <option value="1000">per 1 kg</option>
-            </select>
+            <span className="flex flex-col items-start">
+              <select
+                value={costQty}
+                onChange={(e) => setCostQty(Number(e.target.value))}
+                className="bg-transparent text-mute hover:text-bright outline-none cursor-pointer border-b border-dashed border-ink-600 hover:border-bright p-0 m-0 w-auto text-left font-mono text-[11px]"
+                style={{ paddingBottom: '1px' }}
+              >
+                <option value="1">per 1 g</option>
+                <option value="10">per 10 g</option>
+                <option value="30">per 30 g</option>
+                <option value="50">per 50 g</option>
+                <option value="100">per 100 g</option>
+                <option value="1000">per 1 kg</option>
+              </select>
+              {unpriced && <span className="mt-0.5 text-warn">{unpriced}</span>}
+            </span>
           }
         />
         <Stat
           label="IFRA Safety"
-          value={
-            <span className="font-mono">
-              {breaches.length > 0 ? `${breaches.length} over` : nearLimit.length > 0 ? `${nearLimit.length} near` : "Clear"}
+          value={<span className="font-mono">{ifra.headline}</span>}
+          tone={ifra.tone}
+          sub={
+            <span className="flex flex-col">
+              <span>at {n1(concentration)}% in product</span>
+              <span className={ifra.tone === "ok" ? "text-mute" : "text-dim"}>{ifra.detail}</span>
             </span>
           }
-          tone={breaches.length > 0 ? "danger" : nearLimit.length > 0 ? "warn" : "ok"}
-          sub={`at ${n1(concentration)}% in product`}
         />
         <Stat
           label="Batch Stock"
@@ -899,7 +907,7 @@ export function FormulaBench({
                   onChange={(e) => setAnchor({ ...anchor, parts: Number(e.target.value) })}
                   className="num w-24 text-right"
                 />
-                <span className="text-[10px] text-mute">parts</span>
+                <span className="text-[11px] text-mute">parts</span>
                 {[10, 100, 200, 1000].map((v) => (
                   <Button key={v} type="button" onClick={() => setAnchor({ ...anchor, parts: v })}>
                     {v}
@@ -976,7 +984,7 @@ export function FormulaBench({
 
               <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 pt-1 text-xs">
                 <div className="rounded bg-ink-950/70 p-2 border border-ink-800">
-                  <span className="text-[10px] text-mute block font-mono uppercase">Delta Parts</span>
+                  <span className="text-[11px] text-mute block font-mono uppercase">Delta Parts</span>
                   <span className={`num font-semibold font-mono ${
                     diffStats.deltaTotalParts > 0 ? "text-emerald-400" : diffStats.deltaTotalParts < 0 ? "text-rose-400" : "text-bright"
                   }`}>
@@ -984,7 +992,7 @@ export function FormulaBench({
                   </span>
                 </div>
                 <div className="rounded bg-ink-950/70 p-2 border border-ink-800">
-                  <span className="text-[10px] text-mute block font-mono uppercase">Delta Cost/g</span>
+                  <span className="text-[11px] text-mute block font-mono uppercase">Delta Cost/g</span>
                   <span className={`num font-semibold ${
                     diffStats.deltaCost > 0 ? "text-rose-400" : diffStats.deltaCost < 0 ? "text-emerald-400" : "text-bright"
                   }`}>
@@ -992,13 +1000,13 @@ export function FormulaBench({
                   </span>
                 </div>
                 <div className="rounded bg-ink-950/70 p-2 border border-ink-800">
-                  <span className="text-[10px] text-mute block font-mono uppercase">Modified Lines</span>
+                  <span className="text-[11px] text-mute block font-mono uppercase">Modified Lines</span>
                   <span className="font-semibold text-bright">
                     {diffStats.modified} changed, {diffStats.added} added
                   </span>
                 </div>
                 <div className="rounded bg-ink-950/70 p-2 border border-ink-800">
-                  <span className="text-[10px] text-mute block font-mono uppercase">Removed Lines</span>
+                  <span className="text-[11px] text-mute block font-mono uppercase">Removed Lines</span>
                   <span className={`font-semibold ${diffStats.removed > 0 ? "text-warn" : "text-dim"}`}>
                     {diffStats.removed} removed from parent
                   </span>
@@ -1133,7 +1141,7 @@ export function FormulaBench({
                   <button
                     type="button"
                     onClick={() => handleSetHoldNeat(true)}
-                    className={`flex items-center gap-1 rounded px-2 py-1 text-[10px] sm:text-[11px] font-medium transition-all cursor-pointer ${
+                    className={`flex items-center gap-1 rounded px-2 py-1 text-[11px] font-medium transition-all cursor-pointer ${
                       holdNeat
                         ? "bg-jade-muted text-jade shadow-sm border border-jade/40"
                         : "text-mute hover:text-bright border border-transparent"
@@ -1149,7 +1157,7 @@ export function FormulaBench({
                   <button
                     type="button"
                     onClick={() => handleSetHoldNeat(false)}
-                    className={`flex items-center gap-1 rounded px-2 py-1 text-[10px] sm:text-[11px] font-medium transition-all cursor-pointer ${
+                    className={`flex items-center gap-1 rounded px-2 py-1 text-[11px] font-medium transition-all cursor-pointer ${
                       !holdNeat
                         ? "bg-jade-muted text-jade shadow-sm border border-jade/40"
                         : "text-mute hover:text-bright border border-transparent"
@@ -1165,7 +1173,7 @@ export function FormulaBench({
                 </div>
 
                 <div className="flex items-center gap-1.5 sm:gap-2">
-                  <span className="text-[10px] sm:text-[11px] font-medium text-mute">Batch</span>
+                  <span className="text-[11px] font-medium text-mute">Batch</span>
                   <select
                     value={!showBatchField ? batchSize : "custom"}
                     onChange={(e) => {
@@ -1199,10 +1207,27 @@ export function FormulaBench({
                         autoFocus
                         className="num w-16 sm:w-20 text-right text-xs"
                       />
-                      <span className="text-[10px] text-mute">g</span>
+                      <span className="text-[11px] text-mute">g</span>
                     </div>
                   )}
                 </div>
+
+                {/* A property of the whole formula, so it sits with the batch, not with adding a line. */}
+                <label className="flex items-center gap-1.5 sm:gap-2">
+                  <span className="text-[11px] font-medium text-mute">Concentration %</span>
+                  <input
+                    type="number"
+                    step="0.5"
+                    min="0.1"
+                    max="100"
+                    value={concentration}
+                    onChange={(e) => {
+                      setConcentration(Number(e.target.value));
+                      setDirty(true);
+                    }}
+                    className="num w-16 sm:w-20 text-right text-xs"
+                  />
+                </label>
               </div>
             </div>
             {components.length === 0 ? (
@@ -1221,7 +1246,7 @@ export function FormulaBench({
                         />
                       </Th>
                     )}
-                    <Th dense className="min-w-[130px] sm:min-w-[180px]">
+                    <Th dense className={`min-w-[130px] sm:min-w-[180px] ${selecting ? "" : "max-sm:left-0 max-sm:z-20"}`}>
                       <div className="flex items-center gap-1.5">
                         <button
                           type="button"
@@ -1240,28 +1265,28 @@ export function FormulaBench({
                             <path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"></path>
                           </svg>
                         </button>
-                        <button type="button" className="uppercase hover:text-bright flex items-center gap-1" onClick={() => handleSort("alpha")}>
+                        <button type="button" className="hover:text-bright flex items-center gap-1" onClick={() => handleSort("alpha")}>
                           Component {sortOption === "alpha" && <span className="text-jade">{sortDirection === "asc" ? "▲" : "▼"}</span>}
                         </button>
                       </div>
                     </Th>
                     <Th align="right" dense className="w-16 sm:w-20 shrink-0">
                       <div className="flex items-center justify-end gap-1.5">
-                        <button type="button" className="uppercase hover:text-bright flex items-center gap-1" onClick={() => handleSort("parts")}>
+                        <button type="button" className="hover:text-bright flex items-center gap-1" onClick={() => handleSort("parts")}>
                           Parts {sortOption === "parts" && <span className="text-jade">{sortDirection === "asc" ? "▲" : "▼"}</span>}
                         </button>
                       </div>
                     </Th>
                     <Th align="right" dense className="w-16 sm:w-20 shrink-0">
                       <div className="flex items-center justify-end gap-1.5">
-                        <button type="button" className="uppercase hover:text-bright flex items-center gap-1" onClick={() => handleSort("dilution")}>
+                        <button type="button" className="hover:text-bright flex items-center gap-1" onClick={() => handleSort("dilution")}>
                           Dil % {sortOption === "dilution" && <span className="text-jade">{sortDirection === "asc" ? "▲" : "▼"}</span>}
                         </button>
                       </div>
                     </Th>
-                    <Th align="right" dense className="w-14 sm:w-16 shrink-0 whitespace-nowrap">
+                    <Th align="right" dense className="hidden sm:table-cell w-14 sm:w-16 shrink-0 whitespace-nowrap">
                       <div className="flex items-center justify-end gap-1.5">
-                        <button type="button" className="uppercase hover:text-bright flex items-center gap-1" onClick={() => handleSort("parts")}>
+                        <button type="button" className="hover:text-bright flex items-center gap-1" onClick={() => handleSort("parts")}>
                           % cpd {sortOption === "parts" && <span className="text-jade">{sortDirection === "asc" ? "▲" : "▼"}</span>}
                         </button>
                       </div>
@@ -1269,14 +1294,14 @@ export function FormulaBench({
                     <Th dense className="hidden lg:table-cell w-16 xl:w-20 2xl:w-24 shrink-0">Share</Th>
                     <Th align="right" dense className="w-16 sm:w-20 shrink-0 whitespace-nowrap bg-jade/10 text-jade font-semibold border-x border-jade/20">
                       <div className="flex items-center justify-end gap-1.5">
-                        <button type="button" className="uppercase hover:text-jade-300 flex items-center gap-1" onClick={() => handleSort("parts")}>
+                        <button type="button" className="hover:text-jade-300 flex items-center gap-1" onClick={() => handleSort("parts")}>
                           Weigh {sortOption === "parts" && <span>{sortDirection === "asc" ? "▲" : "▼"}</span>}
                         </button>
                       </div>
                     </Th>
                     <Th align="right" dense className="w-16 sm:w-20 shrink-0 whitespace-nowrap">
                       <div className="flex items-center justify-end gap-1.5">
-                        <button type="button" className="uppercase hover:text-bright flex items-center gap-1" onClick={() => handleSort("cost")}>
+                        <button type="button" className="hover:text-bright flex items-center gap-1" onClick={() => handleSort("cost")}>
                           Cost {sortOption === "cost" && <span className="text-jade">{sortDirection === "asc" ? "▲" : "▼"}</span>}
                         </button>
                       </div>
@@ -1377,15 +1402,15 @@ export function FormulaBench({
                               />
                             </Td>
                           )}
-                          <Td dense className="min-w-[130px] sm:min-w-[180px]">
+                          <Td dense className={`min-w-[130px] sm:min-w-[180px] ${selecting ? "" : "max-sm:sticky max-sm:left-0 max-sm:z-[1] max-sm:bg-ink-900"}`}>
                             <div className="flex items-center gap-1.5 min-w-0">
                               {c.kind === "accord" && (
-                                <span className="rounded border border-jade-dim bg-jade-muted px-1 text-[9px] uppercase text-jade shrink-0">
+                                <span className="rounded border border-jade-dim bg-jade-muted px-1 text-[11px] uppercase text-jade shrink-0">
                                   acc
                                 </span>
                               )}
                               {diffMode && diff?.isNew && (
-                                <span className="rounded border border-emerald-500/40 bg-emerald-500/20 px-1 py-0.5 text-[9px] font-mono uppercase text-emerald-400 font-semibold shrink-0">
+                                <span className="rounded border border-emerald-500/40 bg-emerald-500/20 px-1 py-0.5 text-[11px] font-mono uppercase text-emerald-400 font-semibold shrink-0">
                                   NEW
                                 </span>
                               )}
@@ -1405,19 +1430,25 @@ export function FormulaBench({
                               )}
                               {ing && <NoteTag note={ing.note} />}
                               {diffMode && diff?.dilutionChanged && (
-                                <span className="text-[9px] text-mute font-mono">
+                                <span className="text-[11px] text-mute font-mono">
                                   ({diff.parentComp?.dilution}% → {c.dilution}%)
                                 </span>
                               )}
                             </div>
                             {ing && (
-                              <div className="text-[10px] text-mute truncate max-w-[130px] xs:max-w-[170px] sm:max-w-[210px] md:max-w-none">
+                              <div className="text-[11px] text-mute truncate max-w-[130px] xs:max-w-[170px] sm:max-w-[210px] md:max-w-none">
+                                {lineFlags(ing).map((flag) => (
+                                  <span key={flag} className={flag === "wishlist" ? "text-dim" : "text-danger"}>
+                                    {LINE_FLAG_LABEL[flag]} ·{" "}
+                                  </span>
+                                ))}
                                 {labelize(ing.family)} · impact {ing.impact} · {ing.tenacity}h
                               </div>
                             )}
                           </Td>
                           <Td align="right" dense className="w-16 sm:w-20 shrink-0">
                             <input
+                              aria-label={`Parts for ${nameOf(c)}`}
                               type="number"
                               step="0.01"
                               min="0"
@@ -1442,7 +1473,7 @@ export function FormulaBench({
                             />
                             {diffMode && diff && (
                               <div
-                                className={`num text-[9px] font-mono leading-none mt-1 text-right whitespace-nowrap ${
+                                className={`num text-[11px] font-mono leading-none mt-1 text-right whitespace-nowrap ${
                                   diff.isNew
                                     ? "text-emerald-400"
                                     : diff.deltaParts > 0.001
@@ -1480,10 +1511,10 @@ export function FormulaBench({
                               <span className="text-mute">—</span>
                             )}
                           </Td>
-                          <Td align="right" mono dense className="w-14 sm:w-16 shrink-0 whitespace-nowrap">
+                          <Td align="right" mono dense className="hidden sm:table-cell w-14 sm:w-16 shrink-0 whitespace-nowrap">
                             <div>{n2(pct)}</div>
                             {diffMode && diff && !diff.isNew && Math.abs(diff.pctDelta) > 0.05 && (
-                              <div className={`text-[9px] font-mono leading-none ${diff.pctDelta > 0 ? "text-emerald-400" : "text-rose-400"}`}>
+                              <div className={`text-[11px] font-mono leading-none ${diff.pctDelta > 0 ? "text-emerald-400" : "text-rose-400"}`}>
                                 {diff.pctDelta > 0 ? "+" : ""}{n1(diff.pctDelta)}%
                               </div>
                             )}
@@ -1495,6 +1526,7 @@ export function FormulaBench({
                           <Td align="right" mono dense className="text-dim whitespace-nowrap w-16 sm:w-20 shrink-0">{money(cost)}</Td>
                           <Td dense className="hidden sm:table-cell min-w-[70px] max-w-[130px]">
                             <input
+                              aria-label={`Comment on ${nameOf(c)}`}
                               value={c.comment ?? ""}
                               onChange={(e) =>
                                 mutate((d) => {
@@ -1513,7 +1545,7 @@ export function FormulaBench({
                                   type="button"
                                   onClick={() => toggleAccordExpand(c.refId)}
                                   title="Show or hide materials in this accord"
-                                  className="rounded border border-ink-700 bg-ink-800 px-1.5 py-0.5 text-[10px] text-mute hover:text-bright hover:border-jade"
+                                  className="rounded border border-ink-700 bg-ink-800 px-1.5 py-0.5 text-[11px] text-mute hover:text-bright hover:border-jade"
                                 >
                                   {expandedAccords.has(c.refId) ? "Hide" : "Show"}
                                 </button>
@@ -1560,7 +1592,7 @@ export function FormulaBench({
                                   </Td>
                                   <Td align="right" mono dense className="text-mute w-16 sm:w-20 shrink-0">{n2(subLine.parts * share)}</Td>
                                   <Td align="right" mono dense className="text-mute w-16 sm:w-20 shrink-0">{subLine.dilution === 100 ? "—" : `${subLine.dilution}%`}</Td>
-                                  <Td align="right" mono dense className="text-mute whitespace-nowrap w-14 sm:w-16 shrink-0">{n2(subLine.pct * share)}</Td>
+                                  <Td align="right" mono dense className="hidden sm:table-cell text-mute whitespace-nowrap w-14 sm:w-16 shrink-0">{n2(subLine.pct * share)}</Td>
                                   <Td dense className="hidden lg:table-cell w-16 xl:w-20 2xl:w-24 shrink-0" />
                                   <Td align="right" mono dense className="text-mute bg-jade/5 border-x border-jade/20 whitespace-nowrap w-16 sm:w-20 shrink-0">{grams(subG)}</Td>
                                   <Td align="right" mono dense className="text-mute whitespace-nowrap w-16 sm:w-20 shrink-0">{money(subLine.cost * share * batchFactor)}</Td>
@@ -1582,10 +1614,10 @@ export function FormulaBench({
                   })}
                   <tr className="bg-ink-850 font-semibold">
                     {selecting && <Td dense className="w-8 shrink-0" />}
-                    <Td dense className="min-w-[130px] sm:min-w-[180px]">Total</Td>
+                    <Td dense className={`min-w-[130px] sm:min-w-[180px] ${selecting ? "" : "max-sm:sticky max-sm:left-0 max-sm:z-[1] max-sm:bg-ink-900"}`}>Total</Td>
                     <Td align="right" mono dense className="w-16 sm:w-20 shrink-0">{n2(totalParts)}</Td>
                     <Td dense className="w-16 sm:w-20 shrink-0" />
-                    <Td align="right" mono dense className="whitespace-nowrap w-14 sm:w-16 shrink-0">100.00</Td>
+                    <Td align="right" mono dense className="hidden sm:table-cell whitespace-nowrap w-14 sm:w-16 shrink-0">100.00</Td>
                     <Td dense className="hidden lg:table-cell w-16 xl:w-20 2xl:w-24 shrink-0" />
                     <Td align="right" mono dense className="text-jade font-bold bg-jade/10 border-x border-b border-jade/20 whitespace-nowrap w-16 sm:w-20 shrink-0 rounded-b">{grams(batchSize)}</Td>
                     <Td align="right" mono dense className="whitespace-nowrap w-16 sm:w-20 shrink-0">
@@ -1605,7 +1637,7 @@ export function FormulaBench({
                     <span className="h-2 w-2 rounded-full bg-rose-400" />
                     <span>Components removed from v{diffTarget.version} ({removedComponents.length})</span>
                   </span>
-                  <span className="text-[10px] text-mute">
+                  <span className="text-[11px] text-mute">
                     Present in {diffTarget.name} v{diffTarget.version} but omitted here
                   </span>
                 </div>
@@ -1623,11 +1655,11 @@ export function FormulaBench({
                       >
                         <div className="flex items-center gap-2">
                           <span className="line-through text-dim font-medium">{name}</span>
-                          <span className="rounded bg-rose-500/20 text-rose-400 border border-rose-500/30 px-1 py-0.5 text-[9px] font-mono uppercase">
+                          <span className="rounded bg-rose-500/20 text-rose-400 border border-rose-500/30 px-1 py-0.5 text-[11px] font-mono uppercase">
                             REMOVED
                           </span>
                           {ing?.note && <NoteTag note={ing.note} />}
-                          <span className="text-[10px] text-mute font-mono">
+                          <span className="text-[11px] text-mute font-mono">
                             was {rc.parts} pts @ {rc.dilution ?? 100}%
                           </span>
                         </div>
@@ -1664,21 +1696,6 @@ export function FormulaBench({
                       },
                     ]);
                   }}
-                />
-              </div>
-              <div className="w-28 sm:w-32 shrink-0">
-                <label className="text-[11px] font-medium text-mute block mb-0.5">Concentration %</label>
-                <input
-                  type="number"
-                  step="0.5"
-                  min="0.1"
-                  max="100"
-                  value={concentration}
-                  onChange={(e) => {
-                    setConcentration(Number(e.target.value));
-                    setDirty(true);
-                  }}
-                  className="num w-full text-right px-2 py-1 text-xs rounded border border-ink-700 bg-ink-900 focus:border-jade outline-none"
                 />
               </div>
             </div>
@@ -1724,7 +1741,7 @@ export function FormulaBench({
                           </MaterialHover>{" "}
                           <NoteTag note={line.ingredient.note} />
                         </Td>
-                        <Td dense className="text-[10px] text-mute">
+                        <Td dense className="text-[11px] text-mute">
                           {line.via.length > 0 ? line.via.join(" › ") : "direct"}
                         </Td>
                         <Td dense align="right" mono className="whitespace-nowrap">{n2(line.pct)}</Td>
@@ -1764,7 +1781,7 @@ export function FormulaBench({
                         <Td dense className="text-bright">
                           {f.name}
                           {cap && (
-                            <div className="num mt-0.5 text-[10px] text-mute">
+                            <div className="num mt-0.5 text-[11px] text-mute">
                               legal at {n2(cap.parts)} parts
                             </div>
                           )}
@@ -1829,7 +1846,7 @@ export function FormulaBench({
                         <Td dense className="text-bright">
                           <div>{s.ingredient.name}</div>
                           {directDoseCount > 1 && (
-                            <div className="text-[10px] text-mute">
+                            <div className="text-[11px] text-mute">
                               dosed in {directDoseCount} lines
                             </div>
                           )}
@@ -1837,7 +1854,7 @@ export function FormulaBench({
                         <Td dense align="right" mono className="text-warn whitespace-nowrap">
                           <div>{grams(s.needed)}</div>
                           {s.hasDilution && (
-                            <div className="text-[10px] font-sans text-mute">
+                            <div className="text-[11px] font-sans text-mute">
                               neat ({grams(s.solutionG)} sol.)
                             </div>
                           )}
@@ -1858,7 +1875,7 @@ export function FormulaBench({
                             }
                           />
                           {isIndirect && (
-                            <p className="mt-1 text-[10px] text-mute">
+                            <p className="mt-1 text-[11px] text-mute">
                               dosed through accords — swap it in the accord
                             </p>
                           )}

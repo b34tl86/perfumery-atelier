@@ -79,14 +79,14 @@ export function MaterialHover({
             <span className="mt-1.5 block space-y-1">
               {rows.map((r) => (
                 <span key={r.label} className="flex gap-2 text-[11px] leading-snug">
-                  <span className="w-12 shrink-0 text-[9px] uppercase tracking-wide text-mute">
+                  <span className="w-12 shrink-0 text-[11px] uppercase tracking-wide text-mute">
                     {r.label}
                   </span>
                   <span className="min-w-0 flex-1 text-dim">{r.value}</span>
                 </span>
               ))}
             </span>
-            <span className="mt-2 block border-t border-ink-700 pt-1.5 text-[10px] text-mute">
+            <span className="mt-2 block border-t border-ink-700 pt-1.5 text-[11px] text-mute">
               Click to open full details
             </span>
           </span>

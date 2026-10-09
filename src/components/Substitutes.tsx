@@ -28,13 +28,13 @@ export function Substitutes({
   const [open, setOpen] = useState(false);
   const subs = findSubstitutes(target, library, { neededG });
 
-  if (subs.length === 0) return <span className="text-[10px] text-mute">no near match</span>;
+  if (subs.length === 0) return <span className="text-[11px] text-mute">no near match</span>;
 
   return (
     <div>
       <button
         onClick={() => setOpen((o) => !o)}
-        className="tap text-[10px] text-jade hover:underline"
+        className="tap text-[11px] text-jade hover:underline"
       >
         {open ? "hide" : `${subs.length} alternative${subs.length === 1 ? "" : "s"}`}
       </button>
@@ -49,18 +49,18 @@ export function Substitutes({
                 {s.ingredient.name}
               </Link>
               <span
-                className={`num text-[10px] ${s.inStock ? "text-ok" : "text-mute"}`}
+                className={`num text-[11px] ${s.inStock ? "text-ok" : "text-mute"}`}
                 title={s.inStock ? "enough on the shelf" : "not enough in stock either"}
               >
                 {grams(s.ingredient.stockG)}
               </span>
-              <span className="truncate text-[10px] text-mute">{s.why.join(" · ")}</span>
+              <span className="truncate text-[11px] text-mute">{s.why.join(" · ")}</span>
               {onSwap && (
                 <button
                   type="button"
                   onClick={() => onSwap(s.ingredient.id)}
                   title={`Dose ${s.ingredient.name} in place of ${target.name}`}
-                  className="ml-auto shrink-0 rounded border border-ink-600 bg-ink-800 px-1.5 py-0.5 text-[10px] text-dim transition-colors hover:border-jade-dim hover:text-jade"
+                  className="ml-auto shrink-0 rounded border border-ink-600 bg-ink-800 px-1.5 py-0.5 text-[11px] text-dim transition-colors hover:border-jade-dim hover:text-jade"
                 >
                   swap
                 </button>

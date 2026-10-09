@@ -194,7 +194,7 @@ export function FormulaMeta({
           <div className="flex items-center justify-between text-[11px]">
             <span className="font-semibold text-bright flex items-center gap-1.5">
               <span>Revision Lineage</span>
-              <span className="text-[10px] text-mute font-mono">
+              <span className="text-[11px] text-mute font-mono">
                 ({family.length} version{family.length === 1 ? "" : "s"})
               </span>
             </span>
@@ -237,7 +237,7 @@ export function FormulaMeta({
                     )}
 
                     <span
-                      className={`text-[9px] uppercase px-1 rounded font-mono ${
+                      className={`text-[11px] uppercase px-1 rounded font-mono ${
                         f.status === "production"
                           ? "bg-jade/20 text-jade"
                           : f.status === "trial"
@@ -317,7 +317,7 @@ export function FormulaMeta({
                     e.target.value = "";
                   }}
                 />
-                {imageError && <p className="mt-1 text-[10px] text-danger">{imageError}</p>}
+                {imageError && <p className="mt-1 text-[11px] text-danger">{imageError}</p>}
               </div>
 
               <div className="grid grid-cols-2 gap-3">

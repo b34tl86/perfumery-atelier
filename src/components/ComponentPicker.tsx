@@ -201,12 +201,12 @@ export function ComponentPicker({
                   <span className="text-[12px] text-bright">
                     {c.name}
                     {c.kind === "accord" && (
-                      <span className="ml-1.5 rounded border border-jade-dim bg-jade-muted px-1 text-[9px] uppercase text-jade">
+                      <span className="ml-1.5 rounded border border-jade-dim bg-jade-muted px-1 text-[11px] uppercase text-jade">
                         acc
                       </span>
                     )}
                   </span>
-                  <span className="text-[10px] text-mute">{c.detail}</span>
+                  <span className="text-[11px] text-mute">{c.detail}</span>
                 </button>
               </li>
             ))}
@@ -234,7 +234,7 @@ export function ComponentPicker({
                   <span className="text-[13px] font-medium leading-none">+</span>
                   <div className="flex flex-col">
                     <span className="text-[12px]">Create &quot;{query.trim()}&quot;</span>
-                    <span className="text-[10px] text-mute">Add to wishlist</span>
+                    <span className="text-[11px] text-mute">Add to wishlist</span>
                   </div>
                 </button>
               </li>
