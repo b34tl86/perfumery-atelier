@@ -1,5 +1,6 @@
 "use server";
 
+import { formulaMetaPatch } from "@/lib/formulaMeta";
 import { requireSession } from "@/lib/auth";
 
 
@@ -571,17 +572,7 @@ export async function saveFormulaMeta(formData: FormData) {
   if (!id) return;
   await getDb()
     .update(formulas)
-    .set({
-      name: str(formData.get("name")),
-      code: nullable(formData.get("code")),
-      classification: str(formData.get("classification")) || "Original",
-      brief: nullable(formData.get("brief")),
-      sourceName: nullable(formData.get("sourceName")),
-      sourceUrl: nullable(formData.get("sourceUrl")),
-      notes: nullable(formData.get("notes")),
-      imageUrl: nullable(formData.get("imageUrl")),
-      updatedAt: new Date(),
-    })
+    .set({ ...formulaMetaPatch(formData), updatedAt: new Date() })
     .where(eq(formulas.id, id));
   revalidateAll();
   revalidatePath(`/formulas/${id}`);
