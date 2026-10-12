@@ -1,5 +1,5 @@
 import Link from "next/link";
-import type { Accord, Formula, Ingredient } from "@/db/schema";
+import type { Accord, Ingredient, FormulaSummary } from "@/db/schema";
 import { benchCounts } from "@/lib/benchCounts";
 import { Panel } from "./ui";
 import { money } from "@/lib/currency";
@@ -41,7 +41,7 @@ export function BenchHero({
   lowStockFloorG?: number;
   ingredients: Ingredient[];
   accords: Accord[];
-  formulas: Formula[];
+  formulas: FormulaSummary[];
 }) {
   const c = benchCounts(ingredients, accords, formulas, lowStockFloorG);
   const noteTotal = c.notes.top + c.notes.heart + c.notes.base;

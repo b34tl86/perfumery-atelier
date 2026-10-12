@@ -1,6 +1,6 @@
 import "server-only";
 import { cache } from "react";
-import { asc, desc, eq, sql, isNull, isNotNull, and } from "drizzle-orm";
+import { asc, desc, eq, sql, isNull, isNotNull, and, getTableColumns } from "drizzle-orm";
 import { getDb } from "./index";
 import { needsBuying } from "@/lib/benchCounts";
 import {
@@ -85,9 +85,17 @@ export async function listAccords(includeDeleted = false) {
   return getDb().select().from(accords).where(isNull(accords.deletedAt)).orderBy(asc(accords.name));
 }
 
+/**
+ * A formula's picture is stored in its row and can be hundreds of kilobytes.
+ * Lists are for finding, counting and comparing, and none of them shows it, so
+ * they leave it in the database. getFormula reads the whole row.
+ */
+const { imageUrl: formulaPicture, ...formulaListColumns } = getTableColumns(formulas);
+void formulaPicture;
+
 export async function listFormulas(includeDeleted = false) {
-  if (includeDeleted) return getDb().select().from(formulas).orderBy(desc(formulas.updatedAt));
-  return getDb().select().from(formulas).where(isNull(formulas.deletedAt)).orderBy(desc(formulas.updatedAt));
+  if (includeDeleted) return getDb().select(formulaListColumns).from(formulas).orderBy(desc(formulas.updatedAt));
+  return getDb().select(formulaListColumns).from(formulas).where(isNull(formulas.deletedAt)).orderBy(desc(formulas.updatedAt));
 }
 
 export async function getFormula(id: string) {
@@ -270,7 +278,11 @@ export async function getNavCounts(lowStockFloorG = 0) {
 }
 
 /** Everything the dashboard and the formula bench need, in one round trip. */
-export async function getBenchData() {
+/**
+ * Remembered for the length of one request: the layout's command palette and
+ * the page both ask for it, and they should not each read the whole library.
+ */
+export const getBenchData = cache(async () => {
   const [ing, acc, forms, settingsRow] = await Promise.all([
     listIngredients(true),
     listAccords(true),
@@ -280,7 +292,7 @@ export async function getBenchData() {
   // Pages hand this to Client Components; actions that need the provider keys
   // call getSettings() themselves.
   return { ingredients: ing, accords: acc, formulas: forms, settings: toClientSettings(settingsRow) };
-}
+});
 export async function getAccord(id: string) {
   const [accord] = await getDb().select().from(accords).where(eq(accords.id, id)).limit(1);
   return accord || null;

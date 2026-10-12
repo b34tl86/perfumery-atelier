@@ -2,7 +2,7 @@
 
 import { Fragment, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import Link from "next/link";
-import type { Accord, Component, Formula, Ingredient } from "@/db/schema";
+import type { Accord, Component, Formula, Ingredient, FormulaSummary } from "@/db/schema";
 import { analyseFormula, scaleToMass } from "@/lib/calc";
 import { addMaterialDilution, branchFormula, saveFormula, bulkEnrichIngredient, createQuickIngredient, convertFormulaToAccord } from "@/app/actions";
 import { FormulaVisuals, OdourProfile } from "./FormulaVisuals";
@@ -124,7 +124,7 @@ export function FormulaBench({
   aside,
 }: {
   formula: Formula;
-  formulas?: Formula[];
+  formulas?: FormulaSummary[];
   ingredients: Ingredient[];
   accords: Accord[];
   alcoholPricePerG: number;

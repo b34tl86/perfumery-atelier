@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useMemo, useRef, useState } from "react";
-import type { Formula } from "@/db/schema";
+import type { Formula, FormulaSummary } from "@/db/schema";
 import { branchFormula, deleteFormula, saveFormulaMeta, convertFormulaToAccord } from "@/app/actions";
 import { Button, DeleteConfirmModal, Info, InfoGrid, Panel, DataSection, Unset } from "./ui";
 import { Modal } from "./Modal";
@@ -44,7 +44,7 @@ export function FormulaMeta({
   className = "",
 }: {
   formula: Formula;
-  formulas: Formula[];
+  formulas: FormulaSummary[];
   className?: string;
 }) {
   /** A brief is read far more often than it is rewritten. */
@@ -77,7 +77,7 @@ export function FormulaMeta({
   }
 
   const family = useMemo(() => {
-    let root = formula;
+    let root: FormulaSummary = formula;
     const visited = new Set<string>([formula.id]);
     while (root.parentId) {
       const parentNode = formulas.find((f) => f.id === root.parentId);

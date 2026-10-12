@@ -436,6 +436,8 @@ export type User = typeof users.$inferSelect;
 export type NewIngredient = typeof ingredients.$inferInsert;
 export type Accord = typeof accords.$inferSelect;
 export type Formula = typeof formulas.$inferSelect;
+/** A formula as lists carry it: everything but its picture. */
+export type FormulaSummary = Omit<Formula, "imageUrl">;
 export type Evaluation = typeof evaluations.$inferSelect;
 export type AccordEvaluation = typeof accordEvaluations.$inferSelect;
 export type Batch = typeof batches.$inferSelect;

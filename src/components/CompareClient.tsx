@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useMemo } from "react";
-import type { Accord, Evaluation, Formula, Ingredient } from "@/db/schema";
+import type { Accord, Evaluation, Ingredient, FormulaSummary } from "@/db/schema";
 import { analyseFormula, diffFormulas, type DiffStatus } from "@/lib/calc";
 import {
   Empty,
@@ -34,7 +34,7 @@ function Picker({
   value,
   onPick,
 }: {
-  formulas: Formula[];
+  formulas: FormulaSummary[];
   value: string;
   onPick: (id: string) => void;
 }) {
@@ -71,7 +71,7 @@ export function CompareClient({
   evaluations,
   alcoholPricePerG,
 }: {
-  formulas: Formula[];
+  formulas: FormulaSummary[];
   ingredients: Ingredient[];
   accords: Accord[];
   evaluations: Evaluation[];

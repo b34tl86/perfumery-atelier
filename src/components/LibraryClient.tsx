@@ -6,7 +6,7 @@ import { Modal } from "./Modal";
 import { OdourProfile, TemporalArcCard } from "./FormulaVisuals";
 import { ImportClient } from "./ImportClient";
 import { exportRows, type ExportFormat } from "@/lib/export";
-import type { Accord, Component, Formula, Ingredient } from "@/db/schema";
+import type { Accord, Component, Formula, Ingredient, FormulaSummary } from "@/db/schema";
 import { analyseFormula } from "@/lib/calc";
 import { deleteFormula, deleteAccord, saveFormula, saveAccord, bulkDelete, restoreItems, convertFormulaToAccord, convertAccordToFormula, saveFormulaMeta } from "@/app/actions";
 import {
@@ -48,7 +48,7 @@ interface LibraryItem {
   components: Component[];
   createdAt: Date;
   updatedAt: Date; deletedAt?: Date | null;
-  raw: Formula | Accord;
+  raw: FormulaSummary | Accord;
   analysis: ReturnType<typeof analyseFormula>;
 }
 
@@ -101,7 +101,7 @@ export function LibraryClient({
   startNew = false,
   tableRowsPerPage = 25,
 }: {
-  formulas: Formula[];
+  formulas: FormulaSummary[];
   accords: Accord[];
   inspiredOils?: InspiredOilSummary[];
   ingredients: Ingredient[];

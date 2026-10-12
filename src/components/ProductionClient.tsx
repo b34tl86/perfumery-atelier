@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
-import type { Accord, Batch, Formula, Ingredient, Settings } from "@/db/schema";
+import type { Accord, Batch, Formula, Ingredient, Settings, FormulaSummary } from "@/db/schema";
 import { analyseFormula, costBatch, scaleToMass } from "@/lib/calc";
 import { deleteBatch, deleteBatchDirect, restoreBatch, saveBatch } from "@/app/actions";
 import {
@@ -35,7 +35,7 @@ export function ProductionClient({
   startFormulaId,
 }: {
   batches: Batch[];
-  formulas: Formula[];
+  formulas: FormulaSummary[];
   ingredients: Ingredient[];
   accords: Accord[];
   settings: Settings;
@@ -294,7 +294,7 @@ function BatchForm({
   startFormulaId,
   onDone,
 }: {
-  formulas: Formula[];
+  formulas: FormulaSummary[];
   ingredients: Ingredient[];
   accords: Accord[];
   settings: Settings;

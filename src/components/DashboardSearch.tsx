@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useMemo, useState } from "react";
-import type { Accord, Formula, Ingredient } from "@/db/schema";
+import type { Accord, Formula, Ingredient, FormulaSummary } from "@/db/schema";
 import { analyseFormula } from "@/lib/calc";
 import {
   Empty,
@@ -134,7 +134,7 @@ export function CompositionsPanel({
   alcoholPricePerG,
   benchRowsPerPage = 25,
 }: {
-  formulas: Formula[];
+  formulas: FormulaSummary[];
   accords: Accord[];
   ingredients: Ingredient[];
   alcoholPricePerG: number;
@@ -306,7 +306,7 @@ export function MaterialsPanel({
   benchRowsPerPage = 25,
   defaultView = "all",
 }: {
-  formulas: Formula[];
+  formulas: FormulaSummary[];
   accords: Accord[];
   ingredients: Ingredient[];
   benchRowsPerPage?: number;

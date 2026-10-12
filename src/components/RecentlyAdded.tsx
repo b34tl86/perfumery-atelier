@@ -1,5 +1,5 @@
 import Link from "next/link";
-import type { Accord, Formula, Ingredient } from "@/db/schema";
+import type { Accord, Ingredient, FormulaSummary } from "@/db/schema";
 import { Empty, NoteTag, Panel } from "./ui";
 import { labelize } from "@/lib/format";
 
@@ -28,7 +28,7 @@ export function RecentlyAdded({
 }: {
   ingredients: Ingredient[];
   accords: Accord[];
-  formulas: Formula[];
+  formulas: FormulaSummary[];
   limit?: number;
 }) {
   const items = [

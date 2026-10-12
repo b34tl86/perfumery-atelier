@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useMemo, useState, useRef, useEffect } from "react";
-import type { Accord, Formula, Ingredient } from "@/db/schema";
+import type { Accord, Ingredient, FormulaSummary } from "@/db/schema";
 import { analyseFormula, scaleToMass } from "@/lib/calc";
 import {
   Button,
@@ -217,7 +217,7 @@ export function ShoppingClient({
   tableRowsPerPage = 25,
   rates,
 }: {
-  formulas: Formula[];
+  formulas: FormulaSummary[];
   accords: Accord[];
   ingredients: Ingredient[];
   alcoholPricePerG: number;

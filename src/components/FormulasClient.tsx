@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
-import type { Accord, Formula, Ingredient } from "@/db/schema";
+import type { Accord, Formula, Ingredient, FormulaSummary } from "@/db/schema";
 import { analyseFormula } from "@/lib/calc";
 import {
   deleteFormula,
@@ -40,7 +40,7 @@ import { SYMBOL, money } from "@/lib/currency";
  * batches are the reason this asks twice: deleting credits their materials
  * back to stock, which is right, but it also erases what was made and when.
  */
-function DeleteFormula({ formula, onDelete }: { formula: Formula; onDelete: () => void }) {
+function DeleteFormula({ formula, onDelete }: { formula: FormulaSummary; onDelete: () => void }) {
   return (
     <button
       type="button"
@@ -61,7 +61,7 @@ export function FormulasClient({
   alcoholPricePerG,
   startNew = false,
 }: {
-  formulas: Formula[];
+  formulas: FormulaSummary[];
   ingredients: Ingredient[];
   accords: Accord[];
   alcoholPricePerG: number;
