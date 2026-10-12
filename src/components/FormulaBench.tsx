@@ -10,6 +10,7 @@ import { Substitutes } from "./Substitutes";
 import { WeighMode, type WeighLine } from "./WeighMode";
 import { useBenchPrefs } from "./bench-prefs";
 import { MaterialHover } from "./MaterialHover";
+import { MaterialModal } from "./MaterialModal";
 import { ComponentPicker } from "./ComponentPicker";
 import { LINE_FLAG_LABEL, costNote, ifraStatus, lineFlags } from "@/lib/formulaHealth";
 import {
@@ -269,6 +270,8 @@ export function FormulaBench({
 
   const [diffMode, setDiffMode] = useState(false);
   const [diffTargetId, setDiffTargetId] = useState<string | null>(formula.parentId ?? null);
+  /** Open the full MaterialModal in create mode (from shortfall panel or component picker). */
+  const [createMaterialOpen, setCreateMaterialOpen] = useState(false);
 
   const diffCandidates = useMemo(() => {
     return formulas.filter((f) => f.id !== formula.id);
@@ -1826,7 +1829,14 @@ export function FormulaBench({
           {aside}
 
           {shortages.length > 0 && (
-            <Panel title={`Stock shortfall for a ${n1(batchSize)} g batch`}>
+            <Panel
+              title={`Stock shortfall for a ${n1(batchSize)} g batch`}
+              right={
+                <Button type="button" onClick={() => setCreateMaterialOpen(true)}>
+                  + New Material
+                </Button>
+              }
+            >
               <TableWrap fit>
                 <thead>
                   <tr>
@@ -1844,7 +1854,11 @@ export function FormulaBench({
                     return (
                       <Tr key={s.ingredient.id}>
                         <Td dense className="text-bright">
-                          <div>{s.ingredient.name}</div>
+                          <div>
+                            <MaterialHover material={s.ingredient} library={ingredients}>
+                              {s.ingredient.name}
+                            </MaterialHover>
+                          </div>
                           {directDoseCount > 1 && (
                             <div className="text-[11px] text-mute">
                               dosed in {directDoseCount} lines

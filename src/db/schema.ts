@@ -289,6 +289,30 @@ export const stockTransactions = pgTable(
   ],
 );
 
+/** Files attached to a formula or a material — SDS, certificates, lab notes. */
+export const attachments = pgTable(
+  "attachments",
+  {
+    id: text("id").primaryKey(),
+    /** Polymorphic parent: 'formula' or 'ingredient'. */
+    parentType: text("parent_type").notNull().default("formula"),
+    parentId: text("parent_id").notNull(),
+    fileName: text("file_name").notNull(),
+    /** MIME type, e.g. 'application/pdf'. */
+    fileType: text("file_type").notNull(),
+    /** File size in bytes. */
+    fileSize: integer("file_size").notNull(),
+    /** Object storage key. */
+    storageKey: text("storage_key").notNull(),
+    /** Optional user-facing label, e.g. 'Certificate of Analysis'. */
+    label: text("label"),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    index("attachments_parent_idx").on(t.parentType, t.parentId),
+  ],
+);
+
 /**
  * A subscribed source. Only pull-based formats are supported: RSS, Atom and
  * YouTube's per-channel feed. Instagram has no public feed for accounts you do
@@ -446,6 +470,8 @@ export type Feed = typeof feeds.$inferSelect;
 export type FxRate = typeof fxRates.$inferSelect;
 export type FeedItem = typeof feedItems.$inferSelect;
 export type StockTransaction = typeof stockTransactions.$inferSelect;
+export type Attachment = typeof attachments.$inferSelect;
+export type NewAttachment = typeof attachments.$inferInsert;
 
 
 export const inspiredOils = pgTable("inspired_oils", {
