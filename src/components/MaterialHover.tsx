@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { Ingredient } from "@/db/schema";
 import { labelize } from "@/lib/format";
 import { MaterialModal } from "./MaterialModal";
@@ -15,6 +15,8 @@ import { MaterialModal } from "./MaterialModal";
  *
  * Clicking the name opens the full material modal as a popup so the user
  * stays on the current page. The hover card still appears for a quick glance.
+ *
+ * The tooltip flips above the name when it would overflow the viewport bottom.
  */
 export function MaterialHover({
   material,
@@ -28,6 +30,16 @@ export function MaterialHover({
 }) {
   const [shown, setShown] = useState(false);
   const [modalOpen, setModalOpen] = useState(false);
+  /** Whether the tooltip should appear above instead of below. */
+  const [flipUp, setFlipUp] = useState(false);
+  const wrapRef = useRef<HTMLSpanElement>(null);
+
+  useEffect(() => {
+    if (!shown || !wrapRef.current) return;
+    const rect = wrapRef.current.getBoundingClientRect();
+    // Flip when less than 250px remain below the trigger
+    setFlipUp(rect.bottom + 250 > window.innerHeight);
+  }, [shown]);
 
   const rows: { label: string; value: React.ReactNode }[] = [
     material.synonym ? { label: "Also", value: material.synonym } : null,
@@ -47,6 +59,7 @@ export function MaterialHover({
   return (
     <>
       <span
+        ref={wrapRef}
         className="relative inline-flex"
         onMouseEnter={() => setShown(true)}
         onMouseLeave={() => setShown(false)}
@@ -70,7 +83,9 @@ export function MaterialHover({
         {shown && !modalOpen && (
           <span
             role="tooltip"
-            className="pointer-events-none absolute left-0 top-full z-50 mt-1 w-72 whitespace-normal rounded-md border border-ink-600 bg-ink-850 p-2.5 text-left shadow-2xl"
+            className={`pointer-events-none absolute left-0 z-50 w-72 whitespace-normal rounded-md border border-ink-600 bg-ink-850 p-2.5 text-left shadow-2xl ${
+              flipUp ? "bottom-full mb-1" : "top-full mt-1"
+            }`}
           >
             <span className="block text-[12px] font-medium text-bright">{material.name}</span>
             <span className="mt-0.5 block text-[11px] font-medium text-mute">
@@ -104,3 +119,4 @@ export function MaterialHover({
     </>
   );
 }
+

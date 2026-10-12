@@ -6,7 +6,6 @@ import type { Accord, Component, Formula, Ingredient, FormulaSummary } from "@/d
 import { analyseFormula, scaleToMass } from "@/lib/calc";
 import { addMaterialDilution, branchFormula, saveFormula, bulkEnrichIngredient, createQuickIngredient, convertFormulaToAccord } from "@/app/actions";
 import { FormulaVisuals, OdourProfile } from "./FormulaVisuals";
-import { Substitutes } from "./Substitutes";
 import { WeighMode, type WeighLine } from "./WeighMode";
 import { useBenchPrefs } from "./bench-prefs";
 import { MaterialHover } from "./MaterialHover";
@@ -1843,14 +1842,14 @@ export function FormulaBench({
                     <Th dense>Material</Th>
                     <Th dense align="right">Need</Th>
                     <Th dense align="right">Have</Th>
-                    <Th dense>Instead</Th>
+                    <Th dense align="right">Order Qty</Th>
                   </tr>
                 </thead>
                 <tbody>
                   {shortages.map((s) => {
                     const isDirect = components.some(c => c.kind === "ingredient" && c.refId === s.ingredient.id);
                     const directDoseCount = components.filter(c => c.kind === "ingredient" && c.refId === s.ingredient.id).length;
-                    const isIndirect = analysis.lines.some(l => l.ingredient.id === s.ingredient.id && l.via.length > 0);
+                    const orderQty = Math.max(0, s.needed - s.ingredient.stockG);
                     return (
                       <Tr key={s.ingredient.id}>
                         <Td dense className="text-bright">
@@ -1876,22 +1875,12 @@ export function FormulaBench({
                         <Td dense align="right" mono className="text-mute whitespace-nowrap">
                           {grams(s.ingredient.stockG)}
                         </Td>
-                        <Td dense className="max-w-[260px] whitespace-normal align-top">
-                          <Substitutes
-                            target={s.ingredient}
-                            library={ingredients.filter((i) => !i.deletedAt)}
-                            neededG={s.needed}
-                            onSwap={
-                              isDirect
-                                ? (replacementId) =>
-                                    swapMaterial(s.ingredient.id, replacementId)
-                                : undefined
-                            }
-                          />
-                          {isIndirect && (
-                            <p className="mt-1 text-[11px] text-mute">
-                              dosed through accords — swap it in the accord
-                            </p>
+                        <Td dense align="right" mono className="text-danger whitespace-nowrap">
+                          <div className="font-semibold">{grams(orderQty)}</div>
+                          {s.ingredient.reorderG > 0 && orderQty < s.ingredient.reorderG && (
+                            <div className="text-[10px] font-sans text-mute">
+                              min {grams(s.ingredient.reorderG)}
+                            </div>
                           )}
                         </Td>
                       </Tr>
