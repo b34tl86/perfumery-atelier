@@ -6,7 +6,6 @@ import type { Formula, FormulaSummary } from "@/db/schema";
 import { branchFormula, deleteFormula, saveFormulaMeta, convertFormulaToAccord } from "@/app/actions";
 import { Button, DeleteConfirmModal, Info, InfoGrid, Panel, DataSection, Unset } from "./ui";
 import { Modal } from "./Modal";
-import { AttachmentPanel } from "./AttachmentPanel";
 import { CLASSIFICATIONS } from "@/lib/format";
 
 /** Long side, in pixels, that a reference image is reduced to before storing. */
@@ -132,8 +131,8 @@ export function FormulaMeta({
           </div>
         }
       >
-        <div className="p-4 flex-1 flex flex-col justify-between">
-          <div className="flex gap-4 items-start">
+        <div className="p-3.5 flex-1 min-h-0 flex flex-col justify-between overflow-hidden">
+          <div className="flex gap-3.5 items-start h-full min-h-0">
             {/* Left: the reference image, when there is one. It is added from Edit brief. */}
             {image ? (
               <div className="shrink-0 w-24 sm:w-28 overflow-hidden rounded border border-ink-700 bg-ink-950 aspect-square flex items-center justify-center">
@@ -147,12 +146,12 @@ export function FormulaMeta({
             ) : null}
 
             {/* Right: Details */}
-            <div className="flex-1 min-w-0 space-y-2.5">
-              <div>
+            <div className="flex-1 min-w-0 space-y-2 h-full flex flex-col">
+              <div className="shrink-0">
                 <h3 className="text-xl font-medium text-bright leading-tight truncate" title={formula.name}>
                   {formula.name}
                 </h3>
-                <div className="mt-1.5 flex flex-wrap items-center gap-2 text-[11px]">
+                <div className="mt-1 flex flex-wrap items-center gap-1.5 text-[11px]">
                   {formula.code && (
                     <span className="font-mono text-jade bg-jade-muted border border-jade-dim px-1.5 py-0.5 rounded-sm">
                       {formula.code}
@@ -162,16 +161,16 @@ export function FormulaMeta({
                     {formula.classification || "Original"}
                   </span>
                   {formula.sourceName && (
-                    <span className="text-mute flex items-center gap-1 ml-1">
+                    <span className="text-mute flex items-center gap-1 ml-1 truncate">
                       <span className="opacity-50">from</span>
-                      <span className="text-bright font-medium">{formula.sourceName}</span>
+                      <span className="text-bright font-medium truncate">{formula.sourceName}</span>
                     </span>
                   )}
                 </div>
               </div>
 
               {formula.brief && (
-                <div className="text-[13px] text-dim leading-relaxed max-h-32 overflow-y-auto whitespace-pre-wrap pr-2 custom-scrollbar">
+                <div className="text-[13px] text-dim leading-relaxed flex-1 min-h-0 overflow-y-auto whitespace-pre-wrap pr-1.5 custom-scrollbar">
                   {formula.brief}
                 </div>
               )}
@@ -181,7 +180,7 @@ export function FormulaMeta({
                   href={formula.sourceUrl}
                   target="_blank"
                   rel="noreferrer"
-                  className="text-[11px] text-jade hover:underline truncate inline-block max-w-full pt-0.5"
+                  className="text-[11px] text-jade hover:underline truncate inline-block max-w-full pt-0.5 shrink-0"
                 >
                   {formula.sourceUrl}
                 </a>
@@ -191,7 +190,7 @@ export function FormulaMeta({
         </div>
 
         {/* Revision Lineage Tree */}
-        <div className="border-t border-ink-700 bg-ink-950/60 p-3 mt-auto space-y-2">
+        <div className="border-t border-ink-700 bg-ink-950/60 p-2.5 mt-auto space-y-1.5 shrink-0">
           <div className="flex items-center justify-between text-[11px]">
             <span className="font-semibold text-bright flex items-center gap-1.5">
               <span>Revision Lineage</span>
@@ -210,7 +209,7 @@ export function FormulaMeta({
             </form>
           </div>
 
-          <div className="flex flex-wrap items-center gap-2 pt-0.5">
+          <div className="flex flex-wrap items-center gap-2 pt-0.5 max-h-16 overflow-y-auto custom-scrollbar">
             {family.map((f, idx) => {
               const isCurrent = f.id === formula.id;
 
@@ -265,10 +264,6 @@ export function FormulaMeta({
           </div>
         </div>
 
-        {/* Formula Attached Files & Documents */}
-        <div className="border-t border-ink-750 bg-ink-950/40">
-          <AttachmentPanel parentType="formula" parentId={formula.id} compact />
-        </div>
       </Panel>
 
       <Modal open={editing} onClose={cancel} title="Edit brief & lineage" width="lg">

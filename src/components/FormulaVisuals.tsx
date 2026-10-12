@@ -636,7 +636,7 @@ export function TemporalArcCard({ analysis }: { analysis: FormulaAnalysis }) {
             No materials dosed yet. Add materials to see the temporal arc.
           </div>
         ) : (
-          <div className="flex flex-col relative h-[220px]">
+          <div className="flex flex-col relative flex-1 min-h-0">
             {/* Scent Particles Background Effect */}
             <ScentParticles />
             
@@ -806,7 +806,7 @@ export function TemporalArcCard({ analysis }: { analysis: FormulaAnalysis }) {
               </div>
 
               {/* Single-line Centered Legend for Top 5 Families (never wraps to 2 lines) */}
-              <div className="flex shrink-0 items-center justify-center gap-4 sm:gap-6 border-t border-ink-800/80 px-4 py-3 flex-nowrap overflow-x-auto no-scrollbar">
+              <div className="flex shrink-0 items-center justify-center gap-4 sm:gap-6 border-t border-ink-800/80 px-4 py-2 flex-nowrap overflow-x-auto no-scrollbar">
                 {topFamilies.map((fam, idx) => {
                   const color = getFamilyColor(fam, idx);
                   const isFamActive = activeFam === fam;
@@ -848,7 +848,7 @@ export function TemporalArcCard({ analysis }: { analysis: FormulaAnalysis }) {
 
             {/* Right: Vertically Stacked Perfumery Milestones */}
             {viewMode === "data" && (
-            <div className="w-full h-full flex flex-col justify-evenly px-4 py-2 z-10 overflow-hidden">
+            <div className="w-full flex-1 flex flex-col justify-evenly px-4 py-2 z-10 overflow-hidden">
               {/* 1. Opening Dominant */}
               <div className="space-y-0.5">
                 <div className="text-[11px] font-medium text-mute">
@@ -864,7 +864,7 @@ export function TemporalArcCard({ analysis }: { analysis: FormulaAnalysis }) {
                       <div className="text-sm font-semibold text-bright capitalize truncate">
                         {labelize(openingLeader.fam)}
                       </div>
-                      <div className="text-[10.5px] font-mono text-zinc-400">
+                      <div className="text-[11px] font-mono text-zinc-400">
                         {n1(openingLeader.share)}% opening share
                       </div>
                     </div>
@@ -872,7 +872,7 @@ export function TemporalArcCard({ analysis }: { analysis: FormulaAnalysis }) {
                 ) : (
                   <span className="text-sm text-mute">—</span>
                 )}
-                <div className="text-[9.5px] text-zinc-500">
+                <div className="text-[11px] text-zinc-500">
                   Loudest note at 0–15m
                 </div>
               </div>
@@ -890,7 +890,7 @@ export function TemporalArcCard({ analysis }: { analysis: FormulaAnalysis }) {
                     {arc.horizon >= 24 ? `days (${n1(arc.horizon)}h)` : "hours"}
                   </span>
                 </div>
-                <div className="text-[9.5px] text-zinc-500">
+                <div className="text-[11px] text-zinc-500">
                   Substantivity limit of formula
                 </div>
               </div>
@@ -908,7 +908,7 @@ export function TemporalArcCard({ analysis }: { analysis: FormulaAnalysis }) {
                     {arc.fadeHour >= 24 ? `days (${n1(arc.fadeHour)}h)` : "hours"}
                   </span>
                 </div>
-                <div className="text-[9.5px] text-zinc-500">
+                <div className="text-[11px] text-zinc-500">
                   Projection life on skin/blotter
                 </div>
               </div>
@@ -942,93 +942,95 @@ export function FormulaVisuals({
       
       {/* 1. Brief & Lineage */}
       {meta && (
-        <div className="flex flex-col min-w-0">
+        <div className="flex flex-col min-w-0 h-[300px]">
           {meta}
         </div>
       )}
 
       {/* 2. Temporal Arc */}
-      <div className="flex flex-col min-w-0">
+      <div className="flex flex-col min-w-0 h-[300px]">
         <TemporalArcCard analysis={analysis} />
       </div>
 
       {/* 3. Combined Analysis Panel */}
-      <Panel 
-        title={
-          <div className="flex items-center gap-4 text-[13px] tracking-[-0.01em]">
-            <button
-              type="button"
-              onClick={() => setRightPanel("pyramid")}
-              className={`transition-colors ${
-                rightPanel === "pyramid" ? "text-bright font-semibold" : "text-mute hover:text-bright"
-              }`}
-            >
-              Pyramid
-            </button>
-            <button
-              type="button"
-              onClick={() => setRightPanel("odour")}
-              className={`transition-colors ${
-                rightPanel === "odour" ? "text-bright font-semibold" : "text-mute hover:text-bright"
-              }`}
-            >
-              Odour profile
-            </button>
+      <div className="flex flex-col min-w-0 h-[300px]">
+        <Panel 
+          title={
+            <div className="flex items-center gap-4 text-[13px] tracking-[-0.01em]">
+              <button
+                type="button"
+                onClick={() => setRightPanel("pyramid")}
+                className={`transition-colors ${
+                  rightPanel === "pyramid" ? "text-bright font-semibold" : "text-mute hover:text-bright"
+                }`}
+              >
+                Pyramid
+              </button>
+              <button
+                type="button"
+                onClick={() => setRightPanel("odour")}
+                className={`transition-colors ${
+                  rightPanel === "odour" ? "text-bright font-semibold" : "text-mute hover:text-bright"
+                }`}
+              >
+                Odour profile
+              </button>
+            </div>
+          }
+          className="flex flex-col min-w-0 h-full"
+          right={
+            rightPanel === "pyramid" && (
+              <div className="inline-flex rounded-md border border-ink-800 bg-ink-900/60 p-0.5 text-[11px]">
+                <button
+                  type="button"
+                  onClick={() => setBalanceMode("mass")}
+                  className={`rounded px-1.5 py-0.5 transition-colors ${
+                    balanceMode === "mass"
+                      ? "bg-ink-700 font-medium text-bright"
+                      : "text-mute hover:text-dim"
+                  }`}
+                >
+                  By mass
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setBalanceMode("impact")}
+                  className={`rounded px-1.5 py-0.5 transition-colors ${
+                    balanceMode === "impact"
+                      ? "bg-ink-700 font-medium text-bright"
+                      : "text-mute hover:text-dim"
+                  }`}
+                >
+                  Impact
+                </button>
+              </div>
+            )
+          }
+        >
+          <div className="flex flex-col justify-between flex-1 p-2.5 h-full min-h-0">
+            {rightPanel === "pyramid" ? (
+              <>
+                <div className="flex justify-center items-center py-1 flex-1 min-h-0">
+                  <BalanceDonut 
+                    label={balanceMode === "mass" ? "By mass" : "Impact weighted"} 
+                    values={balanceMode === "mass" ? analysis.pyramid : analysis.perceivedPyramid} 
+                  />
+                </div>
+                <div className="flex justify-center pt-1 shrink-0">
+                  <Legend />
+                </div>
+                <p className="border-t border-ink-700 pt-1.5 mt-1 text-[11px] text-dim leading-relaxed shrink-0 line-clamp-2">
+                  {verdict(analysis.pyramid)}
+                </p>
+              </>
+            ) : (
+              <div className="h-full flex-1 min-h-0 -m-1">
+                <OdourProfile families={analysis.families} />
+              </div>
+            )}
           </div>
-        }
-        className="flex flex-col min-w-0"
-        right={
-          rightPanel === "pyramid" && (
-            <div className="inline-flex rounded-md border border-ink-800 bg-ink-900/60 p-0.5 text-[11px]">
-              <button
-                type="button"
-                onClick={() => setBalanceMode("mass")}
-                className={`rounded px-1.5 py-0.5 transition-colors ${
-                  balanceMode === "mass"
-                    ? "bg-ink-700 font-medium text-bright"
-                    : "text-mute hover:text-dim"
-                }`}
-              >
-                By mass
-              </button>
-              <button
-                type="button"
-                onClick={() => setBalanceMode("impact")}
-                className={`rounded px-1.5 py-0.5 transition-colors ${
-                  balanceMode === "impact"
-                    ? "bg-ink-700 font-medium text-bright"
-                    : "text-mute hover:text-dim"
-                }`}
-              >
-                Impact
-              </button>
-            </div>
-          )
-        }
-      >
-        <div className="flex flex-col justify-between flex-1 p-2 h-full min-h-[220px]">
-          {rightPanel === "pyramid" ? (
-            <>
-              <div className="flex justify-center items-center py-1 flex-1">
-                <BalanceDonut 
-                  label={balanceMode === "mass" ? "By mass" : "Impact weighted"} 
-                  values={balanceMode === "mass" ? analysis.pyramid : analysis.perceivedPyramid} 
-                />
-              </div>
-              <div className="flex justify-center pt-1">
-                <Legend />
-              </div>
-              <p className="border-t border-ink-700 pt-2 mt-2 text-[11px] text-dim leading-relaxed">
-                {verdict(analysis.pyramid)}
-              </p>
-            </>
-          ) : (
-            <div className="h-full min-h-[200px] flex-1 -m-1">
-              <OdourProfile families={analysis.families} />
-            </div>
-          )}
-        </div>
-      </Panel>
+        </Panel>
+      </div>
     </div>
   );
 }

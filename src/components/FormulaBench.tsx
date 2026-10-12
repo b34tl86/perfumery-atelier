@@ -11,6 +11,7 @@ import { WeighMode, type WeighLine } from "./WeighMode";
 import { useBenchPrefs } from "./bench-prefs";
 import { MaterialHover } from "./MaterialHover";
 import { MaterialModal } from "./MaterialModal";
+import { AttachmentPanel } from "./AttachmentPanel";
 import { ComponentPicker } from "./ComponentPicker";
 import { LINE_FLAG_LABEL, costNote, ifraStatus, lineFlags } from "@/lib/formulaHealth";
 import {
@@ -1855,6 +1856,8 @@ export function FormulaBench({
           </Panel>
 
           {aside}
+
+          <AttachmentPanel parentType="formula" parentId={formula.id} asPanel compact />
 
           {shortages.length > 0 && (
             <Panel

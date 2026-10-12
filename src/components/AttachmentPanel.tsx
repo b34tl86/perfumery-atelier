@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { uploadAttachment, deleteAttachment, listAttachments, getAttachmentDownloadUrl } from "@/app/actions/attachments";
-import { Button } from "./ui";
+import { Button, Panel } from "./ui";
 
 interface AttachmentItem {
   id: string;
@@ -56,11 +56,13 @@ export function AttachmentPanel({
   parentId,
   title = "Documents & Files",
   compact = false,
+  asPanel = false,
 }: {
   parentType: "formula" | "ingredient";
   parentId: string;
   title?: string;
   compact?: boolean;
+  asPanel?: boolean;
 }) {
   const [items, setItems] = useState<AttachmentItem[]>([]);
   const [loading, setLoading] = useState(true);
@@ -136,36 +138,17 @@ export function AttachmentPanel({
     }
   };
 
-  return (
-    <div className={`space-y-2.5 ${compact ? "p-2.5" : "p-3.5"}`}>
-      <div className="flex items-center justify-between border-b border-ink-800 pb-2">
-        <div className="flex items-center gap-2">
-          <span className="text-[12px] font-semibold text-bright">{title}</span>
-          <span className="text-[10px] font-mono text-mute px-1.5 py-0.5 rounded bg-ink-900 border border-ink-800">
-            {items.length}
-          </span>
-        </div>
-        <div>
-          <input
-            ref={fileInputRef}
-            type="file"
-            className="hidden"
-            onChange={(e) => {
-              const file = e.target.files?.[0];
-              if (file) void handleUpload(file);
-            }}
-          />
-          <Button
-            type="button"
-            variant="default"
-            disabled={uploading}
-            onClick={() => fileInputRef.current?.click()}
-            className="!py-1 !text-[11px]"
-          >
-            {uploading ? "Uploading…" : "+ Upload Document"}
-          </Button>
-        </div>
-      </div>
+  const bodyContent = (
+    <div className={`space-y-2.5 ${asPanel ? (compact ? "p-2.5" : "p-3.5") : ""}`}>
+      <input
+        ref={fileInputRef}
+        type="file"
+        className="hidden"
+        onChange={(e) => {
+          const file = e.target.files?.[0];
+          if (file) void handleUpload(file);
+        }}
+      />
 
       {uploadError && (
         <div className="p-2 rounded bg-danger/10 border border-danger/30 text-danger text-[11px]">
@@ -194,7 +177,7 @@ export function AttachmentPanel({
                   <div className="text-xs font-medium text-bright truncate" title={item.fileName}>
                     {item.fileName}
                   </div>
-                  <div className="flex items-center gap-2 text-[10px] text-mute font-mono">
+                  <div className="flex items-center gap-2 text-[11px] text-mute font-mono">
                     <span>{formatBytes(item.fileSize)}</span>
                     <span>•</span>
                     <span>{new Date(item.createdAt).toLocaleDateString()}</span>
@@ -224,4 +207,58 @@ export function AttachmentPanel({
       )}
     </div>
   );
+
+  if (asPanel) {
+    return (
+      <Panel
+        title={
+          <div className="flex items-center gap-2">
+            <span>{title}</span>
+            <span className="text-[11px] font-mono text-mute px-1.5 py-0.5 rounded bg-ink-950 border border-ink-800">
+              {items.length}
+            </span>
+          </div>
+        }
+        right={
+          <Button
+            type="button"
+            variant="default"
+            disabled={uploading}
+            onClick={() => fileInputRef.current?.click()}
+            className="!py-1 !text-[11px]"
+          >
+            {uploading ? "Uploading…" : "+ Upload"}
+          </Button>
+        }
+      >
+        {bodyContent}
+      </Panel>
+    );
+  }
+
+  return (
+    <div className={`space-y-2.5 ${compact ? "p-2.5" : "p-3.5"}`}>
+      <div className="flex items-center justify-between border-b border-ink-800 pb-2">
+        <div className="flex items-center gap-2">
+          <span className="text-[12px] font-semibold text-bright">{title}</span>
+          <span className="text-[11px] font-mono text-mute px-1.5 py-0.5 rounded bg-ink-900 border border-ink-800">
+            {items.length}
+          </span>
+        </div>
+        <div>
+          <Button
+            type="button"
+            variant="default"
+            disabled={uploading}
+            onClick={() => fileInputRef.current?.click()}
+            className="!py-1 !text-[11px]"
+          >
+            {uploading ? "Uploading…" : "+ Upload Document"}
+          </Button>
+        </div>
+      </div>
+      {bodyContent}
+    </div>
+  );
 }
+
