@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useMemo, useState } from "react";
-import type { Accord, Formula, Ingredient, FormulaSummary } from "@/db/schema";
+import type { Accord, Ingredient, FormulaSummary } from "@/db/schema";
 import { analyseFormula } from "@/lib/calc";
 import {
   Empty,

@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
-import type { Accord, Batch, Formula, Ingredient, Settings, FormulaSummary } from "@/db/schema";
+import type { Accord, Batch, Ingredient, Settings, FormulaSummary } from "@/db/schema";
 import { analyseFormula, costBatch, scaleToMass } from "@/lib/calc";
 import { deleteBatch, deleteBatchDirect, restoreBatch, saveBatch } from "@/app/actions";
 import {

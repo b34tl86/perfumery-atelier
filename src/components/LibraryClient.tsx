@@ -6,7 +6,7 @@ import { Modal } from "./Modal";
 import { OdourProfile, TemporalArcCard } from "./FormulaVisuals";
 import { ImportClient } from "./ImportClient";
 import { exportRows, type ExportFormat } from "@/lib/export";
-import type { Accord, Component, Formula, Ingredient, FormulaSummary } from "@/db/schema";
+import type { Accord, Component, Ingredient, FormulaSummary } from "@/db/schema";
 import { analyseFormula } from "@/lib/calc";
 import { deleteFormula, deleteAccord, saveFormula, saveAccord, bulkDelete, restoreItems, convertFormulaToAccord, convertAccordToFormula, saveFormulaMeta } from "@/app/actions";
 import {
