@@ -180,7 +180,7 @@ export function AttachmentPanel({
                   <div className="flex items-center gap-2 text-[11px] text-mute font-mono">
                     <span>{formatBytes(item.fileSize)}</span>
                     <span>•</span>
-                    <span>{new Date(item.createdAt).toLocaleDateString()}</span>
+                    <span>{new Date(item.createdAt).toISOString().slice(0, 10)}</span>
                   </div>
                 </div>
               </div>
@@ -212,12 +212,12 @@ export function AttachmentPanel({
     return (
       <Panel
         title={
-          <div className="flex items-center gap-2">
+          <span className="flex items-center gap-2">
             <span>{title}</span>
             <span className="text-[11px] font-mono text-mute px-1.5 py-0.5 rounded bg-ink-950 border border-ink-800">
               {items.length}
             </span>
-          </div>
+          </span>
         }
         right={
           <Button

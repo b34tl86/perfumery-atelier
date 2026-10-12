@@ -99,6 +99,11 @@ export function BalanceDonut({
   label: string;
   values: Record<Position, number>;
 }) {
+  const [mounted, setMounted] = useState(false);
+  useEffect(() => {
+    setMounted(true);
+  }, []);
+
   const data = POSITIONS.map((p) => ({
     name: labelize(p),
     value: values[p],
@@ -108,39 +113,43 @@ export function BalanceDonut({
   return (
     <div className="flex flex-1 flex-col items-center">
       <div className="relative h-36 w-36">
-        <ResponsiveContainer width="100%" height="100%">
-          <PieChart>
-            <Pie
-              data={data}
-              innerRadius="65%"
-              outerRadius="90%"
-              paddingAngle={3}
-              dataKey="value"
-              stroke="none"
-              isAnimationActive={true}
-              animationDuration={800}
-            >
-              {data.map((entry, index) => (
-                <Cell key={`cell-${index}`} fill={entry.fill} />
-              ))}
-            </Pie>
-            <RechartsTooltip
-              contentStyle={{
-                backgroundColor: "var(--color-ink-900)",
-                border: "1px solid var(--color-ink-700)",
-                borderRadius: "4px",
-                fontSize: "11px",
-                color: "var(--color-bright)",
-                padding: "4px 8px",
-              }}
-              itemStyle={{ color: "var(--color-bright)", padding: 0 }}
-              formatter={(value: number | string | readonly (number | string)[] | undefined) => {
-                const raw = Array.isArray(value) ? value[0] : value;
-                return [`${n1(Number(raw ?? 0))}%`, ""];
-              }}
-            />
-          </PieChart>
-        </ResponsiveContainer>
+        {mounted ? (
+          <ResponsiveContainer width="100%" height="100%">
+            <PieChart>
+              <Pie
+                data={data}
+                innerRadius="65%"
+                outerRadius="90%"
+                paddingAngle={3}
+                dataKey="value"
+                stroke="none"
+                isAnimationActive={true}
+                animationDuration={800}
+              >
+                {data.map((entry, index) => (
+                  <Cell key={`cell-${index}`} fill={entry.fill} />
+                ))}
+              </Pie>
+              <RechartsTooltip
+                contentStyle={{
+                  backgroundColor: "var(--color-ink-900)",
+                  border: "1px solid var(--color-ink-700)",
+                  borderRadius: "4px",
+                  fontSize: "11px",
+                  color: "var(--color-bright)",
+                  padding: "4px 8px",
+                }}
+                itemStyle={{ color: "var(--color-bright)", padding: 0 }}
+                formatter={(value: number | string | readonly (number | string)[] | undefined) => {
+                  const raw = Array.isArray(value) ? value[0] : value;
+                  return [`${n1(Number(raw ?? 0))}%`, ""];
+                }}
+              />
+            </PieChart>
+          </ResponsiveContainer>
+        ) : (
+          <div className="h-full w-full rounded-full border border-ink-800 bg-ink-950/40" />
+        )}
       </div>
       <div className="mt-2 text-center text-[11px] font-medium text-mute hidden">
         {label}
@@ -397,7 +406,13 @@ const createParticles = () => {
 };
 
 function ScentParticles() {
+  const [mounted, setMounted] = useState(false);
+  useEffect(() => {
+    setMounted(true);
+  }, []);
   const [particles] = useState<ParticlePoint[]>(() => createParticles());
+
+  if (!mounted) return null;
 
   return (
     <div className="pointer-events-none absolute inset-0 z-0 overflow-hidden opacity-50 mix-blend-screen">
@@ -956,7 +971,7 @@ export function FormulaVisuals({
       <div className="flex flex-col min-w-0 h-[300px]">
         <Panel 
           title={
-            <div className="flex items-center gap-4 text-[13px] tracking-[-0.01em]">
+            <span className="flex items-center gap-4 text-[13px] tracking-[-0.01em]">
               <button
                 type="button"
                 onClick={() => setRightPanel("pyramid")}
@@ -975,7 +990,7 @@ export function FormulaVisuals({
               >
                 Odour profile
               </button>
-            </div>
+            </span>
           }
           className="flex flex-col min-w-0 h-full"
           right={

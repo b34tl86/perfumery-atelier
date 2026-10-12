@@ -144,7 +144,11 @@ export function DataSection({
     <section className={`min-w-0 flex flex-col ${className}`}>
       {title && (
         <header className="flex flex-wrap items-end justify-between gap-x-4 gap-y-2 pb-2 mb-2 border-b border-ink-800">
-          <h2 className="min-w-0 text-[13px] font-semibold text-bright">{title}</h2>
+          {typeof title === "string" ? (
+            <h2 className="min-w-0 text-[13px] font-semibold text-bright">{title}</h2>
+          ) : (
+            <div className="min-w-0 text-[13px] font-semibold text-bright">{title}</div>
+          )}
           {right}
         </header>
       )}
@@ -177,9 +181,15 @@ export function Panel({
     >
       {title && (
         <header className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 border-b border-ink-700 px-4 py-3">
-          <h2 className="min-w-0 text-[13px] font-semibold tracking-[-0.01em] text-bright">
-            {title}
-          </h2>
+          {typeof title === "string" ? (
+            <h2 className="min-w-0 text-[13px] font-semibold tracking-[-0.01em] text-bright">
+              {title}
+            </h2>
+          ) : (
+            <div className="min-w-0 text-[13px] font-semibold tracking-[-0.01em] text-bright">
+              {title}
+            </div>
+          )}
           {right}
         </header>
       )}

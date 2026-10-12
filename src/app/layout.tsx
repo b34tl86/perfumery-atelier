@@ -60,8 +60,8 @@ export default async function RootLayout({ children }: { children: React.ReactNo
   }
 
   return (
-    <html lang="en" className={`${dmSans.variable} ${dmMono.variable}`}>
-      <body className="min-h-dvh">
+    <html lang="en" className={`${dmSans.variable} ${dmMono.variable}`} suppressHydrationWarning>
+      <body className="min-h-dvh" suppressHydrationWarning>
         {/* First stop for the keyboard: past the navigation, straight to the page. */}
         <a
           href="#content"
