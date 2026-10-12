@@ -6,6 +6,7 @@ import type { Accord, Component, Formula, Ingredient, FormulaSummary } from "@/d
 import { analyseFormula, scaleToMass } from "@/lib/calc";
 import { addMaterialDilution, branchFormula, saveFormula, bulkEnrichIngredient, createQuickIngredient, convertFormulaToAccord } from "@/app/actions";
 import { FormulaVisuals, OdourProfile } from "./FormulaVisuals";
+import { calculateMaterialPurchase, calculateMaterialShortfall } from "@/lib/material-costing";
 import { WeighMode, type WeighLine } from "./WeighMode";
 import { useBenchPrefs } from "./bench-prefs";
 import { MaterialHover } from "./MaterialHover";
@@ -1687,6 +1688,34 @@ export function FormulaBench({
                 <ComponentPicker
                   ingredients={ingredients.filter((i) => !i.deletedAt)}
                   accords={accords}
+                  onCreateWishlist={async (name) => {
+                    const id = await createQuickIngredient(name);
+                    return {
+                      id,
+                      name,
+                      deletedAt: null,
+                      synonym: null,
+                      cas: null,
+                      type: "aroma-chemical",
+                      family: "woody",
+                      note: "heart",
+                      impact: 5,
+                      tenacity: 24,
+                      dilution: 100,
+                      solvent: null,
+                      dilutions: [],
+                      description: null,
+                      supplier: null,
+                      owned: false,
+                      stockG: 0,
+                      reorderG: 0,
+                      pricePerG: 0,
+                      updatedAt: new Date(),
+                      createdAt: new Date(),
+                      tags: [],
+                      descriptors: [],
+                    } as unknown as Ingredient;
+                  }}
                   onAdd={(line) => {
                     mutate((d) => [
                       ...d,
@@ -1849,7 +1878,14 @@ export function FormulaBench({
                   {shortages.map((s) => {
                     const isDirect = components.some(c => c.kind === "ingredient" && c.refId === s.ingredient.id);
                     const directDoseCount = components.filter(c => c.kind === "ingredient" && c.refId === s.ingredient.id).length;
-                    const orderQty = Math.max(0, s.needed - s.ingredient.stockG);
+                    const shortfallG = calculateMaterialShortfall({
+                      requiredG: s.needed,
+                      stockG: s.ingredient.stockG,
+                      reorderG: s.ingredient.reorderG ?? 0,
+                      owned: s.ingredient.owned,
+                    });
+                    const offer = s.ingredient.suppliers.find((o) => o.preferred) ?? s.ingredient.suppliers[0];
+                    const { buyG, packs } = calculateMaterialPurchase(shortfallG, offer, s.ingredient.pricePerG);
                     return (
                       <Tr key={s.ingredient.id}>
                         <Td dense className="text-bright">
@@ -1875,13 +1911,17 @@ export function FormulaBench({
                         <Td dense align="right" mono className="text-mute whitespace-nowrap">
                           {grams(s.ingredient.stockG)}
                         </Td>
-                        <Td dense align="right" mono className="text-danger whitespace-nowrap">
-                          <div className="font-semibold">{grams(orderQty)}</div>
-                          {s.ingredient.reorderG > 0 && orderQty < s.ingredient.reorderG && (
-                            <div className="text-[10px] font-sans text-mute">
+                        <Td dense align="right" mono className="text-jade font-medium whitespace-nowrap">
+                          <div className="font-semibold">{grams(buyG)}</div>
+                          {packs > 0 ? (
+                            <div className="text-[11px] font-sans text-mute">
+                              {packs} pk ({offer?.packSizeG}g)
+                            </div>
+                          ) : s.ingredient.reorderG > 0 && buyG < s.ingredient.reorderG ? (
+                            <div className="text-[11px] font-sans text-mute">
                               min {grams(s.ingredient.reorderG)}
                             </div>
-                          )}
+                          ) : null}
                         </Td>
                       </Tr>
                     );
@@ -2057,6 +2097,15 @@ export function FormulaBench({
             />
           </div>
         </Modal>
+      )}
+
+      {createMaterialOpen && (
+        <MaterialModal
+          material={null}
+          library={ingredients.filter((i) => !i.deletedAt)}
+          open={createMaterialOpen}
+          onClose={() => setCreateMaterialOpen(false)}
+        />
       )}
     </div>
   );

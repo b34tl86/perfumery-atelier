@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import type { Ingredient } from "@/db/schema";
 import { labelize } from "@/lib/format";
 import { MaterialModal } from "./MaterialModal";
@@ -16,7 +17,8 @@ import { MaterialModal } from "./MaterialModal";
  * Clicking the name opens the full material modal as a popup so the user
  * stays on the current page. The hover card still appears for a quick glance.
  *
- * The tooltip flips above the name when it would overflow the viewport bottom.
+ * Tooltip is portalled to document.body to prevent clipping by parent panels
+ * or scrolling containers, and flips above the trigger when near the bottom.
  */
 export function MaterialHover({
   material,
@@ -30,15 +32,49 @@ export function MaterialHover({
 }) {
   const [shown, setShown] = useState(false);
   const [modalOpen, setModalOpen] = useState(false);
-  /** Whether the tooltip should appear above instead of below. */
-  const [flipUp, setFlipUp] = useState(false);
+  const [coords, setCoords] = useState<{ top: number; left: number } | null>(null);
+  const [mounted, setMounted] = useState(false);
   const wrapRef = useRef<HTMLSpanElement>(null);
 
   useEffect(() => {
-    if (!shown || !wrapRef.current) return;
-    const rect = wrapRef.current.getBoundingClientRect();
-    // Flip when less than 250px remain below the trigger
-    setFlipUp(rect.bottom + 250 > window.innerHeight);
+    setMounted(true);
+  }, []);
+
+  useEffect(() => {
+    if (!shown || !wrapRef.current) {
+      setCoords(null);
+      return;
+    }
+
+    const updatePosition = () => {
+      if (!wrapRef.current) return;
+      const rect = wrapRef.current.getBoundingClientRect();
+      const tooltipHeight = 240;
+      const tooltipWidth = 288; // w-72 = 18rem = 288px
+
+      // Flip up if bottom overflows viewport
+      let top = rect.bottom + 6;
+      if (rect.bottom + tooltipHeight > window.innerHeight) {
+        top = Math.max(10, rect.top - tooltipHeight - 6);
+      }
+
+      // Clamp horizontally within viewport
+      let left = rect.left;
+      if (left + tooltipWidth > window.innerWidth - 12) {
+        left = Math.max(12, window.innerWidth - tooltipWidth - 12);
+      }
+
+      setCoords({ top, left });
+    };
+
+    updatePosition();
+    window.addEventListener("scroll", updatePosition, true);
+    window.addEventListener("resize", updatePosition);
+
+    return () => {
+      window.removeEventListener("scroll", updatePosition, true);
+      window.removeEventListener("resize", updatePosition);
+    };
   }, [shown]);
 
   const rows: { label: string; value: React.ReactNode }[] = [
@@ -80,12 +116,19 @@ export function MaterialHover({
         >
           {children}
         </button>
-        {shown && !modalOpen && (
-          <span
+      </span>
+
+      {mounted && shown && !modalOpen && coords &&
+        createPortal(
+          <div
             role="tooltip"
-            className={`pointer-events-none absolute left-0 z-50 w-72 whitespace-normal rounded-md border border-ink-600 bg-ink-850 p-2.5 text-left shadow-2xl ${
-              flipUp ? "bottom-full mb-1" : "top-full mt-1"
-            }`}
+            style={{
+              position: "fixed",
+              top: `${coords.top}px`,
+              left: `${coords.left}px`,
+              zIndex: 99999,
+            }}
+            className="pointer-events-none w-72 whitespace-normal rounded-md border border-ink-600 bg-ink-850 p-2.5 text-left shadow-2xl animate-in fade-in-50 duration-100"
           >
             <span className="block text-[12px] font-medium text-bright">{material.name}</span>
             <span className="mt-0.5 block text-[11px] font-medium text-mute">
@@ -104,9 +147,9 @@ export function MaterialHover({
             <span className="mt-2 block border-t border-ink-700 pt-1.5 text-[11px] text-mute">
               Click to open full details
             </span>
-          </span>
+          </div>,
+          document.body,
         )}
-      </span>
 
       {modalOpen && (
         <MaterialModal

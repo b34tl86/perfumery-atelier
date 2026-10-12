@@ -222,7 +222,7 @@ export function ComponentPicker({
                       kind: "ingredient",
                       id: newIng.id,
                       name: newIng.name,
-                      detail: "Wishlist item",
+                      detail: "Wishlist / Uncatalogued material",
                       strengths: [100],
                       defaultDilution: 100
                     });
@@ -233,8 +233,8 @@ export function ComponentPicker({
                 >
                   <span className="text-[13px] font-medium leading-none">+</span>
                   <div className="flex flex-col">
-                    <span className="text-[12px]">Create &quot;{query.trim()}&quot;</span>
-                    <span className="text-[11px] text-mute">Add to wishlist</span>
+                    <span className="text-[12px] font-medium">Add &quot;{query.trim()}&quot; (outside library)</span>
+                    <span className="text-[11px] text-mute">Creates as wishlist material &amp; doses onto sheet</span>
                   </div>
                 </button>
               </li>

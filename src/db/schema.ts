@@ -302,8 +302,10 @@ export const attachments = pgTable(
     fileType: text("file_type").notNull(),
     /** File size in bytes. */
     fileSize: integer("file_size").notNull(),
-    /** Object storage key. */
+    /** Object storage key (or internal reference). */
     storageKey: text("storage_key").notNull(),
+    /** Data URL payload for document contents. */
+    dataUrl: text("data_url"),
     /** Optional user-facing label, e.g. 'Certificate of Analysis'. */
     label: text("label"),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),

@@ -12,6 +12,7 @@ import { grams, labelize, n1 } from "@/lib/format";
 import { auditNote, money } from "@/lib/currency";
 import { type SectionKey, toFormData, trim } from "@/lib/materialDraft";
 import { EU_ALLERGENS, readSpec } from "@/lib/materialSpec";
+import { AttachmentPanel } from "./AttachmentPanel";
 
 /**
  * The material as information: labels and values, no controls. Everything a
@@ -61,7 +62,7 @@ function MaterialView({
   const [stockDelta, setStockDelta] = useState(0);
   const [deliveryFeedback, setDeliveryFeedback] = useState<string | null>(null);
 
-  const [viewTab, setViewTab] = useState<"profile" | "ledger">("profile");
+  const [viewTab, setViewTab] = useState<"profile" | "ledger" | "documents">("profile");
   const [transactions, setTransactions] = useState<StockTransaction[]>([]);
   const [txLoading, setTxLoading] = useState(false);
   const [quickAdjustOpen, setQuickAdjustOpen] = useState(false);
@@ -154,6 +155,17 @@ function MaterialView({
                 {transactions.length}
               </span>
             )}
+          </button>
+          <button
+            type="button"
+            onClick={() => setViewTab("documents")}
+            className={`px-3 py-1 text-xs font-medium rounded transition-colors ${
+              viewTab === "documents"
+                ? "bg-ink-800 text-bright shadow-sm"
+                : "text-mute hover:text-dim"
+            }`}
+          >
+            Documents
           </button>
         </div>
 
@@ -589,7 +601,7 @@ function MaterialView({
         <UsedIn used={used} material={i} library={library} loading={usedLoading} />
       </div>
     </>
-  ) : (
+  ) : viewTab === "ledger" ? (
     <div className="space-y-3">
       {/* Top inventory status telemetry */}
       <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
@@ -764,6 +776,10 @@ function MaterialView({
           </div>
         )}
       </div>
+    </div>
+  ) : (
+    <div className="rounded border border-ink-700 bg-ink-900/40 p-2">
+      <AttachmentPanel parentType="ingredient" parentId={i.id} title={`Documents & Certificates for ${i.name}`} />
     </div>
   )}
     </div>

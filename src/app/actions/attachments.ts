@@ -5,16 +5,16 @@ import { revalidatePath } from "next/cache";
 import { requireSession } from "@/lib/auth";
 import { getDb } from "@/db";
 import { attachments } from "@/db/schema";
-import { storageKey, uploadFile, deleteFile, getDownloadUrl } from "@/lib/storage";
+import { storageKey } from "@/lib/storage";
 
 function uid() {
   return crypto.randomUUID().replace(/-/g, "").slice(0, 20);
 }
 
-/** Maximum file size: 25 MB. */
-const MAX_FILE_SIZE = 25 * 1024 * 1024;
+/** Maximum document file size: 15 MB. */
+const MAX_FILE_SIZE = 15 * 1024 * 1024;
 
-/** Upload a file and create an attachment record. */
+/** Upload a file (PDF, image, doc) and save attachment record. */
 export async function uploadAttachment(formData: FormData) {
   await requireSession();
   const file = formData.get("file") as File | null;
@@ -26,24 +26,28 @@ export async function uploadAttachment(formData: FormData) {
     return { ok: false, error: "Missing file or parent ID" };
   }
   if (file.size > MAX_FILE_SIZE) {
-    return { ok: false, error: "File too large. Maximum is 25 MB." };
+    return { ok: false, error: "File too large. Maximum is 15 MB." };
   }
 
   const id = uid();
   const key = storageKey(parentType, parentId, id, file.name);
 
   try {
-    const buffer = Buffer.from(await file.arrayBuffer());
-    await uploadFile(key, buffer, file.type || "application/octet-stream");
+    const arrayBuf = await file.arrayBuffer();
+    const buffer = Buffer.from(arrayBuf);
+    const mime = file.type || "application/octet-stream";
+    const base64 = buffer.toString("base64");
+    const dataUrl = `data:${mime};base64,${base64}`;
 
     await getDb().insert(attachments).values({
       id,
       parentType,
       parentId,
       fileName: file.name,
-      fileType: file.type || "application/octet-stream",
+      fileType: mime,
       fileSize: file.size,
       storageKey: key,
+      dataUrl,
       label,
     });
 
@@ -56,27 +60,17 @@ export async function uploadAttachment(formData: FormData) {
   }
 }
 
-/** Delete an attachment and its stored file. */
+/** Delete an attachment. */
 export async function deleteAttachment(id: string) {
   await requireSession();
   const db = getDb();
-  const rows = await db.select().from(attachments).where(eq(attachments.id, id));
-  const row = rows[0];
-  if (!row) return { ok: false, error: "Not found" };
-
-  try {
-    await deleteFile(row.storageKey);
-  } catch {
-    // Storage deletion is best-effort; the DB record is the source of truth.
-  }
-
   await db.delete(attachments).where(eq(attachments.id, id));
   revalidatePath("/formulas");
   revalidatePath("/ingredients");
   return { ok: true };
 }
 
-/** List attachments for a given parent. */
+/** List attachments for a given parent record (formula or ingredient). */
 export async function listAttachments(
   parentType: string,
   parentId: string,
@@ -84,7 +78,17 @@ export async function listAttachments(
   await requireSession();
   const db = getDb();
   return db
-    .select()
+    .select({
+      id: attachments.id,
+      parentType: attachments.parentType,
+      parentId: attachments.parentId,
+      fileName: attachments.fileName,
+      fileType: attachments.fileType,
+      fileSize: attachments.fileSize,
+      storageKey: attachments.storageKey,
+      label: attachments.label,
+      createdAt: attachments.createdAt,
+    })
     .from(attachments)
     .where(
       and(
@@ -95,7 +99,7 @@ export async function listAttachments(
     .orderBy(attachments.createdAt);
 }
 
-/** Generate a presigned download URL for an attachment. */
+/** Retrieve data download URL or data URI for an attachment. */
 export async function getAttachmentDownloadUrl(id: string) {
   await requireSession();
   const db = getDb();
@@ -103,10 +107,9 @@ export async function getAttachmentDownloadUrl(id: string) {
   const row = rows[0];
   if (!row) return { ok: false as const, error: "Not found" };
 
-  try {
-    const url = await getDownloadUrl(row.storageKey);
-    return { ok: true as const, url, fileName: row.fileName };
-  } catch {
-    return { ok: false as const, error: "Could not generate download link." };
+  if (row.dataUrl) {
+    return { ok: true as const, url: row.dataUrl, fileName: row.fileName };
   }
+
+  return { ok: false as const, error: "File content not available." };
 }

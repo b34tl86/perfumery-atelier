@@ -6,6 +6,7 @@ import type { Formula, FormulaSummary } from "@/db/schema";
 import { branchFormula, deleteFormula, saveFormulaMeta, convertFormulaToAccord } from "@/app/actions";
 import { Button, DeleteConfirmModal, Info, InfoGrid, Panel, DataSection, Unset } from "./ui";
 import { Modal } from "./Modal";
+import { AttachmentPanel } from "./AttachmentPanel";
 import { CLASSIFICATIONS } from "@/lib/format";
 
 /** Long side, in pixels, that a reference image is reduced to before storing. */
@@ -262,6 +263,11 @@ export function FormulaMeta({
               );
             })}
           </div>
+        </div>
+
+        {/* Formula Attached Files & Documents */}
+        <div className="border-t border-ink-750 bg-ink-950/40">
+          <AttachmentPanel parentType="formula" parentId={formula.id} compact />
         </div>
       </Panel>
 
