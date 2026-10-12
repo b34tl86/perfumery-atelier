@@ -6,36 +6,34 @@ import { requireSession } from "@/lib/auth";
 import { getDb } from "@/db";
 import { attachments } from "@/db/schema";
 import { storageKey } from "@/lib/storage";
+import { attachmentMime, checkAttachment, safeFileName } from "@/lib/attachmentRules";
 
 function uid() {
   return crypto.randomUUID().replace(/-/g, "").slice(0, 20);
 }
 
-/** Maximum document file size: 15 MB. */
-const MAX_FILE_SIZE = 15 * 1024 * 1024;
-
 /** Upload a file (PDF, image, doc) and save attachment record. */
 export async function uploadAttachment(formData: FormData) {
   await requireSession();
-  const file = formData.get("file") as File | null;
-  const parentType = (formData.get("parentType") as string) || "formula";
-  const parentId = formData.get("parentId") as string;
-  const label = (formData.get("label") as string) || null;
+  const file = formData.get("file");
+  const parentType = String(formData.get("parentType") ?? "formula");
+  const parentId = String(formData.get("parentId") ?? "");
+  const label = String(formData.get("label") ?? "").trim() || null;
 
-  if (!file || !parentId) {
-    return { ok: false, error: "Missing file or parent ID" };
+  if (!(file instanceof File)) {
+    return { ok: false, error: "Choose a file to attach." };
   }
-  if (file.size > MAX_FILE_SIZE) {
-    return { ok: false, error: "File too large. Maximum is 15 MB." };
-  }
+  const check = checkAttachment({ name: file.name, size: file.size, parentType, parentId });
+  if (!check.ok) return check;
+  const fileName = safeFileName(file.name);
 
   const id = uid();
-  const key = storageKey(parentType, parentId, id, file.name);
+  const key = storageKey(parentType, parentId, id, fileName);
 
   try {
     const arrayBuf = await file.arrayBuffer();
     const buffer = Buffer.from(arrayBuf);
-    const mime = file.type || "application/octet-stream";
+    const mime = attachmentMime(fileName);
     const base64 = buffer.toString("base64");
     const dataUrl = `data:${mime};base64,${base64}`;
 
@@ -43,7 +41,7 @@ export async function uploadAttachment(formData: FormData) {
       id,
       parentType,
       parentId,
-      fileName: file.name,
+      fileName,
       fileType: mime,
       fileSize: file.size,
       storageKey: key,

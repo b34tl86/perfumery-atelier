@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { uploadAttachment, deleteAttachment, listAttachments, getAttachmentDownloadUrl } from "@/app/actions/attachments";
+import { ATTACHMENT_ACCEPT } from "@/lib/attachmentRules";
 import { Button, Panel } from "./ui";
 
 interface AttachmentItem {
@@ -68,6 +69,7 @@ export function AttachmentPanel({
   const [loading, setLoading] = useState(true);
   const [uploading, setUploading] = useState(false);
   const [uploadError, setUploadError] = useState<string | null>(null);
+  const [loadError, setLoadError] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   const reload = async () => {
@@ -75,8 +77,10 @@ export function AttachmentPanel({
       setLoading(true);
       const res = await listAttachments(parentType, parentId);
       setItems(res as unknown as AttachmentItem[]);
+      setLoadError(false);
     } catch (err) {
       console.error("Failed to load attachments:", err);
+      setLoadError(true);
     } finally {
       setLoading(false);
     }
@@ -111,7 +115,10 @@ export function AttachmentPanel({
     }
   };
 
-  const handleDelete = async (id: string) => {
+  const handleDelete = async (item: AttachmentItem) => {
+    const id = item.id;
+    // A deleted file does not go to Deleted items, so this is the only chance to stop.
+    if (!window.confirm(`Delete "${item.fileName}"? This cannot be undone.`)) return;
     try {
       const res = await deleteAttachment(id);
       if (res.ok) {
@@ -143,6 +150,7 @@ export function AttachmentPanel({
       <input
         ref={fileInputRef}
         type="file"
+        accept={ATTACHMENT_ACCEPT}
         className="hidden"
         onChange={(e) => {
           const file = e.target.files?.[0];
@@ -158,6 +166,10 @@ export function AttachmentPanel({
 
       {loading ? (
         <div className="py-4 text-center text-xs text-mute">Loading documents…</div>
+      ) : loadError ? (
+        <div className="p-2 rounded bg-danger/10 border border-danger/30 text-danger text-[11px]">
+          The documents could not be loaded. Reload the page to try again.
+        </div>
       ) : items.length === 0 ? (
         <div className="p-4 rounded border border-dashed border-ink-700 text-center space-y-1 bg-ink-950/40">
           <p className="text-xs text-dim">No documents uploaded yet</p>
@@ -194,7 +206,7 @@ export function AttachmentPanel({
                 </button>
                 <button
                   type="button"
-                  onClick={() => void handleDelete(item.id)}
+                  onClick={() => void handleDelete(item)}
                   className="px-2 py-1 text-[11px] rounded bg-ink-800 hover:bg-ink-700 text-mute hover:text-danger transition-colors"
                   title="Delete file"
                 >
