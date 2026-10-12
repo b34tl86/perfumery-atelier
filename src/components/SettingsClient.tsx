@@ -12,6 +12,7 @@ import {
   PageHeader,
 } from "@/components/ui";
 import { Tooltip } from "@/components/Tooltip";
+import { BackupPanel } from "@/components/BackupPanel";
 import { MATERIAL_VIEWS } from "@/lib/format";
 import { clearRateOverride, saveSettings, saveManualRate } from "@/app/actions";
 import { changePassword, signOut } from "@/app/login/actions";
@@ -828,6 +829,8 @@ export function SettingsClient({
                   </div>
                 </form>
               </Panel>
+
+              <BackupPanel />
 
               <Panel title="System Status & Infrastructure">
                 <div className="space-y-3 p-4 text-[12px]">

@@ -31,7 +31,7 @@ test("nothing reads a picture off a list item", () => {
   const walk = (d: string): string[] =>
     fs.readdirSync(d, { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? walk(path.join(d, e.name)) : /\.tsx?$/.test(e.name) ? [path.join(d, e.name)] : []));
   const users = walk(dir).filter((f) => fs.readFileSync(f, "utf8").includes("imageUrl")).map((f) => path.relative(dir, f)).sort();
-  assert.deepEqual(users, ["components/FormulaMeta.tsx", "db/queries.ts", "db/schema.ts", "lib/formulaMeta.ts"], "a new use of imageUrl must be checked against the lists");
+  assert.deepEqual(users, ["components/FormulaMeta.tsx", "db/queries.ts", "db/schema.ts", "lib/backup.ts", "lib/formulaMeta.ts"], "a new use of imageUrl must be checked against the lists");
 });
 
 test("the layout and the page share one read of the bench per request", () => {
