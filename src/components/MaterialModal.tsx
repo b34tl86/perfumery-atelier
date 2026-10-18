@@ -14,6 +14,7 @@ import { type SectionKey, toFormData, trim } from "@/lib/materialDraft";
 import { EU_ALLERGENS, readSpec } from "@/lib/materialSpec";
 import { AttachmentPanel } from "./AttachmentPanel";
 import { PutBackButton } from "./PutBackButton";
+import { liveCopyOf } from "@/lib/formulaHealth";
 
 /**
  * The material as information: labels and values, no controls. Everything a
@@ -850,6 +851,8 @@ export function MaterialModal({
   const [deleteConfirmOpen, setDeleteConfirmOpen] = useState(false);
 
   const editing = mode === "edit";
+  /** The live record a deleted one was replaced by, if there is one. */
+  const liveCopy = i ? liveCopyOf(i, library) : null;
   const dirtyCount = editor.dirty.size;
   const hasUnsaved = editing && dirtyCount > 0;
 
@@ -1068,6 +1071,12 @@ export function MaterialModal({
           <p className="text-[12px] text-warn">
             This material is not in your library. It was removed on {new Date(i.deletedAt).toLocaleDateString()}; formulas
             and accords that use it keep all of its details, and changes saved here apply to it as it is.
+            {liveCopy && (
+              <>
+                {" "}Your library already has <strong>{liveCopy.name}</strong>: on a formula, use that instead of putting
+                this one back, or you will have two copies.
+              </>
+            )}
           </p>
           <PutBackButton material={i} />
         </div>

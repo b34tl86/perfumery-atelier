@@ -16,7 +16,7 @@ test("a formula line says plainly that its material is not in the library", () =
 
 test("the line keeps the material's details and offers to put it back", () => {
   const bench = read("components", "FormulaBench.tsx");
-  assert.ok(/ing\.deletedAt && <PutBackButton material=\{ing\}/.test(bench), "a Put back button on the line");
+  assert.ok(/ing && ing\.deletedAt && \(\(\) => \{/.test(bench) && bench.includes("<PutBackButton material={ing}"), "a Put back button on the line");
   assert.ok(!/ing\.deletedAt \? ['"`]text-danger line-through/.test(bench), "the name is no longer struck through as if removed from the formula");
   assert.ok(bench.includes('"Not in your library"'), "and its tooltip says why it is marked");
 });
@@ -41,4 +41,38 @@ test("opening a material that is not in the library says so before anything is e
 test("nothing in the app erases a material, so a formula can never lose one", () => {
   const erasers = walk(src).filter((f) => /\.delete\(\s*ingredients\s*\)/.test(fs.readFileSync(f, "utf8")));
   assert.deepEqual(erasers, [], "materials are only ever hidden");
+});
+
+import { liveCopyOf } from "../src/lib/formulaHealth";
+
+const mat = (id: string, name: string, over: Partial<{ deletedAt: Date | null; owned: boolean; stockG: number }> = {}) => ({
+  id, name, deletedAt: null as Date | null, owned: true, stockG: 10, ...over,
+});
+
+test("a deleted material's live copy is found by its name, however it is spelled", () => {
+  const old = mat("old", "Methyl Iso Eugenol", { deletedAt: new Date() });
+  const library = [old, mat("a", "Methyl Isoeugenol"), mat("b", "Methyl Ionone")];
+  assert.equal(liveCopyOf(old, library)?.id, "a");
+  assert.equal(liveCopyOf(mat("x", "ALDEHYDE C-10", { deletedAt: new Date() }), [mat("y", "Aldehyde C10")])?.id, "y");
+});
+
+test("only a live, different record counts as the copy, and an owned one with stock is preferred", () => {
+  const old = mat("old", "Ambrofix", { deletedAt: new Date() });
+  assert.equal(liveCopyOf(old, [old]), null, "itself is not its copy");
+  assert.equal(liveCopyOf(old, [old, mat("d", "Ambrofix", { deletedAt: new Date() })]), null, "another deleted copy is not live");
+  const library = [old, mat("w", "Ambrofix", { owned: false, stockG: 0 }), mat("s", "Ambrofix", { stockG: 25 })];
+  assert.equal(liveCopyOf(old, library)?.id, "s");
+  assert.equal(liveCopyOf(mat("n", "Ambrofix"), library), null, "a live material needs no copy");
+  assert.equal(liveCopyOf(mat("e", "", { deletedAt: new Date() }), [mat("f", "")]), null, "an empty name matches nothing");
+});
+
+test("a line whose material has a live copy offers to use it, and Put back only when there is none", () => {
+  const bench = read("components", "FormulaBench.tsx");
+  assert.ok(bench.includes("liveCopyOf(ing, ingredients)"), "the line looks for a live copy");
+  assert.ok(/Use \{twin\.name\} instead/.test(bench), "and names it on the button");
+  assert.ok(/twin \? \(/.test(bench) && /\) : \(\s*<PutBackButton material=\{ing\}/.test(bench), "Put back is the fallback");
+  const use = bench.slice(bench.indexOf("Use {twin.name} instead") - 700, bench.indexOf("Use {twin.name} instead"));
+  assert.ok(/mutate\(\(d\) => \{\s*d\[idx\] = \{ \.\.\.d\[idx\], refId: twin\.id \};/.test(use), "switching changes only that line's material, like Replace, and waits for Save");
+  const modal = read("components", "MaterialModal.tsx");
+  assert.ok(modal.includes("liveCopyOf(i, library)"), "the dialog names the live copy too");
 });

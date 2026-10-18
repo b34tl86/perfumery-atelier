@@ -14,7 +14,7 @@ import { MaterialModal } from "./MaterialModal";
 import { PutBackButton } from "./PutBackButton";
 import { AttachmentPanel } from "./AttachmentPanel";
 import { ComponentPicker } from "./ComponentPicker";
-import { LINE_FLAG_LABEL, costNote, ifraStatus, lineFlags } from "@/lib/formulaHealth";
+import { LINE_FLAG_LABEL, costNote, ifraStatus, lineFlags, liveCopyOf } from "@/lib/formulaHealth";
 import {
   getCostQtyServerSnapshot,
   getCostQtySnapshot,
@@ -1450,7 +1450,26 @@ export function FormulaBench({
                                 {labelize(ing.family)} · impact {ing.impact} · {ing.tenacity}h
                               </div>
                             )}
-                            {ing && ing.deletedAt && <PutBackButton material={ing} className="mt-1" />}
+                            {ing && ing.deletedAt && (() => {
+                              const twin = liveCopyOf(ing, ingredients);
+                              return twin ? (
+                                <button
+                                  type="button"
+                                  onClick={() =>
+                                    mutate((d) => {
+                                      d[idx] = { ...d[idx], refId: twin.id };
+                                      return d;
+                                    })
+                                  }
+                                  title={`Your library has ${twin.name}. Dose it on this line in place of the deleted record; parts and dilution stay as they are. Save the formula to keep it.`}
+                                  className="tap mt-1 rounded border border-jade-dim bg-jade-muted px-1.5 py-0.5 text-[11px] text-jade transition-colors hover:brightness-110"
+                                >
+                                  Use {twin.name} instead
+                                </button>
+                              ) : (
+                                <PutBackButton material={ing} className="mt-1" />
+                              );
+                            })()}
                           </Td>
                           <Td align="right" dense className="sheet-parts w-16 sm:w-20 shrink-0">
                             <input

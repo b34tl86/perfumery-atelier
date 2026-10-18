@@ -60,3 +60,24 @@ export const LINE_FLAG_LABEL: Record<LineFlag, string> = {
   out: "out of stock",
   wishlist: "not owned",
 };
+
+const nameKey = (name: string) => name.toLowerCase().replace(/[^a-z0-9]/g, "");
+
+/**
+ * The live material a deleted one was replaced by, if the library has one by
+ * the same name: spelled with other capitals, spaces or punctuation still
+ * counts ("ALDEHYDE C-10" and "Aldehyde C10"). An owned copy with stock wins.
+ * A formula line pointing at the deleted record should use this instead of
+ * putting the old record back, which would make a duplicate.
+ */
+export function liveCopyOf<T extends { id: string; name: string; deletedAt?: Date | null; owned: boolean; stockG: number }>(
+  material: T,
+  library: T[],
+): T | null {
+  if (!material.deletedAt) return null;
+  const key = nameKey(material.name);
+  if (!key) return null;
+  const copies = library.filter((m) => m.id !== material.id && !m.deletedAt && nameKey(m.name) === key);
+  const rank = (m: T) => (m.owned ? 2 : 0) + (m.stockG > 0 ? 1 : 0);
+  return copies.sort((a, b) => rank(b) - rank(a))[0] ?? null;
+}
