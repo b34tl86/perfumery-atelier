@@ -1,6 +1,6 @@
 export const maxDuration = 60;
 import type { Metadata, Viewport } from "next";
-import { DM_Sans, DM_Mono } from "next/font/google";
+import { Bodoni_Moda, DM_Sans, DM_Mono } from "next/font/google";
 import { Sidebar, type NavCounts } from "@/components/Sidebar";
 import { getNavCounts, getSettings } from "@/db/queries";
 import { DEFAULT_BENCH_PREFS, toBenchPrefs } from "@/lib/benchPrefs";
@@ -16,6 +16,14 @@ const dmSans = DM_Sans({
   subsets: ["latin"],
   weight: ["300", "400", "500", "600"],
   variable: "--font-sans",
+  display: "swap",
+});
+
+/** Names of formulas, accords and pages: the Didone of perfume labels. */
+const bodoni = Bodoni_Moda({
+  subsets: ["latin"],
+  weight: ["500", "600"],
+  variable: "--font-display",
   display: "swap",
 });
 
@@ -36,7 +44,7 @@ export const metadata: Metadata = {
 };
 
 export const viewport: Viewport = {
-  themeColor: "#07080a",
+  themeColor: "#0f0e0c",
   viewportFit: "cover",
   width: "device-width",
   initialScale: 1,
@@ -60,7 +68,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
   }
 
   return (
-    <html lang="en" className={`${dmSans.variable} ${dmMono.variable}`} suppressHydrationWarning>
+    <html lang="en" className={`${dmSans.variable} ${dmMono.variable} ${bodoni.variable}`} suppressHydrationWarning>
       <body className="min-h-dvh" suppressHydrationWarning>
         {/* First stop for the keyboard: past the navigation, straight to the page. */}
         <a

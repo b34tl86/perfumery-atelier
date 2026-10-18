@@ -116,7 +116,7 @@ export function PageHeader({
   return (
     <header className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
       <div className="flex min-w-0 flex-wrap items-baseline gap-x-2.5 gap-y-0.5">
-        <h1 className="text-lg font-semibold tracking-tight text-bright">{title}</h1>
+        <h1 className="font-display text-[22px] font-medium leading-tight text-bright">{title}</h1>
         {meta != null && <span className="text-xs text-dim">{meta}</span>}
       </div>
       {actions != null && <div className="flex flex-wrap items-center gap-2">{actions}</div>}
@@ -294,6 +294,41 @@ export function PyramidBar({
       <div style={{ width: `${pyramid.heart}%`, background: "var(--color-mark-heart)" }} />
       <div style={{ width: `${pyramid.base}%`, background: "var(--color-mark-base)" }} />
     </div>
+  );
+}
+
+/**
+ * The blotter: a formula's structure as one band, top to base by share of
+ * mass, with each share named under it. It stands under the name of every
+ * formula and accord, and is the one place the page is in colour.
+ */
+export function ScentStrip({ pyramid }: { pyramid: { top: number; heart: number; base: number } }) {
+  const parts = [
+    { key: "top", label: "Top", value: pyramid.top },
+    { key: "heart", label: "Heart", value: pyramid.heart },
+    { key: "base", label: "Base", value: pyramid.base },
+  ] as const;
+  const total = pyramid.top + pyramid.heart + pyramid.base;
+  return (
+    <figure className="w-full" aria-label={`Structure: top ${pyramid.top.toFixed(0)}%, heart ${pyramid.heart.toFixed(0)}%, base ${pyramid.base.toFixed(0)}%`}>
+      <div className="flex h-2.5 w-full overflow-hidden rounded-sm bg-ink-800">
+        {total > 0 &&
+          parts.map((p) => (
+            <div key={p.key} style={{ width: `${p.value}%`, background: `var(--color-${p.key})` }} />
+          ))}
+      </div>
+      <figcaption className="mt-1.5 flex gap-5 text-[11px] text-dim">
+        {total > 0 ? (
+          parts.map((p) => (
+            <span key={p.key}>
+              <span style={{ color: `var(--color-${p.key})` }}>{p.label}</span> <span className="num">{p.value.toFixed(0)}%</span>
+            </span>
+          ))
+        ) : (
+          <span>No materials dosed yet</span>
+        )}
+      </figcaption>
+    </figure>
   );
 }
 

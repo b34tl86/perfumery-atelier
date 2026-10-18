@@ -17,6 +17,7 @@ import {
   Button,
   DeleteConfirmModal,
   Empty,
+  ScentStrip,
   SearchInput,
   SelectionCheck,
   LinkButton,
@@ -536,7 +537,7 @@ export function AccordBench({
     <div className="space-y-3">
       {/* ---------------------------------------------------------- header */}
       <div className="flex flex-wrap items-center gap-2">
-        <h1 className="text-base font-semibold text-bright">{accord.name}</h1>
+        <h1 className="font-display text-[26px] font-medium leading-tight text-bright">{accord.name}</h1>
         <span className="text-xs text-dim">{labelize(accord.family)}</span>
         <div className="ml-auto flex min-w-0 flex-wrap items-center gap-2">
           <select
@@ -570,6 +571,9 @@ export function AccordBench({
           <Button variant="primary" size="md" disabled={(!dirty || saving) ? true : undefined} onClick={() => persist()}>
             {saving ? "Saving…" : dirty ? "Save accord" : "Saved"}
           </Button>
+        </div>
+        <div className="basis-full">
+          <ScentStrip pyramid={analysis.pyramid} />
         </div>
       </div>
 

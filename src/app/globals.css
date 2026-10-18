@@ -5,24 +5,29 @@
 @source "../lib";
 
 @theme {
-  /* ── Surfaces ─────────────────────────────────────────────────── */
-  --color-ink-950: #07080a;   /* body background */
-  --color-ink-900: #0d1014;   /* card / panel surface */
-  --color-ink-850: #13181f;   /* nested surface, table header */
-  --color-ink-800: #1a2028;   /* hover surface */
-  --color-ink-700: #242d38;   /* border (primary) */
-  --color-ink-600: #2e3a47;   /* border (muted) */
-  --color-ink-500: #3c4d5c;   /* border (disabled / ghost) */
+  /* ── Surfaces ─────────────────────────────────────────────────── *
+   * Colour means scent. The chrome is a warm, neutral ink, like the dark
+   * glass of a bottle, so the only colours on a page are a formula's own
+   * top, heart and base, and the few that warn. */
+  --color-ink-950: #0f0e0c;   /* body background */
+  --color-ink-900: #171512;   /* card / panel surface */
+  --color-ink-850: #1d1a16;   /* nested surface, table header */
+  --color-ink-800: #24201b;   /* hover surface */
+  --color-ink-700: #322c25;   /* border (primary) */
+  --color-ink-600: #403830;   /* border (muted) */
+  --color-ink-500: #52483d;   /* border (disabled / ghost) */
 
   /* ── Text ─────────────────────────────────────────────────────── */
-  --color-bright: #dde4ed;    /* primary text */
-  --color-dim:    #8fa1b3;    /* secondary text */
-  --color-mute:   #7a8b9c;    /* tertiary / ghost labels — 4.5:1 or better on every surface */
+  --color-bright: #ede6da;    /* primary text */
+  --color-dim:    #b3a999;    /* secondary text */
+  --color-mute:   #958b7c;    /* tertiary / ghost labels — 4.5:1 or better on every surface */
 
-  /* ── Accent — botanical jade (new primary accent) ─────────── */
-  --color-jade:        #5ec893;
-  --color-jade-dim:    #2e6147;
-  --color-jade-muted:  #1a3b2a;
+  /* ── Accent — ivory ────────────────────────────────────────────── *
+   * The token keeps its old name so every component follows. Ivory on
+   * ink marks what is primary without adding a colour of its own. */
+  --color-jade:        #f4ede1;
+  --color-jade-dim:    #8a8072;
+  --color-jade-muted:  #2b2620;
 
 
   /* ── Note positions — the visual identity of the app ─────────── *
@@ -47,6 +52,7 @@
   /* ── Typography ───────────────────────────────────────────────── */
   --font-sans: var(--font-sans, ui-sans-serif, system-ui, sans-serif);
   --font-mono: var(--font-mono, ui-monospace, "SF Mono", "JetBrains Mono", Menlo, monospace);
+  --font-display: var(--font-display, "Didot", "Bodoni 72", Georgia, serif);
 }
 
 /* Height of the top bar shown below the lg width. Anything that sticks

@@ -32,6 +32,7 @@ import {
   NoteTag,
   Panel,
   DataSection,
+  ScentStrip,
   SearchInput,
   SelectionCheck,
   Stat,
@@ -675,11 +676,8 @@ export function FormulaBench({
     <div className="space-y-3.5">
       {/* ---------------------------------------------------------- atelier header */}
       <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-ink-800 bg-ink-900/80 p-3.5 backdrop-blur-sm shadow-sm">
-        <div className="flex flex-wrap items-center gap-2.5">
-          <div className="flex items-center gap-2">
-            <span className="h-2 w-2 rounded-full bg-jade shadow-[0_0_8px_rgba(212,175,55,0.6)]" />
-            <h1 className="text-lg font-semibold tracking-tight text-bright">{formula.name}</h1>
-          </div>
+        <div className="flex flex-wrap items-baseline gap-2.5">
+          <h1 className="font-display text-[26px] font-medium leading-tight text-bright">{formula.name}</h1>
           <span className="rounded border border-ink-700 bg-ink-850 px-2 py-0.5 font-mono text-xs text-mute">
             v{formula.version}
           </span>
@@ -758,6 +756,9 @@ export function FormulaBench({
           >
             {saving ? "Saving…" : dirty ? "Save formula" : "Saved"}
           </Button>
+        </div>
+        <div className="basis-full">
+          <ScentStrip pyramid={analysis.pyramid} />
         </div>
       </div>
 
