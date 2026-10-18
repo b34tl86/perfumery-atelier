@@ -56,7 +56,7 @@ export function lineFlags(m: { deletedAt?: Date | null; owned: boolean; stockG: 
 }
 
 export const LINE_FLAG_LABEL: Record<LineFlag, string> = {
-  deleted: "deleted",
+  deleted: "not in your library",
   out: "out of stock",
   wishlist: "not owned",
 };

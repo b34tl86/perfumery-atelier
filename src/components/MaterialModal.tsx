@@ -13,6 +13,7 @@ import { auditNote, money } from "@/lib/currency";
 import { type SectionKey, toFormData, trim } from "@/lib/materialDraft";
 import { EU_ALLERGENS, readSpec } from "@/lib/materialSpec";
 import { AttachmentPanel } from "./AttachmentPanel";
+import { PutBackButton } from "./PutBackButton";
 
 /**
  * The material as information: labels and values, no controls. Everything a
@@ -1062,6 +1063,15 @@ export function MaterialModal({
         )
       }
     >
+      {i?.deletedAt && (
+        <div role="status" className="flex flex-wrap items-center justify-between gap-2 border-b border-warn/30 bg-warn/10 px-4 py-2.5">
+          <p className="text-[12px] text-warn">
+            This material is not in your library. It was removed on {new Date(i.deletedAt).toLocaleDateString()}; formulas
+            and accords that use it keep all of its details, and changes saved here apply to it as it is.
+          </p>
+          <PutBackButton material={i} />
+        </div>
+      )}
       {!editing && i ? (
         <>
           <div className="flex items-center justify-end border-b border-ink-700 px-4 py-1.5">

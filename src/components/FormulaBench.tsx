@@ -11,6 +11,7 @@ import { WeighMode, type WeighLine } from "./WeighMode";
 import { useBenchPrefs } from "./bench-prefs";
 import { MaterialHover } from "./MaterialHover";
 import { MaterialModal } from "./MaterialModal";
+import { PutBackButton } from "./PutBackButton";
 import { AttachmentPanel } from "./AttachmentPanel";
 import { ComponentPicker } from "./ComponentPicker";
 import { LINE_FLAG_LABEL, costNote, ifraStatus, lineFlags } from "@/lib/formulaHealth";
@@ -1421,8 +1422,8 @@ export function FormulaBench({
                               {ing ? (
                                 <MaterialHover material={ing} library={ingredients}>
                                   <span 
-                                    className={`font-medium underline decoration-ink-600 decoration-dotted underline-offset-2 truncate block max-w-[120px] xs:max-w-[160px] sm:max-w-[200px] md:max-w-none ${ing.deletedAt ? 'text-danger line-through opacity-70' : 'text-bright'}`} 
-                                    title={ing.deletedAt ? "Deleted from library" : nameOf(c)}
+                                    className={`font-medium underline decoration-ink-600 decoration-dotted underline-offset-2 truncate block max-w-[120px] xs:max-w-[160px] sm:max-w-[200px] md:max-w-none ${ing.deletedAt ? 'text-danger' : 'text-bright'}`} 
+                                    title={ing.deletedAt ? "Not in your library" : nameOf(c)}
                                   >
                                     {nameOf(c)}
                                   </span>
@@ -1449,6 +1450,7 @@ export function FormulaBench({
                                 {labelize(ing.family)} · impact {ing.impact} · {ing.tenacity}h
                               </div>
                             )}
+                            {ing && ing.deletedAt && <PutBackButton material={ing} className="mt-1" />}
                           </Td>
                           <Td align="right" dense className="sheet-parts w-16 sm:w-20 shrink-0">
                             <input
