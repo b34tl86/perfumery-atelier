@@ -12,13 +12,13 @@ import { costNote, ifraStatus } from "@/lib/formulaHealth";
 import { useBenchPrefs } from "./bench-prefs";
 import { MaterialHover } from "./MaterialHover";
 import { ComponentPicker } from "./ComponentPicker";
+import { SheetControls } from "./SheetControls";
 import { Modal } from "./Modal";
 import {
   Button,
   DeleteConfirmModal,
   Empty,
   ScentStrip,
-  SearchInput,
   SelectionCheck,
   LinkButton,
   Meter,
@@ -31,7 +31,7 @@ import {
   Tr,
   UndoToastBottom,
 } from "./ui";
-import { STATUSES, grams, labelize, n1, n2, FAMILIES } from "@/lib/format";
+import { STATUSES, grams, labelize, n1, n2 } from "@/lib/format";
 import { money } from "@/lib/currency";
 
 /**
@@ -799,167 +799,47 @@ export function AccordBench({
               </div>
             }
           >
-            <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 border-b border-ink-800 bg-ink-850/50 px-4 py-2.5">
-              <div className="flex flex-wrap items-center gap-1.5 sm:gap-2 text-xs">
-                <SearchInput
-                  id="accord-search"
-                  value={searchQuery}
-                  onChange={(e) => setSearchQuery(e.target.value)}
-                  onClear={() => setSearchQuery("")}
-                  placeholder="Filter materials..."
-                  containerClassName="w-32 sm:w-40 shrink-0"
-                />
-                <select
-                  value={filterValue}
-                  onChange={(e) => setFilterValue(e.target.value)}
-                  className="w-28 sm:w-32 rounded border border-ink-700 bg-ink-900 px-2 py-1 text-xs outline-none focus:border-jade"
-                  aria-label="Filter accord"
-                >
-                  <option value="">No filter</option>
-                  <optgroup label="Pyramid">
-                    <option value="note:top">Top Note</option>
-                    <option value="note:heart">Heart Note</option>
-                    <option value="note:base">Base Note</option>
-                  </optgroup>
-                  <optgroup label="Family">
-                    {FAMILIES.map((f) => (
-                      <option key={`family:${f}`} value={`family:${f}`}>
-                        {labelize(f)} Family
-                      </option>
-                    ))}
-                  </optgroup>
-                  <optgroup label="Stock">
-                    <option value="stock:in">In stock</option>
-                    <option value="stock:missing">Missing / To buy</option>
-                  </optgroup>
-                </select>
-                <select
-                  value={sortOption}
-                  aria-label="Sort the accord"
-                  onChange={(e) => {
-                    const choice = e.target.value;
-                    setSortOption(choice);
-                    setSortDirection("asc");
-                    if (!choice) return;
-                    sortComponents(choice, "asc");
-                  }}
-                  disabled={components.length === 0}
-                  className="w-28 sm:w-32 rounded border border-ink-700 bg-ink-900 px-2 py-1 text-xs outline-none focus:border-jade"
-                >
-                  <option value="">Sort by…</option>
-                  <option value="mass">Mixing order</option>
-                  <option value="alpha">Alphabetical</option>
-                  <option value="family">Odor family</option>
-                  <option value="tenacity">Tenacity (longest lasting)</option>
-                  <option value="cost">Cost contribution</option>
-                </select>
-                <select
-                  value={normOption}
-                  aria-label="Normalise the parts"
-                  onChange={(e) => {
-                    const choice = e.target.value;
-                    setNormOption(choice);
-                    if (!choice) return;
-                    if (choice === "anchor") {
-                      const biggest = components.reduce(
-                        (best, c, k) => ((c.parts || 0) > (components[best]?.parts || 0) ? k : best),
-                        0,
-                      );
-                      setAnchor({ idx: biggest, parts: 100 });
-                      return;
-                    }
-                    normaliseTo(Number(choice));
-                  }}
-                  disabled={totalParts === 0}
-                  className="w-28 sm:w-32 rounded border border-ink-700 bg-ink-900 px-2 py-1 text-xs outline-none focus:border-jade"
-                >
-                  <option value="">Normalise…</option>
-                  <option value="1000">to 1000 parts</option>
-                  <option value="100">to 100%</option>
-                  <option value="anchor">around a material…</option>
-                </select>
-              </div>
-
-              {/* right group: lock toggles, batch sizes */}
-              <div className="flex flex-wrap items-center justify-end gap-2 ml-auto">
-                <div className="flex items-center rounded border border-ink-700 bg-ink-900/90 p-0.5 text-xs shadow-inner">
-                  <button
-                    type="button"
-                    onClick={() => setHoldNeat(true)}
-                    className={`flex items-center gap-1.5 rounded px-2.5 py-1 text-[11px] font-medium transition-all cursor-pointer ${
-                      holdNeat
-                        ? "bg-jade-muted text-jade shadow-sm border border-jade/40"
-                        : "text-mute hover:text-bright border border-transparent"
-                    }`}
-                    title="Lock Neat %: Changing a line's dilution will auto-adjust its parts so the final neat material amount remains exactly the same."
-                  >
-                    <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" className={holdNeat ? "text-jade" : "text-mute"}>
-                      <rect x="3" y="11" width="18" height="11" rx="2" ry="2"></rect>
-                      <path d="M7 11V7a5 5 0 0 1 10 0v4"></path>
-                    </svg>
-                    <span>Neat</span>
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setHoldNeat(false)}
-                    className={`flex items-center gap-1.5 rounded px-2.5 py-1 text-[11px] font-medium transition-all cursor-pointer ${
-                      !holdNeat
-                        ? "bg-jade-muted text-jade shadow-sm border border-jade/40"
-                        : "text-mute hover:text-bright border border-transparent"
-                    }`}
-                    title="Lock Line Weight: Changing a line's dilution will NOT adjust its parts. The line will weigh the same, but contain more/less neat material."
-                  >
-                    <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" className={!holdNeat ? "text-jade" : "text-mute"}>
-                      <rect x="3" y="11" width="18" height="11" rx="2" ry="2"></rect>
-                      <path d="M7 11V7a5 5 0 0 1 10 0v4"></path>
-                    </svg>
-                    <span>Weigh</span>
-                  </button>
-                </div>
-
-                <div className="mx-1 h-4 w-px bg-ink-700 hidden xl:block" />
-                
-                <div className="flex items-center gap-2">
-                  <span className="text-[11px] font-medium text-mute">Batch</span>
-                  <select
-                    value={!showBatchField ? batchSize : "custom"}
-                    onChange={(e) => {
-                      const val = e.target.value;
-                      if (val === "custom") {
-                        setCustomBatch(true);
-                      } else {
-                        setBatchSize(Number(val));
-                        setCustomBatch(false);
-                      }
-                    }}
-                    className="w-24"
-                  >
-                    {BATCH_PRESETS.map((size) => (
-                      <option key={size} value={size}>{size} g</option>
-                    ))}
-                    {!BATCH_PRESETS.includes(batchSize) && !showBatchField && (
-                      <option value={batchSize}>{batchSize} g</option>
-                    )}
-                    <option value="custom">Custom…</option>
-                  </select>
-                  {showBatchField && (
-                    <div className="flex items-center gap-1">
-                      <input
-                        type="number"
-                        step="0.1"
-                        min="0"
-                        value={batchSize}
-                        onChange={(e) => setBatchSize(Number(e.target.value))}
-                        aria-label="Batch size in grams"
-                        autoFocus
-                        className="num w-20 text-right"
-                      />
-                      <span className="text-[11px] text-mute">g</span>
-                    </div>
-                  )}
-                </div>
-              </div>
-            </div>
+            <SheetControls
+              noun="accord"
+              search={searchQuery}
+              onSearch={setSearchQuery}
+              filter={filterValue}
+              onFilter={setFilterValue}
+              sort={sortOption}
+              onSort={(choice) => {
+                setSortOption(choice);
+                setSortDirection("asc");
+                if (!choice) return;
+                sortComponents(choice, "asc");
+              }}
+              sortDisabled={components.length === 0}
+              norm={normOption}
+              onNorm={(choice) => {
+                setNormOption(choice);
+                if (!choice) return;
+                if (choice === "anchor") {
+                  const biggest = components.reduce(
+                    (best, c, k) => ((c.parts || 0) > (components[best]?.parts || 0) ? k : best),
+                    0,
+                  );
+                  setAnchor({ idx: biggest, parts: 100 });
+                  return;
+                }
+                normaliseTo(Number(choice));
+              }}
+              normDisabled={totalParts === 0}
+              holdNeat={holdNeat}
+              onHoldNeat={setHoldNeat}
+              batchSize={batchSize}
+              batchPresets={BATCH_PRESETS}
+              customBatch={showBatchField}
+              onBatchPreset={(grams) => {
+                setBatchSize(grams);
+                setCustomBatch(false);
+              }}
+              onCustomBatch={() => setCustomBatch(true)}
+              onBatchSize={setBatchSize}
+            />
             {components.length === 0 ? (
               <Empty>Nothing dosed yet. Add a material or an accord below.</Empty>
             ) : (
