@@ -174,8 +174,6 @@ export function AccordBench({
    * overdose lands on a figure like 102.4 g, so the field has to open itself
    * when the size stops being one of the buttons.
    */
-  const [customBatch, setCustomBatch] = useState(false);
-  const showBatchField = customBatch || !BATCH_PRESETS.includes(batchSize);
   const [saving, setSaving] = useState(false);
   const [costQty, setCostQty] = useState<number>(() => {
     if (typeof window === "undefined") return 1;
@@ -832,12 +830,6 @@ export function AccordBench({
               onHoldNeat={setHoldNeat}
               batchSize={batchSize}
               batchPresets={BATCH_PRESETS}
-              customBatch={showBatchField}
-              onBatchPreset={(grams) => {
-                setBatchSize(grams);
-                setCustomBatch(false);
-              }}
-              onCustomBatch={() => setCustomBatch(true)}
               onBatchSize={setBatchSize}
             />
             {components.length === 0 ? (

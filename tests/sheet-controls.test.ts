@@ -16,10 +16,10 @@ test("the formula and accord sheets share one toolbar, so they cannot drift apar
 
 test("the toolbar keeps every control, labelled", () => {
   const bar = read("SheetControls.tsx");
-  for (const label of ["Filter the ${noun}", "Sort the ${noun}", "Normalise the parts", "Batch size in grams", "Batch size"]) {
+  for (const label of ["Filter the ${noun}", "Sort the ${noun}", "Normalise the parts", "Batch size in grams", "batch-sizes"]) {
     assert.ok(bar.includes(label), `has ${label}`);
   }
-  for (const option of ["Mixing order", "Alphabetical", "Odor family", "Tenacity", "Cost contribution", "to 1000 parts", "to 100%", "around a material…", "Custom…", "In stock", "Missing / To buy"]) {
+  for (const option of ["Mixing order", "Alphabetical", "Odor family", "Tenacity", "Cost contribution", "to 1000 parts", "to 100%", "around a material…", "In stock", "Missing / To buy"]) {
     assert.ok(bar.includes(option), `offers ${option}`);
   }
   assert.ok(/aria-pressed=\{holdNeat\}/.test(bar) && /aria-pressed=\{!holdNeat\}/.test(bar), "the Neat/Weigh switch says which is on");
@@ -44,4 +44,17 @@ test("the add-a-line row is the same on both sheets", () => {
     const at = src.indexOf("<ComponentPicker");
     assert.ok(src.slice(at - 200, at).includes('className="min-w-[240px] flex-1"'), file);
   }
+});
+
+test("the toolbar is one row", () => {
+  const bar = read("SheetControls.tsx");
+  const root = bar.slice(bar.indexOf("  return (")).match(/<div className="([^"]*)">/)![1].split(" ");
+  assert.ok(root.includes("flex") && root.includes("flex-wrap") && !root.includes("space-y-2"), "one flex row that may wrap only when it must");
+});
+
+test("the batch is one field that takes any amount and offers the usual sizes", () => {
+  const bar = read("SheetControls.tsx");
+  assert.ok(/list=\{`\$\{noun\}-batch-sizes`\}/.test(bar) && bar.includes("<datalist"), "typed or picked");
+  assert.ok(!bar.includes("Custom…"), "no separate custom box to make the row wider");
+  for (const f of ["FormulaBench.tsx", "AccordBench.tsx"]) assert.ok(read(f).includes("batchPresets={BATCH_PRESETS}") && read(f).includes("onBatchSize={setBatchSize}"), f);
 });

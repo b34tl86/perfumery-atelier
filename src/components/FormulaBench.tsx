@@ -201,8 +201,6 @@ export function FormulaBench({
    * overdose lands on a figure like 102.4 g, so the field has to open itself
    * when the size stops being one of the buttons.
    */
-  const [customBatch, setCustomBatch] = useState(false);
-  const showBatchField = customBatch || !BATCH_PRESETS.includes(batchSize);
   const [saving, setSaving] = useState(false);
   /**
    * Read through an external store rather than an effect: the server renders
@@ -1093,17 +1091,11 @@ export function FormulaBench({
               onHoldNeat={handleSetHoldNeat}
               batchSize={batchSize}
               batchPresets={BATCH_PRESETS}
-              customBatch={showBatchField}
-              onBatchPreset={(grams) => {
-                setBatchSize(grams);
-                setCustomBatch(false);
-              }}
-              onCustomBatch={() => setCustomBatch(true)}
               onBatchSize={setBatchSize}
               extra={
                 /* A property of the whole formula, so it sits with the batch, not with adding a line. */
-                <label className="flex items-center gap-2">
-                  <span className="text-[11px] font-medium text-mute">Concentration %</span>
+                <label className="flex items-center gap-1.5" title="Concentration % of the compound in the finished product">
+                  <span className="whitespace-nowrap text-[11px] font-medium text-mute">Conc. %</span>
                   <input
                     type="number"
                     step="0.5"
@@ -1114,7 +1106,8 @@ export function FormulaBench({
                       setConcentration(Number(e.target.value));
                       setDirty(true);
                     }}
-                    className="num w-16 text-right text-xs"
+                    aria-label="Concentration %"
+                    className="num w-14 text-right text-xs"
                   />
                 </label>
               }
