@@ -50,6 +50,7 @@ export async function uploadAttachment(formData: FormData) {
     });
 
     revalidatePath("/formulas");
+    revalidatePath("/accords");
     revalidatePath("/ingredients");
     return { ok: true, id };
   } catch (err) {

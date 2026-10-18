@@ -16,6 +16,7 @@ test("the documents a bench keeps are accepted", () => {
     ["prices.xlsx", "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"], ["coa.pdf", ""],
   ]) assert.deepEqual(checkAttachment(file({ name, type })), { ok: true }, name);
   assert.deepEqual(checkAttachment(file({ parentType: "ingredient" })), { ok: true });
+  assert.deepEqual(checkAttachment(file({ parentType: "accord" })), { ok: true }, "an accord keeps documents like a formula");
 });
 
 test("a file that can run in a browser, or is not a document, is refused by its name whatever it claims to be", () => {

@@ -25,7 +25,7 @@ describe("Touch targets", () => {
       ["ShoppingClient.tsx", 6, "add supplier, order, received, restore, skip, select rows"],
       ["InspiredOilsClient.tsx", 2, "select rows, row action"],
       ["FormulaBench.tsx", 4, "select rows, swap line, remove line, use the live copy"],
-      ["AccordBench.tsx", 1, "select rows"],
+      ["AccordBench.tsx", 2, "select rows, remove line"],
       ["Substitutes.tsx", 1, "alternatives"],
       ["FormulaVisuals.tsx", 1, "family legend"],
       ["FormulaMeta.tsx", 1, "fork"],

@@ -59,7 +59,7 @@ export function AttachmentPanel({
   compact = false,
   asPanel = false,
 }: {
-  parentType: "formula" | "ingredient";
+  parentType: "formula" | "accord" | "ingredient";
   parentId: string;
   title?: string;
   compact?: boolean;

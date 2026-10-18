@@ -36,13 +36,13 @@ export function attachmentMime(name: string): string {
 
 export const ATTACHMENT_ACCEPT = EXTENSIONS.map((e) => `.${e}`).join(",");
 
-const PARENTS = ["formula", "ingredient"];
+const PARENTS = ["formula", "accord", "ingredient"];
 
 export type AttachmentCheck = { ok: true } | { ok: false; error: string };
 
 export function checkAttachment(file: { name: string; size: number; parentType: string; parentId: string }): AttachmentCheck {
   if (!PARENTS.includes(file.parentType) || !file.parentId) {
-    return { ok: false, error: "This file is not attached to a formula or a material." };
+    return { ok: false, error: "This file is not attached to a formula, an accord or a material." };
   }
   if (!EXTENSIONS.includes(extensionOf(file.name))) {
     return { ok: false, error: "That file type cannot be attached. Use a PDF, an image, a text or CSV file, or a Word or Excel document." };

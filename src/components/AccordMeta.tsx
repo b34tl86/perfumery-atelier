@@ -3,7 +3,7 @@
 import { useState } from "react";
 import type { Accord } from "@/db/schema";
 import { saveAccord, convertAccordToFormula } from "@/app/actions";
-import { Button, Info, InfoGrid, Panel, Unset } from "./ui";
+import { Button, Panel } from "./ui";
 import { CLASSIFICATIONS, FAMILIES, labelize } from "@/lib/format";
 
 export function AccordMeta({
@@ -15,7 +15,8 @@ export function AccordMeta({
 
   return (
     <Panel
-      title="Accord details"
+      title="Details & notes"
+      className="flex h-full flex-col"
       right={
         editing ? (
           <span className="rounded-full border border-jade-dim bg-jade-muted px-2 py-0.5 text-[11px] font-medium text-jade">
@@ -36,47 +37,28 @@ export function AccordMeta({
       }
     >
       {!editing && (
-        <div className="space-y-3 p-3">
-          <InfoGrid cols={2}>
-            <Info label="Name">
-              <span className="text-bright font-medium">{accord.name}</span>
-            </Info>
-                        <Info label="Class">
-              {accord.classification ? <span className="text-dim">{accord.classification}</span> : <Unset />}
-            </Info>
-            <Info label="Family">
-              <span className="text-dim">{labelize(accord.family)}</span>
-            </Info>
-            {(accord.sourceName || accord.sourceUrl) && (
-              <Info label="Source" span={2}>
-                <div className="flex flex-col">
-                  {accord.sourceName && <span>{accord.sourceName}</span>}
-                  {accord.sourceUrl && (
-                    <a
-                      href={accord.sourceUrl}
-                      target="_blank"
-                      rel="noreferrer"
-                      className="text-jade hover:underline truncate"
-                    >
-                      {accord.sourceUrl}
-                    </a>
-                  )}
-                </div>
-              </Info>
-            )}
-          </InfoGrid>
-
-          <div className="border-t border-ink-700/60 pt-3">
-            <Info label="Notes">
-              {accord.notes ? (
-                <div className="mt-1 whitespace-pre-wrap rounded border border-ink-700/70 bg-ink-900/40 p-2.5 text-[12px] text-bright/90">
-                  {accord.notes}
-                </div>
-              ) : (
-                <Unset />
-              )}
-            </Info>
+        /* Laid out like the formula's brief: the name, what it is, then its notes, scrolling within the card. */
+        <div className="custom-scrollbar min-h-0 flex-1 space-y-2.5 overflow-y-auto p-3.5">
+          <h3 className="text-[18px] font-medium leading-snug text-bright">{accord.name}</h3>
+          <div className="flex flex-wrap items-center gap-1.5 text-[11px]">
+            <span className="rounded border border-ink-700 bg-ink-850 px-1.5 py-0.5 text-dim">
+              {accord.classification || "Original"}
+            </span>
+            <span className="rounded border border-ink-700 bg-ink-850 px-1.5 py-0.5 text-dim">
+              {labelize(accord.family)}
+            </span>
+            {accord.sourceName && <span className="text-mute">from <span className="text-bright">{accord.sourceName}</span></span>}
           </div>
+          {accord.notes ? (
+            <p className="whitespace-pre-wrap text-[13px] leading-relaxed text-dim">{accord.notes}</p>
+          ) : (
+            <p className="text-[12px] text-mute">No notes yet. Use Edit details to describe this accord.</p>
+          )}
+          {accord.sourceUrl && (
+            <a href={accord.sourceUrl} target="_blank" rel="noreferrer" className="block truncate text-[11px] text-jade hover:underline">
+              {accord.sourceUrl}
+            </a>
+          )}
         </div>
       )}
 
@@ -86,7 +68,7 @@ export function AccordMeta({
           fd.set("components", JSON.stringify(accord.components));
           await saveAccord(fd);
           setEditing(false);
-        }} className="space-y-3 p-3">
+        }} className="custom-scrollbar min-h-0 flex-1 space-y-3 overflow-y-auto p-3">
           <div className="grid grid-cols-2 gap-2">
             <div>
               <label>Name</label>
