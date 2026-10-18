@@ -990,29 +990,29 @@ export function FormulaBench({
 
               <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 pt-1 text-xs">
                 <div className="rounded bg-ink-950/70 p-2 border border-ink-800">
-                  <span className="text-[11px] text-mute block font-mono uppercase">Delta Parts</span>
+                  <span className="text-[11px] text-mute block font-mono">Delta Parts</span>
                   <span className={`num font-semibold font-mono ${
-                    diffStats.deltaTotalParts > 0 ? "text-emerald-400" : diffStats.deltaTotalParts < 0 ? "text-rose-400" : "text-bright"
+                    diffStats.deltaTotalParts > 0 ? "text-ok" : diffStats.deltaTotalParts < 0 ? "text-danger" : "text-bright"
                   }`}>
                     {diffStats.deltaTotalParts >= 0 ? "+" : ""}{diffStats.deltaTotalParts.toFixed(2)} pts
                   </span>
                 </div>
                 <div className="rounded bg-ink-950/70 p-2 border border-ink-800">
-                  <span className="text-[11px] text-mute block font-mono uppercase">Delta Cost/g</span>
+                  <span className="text-[11px] text-mute block font-mono">Delta Cost/g</span>
                   <span className={`num font-semibold ${
-                    diffStats.deltaCost > 0 ? "text-rose-400" : diffStats.deltaCost < 0 ? "text-emerald-400" : "text-bright"
+                    diffStats.deltaCost > 0 ? "text-danger" : diffStats.deltaCost < 0 ? "text-ok" : "text-bright"
                   }`}>
                     {diffStats.deltaCost >= 0 ? "+" : ""}{money(diffStats.deltaCost)}/g
                   </span>
                 </div>
                 <div className="rounded bg-ink-950/70 p-2 border border-ink-800">
-                  <span className="text-[11px] text-mute block font-mono uppercase">Modified Lines</span>
+                  <span className="text-[11px] text-mute block font-mono">Modified Lines</span>
                   <span className="font-semibold text-bright">
                     {diffStats.modified} changed, {diffStats.added} added
                   </span>
                 </div>
                 <div className="rounded bg-ink-950/70 p-2 border border-ink-800">
-                  <span className="text-[11px] text-mute block font-mono uppercase">Removed Lines</span>
+                  <span className="text-[11px] text-mute block font-mono">Removed Lines</span>
                   <span className={`font-semibold ${diffStats.removed > 0 ? "text-warn" : "text-dim"}`}>
                     {diffStats.removed} removed from parent
                   </span>
@@ -1381,11 +1381,11 @@ export function FormulaBench({
                             ${
                               diffMode && diff
                                 ? diff.isNew
-                                  ? "bg-emerald-950/20"
+                                  ? "bg-ok/20"
                                   : diff.deltaParts > 0.001
-                                  ? "bg-emerald-950/15"
+                                  ? "bg-ok/15"
                                   : diff.deltaParts < -0.001
-                                  ? "bg-rose-950/15"
+                                  ? "bg-danger/15"
                                   : ""
                                 : ""
                             }
@@ -1411,12 +1411,12 @@ export function FormulaBench({
                           <Td dense className="sheet-name min-w-[130px] sm:min-w-[180px]">
                             <div className="flex items-center gap-1.5 min-w-0">
                               {c.kind === "accord" && (
-                                <span className="rounded border border-jade-dim bg-jade-muted px-1 text-[11px] uppercase text-jade shrink-0">
-                                  acc
+                                <span className="rounded border border-jade-dim bg-jade-muted px-1 text-[11px] text-jade shrink-0">
+                                  Accord
                                 </span>
                               )}
                               {diffMode && diff?.isNew && (
-                                <span className="rounded border border-emerald-500/40 bg-emerald-500/20 px-1 py-0.5 text-[11px] font-mono uppercase text-emerald-400 font-semibold shrink-0">
+                                <span className="rounded border border-ok/40 bg-ok/20 px-1 py-0.5 text-[11px] font-mono text-ok font-semibold shrink-0">
                                   NEW
                                 </span>
                               )}
@@ -1488,11 +1488,11 @@ export function FormulaBench({
                               className={`num w-16 sm:w-20 text-right px-1.5 py-0.5 text-xs rounded border bg-ink-900 focus:border-jade outline-none ${
                                 diffMode && diff
                                   ? diff.isNew
-                                    ? "border-emerald-500/50 text-emerald-300"
+                                    ? "border-ok/30 text-ok"
                                     : diff.deltaParts > 0.001
-                                    ? "border-emerald-500/40 text-emerald-300"
+                                    ? "border-ok/40 text-ok"
                                     : diff.deltaParts < -0.001
-                                    ? "border-rose-500/40 text-rose-300"
+                                    ? "border-danger/40 text-danger"
                                     : "border-ink-700"
                                   : "border-ink-700"
                               }`}
@@ -1501,11 +1501,11 @@ export function FormulaBench({
                               <div
                                 className={`num text-[11px] font-mono leading-none mt-1 text-right whitespace-nowrap ${
                                   diff.isNew
-                                    ? "text-emerald-400"
+                                    ? "text-ok"
                                     : diff.deltaParts > 0.001
-                                    ? "text-emerald-400"
+                                    ? "text-ok"
                                     : diff.deltaParts < -0.001
-                                    ? "text-rose-400"
+                                    ? "text-danger"
                                     : "text-mute/40"
                                 }`}
                               >
@@ -1540,7 +1540,7 @@ export function FormulaBench({
                           <Td align="right" mono dense className="sheet-pct hidden sm:table-cell w-14 sm:w-16 shrink-0 whitespace-nowrap">
                             <div>{n2(pct)}</div>
                             {diffMode && diff && !diff.isNew && Math.abs(diff.pctDelta) > 0.05 && (
-                              <div className={`text-[11px] font-mono leading-none ${diff.pctDelta > 0 ? "text-emerald-400" : "text-rose-400"}`}>
+                              <div className={`text-[11px] font-mono leading-none ${diff.pctDelta > 0 ? "text-ok" : "text-danger"}`}>
                                 {diff.pctDelta > 0 ? "+" : ""}{n1(diff.pctDelta)}%
                               </div>
                             )}
@@ -1657,10 +1657,10 @@ export function FormulaBench({
             )}
 
             {diffMode && diffTarget && removedComponents.length > 0 && (
-              <div className="border-t border-rose-900/30 bg-rose-950/15 p-3 space-y-2">
+              <div className="border-t border-danger/30 bg-danger/15 p-3 space-y-2">
                 <div className="flex items-center justify-between text-xs">
-                  <span className="font-semibold text-rose-300 flex items-center gap-1.5">
-                    <span className="h-2 w-2 rounded-full bg-rose-400" />
+                  <span className="font-semibold text-danger flex items-center gap-1.5">
+                    <span className="h-2 w-2 rounded-full bg-danger" />
                     <span>Components removed from v{diffTarget.version} ({removedComponents.length})</span>
                   </span>
                   <span className="text-[11px] text-mute">
@@ -1668,7 +1668,7 @@ export function FormulaBench({
                   </span>
                 </div>
 
-                <div className="divide-y divide-rose-900/20 rounded border border-rose-900/30 bg-ink-950/60 overflow-hidden">
+                <div className="divide-y divide-rose-900/20 rounded border border-danger/30 bg-ink-950/60 overflow-hidden">
                   {removedComponents.map((rc, rIdx) => {
                     const ing = rc.kind === "ingredient" ? ingredients.find((i) => i.id === rc.refId) : undefined;
                     const acc = rc.kind === "accord" ? accords.find((a) => a.id === rc.refId) : undefined;
@@ -1681,7 +1681,7 @@ export function FormulaBench({
                       >
                         <div className="flex items-center gap-2">
                           <span className="line-through text-dim font-medium">{name}</span>
-                          <span className="rounded bg-rose-500/20 text-rose-400 border border-rose-500/30 px-1 py-0.5 text-[11px] font-mono uppercase">
+                          <span className="rounded bg-danger/20 text-danger border border-danger/30 px-1 py-0.5 text-[11px] font-mono">
                             REMOVED
                           </span>
                           {ing?.note && <NoteTag note={ing.note} />}

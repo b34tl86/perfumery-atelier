@@ -54,7 +54,7 @@ export function FeedPanel({ items }: { items: FeedItemRow[] }) {
                   <div className="line-clamp-2 text-[12px] text-bright">{it.title}</div>
                   <div className="mt-0.5 flex items-center gap-1.5 text-[11px] text-mute">
                     <span
-                      className={`rounded border px-1 py-px uppercase tracking-wide ${
+                      className={`rounded border px-1 py-px ${
                         it.feedKind === "youtube"
                           ? "border-danger/30 bg-danger/10 text-danger"
                           : "border-ink-600 bg-ink-800 text-mute"

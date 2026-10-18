@@ -125,7 +125,7 @@ export function PyramidPicker({
                 aria-checked={active}
                 aria-label={`${o.label}. ${o.description}`}
                 onClick={() => onChange(active ? "" : o.key)}
-                className={`flex items-center gap-1.5 rounded px-2 py-1.5 text-[10px] uppercase tracking-wide transition-colors ${
+                className={`flex items-center gap-1.5 rounded px-2 py-1.5 text-[11px] transition-colors ${
                   active
                     ? "bg-ink-700 text-bright"
                     : "text-mute hover:bg-ink-800 hover:text-dim"
@@ -138,7 +138,7 @@ export function PyramidPicker({
           );
         })}
       </div>
-      <p className="mt-1 text-[10px] text-mute">
+      <p className="mt-1 text-[11px] text-mute">
         {selected ? selected.description : "Optional. Describes where the material sits and how it behaves."}
       </p>
     </div>
@@ -152,7 +152,7 @@ export function PyramidBadge({ value }: { value?: string | null }) {
   return (
     <Tooltip label={`${o.label} — ${o.description}`}>
       <span
-        className="inline-flex items-center gap-1 rounded border px-1.5 py-px text-[10px] uppercase tracking-wide"
+        className="inline-flex items-center gap-1 rounded border px-1.5 py-px text-[11px]"
         style={{ borderColor: `${o.colour}55`, color: o.colour, background: `${o.colour}18` }}
       >
         {o.label}

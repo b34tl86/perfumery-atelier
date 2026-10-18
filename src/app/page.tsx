@@ -3,6 +3,7 @@ import Link from "next/link";
 import {
   Empty,
   LinkButton,
+  PageHeader,
   Meter,
   NoteTag,
   Panel,
@@ -54,7 +55,7 @@ export default async function Dashboard() {
 
   // What is owned and running out, most urgent first. Materials never bought
   // are a shopping decision, not a reorder, and are counted on the Shopping page.
-  const { lowStockFloorG } = toBenchPrefs(settings);
+  const { lowStockFloorG, houseName } = toBenchPrefs(settings);
   const lowStock = reorderList(ingredients, lowStockFloorG);
   // Sits beside the lead card, so it shows about as much as that card is tall.
   const REORDER_ROWS = 8;
@@ -113,8 +114,8 @@ export default async function Dashboard() {
                         <NoteTag note={i.note} />
                       </div>
                     </Td>
-                    <Td dense align="right" mono className="text-warn whitespace-nowrap">{grams(i.stockG)}</Td>
-                    <Td dense align="right" mono className="text-mute hidden md:table-cell whitespace-nowrap">{grams(i.reorderG)}</Td>
+                    <Td dense align="right" mono className="text-warn whitespace-nowrap">{grams(i.stockG, 1)}</Td>
+                    <Td dense align="right" mono className="text-mute hidden md:table-cell whitespace-nowrap">{grams(i.reorderG, 1)}</Td>
                     <Td dense className="w-16 hidden sm:table-cell">
                       <Meter
                         value={i.stockG}
@@ -273,7 +274,17 @@ export default async function Dashboard() {
 
   return (
     <div className="space-y-3">
-      <h1 className="sr-only">Bench</h1>
+      <PageHeader
+        title={houseName}
+        meta="Bench"
+        actions={
+          <>
+            <LinkButton href="/ingredients?new=1">New material</LinkButton>
+            <LinkButton href="/accords?new=1">New accord</LinkButton>
+            <LinkButton href="/formulas?new=1" variant="primary">New formula</LinkButton>
+          </>
+        }
+      />
       {/* Row 1 — where the bench stands, what is running out, what is new. */}
       <div className="grid gap-3 lg:grid-cols-2 xl:grid-cols-3">
         <BenchHero

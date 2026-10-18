@@ -108,7 +108,7 @@ export function Sidebar({ counts }: { counts: NavCounts }) {
       {GROUPS.map((g, gi) => (
         <div key={g.title ?? `g${gi}`} className={gi > 0 ? "mt-1 pt-1 border-t border-ink-700/60" : ""}>
           {g.title && showLabels && (
-            <div className="px-2 pt-1.5 pb-0.5 text-[10px] font-medium text-mute tracking-[0.01em]">
+            <div className="px-2 pt-1.5 pb-0.5 text-[11px] font-medium text-mute tracking-[0.01em]">
               {g.title}
             </div>
           )}
@@ -133,13 +133,13 @@ export function Sidebar({ counts }: { counts: NavCounts }) {
                 </span>
                 {showLabels && <span className="flex-1 truncate">{it.label}</span>}
                 {showLabels && count !== undefined && (
-                  <span className="num text-[10px] text-mute tabular-nums">{count}</span>
+                  <span className="num text-[11px] text-mute tabular-nums">{count}</span>
                 )}
                 {badge !== undefined && badge > 0 && (
                   <span
                     className={
                       showLabels
-                        ? "num rounded bg-warn/20 px-1 text-[10px] text-warn"
+                        ? "num rounded bg-warn/20 px-1 text-[11px] text-warn"
                         : "absolute right-1 top-1 h-1.5 w-1.5 rounded-full bg-warn"
                     }
                   >

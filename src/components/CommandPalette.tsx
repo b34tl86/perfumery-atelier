@@ -146,7 +146,7 @@ export function CommandPalette({ items }: { items: PaletteItem[] }) {
                   >
                     <span className="flex-1 truncate">{it.label}</span>
                     {it.hint && (
-                      <span className="num shrink-0 text-[10px] text-mute">{it.hint}</span>
+                      <span className="num shrink-0 text-[11px] text-mute">{it.hint}</span>
                     )}
                   </button>
                 </div>
@@ -155,7 +155,7 @@ export function CommandPalette({ items }: { items: PaletteItem[] }) {
           )}
         </div>
 
-        <div className="flex gap-3 border-t border-ink-700 px-4 py-1.5 text-[10px] text-mute">
+        <div className="flex gap-3 border-t border-ink-700 px-4 py-1.5 text-[11px] text-mute">
           <span>↑↓ navigate</span>
           <span>↵ open</span>
           <span>esc close</span>

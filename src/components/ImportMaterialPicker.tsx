@@ -196,7 +196,7 @@ export function ImportMaterialPicker({
           onKeyDown={handleKeyDown}
           className={`w-full rounded border px-2.5 py-1 text-xs transition-colors outline-none pr-7 ${
             isWishlist
-              ? "border-indigo-700/60 bg-indigo-950/40 text-indigo-200 placeholder:text-indigo-400/50"
+              ? "border-jade/30 bg-jade/10 text-jade placeholder:text-jade/50"
               : isDropped
               ? "border-ink-700 bg-ink-900/60 text-mute italic"
               : "border-ink-700 bg-ink-850 text-bright hover:border-ink-600 focus:border-jade"
@@ -232,16 +232,16 @@ export function ImportMaterialPicker({
       {open && (
         <div className="absolute left-0 top-full z-50 mt-1 max-h-60 w-80 overflow-y-auto rounded-md border border-ink-600 bg-ink-900 shadow-2xl animate-in fade-in zoom-in-95 duration-100">
           {!needle ? (
-            <div className="border-b border-ink-800 bg-ink-950/80 px-3 py-1.5 text-[10px] text-mute flex items-center justify-between">
+            <div className="border-b border-ink-800 bg-ink-950/80 px-3 py-1.5 text-[11px] text-mute flex items-center justify-between">
               <span>Type in search box to filter library…</span>
-              <span className="font-mono text-[9px] text-ink-500">{ingredients.length} total</span>
+              <span className="font-mono text-[11px] text-ink-500">{ingredients.length} total</span>
             </div>
           ) : (
-            <div className="border-b border-ink-800 bg-ink-950/80 px-3 py-1.5 text-[10px] text-mute flex items-center justify-between">
+            <div className="border-b border-ink-800 bg-ink-950/80 px-3 py-1.5 text-[11px] text-mute flex items-center justify-between">
               <span>
                 Filtered for <strong className="text-bright font-mono">&quot;{query}&quot;</strong>
               </span>
-              <span className="font-mono text-[9px] text-ink-500">
+              <span className="font-mono text-[11px] text-ink-500">
                 {filteredIngredients.length} shown
               </span>
             </div>
@@ -267,7 +267,7 @@ export function ImportMaterialPicker({
                   <div className="flex items-center justify-between gap-1.5">
                     <span className="truncate">
                       {item.type === "new" ? (
-                        <span className="text-indigo-300 font-medium">
+                        <span className="text-jade font-medium">
                           + Create “{highlightMatch(query.trim() || originalName, query)}”
                         </span>
                       ) : item.type === "drop" ? (
@@ -277,18 +277,18 @@ export function ImportMaterialPicker({
                       )}
                     </span>
                     {item.ingredient && !item.ingredient.owned && (
-                      <span className="rounded border border-indigo-700/60 bg-indigo-950/60 px-1 text-[9px] uppercase tracking-wider text-indigo-300">
+                      <span className="rounded border border-jade/30 bg-jade/10 px-1 text-[11px] text-jade">
                         Wishlist
                       </span>
                     )}
                     {item.type === "new" && (
-                      <span className="rounded border border-indigo-700/60 bg-indigo-950/80 px-1 text-[9px] text-indigo-300 font-medium">
+                      <span className="rounded border border-jade/30 bg-jade/10 px-1 text-[11px] text-jade font-medium">
                         + Wishlist
                       </span>
                     )}
                   </div>
                   {item.sub && (
-                    <span className="text-[10px] text-mute truncate mt-0.5">
+                    <span className="text-[11px] text-mute truncate mt-0.5">
                       {item.type === "ingredient" ? highlightMatch(item.sub, query) : item.sub}
                     </span>
                   )}
@@ -299,7 +299,7 @@ export function ImportMaterialPicker({
             {needle && filteredIngredients.length === 0 && (
               <li className="px-3 py-2 text-[11px] text-mute italic text-center">
                 No materials in library matching &quot;{query}&quot;.
-                <div className="mt-0.5 text-[10px] text-dim">
+                <div className="mt-0.5 text-[11px] text-dim">
                   Click &quot;+ Create&quot; above to import as a wishlist item.
                 </div>
               </li>

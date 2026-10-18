@@ -68,7 +68,7 @@ export function UsedIn({
               <Link
                 key={f.id}
                 href={`/formulas/${f.id}`}
-                className="rounded border border-ink-600 bg-ink-800 px-1.5 py-0.5 text-[10px] text-dim hover:text-bright"
+                className="rounded border border-ink-600 bg-ink-800 px-1.5 py-0.5 text-[11px] text-dim hover:text-bright"
                 title={f.direct ? "dosed directly" : `via ${f.via.join(", ")}`}
               >
                 {f.name} v{f.version}
@@ -87,7 +87,7 @@ export function UsedIn({
               <Link
                 key={a.id}
                 href={`/accords?open=${a.id}`}
-                className="rounded border border-jade-dim bg-jade-muted px-1.5 py-0.5 text-[10px] text-jade hover:bg-jade-muted"
+                className="rounded border border-jade-dim bg-jade-muted px-1.5 py-0.5 text-[11px] text-jade hover:bg-jade-muted"
               >
                 {a.name}
               </Link>
@@ -124,7 +124,7 @@ export function UsedIn({
                 key={s.ingredient.id}
                 href={`/ingredients?open=${s.ingredient.id}`}
                 title={s.why.join(" · ")}
-                className={`rounded border border-ink-700 px-1.5 py-0.5 text-[10px] ${
+                className={`rounded border border-ink-700 px-1.5 py-0.5 text-[11px] ${
                   s.inStock ? "text-dim hover:text-bright" : "text-mute"
                 }`}
               >

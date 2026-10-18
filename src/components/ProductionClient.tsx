@@ -485,7 +485,7 @@ function BatchForm({
                       <Meter
                         value={Math.max(0, d.after)}
                         max={Math.max(d.ingredient.stockG, 1)}
-                        tone={d.short ? "danger" : d.after <= d.ingredient.reorderG ? "warn" : "ok"}
+                        tone={d.short ? "danger" : d.after <= d.ingredient.reorderG ? "warn" : "jade"}
                       />
                     </Td>
                   </Tr>

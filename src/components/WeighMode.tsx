@@ -296,16 +296,16 @@ export function WeighMode({
                         {r.name}
                       </span>
                       {r.isAccord && (
-                        <span className="rounded border border-jade-dim bg-jade-muted px-1 text-[9px] uppercase text-jade font-medium">
-                          acc
+                        <span className="rounded border border-jade-dim bg-jade-muted px-1 text-[11px] text-jade font-medium">
+                          Accord
                         </span>
                       )}
                       {r.note && <NoteTag note={r.note} />}
                       {r.dilution != null && r.dilution < 100 && (
-                        <span className="num text-[10px] text-mute">{n1(r.dilution)}%</span>
+                        <span className="num text-[11px] text-mute">{n1(r.dilution)}%</span>
                       )}
                     </div>
-                    <div className="num mt-0.5 text-[10px] text-mute">
+                    <div className="num mt-0.5 text-[11px] text-mute">
                       balance {n2(r.before)} g →{" "}
                       <span className="text-dim">{n2(r.after)} g</span>
                     </div>
@@ -420,15 +420,15 @@ export function WeighMode({
               {/* Telemetry card: Target vs Weighed */}
               <div className="grid grid-cols-3 gap-2 rounded border border-ink-700 bg-ink-900/50 p-3 text-center">
                 <div>
-                  <div className="text-[10px] text-mute uppercase font-mono">Target Compound</div>
+                  <div className="text-[11px] text-mute font-mono">Target Compound</div>
                   <div className="num mt-1 text-sm font-semibold text-bright">{g(batchSize)}</div>
                 </div>
                 <div>
-                  <div className="text-[10px] text-mute uppercase font-mono">Actual Weighed</div>
+                  <div className="text-[11px] text-mute font-mono">Actual Weighed</div>
                   <div className="num mt-1 text-sm font-semibold text-jade">{g(totalWeighed)}</div>
                 </div>
                 <div>
-                  <div className="text-[10px] text-mute uppercase font-mono">Variance</div>
+                  <div className="text-[11px] text-mute font-mono">Variance</div>
                   <div
                     className={`num mt-1 text-sm font-semibold ${
                       Math.abs(totalWeighed - batchSize) < 0.05
@@ -440,7 +440,7 @@ export function WeighMode({
                   >
                     {totalWeighed - batchSize >= 0 ? "+" : ""}
                     {g(totalWeighed - batchSize)}
-                    <span className="text-[10px] font-normal text-mute block">
+                    <span className="text-[11px] font-normal text-mute block">
                       {(((totalWeighed - batchSize) / (batchSize || 1)) * 100).toFixed(2)}%
                     </span>
                   </div>
@@ -451,7 +451,7 @@ export function WeighMode({
               <div className="space-y-1.5">
                 <label className="text-xs font-medium text-bright flex items-center justify-between">
                   <span>Batch code / Lot ID</span>
-                  <span className="text-[10px] text-mute font-mono">Unique reference</span>
+                  <span className="text-[11px] text-mute font-mono">Unique reference</span>
                 </label>
                 <input
                   type="text"
@@ -497,7 +497,7 @@ export function WeighMode({
 
               {/* Quick preview of lines weighed */}
               <div className="rounded border border-ink-850 bg-ink-950/60 p-2.5 space-y-1.5">
-                <div className="flex items-center justify-between text-[10px] text-mute font-mono uppercase">
+                <div className="flex items-center justify-between text-[11px] text-mute font-mono">
                   <span>Weighed components ({rows.length})</span>
                   <span>{deductStock ? "Neat draw" : "Solution weighed"}</span>
                 </div>

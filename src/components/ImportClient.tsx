@@ -304,8 +304,8 @@ export function ImportClient({
               or <strong>fuzzy typo matching</strong>.
             </span>
             {newWishlistCount > 0 && (
-              <span className="inline-flex items-center gap-1.5 rounded-full border border-indigo-700/50 bg-indigo-950/60 px-2.5 py-0.5 text-[11px] font-medium text-indigo-300">
-                <span className="h-1.5 w-1.5 rounded-full bg-indigo-400" />
+              <span className="inline-flex items-center gap-1.5 rounded-full border border-jade/30 bg-jade/10 px-2.5 py-0.5 text-[11px] font-medium text-jade">
+                <span className="h-1.5 w-1.5 rounded-full bg-jade" />
                 {newWishlistCount} missing material{newWishlistCount === 1 ? "" : "s"} will be created as Wishlist items
               </span>
             )}
@@ -341,13 +341,13 @@ export function ImportClient({
                   return (
                     <Tr
                       key={r.key}
-                      className={isNewWishlist ? "bg-indigo-950/15" : undefined}
+                      className={isNewWishlist ? "bg-jade/15" : undefined}
                     >
                       <Td>
                         <div className="font-medium text-bright">{r.name}</div>
                         {r.cas && (
-                          <div className="text-[11px] font-mono text-cyan-400/90 mt-0.5 flex items-center gap-1">
-                            <span className="rounded bg-cyan-950/80 px-1 py-0.2 border border-cyan-800/60">
+                          <div className="text-[11px] font-mono text-top/90 mt-0.5 flex items-center gap-1">
+                            <span className="rounded bg-top/10 px-1 py-0.2 border border-top/30">
                               CAS {r.cas}
                             </span>
                           </div>
@@ -356,7 +356,7 @@ export function ImportClient({
                       <Td>
                         {isNewWishlist ? (
                           <div className="space-y-0.5">
-                            <span className="inline-flex items-center gap-1 rounded border border-indigo-700/60 bg-indigo-950/80 px-1.5 py-0.5 text-[11px] font-medium text-indigo-300 shadow-sm">
+                            <span className="inline-flex items-center gap-1 rounded border border-jade/30 bg-jade/10 px-1.5 py-0.5 text-[11px] font-medium text-jade shadow-sm">
                               <span className="text-xs leading-none">+</span> Wishlist
                             </span>
                             <span className="block text-[11px] text-mute">
@@ -365,14 +365,14 @@ export function ImportClient({
                           </div>
                         ) : isCasMatch ? (
                           <div className="space-y-0.5">
-                            <span className="inline-flex items-center gap-1 rounded border border-cyan-700/60 bg-cyan-950/80 px-1.5 py-0.5 text-[11px] font-medium text-cyan-300 shadow-sm">
+                            <span className="inline-flex items-center gap-1 rounded border border-top/30 bg-top/10 px-1.5 py-0.5 text-[11px] font-medium text-top shadow-sm">
                               CAS Match
                             </span>
                             <span className="block text-[11px] text-dim">{r.matchReason}</span>
                           </div>
                         ) : r.confidence === "exact" ? (
                           <div className="space-y-0.5">
-                            <span className="inline-flex items-center gap-1 rounded border border-emerald-700/60 bg-emerald-950/80 px-1.5 py-0.5 text-[11px] font-medium text-emerald-300 shadow-sm">
+                            <span className="inline-flex items-center gap-1 rounded border border-ok/30 bg-ok/10 px-1.5 py-0.5 text-[11px] font-medium text-ok shadow-sm">
                               Exact Match
                             </span>
                             {r.matchedName &&
@@ -384,7 +384,7 @@ export function ImportClient({
                           </div>
                         ) : r.confidence === "close" ? (
                           <div className="space-y-0.5">
-                            <span className="inline-flex items-center gap-1 rounded border border-amber-700/60 bg-amber-950/80 px-1.5 py-0.5 text-[11px] font-medium text-amber-300 shadow-sm">
+                            <span className="inline-flex items-center gap-1 rounded border border-warn/30 bg-warn/10 px-1.5 py-0.5 text-[11px] font-medium text-warn shadow-sm">
                               Typo / Close
                             </span>
                             <span className="block text-[11px] text-dim">{r.matchReason}</span>

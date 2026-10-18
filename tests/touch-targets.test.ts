@@ -37,6 +37,6 @@ describe("Touch targets", () => {
     assert.equal((read("components", "FormulaVisuals.tsx").match(/pointer-coarse:min-h-11/g) ?? []).length, 2);
     const ui = read("components", "ui.tsx");
     const linkButton = ui.slice(ui.indexOf("export function LinkButton"), ui.indexOf("export function Empty"));
-    assert.ok(/className="tap /.test(linkButton), "every link styled as a button");
+    assert.ok(/className=(?:"|\{`)tap /.test(linkButton), "every link styled as a button");
   });
 });

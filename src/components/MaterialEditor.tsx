@@ -394,12 +394,12 @@ export function MaterialEditor({
                 >
                   <span className="md:flex-1">{s.label}</span>
                   {st.errors > 0 ? (
-                    <span className="num rounded bg-danger/15 px-1 text-[10px] font-medium text-danger">
+                    <span className="num rounded bg-danger/15 px-1 text-[11px] font-medium text-danger">
                       {st.errors}
                       <span className="sr-only"> to fix</span>
                     </span>
                   ) : st.warnings > 0 ? (
-                    <span className="num rounded bg-warn/15 px-1 text-[10px] font-medium text-warn">
+                    <span className="num rounded bg-warn/15 px-1 text-[11px] font-medium text-warn">
                       {st.warnings}
                       <span className="sr-only"> to check</span>
                     </span>
@@ -519,7 +519,7 @@ export function MaterialEditor({
                   <option key={`${offer.name}-${index}`} value={offer.url}>{offer.name}</option>
                 ))}
               </datalist>
-              <p className="mt-1 text-[10px] text-mute">
+              <p className="mt-1 text-[11px] text-mute">
                 AI will extract from this page first. Supported sites include Givaudan, Symrise, Perfumer’s World, Perfumer’s Apprentice, and Fraterworks.
               </p>
             </div>
@@ -1241,10 +1241,10 @@ export function MaterialEditor({
                         <div className="flex min-w-[96px] shrink-0 flex-col items-end">
                           <span className="num text-[12px] font-semibold text-jade">
                             {aedPerG > 0 ? (aedPerG < 0.1 ? aedPerG.toFixed(4) : aedPerG.toFixed(2)) : "0.00"}
-                            <span className="ml-1 text-[10px] font-normal text-mute">AED/g</span>
+                            <span className="ml-1 text-[11px] font-normal text-mute">AED/g</span>
                           </span>
                           {cur !== "AED" && perG > 0 && (
-                            <span className="num text-[10px] text-mute">
+                            <span className="num text-[11px] text-mute">
                               {cur} {perG.toFixed(2)}/g
                             </span>
                           )}

@@ -74,7 +74,7 @@ function NotePills({
             key={o.key || "all"}
             onClick={() => onChange(o.key)}
             aria-pressed={on}
-            className={`min-h-6 rounded border px-2 py-0.5 text-[11px] uppercase tracking-wide transition-colors ${
+            className={`min-h-6 rounded border px-2 py-0.5 text-[11px] transition-colors ${
               on
                 ? (NOTE_PILL[o.key] ?? "border-ink-500 bg-ink-700 text-bright")
                 : "border-ink-700 bg-ink-850 text-mute hover:text-dim"
@@ -440,7 +440,7 @@ export function MaterialsPanel({
                           {i.name}
                         </span>
                         {!i.owned && (
-                          <span className="rounded border border-ink-600 bg-ink-800 px-1 text-[11px] uppercase tracking-wide text-mute">
+                          <span className="rounded border border-ink-600 bg-ink-800 px-1 text-[11px] text-mute">
                             wishlist
                           </span>
                         )}
@@ -456,13 +456,13 @@ export function MaterialsPanel({
                       {labelize(i.family)}
                     </Td>
                     <Td dense align="right" mono className={`whitespace-nowrap ${out ? "text-danger" : low ? "text-warn" : ""}`}>
-                      {grams(i.stockG)}
+                      {grams(i.stockG, 1)}
                     </Td>
                     <Td dense className="w-16 hidden sm:table-cell">
                       <Meter
                         value={i.stockG}
                         max={Math.max(i.reorderG * 3, i.stockG, 1)}
-                        tone={out ? "danger" : low ? "warn" : "ok"}
+                        tone={out ? "danger" : low ? "warn" : "jade"}
                       />
                     </Td>
                     <Td dense align="right" mono className="text-dim hidden lg:table-cell whitespace-nowrap">

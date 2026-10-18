@@ -615,7 +615,7 @@ export function LibraryClient({
                           </Link>
                           {r.code && <span className="num text-[11px] text-mute">{r.code}</span>}
                           {tab === "all" && (
-                            <span className={`text-[11px] px-1 py-0.5 rounded border uppercase tracking-wider font-medium ${r.type === 'formula' ? 'text-jade border-jade-dim bg-jade-muted' : 'text-top border-top/30 bg-top/10'}`}>
+                            <span className={`text-[11px] px-1 py-0.5 rounded border font-medium ${r.type === 'formula' ? 'text-jade border-jade-dim bg-jade-muted' : 'text-top border-top/30 bg-top/10'}`}>
                               {r.type === 'formula' ? 'F' : 'A'}
                             </span>
                           )}
@@ -733,7 +733,7 @@ export function LibraryClient({
           <div className="px-5 py-4 border-b border-ink-800 flex items-center justify-between bg-ink-950">
             <div className="flex items-center gap-3">
               <span className={`inline-flex items-center justify-center w-8 h-8 rounded text-[12px] font-bold ${
-                previewItem.type === "formula" ? "bg-jade-muted text-jade border border-jade/20" : "bg-blue-500/10 text-blue-400 border border-blue-500/20"
+                previewItem.type === "formula" ? "bg-jade-muted text-jade border border-jade/20" : "bg-jade/10 text-jade border border-jade/20"
               }`}>
                 {previewItem.type === "formula" ? "F" : "A"}
               </span>
@@ -837,14 +837,14 @@ export function LibraryClient({
                   <button 
                     type="button"
                     onClick={() => setPreviewVisualMode("odour")}
-                    className={`px-3 py-1 text-[11px] uppercase tracking-wider font-medium transition-colors ${previewVisualMode === "odour" ? "bg-ink-700 text-bright" : "text-mute hover:text-bright"}`}
+                    className={`px-3 py-1 text-[11px] font-medium transition-colors ${previewVisualMode === "odour" ? "bg-ink-700 text-bright" : "text-mute hover:text-bright"}`}
                   >
                     Odour Profile
                   </button>
                   <button 
                     type="button"
                     onClick={() => setPreviewVisualMode("temporal")}
-                    className={`px-3 py-1 text-[11px] uppercase tracking-wider font-medium transition-colors ${previewVisualMode === "temporal" ? "bg-ink-700 text-bright" : "text-mute hover:text-bright"}`}
+                    className={`px-3 py-1 text-[11px] font-medium transition-colors ${previewVisualMode === "temporal" ? "bg-ink-700 text-bright" : "text-mute hover:text-bright"}`}
                   >
                     Temporal Arc
                   </button>

@@ -14,12 +14,12 @@ import { n1 } from "@/lib/format";
 /* ─────────── palette ─────────── */
 
 const WAVE_COLOURS = [
-  { stroke: "#3b82f6", fill: "#3b82f6" },   // blue-500
-  { stroke: "#60a5fa", fill: "#60a5fa" },   // blue-400
-  { stroke: "#22d3ee", fill: "#22d3ee" },   // cyan-400
-  { stroke: "#818cf8", fill: "#818cf8" },   // indigo-400
-  { stroke: "#a78bfa", fill: "#a78bfa" },   // violet-400
-  { stroke: "#f472b6", fill: "#f472b6" },   // pink-400
+  { stroke: "#4cc9e8", fill: "#4cc9e8" },   // top
+  { stroke: "#e8749b", fill: "#e8749b" },   // heart
+  { stroke: "#e0a458", fill: "#e0a458" },   // base
+  { stroke: "#9fd8e8", fill: "#9fd8e8" },   // airy
+  { stroke: "#cdbfae", fill: "#cdbfae" },   // skin
+  { stroke: "#7fae9a", fill: "#7fae9a" },   // sage
 ];
 
 /* ─────────── types ─────────── */
@@ -85,7 +85,7 @@ function CompactTooltip({
   if (!active || !payload?.length || !sortedSlices) return null;
   return (
     <div className="rounded border border-ink-700 bg-ink-900 px-2.5 py-2 text-[11px] shadow-lg min-w-[140px]">
-      <p className="mb-1.5 text-[9px] uppercase tracking-wide text-mute">Odour families</p>
+      <p className="mb-1.5 text-[11px] text-mute">Odour families</p>
       {sortedSlices.map((s: WaveSeries, i: number) => {
         const pct = total > 0 ? (s.value / total) * 100 : 0;
         return (
@@ -239,7 +239,7 @@ export function WaveChart({
               key={s.key}
               onMouseEnter={() => setHover(s.key)}
               onMouseLeave={() => setHover(null)}
-              className={`flex items-center gap-2 text-[10px] transition-opacity ${
+              className={`flex items-center gap-2 text-[11px] transition-opacity ${
                 hover && hover !== s.key ? "opacity-40" : ""
               }`}
             >
@@ -414,7 +414,7 @@ export function WaveChartCompact({
             </span>
           )}
           {centreLabel && (
-            <span className="text-[9px] uppercase tracking-wide text-mute drop-shadow-md">
+            <span className="text-[11px] text-mute drop-shadow-md">
               {centreLabel}
             </span>
           )}

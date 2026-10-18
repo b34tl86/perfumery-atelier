@@ -710,7 +710,7 @@ export function AccordBench({
                   onChange={(e) => setAnchor({ ...anchor, parts: Number(e.target.value) })}
                   className="num w-24 text-right"
                 />
-                <span className="text-[10px] text-mute">parts</span>
+                <span className="text-[11px] text-mute">parts</span>
                 {[10, 100, 200, 1000].map((v) => (
                   <Button key={v} type="button" onClick={() => setAnchor({ ...anchor, parts: v })}>
                     {v}
@@ -954,7 +954,7 @@ export function AccordBench({
                         autoFocus
                         className="num w-20 text-right"
                       />
-                      <span className="text-[10px] text-mute">g</span>
+                      <span className="text-[11px] text-mute">g</span>
                     </div>
                   )}
                 </div>
@@ -995,28 +995,28 @@ export function AccordBench({
                             <path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"></path>
                           </svg>
                         </button>
-                        <button type="button" className="uppercase hover:text-bright flex items-center gap-1" onClick={() => handleSort("alpha")}>
+                        <button type="button" className=" hover:text-bright flex items-center gap-1" onClick={() => handleSort("alpha")}>
                           Component {sortOption === "alpha" && <span className="text-jade">{sortDirection === "asc" ? "▲" : "▼"}</span>}
                         </button>
                       </div>
                     </Th>
                     <Th className="sheet-parts" align="right">
                       <div className="flex items-center justify-end gap-1.5">
-                        <button type="button" className="uppercase hover:text-bright flex items-center gap-1" onClick={() => handleSort("parts")}>
+                        <button type="button" className=" hover:text-bright flex items-center gap-1" onClick={() => handleSort("parts")}>
                           Parts {sortOption === "parts" && <span className="text-jade">{sortDirection === "asc" ? "▲" : "▼"}</span>}
                         </button>
                       </div>
                     </Th>
                     <Th className="sheet-dil" align="right">
                       <div className="flex items-center justify-end gap-1.5">
-                        <button type="button" className="uppercase hover:text-bright flex items-center gap-1" onClick={() => handleSort("dilution")}>
+                        <button type="button" className=" hover:text-bright flex items-center gap-1" onClick={() => handleSort("dilution")}>
                           Dil % {sortOption === "dilution" && <span className="text-jade">{sortDirection === "asc" ? "▲" : "▼"}</span>}
                         </button>
                       </div>
                     </Th>
                     <Th className="sheet-pct" align="right">
                       <div className="flex items-center justify-end gap-1.5">
-                        <button type="button" className="uppercase hover:text-bright flex items-center gap-1" onClick={() => handleSort("parts")}>
+                        <button type="button" className=" hover:text-bright flex items-center gap-1" onClick={() => handleSort("parts")}>
                           % of cpd {sortOption === "parts" && <span className="text-jade">{sortDirection === "asc" ? "▲" : "▼"}</span>}
                         </button>
                       </div>
@@ -1024,14 +1024,14 @@ export function AccordBench({
                     <Th className="sheet-share">Share</Th>
                     <Th align="right" className="sheet-weigh bg-jade/10 text-jade font-semibold border-x border-jade/20">
                       <div className="flex items-center justify-end gap-1.5">
-                        <button type="button" className="uppercase hover:text-jade-300 flex items-center gap-1" onClick={() => handleSort("parts")}>
+                        <button type="button" className=" hover:text-jade-300 flex items-center gap-1" onClick={() => handleSort("parts")}>
                           Weigh {sortOption === "parts" && <span>{sortDirection === "asc" ? "▲" : "▼"}</span>}
                         </button>
                       </div>
                     </Th>
                     <Th className="sheet-cost" align="right">
                       <div className="flex items-center justify-end gap-1.5">
-                        <button type="button" className="uppercase hover:text-bright flex items-center gap-1" onClick={() => handleSort("cost")}>
+                        <button type="button" className=" hover:text-bright flex items-center gap-1" onClick={() => handleSort("cost")}>
                           Cost {sortOption === "cost" && <span className="text-jade">{sortDirection === "asc" ? "▲" : "▼"}</span>}
                         </button>
                       </div>
@@ -1105,8 +1105,8 @@ export function AccordBench({
                           <Td className="sheet-name">
                             <div className="flex items-center gap-1.5">
                               {c.kind === "accord" && (
-                                <span className="rounded border border-jade-dim bg-jade-muted px-1 text-[9px] uppercase text-jade">
-                                  acc
+                                <span className="rounded border border-jade-dim bg-jade-muted px-1 text-[11px] text-jade">
+                                  Accord
                                 </span>
                               )}
                               {ing ? (
@@ -1121,7 +1121,7 @@ export function AccordBench({
                               {ing && <NoteTag note={ing.note} />}
                             </div>
                             {ing && (
-                              <div className="text-[10px] text-mute">
+                              <div className="text-[11px] text-mute">
                                 {labelize(ing.family)} · impact {ing.impact} · {ing.tenacity}h
                               </div>
                             )}
@@ -1319,7 +1319,7 @@ export function AccordBench({
                           </MaterialHover>{" "}
                           <NoteTag note={line.ingredient.note} />
                         </Td>
-                        <Td className="text-[10px] text-mute">
+                        <Td className="text-[11px] text-mute">
                           {line.via.length > 0 ? line.via.join(" › ") : "direct"}
                         </Td>
                         <Td align="right" mono>{n2(line.pct)}</Td>
@@ -1358,7 +1358,7 @@ export function AccordBench({
                         <Td className="text-bright">
                           {f.name}
                           {cap && (
-                            <div className="num mt-0.5 text-[10px] text-mute">
+                            <div className="num mt-0.5 text-[11px] text-mute">
                               legal at {n2(cap.parts)} parts
                             </div>
                           )}
@@ -1422,7 +1422,7 @@ export function AccordBench({
                         <Td className="text-bright">
                           <div>{s.ingredient.name}</div>
                           {directDoseCount > 1 && (
-                            <div className="text-[10px] text-mute">
+                            <div className="text-[11px] text-mute">
                               dosed in {directDoseCount} lines
                             </div>
                           )}
@@ -1430,7 +1430,7 @@ export function AccordBench({
                         <Td align="right" mono className="text-warn">
                           <div>{grams(s.needed)}</div>
                           {s.hasDilution && (
-                            <div className="text-[10px] font-sans text-mute">
+                            <div className="text-[11px] font-sans text-mute">
                               neat ({grams(s.solutionG)} sol.)
                             </div>
                           )}
@@ -1451,7 +1451,7 @@ export function AccordBench({
                             }
                           />
                           {isIndirect && (
-                            <p className="mt-1 text-[10px] text-mute">
+                            <p className="mt-1 text-[11px] text-mute">
                               dosed through accords — swap it in the accord
                             </p>
                           )}

@@ -569,7 +569,7 @@ export function IngredientsClient({
                           {i.name}
                         </span>
                         {!i.owned && (
-                          <span className="rounded border border-ink-600 bg-ink-800 px-1 text-[11px] uppercase tracking-wide text-mute">
+                          <span className="rounded border border-ink-600 bg-ink-800 px-1 text-[11px] text-mute">
                             wishlist
                           </span>
                         )}
@@ -617,7 +617,7 @@ export function IngredientsClient({
                       <Meter
                         value={i.stockG}
                         max={Math.max(i.reorderG * 3, i.stockG, 1)}
-                        tone={low ? "warn" : "ok"}
+                        tone={low ? "warn" : "jade"}
                       />
                     </Td>
                     <Td className={i.maker ? "text-dim" : "text-mute"}>{i.maker ?? "—"}</Td>

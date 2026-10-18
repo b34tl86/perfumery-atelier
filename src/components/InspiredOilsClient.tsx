@@ -497,7 +497,7 @@ export function InspiredOilsClient({
 
               {/* 10s countdown bar */}
               <div className="absolute inset-x-0 bottom-0 h-[2.5px] bg-ink-800">
-                <div className="h-full bg-gradient-to-r from-jade to-emerald-400 origin-left motion-safe:animate-[inspired-oil-undo-countdown_10s_linear_forwards] motion-reduce:animate-none" />
+                <div className="h-full bg-gradient-to-r from-jade to-ok origin-left motion-safe:animate-[inspired-oil-undo-countdown_10s_linear_forwards] motion-reduce:animate-none" />
               </div>
             </div>
           );
@@ -944,7 +944,7 @@ function CostingDashboard({
                   {additiveRows.map((r) => (
                     <Tr key={r.index}>
                       <Td>
-                        <button onClick={() => handleRemoveAdditive(r.index)} className="text-danger hover:text-red-400 font-bold">×</button>
+                        <button onClick={() => handleRemoveAdditive(r.index)} className="text-danger hover:text-danger font-bold">×</button>
                       </Td>
                       <Td className="font-medium text-bright">{r.ing?.name || "Unknown Material"}</Td>
                       <Td>{r.ing?.family || "Additive"}</Td>

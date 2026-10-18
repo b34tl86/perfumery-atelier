@@ -56,7 +56,7 @@ export function Field({
           <Tooltip label={help} side="top">
             <span
               tabIndex={0}
-              className="flex h-3.5 w-3.5 cursor-help items-center justify-center rounded-full bg-ink-800 text-[9px] font-bold text-mute transition-colors hover:bg-ink-700 hover:text-bright focus-visible:outline focus-visible:outline-1 focus-visible:outline-jade"
+              className="flex h-3.5 w-3.5 cursor-help items-center justify-center rounded-full bg-ink-800 text-[11px] font-bold text-mute transition-colors hover:bg-ink-700 hover:text-bright focus-visible:outline focus-visible:outline-1 focus-visible:outline-jade"
             >
               ?
             </span>
@@ -120,7 +120,7 @@ export function NumberInput({
         className={`num text-right disabled:opacity-50 ${unit ? "pr-8" : ""}`}
       />
       {unit && (
-        <span className="pointer-events-none absolute right-2 top-1/2 -translate-y-1/2 text-[10px] text-mute">
+        <span className="pointer-events-none absolute right-2 top-1/2 -translate-y-1/2 text-[11px] text-mute">
           {unit}
         </span>
       )}
@@ -320,7 +320,7 @@ export function ScaleInput({
           tabIndex={-1}
           onClick={() => onChange(n)}
           aria-hidden
-          className={`num flex-1 rounded-sm text-[10px] transition-colors ${
+          className={`num flex-1 rounded-sm text-[11px] transition-colors ${
             value !== null && n <= value
               ? n === value
                 ? "bg-jade font-semibold text-ink-950"
@@ -413,7 +413,7 @@ export function AllergenChecklist({
                     this material
                   </span>
                 )}
-                <span className="num shrink-0 text-[10px] text-mute">{a.cas}</span>
+                <span className="num shrink-0 text-[11px] text-mute">{a.cas}</span>
               </label>
             </li>
           );

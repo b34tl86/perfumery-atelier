@@ -27,39 +27,39 @@ type Position = (typeof POSITIONS)[number];
 /* ─────────── fragrance family color palette ─────────── */
 
 export const FRAGRANCE_FAMILY_PALETTE: Record<string, { stroke: string; fill: string }> = {
-  citrus: { stroke: "#f59e0b", fill: "#f59e0b" }, // bright warm amber-citron
-  floral: { stroke: "#fb7185", fill: "#fb7185" }, // rose damascena
-  woody: { stroke: "#d97706", fill: "#d97706" }, // warm cedar / sandalwood
-  amber: { stroke: "#e0a96d", fill: "#e0a96d" }, // golden labdanum resin
-  oriental: { stroke: "#e0a96d", fill: "#e0a96d" },
-  aromatic: { stroke: "#14b8a6", fill: "#14b8a6" }, // fresh sage / tea
-  herbal: { stroke: "#10b981", fill: "#10b981" }, // mint / rosemary
-  green: { stroke: "#22c55e", fill: "#22c55e" }, // violet leaf / galbanum
-  fruity: { stroke: "#f43f5e", fill: "#f43f5e" }, // cassis / peach / plum
-  musk: { stroke: "#a855f7", fill: "#a855f7" }, // soft violet cashmeran
-  animalic: { stroke: "#9333ea", fill: "#9333ea" }, // civet / costus
-  marine: { stroke: "#06b6d4", fill: "#06b6d4" }, // calone / aquatic
-  aquatic: { stroke: "#06b6d4", fill: "#06b6d4" },
-  ozonic: { stroke: "#38bdf8", fill: "#38bdf8" }, // airy fresh breeze
-  spicy: { stroke: "#ea580c", fill: "#ea580c" }, // clove / pink pepper / nutmeg
-  gourmand: { stroke: "#d946ef", fill: "#d946ef" }, // vanilla / praline / roasted bean
-  leather: { stroke: "#b45309", fill: "#b45309" }, // birch tar / aged leather
-  balsamic: { stroke: "#c2410c", fill: "#c2410c" }, // peru balsam / opoponax
-  mossy: { stroke: "#84cc16", fill: "#84cc16" }, // evernyl / oakmoss
-  earthy: { stroke: "#78716c", fill: "#78716c" }, // patchouli / vetiver roots
-  aldehyde: { stroke: "#67e8f9", fill: "#67e8f9" }, // sparkling champagne fizz
-  other: { stroke: "#94a3b8", fill: "#94a3b8" }, // neutral slate
+  citrus: { stroke: "#e8c24a", fill: "#e8c24a" }, // bright warm amber-citron
+  floral: { stroke: "#e8749b", fill: "#e8749b" }, // rose damascena
+  woody: { stroke: "#b98a5a", fill: "#b98a5a" }, // warm cedar / sandalwood
+  amber: { stroke: "#e0a458", fill: "#e0a458" }, // golden labdanum resin
+  oriental: { stroke: "#e0a458", fill: "#e0a458" },
+  aromatic: { stroke: "#7fae9a", fill: "#7fae9a" }, // fresh sage / tea
+  herbal: { stroke: "#8fb07a", fill: "#8fb07a" }, // mint / rosemary
+  green: { stroke: "#9cb86a", fill: "#9cb86a" }, // violet leaf / galbanum
+  fruity: { stroke: "#e07a6a", fill: "#e07a6a" }, // cassis / peach / plum
+  musk: { stroke: "#cdbfae", fill: "#cdbfae" }, // soft violet cashmeran
+  animalic: { stroke: "#9c7b6a", fill: "#9c7b6a" }, // civet / costus
+  marine: { stroke: "#4cc9e8", fill: "#4cc9e8" }, // calone / aquatic
+  aquatic: { stroke: "#4cc9e8", fill: "#4cc9e8" },
+  ozonic: { stroke: "#9fd8e8", fill: "#9fd8e8" }, // airy fresh breeze
+  spicy: { stroke: "#d9824a", fill: "#d9824a" }, // clove / pink pepper / nutmeg
+  gourmand: { stroke: "#c98f6a", fill: "#c98f6a" }, // vanilla / praline / roasted bean
+  leather: { stroke: "#8a6248", fill: "#8a6248" }, // birch tar / aged leather
+  balsamic: { stroke: "#a86a3e", fill: "#a86a3e" }, // peru balsam / opoponax
+  mossy: { stroke: "#7d8f5a", fill: "#7d8f5a" }, // evernyl / oakmoss
+  earthy: { stroke: "#8a8072", fill: "#8a8072" }, // patchouli / vetiver roots
+  aldehyde: { stroke: "#e9e4d8", fill: "#e9e4d8" }, // sparkling champagne fizz
+  other: { stroke: "#79828f", fill: "#79828f" }, // neutral slate
 };
 
 const DEFAULT_CYCLE_COLORS = [
-  { stroke: "#f59e0b", fill: "#f59e0b" },
-  { stroke: "#fb7185", fill: "#fb7185" },
-  { stroke: "#38bdf8", fill: "#38bdf8" },
-  { stroke: "#10b981", fill: "#10b981" },
-  { stroke: "#a855f7", fill: "#a855f7" },
-  { stroke: "#f97316", fill: "#f97316" },
-  { stroke: "#06b6d4", fill: "#06b6d4" },
-  { stroke: "#d946ef", fill: "#d946ef" },
+  { stroke: "#e8c24a", fill: "#e8c24a" },
+  { stroke: "#e8749b", fill: "#e8749b" },
+  { stroke: "#4cc9e8", fill: "#4cc9e8" },
+  { stroke: "#7fae9a", fill: "#7fae9a" },
+  { stroke: "#e0a458", fill: "#e0a458" },
+  { stroke: "#d9824a", fill: "#d9824a" },
+  { stroke: "#9fd8e8", fill: "#9fd8e8" },
+  { stroke: "#c98f6a", fill: "#c98f6a" },
 ];
 
 export function getFamilyColor(family: string, index: number = 0) {
@@ -74,7 +74,7 @@ function Legend({ active }: { active?: Position | null }) {
       {POSITIONS.map((p) => (
         <span
           key={p}
-          className={`flex items-center gap-1.5 text-[11px] uppercase tracking-wide transition-opacity ${
+          className={`flex items-center gap-1.5 text-[11px] transition-opacity ${
             active && active !== p ? "opacity-40" : ""
           } text-dim`}
         >
@@ -363,92 +363,6 @@ interface TemporalHoverState {
 
 }
 
-type ParticlePoint = {
-  id: number;
-  x: number;
-  y: number;
-  size: number;
-  dur: number;
-  del: number;
-  op: number;
-};
-
-/**
- * A deterministic PRNG. The particle field is laid out during render, so it
- * has to come out identical on the server and on the client — Math.random()
- * here produced a different field on each side and a hydration mismatch on
- * every formula page.
- */
-function mulberry32(seed: number) {
-  let a = seed;
-  return () => {
-    a = (a + 0x6d2b79f5) | 0;
-    let t = Math.imul(a ^ (a >>> 15), a | 1);
-    t = (t + Math.imul(t ^ (t >>> 7), t | 61)) ^ t;
-    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
-  };
-}
-
-const PARTICLE_COUNT = 40;
-const PARTICLE_SEED = 0x5eed;
-
-const createParticles = () => {
-  const rand = mulberry32(PARTICLE_SEED);
-  return Array.from({ length: PARTICLE_COUNT }, (_, i): ParticlePoint => ({
-    id: i,
-    x: rand() * 100,
-    y: 10 + rand() * 90,
-    size: rand() * 3 + 1,
-    dur: rand() * 20 + 10,
-    del: rand() * 20,
-    op: rand() * 0.3 + 0.05,
-  }));
-};
-
-function ScentParticles() {
-  const [mounted, setMounted] = useState(false);
-  useEffect(() => {
-    setMounted(true);
-  }, []);
-  const [particles] = useState<ParticlePoint[]>(() => createParticles());
-
-  if (!mounted) return null;
-
-  return (
-    <div className="pointer-events-none absolute inset-0 z-0 overflow-hidden opacity-50 mix-blend-screen">
-      <style dangerouslySetInnerHTML={{
-        __html: `
-          @keyframes drift-up {
-            0% { transform: translateY(20px) translateX(0) scale(0.8); opacity: 0; }
-            30% { opacity: 1; }
-            70% { opacity: 1; }
-            100% { transform: translateY(-120px) translateX(30px) scale(1.5); opacity: 0; }
-          }
-          .particle {
-            animation: drift-up linear infinite;
-          }
-        `
-      }} />
-      {particles.map((p) => (
-        <div
-          key={p.id}
-          className="particle absolute rounded-full bg-jade"
-          style={{
-            left: `${p.x}%`,
-            top: `${p.y}%`,
-            width: `${p.size}px`,
-            height: `${p.size}px`,
-            opacity: p.op,
-            animationDuration: `${p.dur}s`,
-            animationDelay: `-${p.del}s`,
-            boxShadow: `0 0 ${p.size * 2.5}px var(--color-jade)`,
-            filter: "blur(0.5px)",
-          }}
-        />
-      ))}
-    </div>
-  );
-}
 
 export function TemporalArcCard({ analysis }: { analysis: FormulaAnalysis }) {
   const uid = useId();
@@ -620,7 +534,7 @@ export function TemporalArcCard({ analysis }: { analysis: FormulaAnalysis }) {
             <button
               type="button"
               onClick={(e) => { e.stopPropagation(); setViewMode("chart"); setCollapsed(false); }}
-              className={`pointer-coarse:min-h-11 px-2.5 py-0.5 text-[11px] uppercase tracking-wider font-medium transition-colors ${
+              className={`pointer-coarse:min-h-11 px-2.5 py-0.5 text-[11px] font-medium transition-colors ${
                 viewMode === "chart" ? "bg-ink-700 text-bright" : "text-mute hover:text-bright"
               }`}
             >
@@ -629,7 +543,7 @@ export function TemporalArcCard({ analysis }: { analysis: FormulaAnalysis }) {
             <button
               type="button"
               onClick={(e) => { e.stopPropagation(); setViewMode("data"); setCollapsed(false); }}
-              className={`pointer-coarse:min-h-11 px-2.5 py-0.5 text-[11px] uppercase tracking-wider font-medium transition-colors ${
+              className={`pointer-coarse:min-h-11 px-2.5 py-0.5 text-[11px] font-medium transition-colors ${
                 viewMode === "data" ? "bg-ink-700 text-bright" : "text-mute hover:text-bright"
               }`}
             >
@@ -652,8 +566,6 @@ export function TemporalArcCard({ analysis }: { analysis: FormulaAnalysis }) {
           </div>
         ) : (
           <div className="flex flex-col relative flex-1 min-h-0">
-            {/* Scent Particles Background Effect */}
-            <ScentParticles />
             
             {/* Left: Wave Chart Canvas + Single-line Legend */}
             {viewMode === "chart" && (<div className="flex flex-1 flex-col h-full min-w-0 z-10">
@@ -730,7 +642,7 @@ export function TemporalArcCard({ analysis }: { analysis: FormulaAnalysis }) {
                           x={sx}
                           y={H - 10}
                           textAnchor="middle"
-                          className="fill-zinc-400 font-sans text-[11px] font-medium select-none"
+                          className="fill-dim font-sans text-[11px] font-medium select-none"
                         >
                           {s.label}
                         </text>
@@ -811,7 +723,7 @@ export function TemporalArcCard({ analysis }: { analysis: FormulaAnalysis }) {
                       <span className="font-semibold text-bright capitalize">
                         {labelize(hoverPoint.fam)}
                       </span>
-                      <span className="num font-mono text-zinc-300">
+                      <span className="num font-mono text-mute">
                         {n1(hoverPoint.share)}% share · {hoverPoint.stage}
                       </span>
                     </div>
@@ -844,7 +756,7 @@ export function TemporalArcCard({ analysis }: { analysis: FormulaAnalysis }) {
                         className={`capitalize select-none ${
                           isFamActive
                             ? "text-bright font-semibold"
-                            : "text-zinc-300 hover:text-white"
+                            : "text-mute hover:text-white"
                         }`}
                       >
                         {labelize(fam)}
@@ -879,7 +791,7 @@ export function TemporalArcCard({ analysis }: { analysis: FormulaAnalysis }) {
                       <div className="text-sm font-semibold text-bright capitalize truncate">
                         {labelize(openingLeader.fam)}
                       </div>
-                      <div className="text-[11px] font-mono text-zinc-400">
+                      <div className="text-[11px] font-mono text-mute">
                         {n1(openingLeader.share)}% opening share
                       </div>
                     </div>
@@ -887,7 +799,7 @@ export function TemporalArcCard({ analysis }: { analysis: FormulaAnalysis }) {
                 ) : (
                   <span className="text-sm text-mute">—</span>
                 )}
-                <div className="text-[11px] text-zinc-500">
+                <div className="text-[11px] text-mute">
                   Loudest note at 0–15m
                 </div>
               </div>
@@ -905,7 +817,7 @@ export function TemporalArcCard({ analysis }: { analysis: FormulaAnalysis }) {
                     {arc.horizon >= 24 ? `days (${n1(arc.horizon)}h)` : "hours"}
                   </span>
                 </div>
-                <div className="text-[11px] text-zinc-500">
+                <div className="text-[11px] text-mute">
                   Substantivity limit of formula
                 </div>
               </div>
@@ -923,7 +835,7 @@ export function TemporalArcCard({ analysis }: { analysis: FormulaAnalysis }) {
                     {arc.fadeHour >= 24 ? `days (${n1(arc.fadeHour)}h)` : "hours"}
                   </span>
                 </div>
-                <div className="text-[11px] text-zinc-500">
+                <div className="text-[11px] text-mute">
                   Projection life on skin/blotter
                 </div>
               </div>

@@ -237,11 +237,11 @@ export function FormulaMeta({
                     )}
 
                     <span
-                      className={`text-[11px] uppercase px-1 rounded font-mono ${
+                      className={`text-[11px] px-1 rounded font-mono ${
                         f.status === "production"
                           ? "bg-jade/20 text-jade"
                           : f.status === "trial"
-                          ? "bg-amber-500/20 text-amber-400"
+                          ? "bg-warn/20 text-warn"
                           : "bg-ink-800 text-mute"
                       }`}
                     >

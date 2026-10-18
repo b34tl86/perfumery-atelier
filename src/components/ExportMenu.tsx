@@ -85,7 +85,7 @@ export function ExportMenu<T>({
       )}
 
       {note && (
-        <p role="alert" className="absolute right-0 top-full mt-1 w-56 rounded border border-danger/40 bg-danger/10 px-2 py-1 text-[10px] text-danger">
+        <p role="alert" className="absolute right-0 top-full mt-1 w-56 rounded border border-danger/40 bg-danger/10 px-2 py-1 text-[11px] text-danger">
           {note}
         </p>
       )}

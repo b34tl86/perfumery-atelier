@@ -1354,7 +1354,7 @@ export function ShoppingClient({
                           {n.ingredient.name}
                         </button>
                         {isOrdered && !isSkipped && (
-                          <span className="text-[11px] px-1.5 py-0.5 rounded border border-amber-500/40 bg-amber-500/15 text-amber-300 font-semibold tracking-wide uppercase">
+                          <span className="text-[11px] px-1.5 py-0.5 rounded border border-warn/40 bg-warn/15 text-warn font-semibold">
                             Ordered
                           </span>
                         )}
@@ -1437,7 +1437,7 @@ export function ShoppingClient({
                               onClick={() => handleToggleOrdered(n.ingredient.id, n.ingredient.name)}
                               className={`tap rounded px-2 py-0.5 text-[11px] font-medium transition-colors ${
                                 isOrdered
-                                  ? "border border-amber-500/50 bg-amber-500/20 text-amber-300 hover:bg-amber-500/30"
+                                  ? "border border-warn/30 bg-warn/20 text-warn hover:bg-warn/30"
                                   : "border border-ink-700 bg-ink-900 text-mute hover:text-dim hover:border-ink-600"
                               }`}
                               title={isOrdered ? "Click to unmark as ordered" : "Mark as ordered with supplier (pending delivery)"}

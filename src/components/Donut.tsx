@@ -110,7 +110,7 @@ export function Donut({
           x={c}
           y={c + 13}
           textAnchor="middle"
-          className="fill-[var(--color-mute)] text-[9px] uppercase"
+          className="fill-[var(--color-mute)] text-[11px]"
           style={{ letterSpacing: "0.08em" }}
         >
           {active ? active.label : (centreLabel ?? "")}

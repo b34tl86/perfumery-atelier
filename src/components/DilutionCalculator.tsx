@@ -200,13 +200,13 @@ export function DilutionCalculator({
             </Info>
           </InfoGrid>
           {short && (
-            <p className="mt-1.5 text-[10px] text-danger">
+            <p className="mt-1.5 text-[11px] text-danger">
               Only {grams(material?.stockG ?? 0)} of {material?.name} on the shelf. Recording
               this would take the stock to zero rather than negative.
             </p>
           )}
           {solventShort && !short && (
-            <p className="mt-1.5 text-[10px] text-warn">
+            <p className="mt-1.5 text-[11px] text-warn">
               Short of {solvent?.name} too — {grams(solvent?.stockG ?? 0)} on hand.
             </p>
           )}
