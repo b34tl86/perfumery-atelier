@@ -159,7 +159,7 @@ export function AttachmentPanel({
       />
 
       {uploadError && (
-        <div className="p-2 rounded bg-danger/10 border border-danger/30 text-danger text-[11px]">
+        <div className="p-2 rounded bg-danger/10 border border-danger/30 text-danger text-[12px]">
           {uploadError}
         </div>
       )}
@@ -167,13 +167,13 @@ export function AttachmentPanel({
       {loading ? (
         <div className="py-4 text-center text-xs text-mute">Loading documents…</div>
       ) : loadError ? (
-        <div className="p-2 rounded bg-danger/10 border border-danger/30 text-danger text-[11px]">
+        <div className="p-2 rounded bg-danger/10 border border-danger/30 text-danger text-[12px]">
           The documents could not be loaded. Reload the page to try again.
         </div>
       ) : items.length === 0 ? (
         <div className="p-4 rounded border border-dashed border-ink-700 text-center space-y-1 bg-ink-950/40">
           <p className="text-xs text-dim">No documents uploaded yet</p>
-          <p className="text-[11px] text-mute max-w-sm mx-auto">
+          <p className="text-[12px] text-mute max-w-sm mx-auto">
             Upload SDS sheets, TDS certificates, quotes, GCMS lab analyses or batch testing notes.
           </p>
         </div>
@@ -189,7 +189,7 @@ export function AttachmentPanel({
                   <div className="text-xs font-medium text-bright truncate" title={item.fileName}>
                     {item.fileName}
                   </div>
-                  <div className="flex items-center gap-2 text-[11px] text-mute font-mono">
+                  <div className="flex items-center gap-2 text-[12px] text-mute font-mono">
                     <span>{formatBytes(item.fileSize)}</span>
                     <span>•</span>
                     <span>{new Date(item.createdAt).toISOString().slice(0, 10)}</span>
@@ -200,14 +200,14 @@ export function AttachmentPanel({
                 <button
                   type="button"
                   onClick={() => void handleDownload(item)}
-                  className="px-2 py-1 text-[11px] rounded bg-ink-800 hover:bg-ink-700 text-jade hover:text-bright transition-colors"
+                  className="px-2 py-1 text-[12px] rounded bg-ink-800 hover:bg-ink-700 text-jade hover:text-bright transition-colors"
                 >
                   Download
                 </button>
                 <button
                   type="button"
                   onClick={() => void handleDelete(item)}
-                  className="px-2 py-1 text-[11px] rounded bg-ink-800 hover:bg-ink-700 text-mute hover:text-danger transition-colors"
+                  className="px-2 py-1 text-[12px] rounded bg-ink-800 hover:bg-ink-700 text-mute hover:text-danger transition-colors"
                   title="Delete file"
                 >
                   ✕
@@ -226,7 +226,7 @@ export function AttachmentPanel({
         title={
           <span className="flex items-center gap-2">
             <span>{title}</span>
-            <span className="text-[11px] font-mono text-mute px-1.5 py-0.5 rounded bg-ink-950 border border-ink-800">
+            <span className="text-[12px] font-mono text-mute px-1.5 py-0.5 rounded bg-ink-950 border border-ink-800">
               {items.length}
             </span>
           </span>
@@ -237,7 +237,7 @@ export function AttachmentPanel({
             variant="default"
             disabled={uploading}
             onClick={() => fileInputRef.current?.click()}
-            className="!py-1 !text-[11px]"
+            className="!py-1 !text-[12px]"
           >
             {uploading ? "Uploading…" : "+ Upload"}
           </Button>
@@ -252,8 +252,8 @@ export function AttachmentPanel({
     <div className={`space-y-2.5 ${compact ? "p-2.5" : "p-3.5"}`}>
       <div className="flex items-center justify-between border-b border-ink-800 pb-2">
         <div className="flex items-center gap-2">
-          <span className="text-[12px] font-semibold text-bright">{title}</span>
-          <span className="text-[11px] font-mono text-mute px-1.5 py-0.5 rounded bg-ink-900 border border-ink-800">
+          <span className="text-[13px] font-semibold text-bright">{title}</span>
+          <span className="text-[12px] font-mono text-mute px-1.5 py-0.5 rounded bg-ink-900 border border-ink-800">
             {items.length}
           </span>
         </div>
@@ -263,7 +263,7 @@ export function AttachmentPanel({
             variant="default"
             disabled={uploading}
             onClick={() => fileInputRef.current?.click()}
-            className="!py-1 !text-[11px]"
+            className="!py-1 !text-[12px]"
           >
             {uploading ? "Uploading…" : "+ Upload Document"}
           </Button>

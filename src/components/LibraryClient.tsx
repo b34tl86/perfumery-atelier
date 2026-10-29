@@ -322,27 +322,27 @@ export function LibraryClient({
           <input type="hidden" name="components" value="[]" />
           <input type="hidden" name="version" value="1" />
           <div className="col-span-2">
-            <label className="text-[11px] font-medium text-mute block mb-1">New Formula Name</label>
+            <label className="text-[12px] font-medium text-mute block mb-1">New Formula Name</label>
             <input name="name" required autoFocus placeholder="Fougère Study" className="w-full bg-ink-900 border border-ink-700 rounded px-2 py-1.5 text-bright" />
           </div>
           <div>
-            <label className="text-[11px] font-medium text-mute block mb-1">Code</label>
+            <label className="text-[12px] font-medium text-mute block mb-1">Code</label>
             <input name="code" placeholder="FG-01" className="w-full bg-ink-900 border border-ink-700 rounded px-2 py-1.5 text-bright" />
           </div>
           <div>
-            <label className="text-[11px] font-medium text-mute block mb-1">Class</label>
+            <label className="text-[12px] font-medium text-mute block mb-1">Class</label>
             <select name="classification" defaultValue="Original" className="w-full bg-ink-900 border border-ink-700 rounded px-2 py-1.5 text-bright text-sm">
               {CLASSIFICATIONS.map((c) => <option key={c} value={c}>{c}</option>)}
             </select>
           </div>
           <div>
-            <label className="text-[11px] font-medium text-mute block mb-1">Status</label>
+            <label className="text-[12px] font-medium text-mute block mb-1">Status</label>
             <select name="status" defaultValue="concept" className="w-full bg-ink-900 border border-ink-700 rounded px-2 py-1.5 text-bright text-sm">
               {STATUSES.map((s) => <option key={s} value={s}>{labelize(s)}</option>)}
             </select>
           </div>
           <div>
-            <label className="text-[11px] font-medium text-mute block mb-1">Conc %</label>
+            <label className="text-[12px] font-medium text-mute block mb-1">Conc %</label>
             <input type="number" step="0.5" name="concentration" defaultValue={20} className="w-full bg-ink-900 border border-ink-700 rounded px-2 py-1.5 text-bright" />
           </div>
           <div className="col-span-2 sm:col-span-6 flex gap-2 pt-1">
@@ -357,17 +357,17 @@ export function LibraryClient({
         <form action={saveAccord} className="grid grid-cols-2 gap-2.5 bg-ink-950 border-b border-ink-800 p-4 sm:grid-cols-6">
           <input type="hidden" name="components" value="[]" />
           <div className="col-span-2">
-            <label className="text-[11px] font-medium text-mute block mb-1">New Accord Name</label>
+            <label className="text-[12px] font-medium text-mute block mb-1">New Accord Name</label>
             <input name="name" required autoFocus placeholder="New Accord" className="w-full bg-ink-900 border border-ink-700 rounded px-2 py-1.5 text-bright" />
           </div>
           <div className="col-span-2">
-            <label className="text-[11px] font-medium text-mute block mb-1">Family</label>
+            <label className="text-[12px] font-medium text-mute block mb-1">Family</label>
             <select name="family" defaultValue="woody" className="w-full bg-ink-900 border border-ink-700 rounded px-2 py-1.5 text-bright text-sm">
               {FAMILIES.map((f) => <option key={f} value={f}>{labelize(f)}</option>)}
             </select>
           </div>
           <div className="col-span-2">
-            <label className="text-[11px] font-medium text-mute block mb-1">Class</label>
+            <label className="text-[12px] font-medium text-mute block mb-1">Class</label>
             <select name="classification" defaultValue="Original" className="w-full bg-ink-900 border border-ink-700 rounded px-2 py-1.5 text-bright text-sm">
               {CLASSIFICATIONS.map((c) => <option key={c} value={c}>{c}</option>)}
             </select>
@@ -416,7 +416,7 @@ export function LibraryClient({
         actions={
           <>
             {selecting && (
-              <span className="flex items-center gap-1.5 text-[11px] text-mute mr-2">
+              <span className="flex items-center gap-1.5 text-[12px] text-mute mr-2">
                 <span className="num text-jade">{picked.length}</span> selected
               </span>
             )}
@@ -428,16 +428,16 @@ export function LibraryClient({
               </Button>
               
               <div className="absolute right-0 top-full mt-1 w-48 bg-ink-900 border border-ink-700 rounded-md shadow-xl opacity-0 invisible group-hover:opacity-100 group-hover:visible transition-all z-20 flex flex-col py-1">
-                <div className="px-3 py-1.5 text-[11px] font-medium text-mute font-semibold tracking-wider">Import</div>
-                                <button onClick={() => setImporting(true)} className="text-left px-3 py-1.5 text-[12px] hover:bg-ink-800 text-ink-300 hover:text-bright">From CSV / TXT...</button>
-                <button onClick={() => setImporting(true)} className="text-left px-3 py-1.5 text-[12px] hover:bg-ink-800 text-ink-300 hover:text-bright">Import from image</button>
-                <button onClick={() => setImporting(true)} className="text-left px-3 py-1.5 text-[12px] hover:bg-ink-800 text-ink-300 hover:text-bright">Import from PDF</button>
+                <div className="px-3 py-1.5 text-[12px] font-medium text-mute font-semibold tracking-wider">Import</div>
+                                <button onClick={() => setImporting(true)} className="text-left px-3 py-1.5 text-[13px] hover:bg-ink-800 text-ink-300 hover:text-bright">From CSV / TXT...</button>
+                <button onClick={() => setImporting(true)} className="text-left px-3 py-1.5 text-[13px] hover:bg-ink-800 text-ink-300 hover:text-bright">Import from image</button>
+                <button onClick={() => setImporting(true)} className="text-left px-3 py-1.5 text-[13px] hover:bg-ink-800 text-ink-300 hover:text-bright">Import from PDF</button>
                 <div className="my-1 border-t border-ink-700"></div>
-                <div className="px-3 py-1.5 text-[11px] font-medium text-mute font-semibold tracking-wider">Export</div>
-                <button onClick={() => runExport("csv")} className="text-left px-3 py-1.5 text-[12px] hover:bg-ink-800 text-ink-300 hover:text-bright">To CSV</button>
-                <button onClick={() => runExport("txt")} className="text-left px-3 py-1.5 text-[12px] hover:bg-ink-800 text-ink-300 hover:text-bright">To TXT</button>
-                <button onClick={() => runExport("md")} className="text-left px-3 py-1.5 text-[12px] hover:bg-ink-800 text-ink-300 hover:text-bright">To Markdown</button>
-                <button onClick={() => runExport("pdf")} className="text-left px-3 py-1.5 text-[12px] hover:bg-ink-800 text-ink-300 hover:text-bright">To PDF</button>
+                <div className="px-3 py-1.5 text-[12px] font-medium text-mute font-semibold tracking-wider">Export</div>
+                <button onClick={() => runExport("csv")} className="text-left px-3 py-1.5 text-[13px] hover:bg-ink-800 text-ink-300 hover:text-bright">To CSV</button>
+                <button onClick={() => runExport("txt")} className="text-left px-3 py-1.5 text-[13px] hover:bg-ink-800 text-ink-300 hover:text-bright">To TXT</button>
+                <button onClick={() => runExport("md")} className="text-left px-3 py-1.5 text-[13px] hover:bg-ink-800 text-ink-300 hover:text-bright">To Markdown</button>
+                <button onClick={() => runExport("pdf")} className="text-left px-3 py-1.5 text-[13px] hover:bg-ink-800 text-ink-300 hover:text-bright">To PDF</button>
               </div>
             </div>
             <Button
@@ -613,15 +613,15 @@ export function LibraryClient({
                           >
                             {r.name}
                           </Link>
-                          {r.code && <span className="num text-[11px] text-mute">{r.code}</span>}
+                          {r.code && <span className="num text-[12px] text-mute">{r.code}</span>}
                           {tab === "all" && (
-                            <span className={`text-[11px] px-1 py-0.5 rounded border font-medium ${r.type === 'formula' ? 'text-jade border-jade-dim bg-jade-muted' : 'text-top border-top/30 bg-top/10'}`}>
+                            <span className={`text-[12px] px-1 py-0.5 rounded border font-medium ${r.type === 'formula' ? 'text-jade border-jade-dim bg-jade-muted' : 'text-top border-top/30 bg-top/10'}`}>
                               {r.type === 'formula' ? 'F' : 'A'}
                             </span>
                           )}
                         </div>
                         {(r.brief || r.notes) && (
-                          <div className="text-[11px] text-mute truncate mt-0.5 leading-snug">
+                          <div className="text-[12px] text-mute truncate mt-0.5 leading-snug">
                             {r.brief || r.notes}
                           </div>
                         )}
@@ -646,7 +646,7 @@ export function LibraryClient({
                     <Td className="w-40">
                       <div className="flex flex-col gap-1">
                         <PyramidBar pyramid={r.analysis.pyramid} height={4} />
-                        <div className="num flex gap-1.5 text-[11px] text-mute">
+                        <div className="num flex gap-1.5 text-[12px] text-mute">
                           <span>{n1(r.analysis.pyramid.top)}</span>
                           <span className="text-mute/40">/</span>
                           <span>{n1(r.analysis.pyramid.heart)}</span>
@@ -656,17 +656,17 @@ export function LibraryClient({
                       </div>
                     </Td>
                     <Td align="right" mono>
-                      <span className="text-[11px] text-mute mr-1">AED</span>
+                      <span className="text-[12px] text-mute mr-1">AED</span>
                       <span className="text-bright">{amount(r.analysis.costPerGCompound, 3)}</span>
                     </Td>
                     <Td align="right">
                       {breaches > 0 ? (
-                        <span className="num text-danger text-[11px]">{breaches} over</span>
+                        <span className="num text-danger text-[12px]">{breaches} over</span>
                       ) : (
                         <span className="text-mute">—</span>
                       )}
                     </Td>
-                    <Td className="num text-[11px] text-mute">
+                    <Td className="num text-[12px] text-mute">
                       {new Date(r.updatedAt).toISOString().split('T')[0]}
                     </Td>
                     <Td align="right">
@@ -732,14 +732,14 @@ export function LibraryClient({
         <div className="fixed inset-y-0 right-0 w-[400px] bg-ink-950 border-l border-ink-800 shadow-2xl flex flex-col z-50 animate-in slide-in-from-right-8 duration-200">
           <div className="px-5 py-4 border-b border-ink-800 flex items-center justify-between bg-ink-950">
             <div className="flex items-center gap-3">
-              <span className={`inline-flex items-center justify-center w-8 h-8 rounded text-[12px] font-bold ${
+              <span className={`inline-flex items-center justify-center w-8 h-8 rounded text-[13px] font-bold ${
                 previewItem.type === "formula" ? "bg-jade-muted text-jade border border-jade/20" : "bg-jade/10 text-jade border border-jade/20"
               }`}>
                 {previewItem.type === "formula" ? "F" : "A"}
               </span>
               <div>
                 <h2 className="font-semibold text-bright text-base">{previewItem.name}</h2>
-                <div className="flex gap-2 text-[11px] text-mute mt-0.5 font-mono">
+                <div className="flex gap-2 text-[12px] text-mute mt-0.5 font-mono">
                   {previewItem.code && <span>{previewItem.code}</span>}
                   {previewItem.version && <span>v{previewItem.version}</span>}
                 </div>
@@ -764,20 +764,20 @@ export function LibraryClient({
                 {previewItem.type === "formula" && <input type="hidden" name="concentration" value={previewItem.concentration || ""} />}
                 
                 <div className="space-y-1">
-                  <label className="text-[11px] font-medium text-mute tracking-wider">Name</label>
+                  <label className="text-[12px] font-medium text-mute tracking-wider">Name</label>
                   <input type="text" name="name" defaultValue={previewItem.name} className="w-full bg-ink-900 border border-ink-700 rounded px-2 py-1.5 text-bright text-sm focus:outline-none focus:border-ink-500" required />
                 </div>
                 
                 <div className="grid grid-cols-2 gap-4">
                   <div className="space-y-1">
-                    <label className="text-[11px] font-medium text-mute tracking-wider">Class</label>
+                    <label className="text-[12px] font-medium text-mute tracking-wider">Class</label>
                     <select name="classification" defaultValue={previewItem.classification || ""} className="w-full bg-ink-900 border border-ink-700 rounded px-2 py-1.5 text-bright text-sm focus:outline-none focus:border-ink-500">
                       <option value="">—</option>
                       {CLASSIFICATIONS.map(c => <option key={c} value={c}>{c}</option>)}
                     </select>
                   </div>
                   <div className="space-y-1">
-                    <label className="text-[11px] font-medium text-mute tracking-wider">Status</label>
+                    <label className="text-[12px] font-medium text-mute tracking-wider">Status</label>
                     <select name="status" defaultValue={previewItem.status || ""} className="w-full bg-ink-900 border border-ink-700 rounded px-2 py-1.5 text-bright text-sm focus:outline-none focus:border-ink-500">
                       <option value="">—</option>
                       {STATUSES.map(s => <option key={s} value={s}>{labelize(s)}</option>)}
@@ -786,7 +786,7 @@ export function LibraryClient({
                 </div>
 
                 <div className="space-y-1">
-                  <label className="text-[11px] font-medium text-mute tracking-wider">{previewItem.type === "formula" ? "Brief" : "Notes"}</label>
+                  <label className="text-[12px] font-medium text-mute tracking-wider">{previewItem.type === "formula" ? "Brief" : "Notes"}</label>
                   <textarea name={previewItem.type === "formula" ? "brief" : "notes"} defaultValue={previewItem.type === "formula" ? (previewItem.brief || "") : (previewItem.notes || "")} rows={3} className="w-full bg-ink-900 border border-ink-700 rounded px-2 py-1.5 text-bright text-sm focus:outline-none focus:border-ink-500" />
                 </div>
 
@@ -798,20 +798,20 @@ export function LibraryClient({
             ) : (
               <div className="grid grid-cols-2 gap-4 group relative">
                 <div>
-                  <span className="block text-[11px] font-medium text-mute tracking-wider mb-1">Class</span>
+                  <span className="block text-[12px] font-medium text-mute tracking-wider mb-1">Class</span>
                   <span className="text-bright">{previewItem.classification || "—"}</span>
                 </div>
                 <div>
-                  <span className="block text-[11px] font-medium text-mute tracking-wider mb-1">Status</span>
+                  <span className="block text-[12px] font-medium text-mute tracking-wider mb-1">Status</span>
                   <span className="text-bright">{previewItem.status ? labelize(previewItem.status) : "—"}</span>
                 </div>
                 <div className="col-span-2">
-                  <span className="block text-[11px] font-medium text-mute tracking-wider mb-1">Brief / Notes</span>
+                  <span className="block text-[12px] font-medium text-mute tracking-wider mb-1">Brief / Notes</span>
                   <span className="text-dim leading-relaxed">{previewItem.brief || previewItem.notes || "—"}</span>
                 </div>
                 <button 
                   onClick={() => setPreviewEditing(true)}
-                  className="absolute -top-1 -right-1 text-[11px] bg-ink-800 hover:bg-ink-700 text-mute hover:text-bright px-2 py-1 rounded border border-ink-700 transition-colors"
+                  className="absolute -top-1 -right-1 text-[12px] bg-ink-800 hover:bg-ink-700 text-mute hover:text-bright px-2 py-1 rounded border border-ink-700 transition-colors"
                 >
                   Edit Details
                 </button>
@@ -822,29 +822,29 @@ export function LibraryClient({
 
             {/* Stats */}
             <div>
-              <span className="block text-[11px] font-medium text-mute tracking-wider mb-3">Composition Overview</span>
+              <span className="block text-[12px] font-medium text-mute tracking-wider mb-3">Composition Overview</span>
               <div className="mb-4 bg-ink-900 border border-ink-800 p-3 rounded">
                 <PyramidBar pyramid={previewItem.analysis.pyramid} height={8} />
-                <div className="flex justify-between text-[11px] text-mute mt-2 font-mono">
+                <div className="flex justify-between text-[12px] text-mute mt-2 font-mono">
                   <span>Top: {n1(previewItem.analysis.pyramid.top)}%</span>
                   <span>Heart: {n1(previewItem.analysis.pyramid.heart)}%</span>
                   <span>Base: {n1(previewItem.analysis.pyramid.base)}%</span>
                 </div>
               </div>
               <div className="flex items-center justify-between mb-3 mt-4">
-                <span className="block text-[11px] font-medium text-mute tracking-wider">Visual Analysis</span>
+                <span className="block text-[12px] font-medium text-mute tracking-wider">Visual Analysis</span>
                 <div className="flex bg-ink-900 border border-ink-800 rounded overflow-hidden">
                   <button 
                     type="button"
                     onClick={() => setPreviewVisualMode("odour")}
-                    className={`px-3 py-1 text-[11px] font-medium transition-colors ${previewVisualMode === "odour" ? "bg-ink-700 text-bright" : "text-mute hover:text-bright"}`}
+                    className={`px-3 py-1 text-[12px] font-medium transition-colors ${previewVisualMode === "odour" ? "bg-ink-700 text-bright" : "text-mute hover:text-bright"}`}
                   >
                     Odour Profile
                   </button>
                   <button 
                     type="button"
                     onClick={() => setPreviewVisualMode("temporal")}
-                    className={`px-3 py-1 text-[11px] font-medium transition-colors ${previewVisualMode === "temporal" ? "bg-ink-700 text-bright" : "text-mute hover:text-bright"}`}
+                    className={`px-3 py-1 text-[12px] font-medium transition-colors ${previewVisualMode === "temporal" ? "bg-ink-700 text-bright" : "text-mute hover:text-bright"}`}
                   >
                     Temporal Arc
                   </button>
@@ -863,13 +863,13 @@ export function LibraryClient({
 
               <div className="grid grid-cols-2 gap-4">
                 <div>
-                  <span className="block text-[11px] font-medium text-mute tracking-wider mb-1">Total Lines</span>
+                  <span className="block text-[12px] font-medium text-mute tracking-wider mb-1">Total Lines</span>
                   <span className="text-bright font-mono text-lg">{previewItem.analysis.lines.length}</span>
                 </div>
                 <div>
-                  <span className="block text-[11px] font-medium text-mute tracking-wider mb-1">Cost / g</span>
+                  <span className="block text-[12px] font-medium text-mute tracking-wider mb-1">Cost / g</span>
                   <div className="font-mono text-lg text-bright">
-                    <span className="text-[11px] text-mute mr-1">AED</span>
+                    <span className="text-[12px] text-mute mr-1">AED</span>
                     {amount(previewItem.analysis.costPerGCompound, 3)}
                   </div>
                 </div>
@@ -880,7 +880,7 @@ export function LibraryClient({
 
             {/* Quick Actions */}
             <div>
-              <span className="block text-[11px] font-medium text-mute tracking-wider mb-2">Actions</span>
+              <span className="block text-[12px] font-medium text-mute tracking-wider mb-2">Actions</span>
               <div className="flex flex-col -space-y-px">
                 <Link 
                   href={`/${previewItem.type}s/${previewItem.id}`}

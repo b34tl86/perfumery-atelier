@@ -207,7 +207,7 @@ function Group({ title, aside, children }: { title: string; aside?: React.ReactN
   return (
     <section className="border-t border-ink-700 pt-3">
       <div className="mb-2 flex flex-wrap items-baseline justify-between gap-2">
-        <h4 className="text-[12px] font-semibold text-bright">{title}</h4>
+        <h4 className="text-[13px] font-semibold text-bright">{title}</h4>
         {aside}
       </div>
       {children}
@@ -229,7 +229,7 @@ export function ThemeToggle({ theme, onTheme }: { theme: "dark" | "light"; onThe
     <div
       role="radiogroup"
       aria-label="Colour theme"
-      className="inline-flex shrink-0 rounded border border-ink-700 bg-ink-850 p-0.5 text-[11px]"
+      className="inline-flex shrink-0 rounded border border-ink-700 bg-ink-850 p-0.5 text-[12px]"
     >
       {(["dark", "light"] as const).map((t) => (
         <button
@@ -343,14 +343,14 @@ export function MaterialEditor({
           className="hidden border-b border-ink-700 py-3 pl-3 pr-3 md:block"
           style={{ boxShadow: `inset 3px 0 0 ${NOTE_COLOUR[d.note] ?? "var(--color-ink-600)"}` }}
         >
-          <div className="truncate text-[13px] font-semibold leading-tight text-bright">
+          <div className="truncate text-[14px] font-semibold leading-tight text-bright">
             {d.name.trim() || "Unnamed material"}
           </div>
-          <div className="num mt-1 text-[11px] text-dim">{d.cas.trim() || "No CAS"}</div>
-          <div className="mt-1 text-[11px] text-mute">
+          <div className="num mt-1 text-[12px] text-dim">{d.cas.trim() || "No CAS"}</div>
+          <div className="mt-1 text-[12px] text-mute">
             {labelize(d.family)}, {d.note} note
           </div>
-          <div className="num mt-1 text-[11px] text-mute">
+          <div className="num mt-1 text-[12px] text-mute">
             {strengthOk
               ? strength === 100
                 ? "Neat"
@@ -386,7 +386,7 @@ export function MaterialEditor({
                   aria-controls={`material-panel-${s.key}`}
                   tabIndex={active ? 0 : -1}
                   onClick={() => setSection(s.key)}
-                  className={`flex shrink-0 items-center gap-2 whitespace-nowrap border-b-2 px-3 py-2 text-left text-[12px] transition-colors focus-visible:outline focus-visible:outline-1 focus-visible:-outline-offset-1 focus-visible:outline-jade md:w-full md:border-b-0 md:border-l-2 md:py-1.5 ${
+                  className={`flex shrink-0 items-center gap-2 whitespace-nowrap border-b-2 px-3 py-2 text-left text-[13px] transition-colors focus-visible:outline focus-visible:outline-1 focus-visible:-outline-offset-1 focus-visible:outline-jade md:w-full md:border-b-0 md:border-l-2 md:py-1.5 ${
                     active
                       ? "border-jade bg-ink-850 font-medium text-bright"
                       : "border-transparent text-dim hover:bg-ink-850 hover:text-bright"
@@ -394,12 +394,12 @@ export function MaterialEditor({
                 >
                   <span className="md:flex-1">{s.label}</span>
                   {st.errors > 0 ? (
-                    <span className="num rounded bg-danger/15 px-1 text-[11px] font-medium text-danger">
+                    <span className="num rounded bg-danger/15 px-1 text-[12px] font-medium text-danger">
                       {st.errors}
                       <span className="sr-only"> to fix</span>
                     </span>
                   ) : st.warnings > 0 ? (
-                    <span className="num rounded bg-warn/15 px-1 text-[11px] font-medium text-warn">
+                    <span className="num rounded bg-warn/15 px-1 text-[12px] font-medium text-warn">
                       {st.warnings}
                       <span className="sr-only"> to check</span>
                     </span>
@@ -502,7 +502,7 @@ export function MaterialEditor({
 
           <Group title="Fill in from a lookup">
             <div className="mb-2">
-              <label htmlFor="material-source-url" className="mb-1 block text-[11px] font-medium text-dim">
+              <label htmlFor="material-source-url" className="mb-1 block text-[12px] font-medium text-dim">
                 Supplier or manufacturer product page (optional)
               </label>
               <input
@@ -519,7 +519,7 @@ export function MaterialEditor({
                   <option key={`${offer.name}-${index}`} value={offer.url}>{offer.name}</option>
                 ))}
               </datalist>
-              <p className="mt-1 text-[11px] text-mute">
+              <p className="mt-1 text-[12px] text-mute">
                 AI will extract from this page first. Supported sites include Givaudan, Symrise, Perfumer’s World, Perfumer’s Apprentice, and Fraterworks.
               </p>
             </div>
@@ -530,13 +530,13 @@ export function MaterialEditor({
               <Button type="button" onClick={() => enrich.run("online")} disabled={enrich.enriching || !d.name.trim()}>
                 Search online (PubChem)
               </Button>
-              <span className="min-w-[200px] flex-1 text-[11px] text-mute">
+              <span className="min-w-[200px] flex-1 text-[12px] text-mute">
                 Suggests values for “{d.name.trim() || "this material"}”. Nothing changes until you accept it.
               </span>
             </div>
 
             {enrich.error && (
-              <p role="alert" className="mt-2 rounded border border-danger/40 bg-danger/10 px-2 py-1.5 text-[11px] text-danger">
+              <p role="alert" className="mt-2 rounded border border-danger/40 bg-danger/10 px-2 py-1.5 text-[12px] text-danger">
                 {enrich.error}
               </p>
             )}
@@ -544,7 +544,7 @@ export function MaterialEditor({
             {enrich.suggestion && (
               <div className="mt-2 rounded border border-ink-700 bg-ink-850">
                 <div className="flex flex-wrap items-center justify-between gap-2 border-b border-ink-700 px-3 py-1.5">
-                  <span className="text-[11px] text-dim">
+                  <span className="text-[12px] text-dim">
                     {offered.length} suggestion{offered.length === 1 ? "" : "s"}, confidence{" "}
                     <span
                       className={
@@ -574,7 +574,7 @@ export function MaterialEditor({
                   )}
                 </div>
                 {enrich.suggestion.notesForUser && (
-                  <p className="border-b border-ink-700 px-3 py-1.5 text-[11px] text-warn">
+                  <p className="border-b border-ink-700 px-3 py-1.5 text-[12px] text-warn">
                     {enrich.suggestion.notesForUser}
                   </p>
                 )}
@@ -583,8 +583,8 @@ export function MaterialEditor({
                     const done = isAccepted(o.change);
                     return (
                       <li key={o.key} className="flex items-start gap-2 px-3 py-1.5">
-                        <span className="w-24 shrink-0 text-[11px] font-medium text-mute">{o.label}</span>
-                        <span className="min-w-0 flex-1 break-words text-[11px] text-dim">
+                        <span className="w-24 shrink-0 text-[12px] font-medium text-mute">{o.label}</span>
+                        <span className="min-w-0 flex-1 break-words text-[12px] text-dim">
                           {Array.isArray(o.value) ? o.value.join(", ") : String(o.value)}
                         </span>
                         <Button type="button" variant={done ? "primary" : "default"} disabled={done} onClick={() => patch(o.change)}>
@@ -595,7 +595,7 @@ export function MaterialEditor({
                   })}
                 </ul>
                 {offered.length === 0 && (
-                  <p className="px-3 py-2 text-[11px] text-mute">
+                  <p className="px-3 py-2 text-[12px] text-mute">
                     Nothing confident enough to suggest. Try the other lookup, or add a synonym first.
                   </p>
                 )}
@@ -608,7 +608,7 @@ export function MaterialEditor({
             title="Used in"
             aside={
               used && (
-                <span className="num text-[11px] text-mute">
+                <span className="num text-[12px] text-mute">
                   {used.formulas.length} formulas, {used.accords.length} accords
                 </span>
               )
@@ -619,7 +619,7 @@ export function MaterialEditor({
                 <UsedIn used={used} material={material} library={library} loading={usedLoading} />
               </div>
             ) : (
-              <p className="text-[11px] text-mute">References appear once the material has been saved.</p>
+              <p className="text-[12px] text-mute">References appear once the material has been saved.</p>
             )}
           </Group>
         </div>
@@ -687,7 +687,7 @@ export function MaterialEditor({
                           )
                         }
                         style={on ? { borderColor: NOTE_COLOUR[n], color: NOTE_COLOUR[n] } : undefined}
-                        className={`flex h-[30px] flex-1 items-center justify-center gap-1.5 rounded border text-[12px] capitalize transition-colors ${
+                        className={`flex h-[30px] flex-1 items-center justify-center gap-1.5 rounded border text-[13px] capitalize transition-colors ${
                           on ? "bg-ink-850 font-medium" : "border-ink-700 bg-ink-900 text-dim hover:text-bright"
                         }`}
                       >
@@ -817,7 +817,7 @@ export function MaterialEditor({
                       href={d.sdsUrl.trim()}
                       target="_blank"
                       rel="noopener noreferrer"
-                      className="shrink-0 text-[11px] font-medium text-jade underline-offset-2 hover:underline"
+                      className="shrink-0 text-[12px] font-medium text-jade underline-offset-2 hover:underline"
                     >
                       Open sheet
                     </a>
@@ -966,7 +966,7 @@ export function MaterialEditor({
               </Field>
               {/* The two parts of the bottle, drawn to scale: they must make 100. */}
               <div className="col-span-2 flex flex-col justify-end gap-1">
-                <div className="flex h-[30px] overflow-hidden rounded border border-ink-700 bg-ink-850 text-[11px]">
+                <div className="flex h-[30px] overflow-hidden rounded border border-ink-700 bg-ink-850 text-[12px]">
                   {strengthOk ? (
                     <>
                       <div
@@ -1001,11 +1001,11 @@ export function MaterialEditor({
               >
                 {(c) => (
                   <div className="flex flex-wrap items-center gap-1.5">
-                    {d.dilutions.length === 0 && <span className="text-[11px] text-mute">Neat only.</span>}
+                    {d.dilutions.length === 0 && <span className="text-[12px] text-mute">Neat only.</span>}
                     {d.dilutions.map((x) => (
                       <span
                         key={x}
-                        className="inline-flex items-center gap-1 rounded-full border border-ink-600 bg-ink-800 px-2 py-0.5 text-[11px] text-dim"
+                        className="inline-flex items-center gap-1 rounded-full border border-ink-600 bg-ink-800 px-2 py-0.5 text-[12px] text-dim"
                       >
                         <span className="num">{x}%</span>
                         <button
@@ -1148,14 +1148,14 @@ export function MaterialEditor({
               </Button>
             }
           >
-            <p className="mb-2 text-[11px] text-mute">
+            <p className="mb-2 text-[12px] text-mute">
               Prices are converted to AED when you save.
               {preferred && ` Costing uses ${preferred.name.trim() || "the primary offer"}.`}
             </p>
             {issueFor("suppliers") && <IssueText issue={issueFor("suppliers")!} />}
 
             {suppliers.length === 0 ? (
-              <div className="rounded border border-dashed border-ink-700 px-3 py-4 text-center text-[11px] text-mute">
+              <div className="rounded border border-dashed border-ink-700 px-3 py-4 text-center text-[12px] text-mute">
                 No suppliers yet. Add one so cost and reordering have a source.
               </div>
             ) : (
@@ -1188,7 +1188,7 @@ export function MaterialEditor({
                               className="h-3.5 w-3.5 cursor-pointer accent-[var(--color-jade)]"
                               aria-label={`Use ${o.name || "this supplier"} for costing`}
                             />
-                            <span className={`text-[11px] font-medium ${o.preferred ? "text-jade" : "text-mute"}`}>
+                            <span className={`text-[12px] font-medium ${o.preferred ? "text-jade" : "text-mute"}`}>
                               {o.preferred ? "Primary" : "Use"}
                             </span>
                           </label>
@@ -1223,7 +1223,7 @@ export function MaterialEditor({
                               </option>
                             ))}
                           </select>
-                          <span className="text-[11px] text-mute">per</span>
+                          <span className="text-[12px] text-mute">per</span>
                           <input
                             type="number"
                             step="1"
@@ -1236,15 +1236,15 @@ export function MaterialEditor({
                             aria-label="Pack size in grams"
                             className="num w-16 text-right"
                           />
-                          <span className="text-[11px] text-mute">g</span>
+                          <span className="text-[12px] text-mute">g</span>
                         </div>
                         <div className="flex min-w-[96px] shrink-0 flex-col items-end">
-                          <span className="num text-[12px] font-semibold text-jade">
+                          <span className="num text-[13px] font-semibold text-jade">
                             {aedPerG > 0 ? (aedPerG < 0.1 ? aedPerG.toFixed(4) : aedPerG.toFixed(2)) : "0.00"}
-                            <span className="ml-1 text-[11px] font-normal text-mute">AED/g</span>
+                            <span className="ml-1 text-[12px] font-normal text-mute">AED/g</span>
                           </span>
                           {cur !== "AED" && perG > 0 && (
-                            <span className="num text-[11px] text-mute">
+                            <span className="num text-[12px] text-mute">
                               {cur} {perG.toFixed(2)}/g
                             </span>
                           )}
@@ -1278,7 +1278,7 @@ export function MaterialEditor({
                           aria-label="Lead time in days"
                           className="num w-24 shrink-0 text-right"
                         />
-                        <span className="shrink-0 text-[11px] text-mute">days</span>
+                        <span className="shrink-0 text-[12px] text-mute">days</span>
                         <input
                           type="url"
                           value={o.url ?? ""}
@@ -1292,7 +1292,7 @@ export function MaterialEditor({
                             href={o.url}
                             target="_blank"
                             rel="noopener noreferrer"
-                            className="shrink-0 text-[11px] font-medium text-jade underline-offset-2 hover:underline"
+                            className="shrink-0 text-[12px] font-medium text-jade underline-offset-2 hover:underline"
                           >
                             Open page
                           </a>

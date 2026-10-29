@@ -41,7 +41,7 @@ export function Donut({
   if (total <= 0) {
     return (
       <div
-        className="grid place-items-center text-[11px] text-mute"
+        className="grid place-items-center text-[12px] text-mute"
         style={{ height: size }}
       >
         nothing to show
@@ -101,7 +101,7 @@ export function Donut({
           x={c}
           y={c - 2}
           textAnchor="middle"
-          className="fill-[var(--color-bright)] text-[15px]"
+          className="fill-[var(--color-bright)] text-[16px]"
           style={{ fontVariantNumeric: "tabular-nums" }}
         >
           {active ? `${((active.value / total) * 100).toFixed(1)}%` : (centreValue ?? "")}
@@ -110,7 +110,7 @@ export function Donut({
           x={c}
           y={c + 13}
           textAnchor="middle"
-          className="fill-[var(--color-mute)] text-[11px]"
+          className="fill-[var(--color-mute)] text-[12px]"
           style={{ letterSpacing: "0.08em" }}
         >
           {active ? active.label : (centreLabel ?? "")}
@@ -124,7 +124,7 @@ export function Donut({
             key={s.key}
             onMouseEnter={() => setHover(s.key)}
             onMouseLeave={() => setHover(null)}
-            className={`flex items-baseline gap-2 text-[11px] transition-opacity ${
+            className={`flex items-baseline gap-2 text-[12px] transition-opacity ${
               hover && hover !== s.key ? "opacity-50" : ""
             }`}
           >

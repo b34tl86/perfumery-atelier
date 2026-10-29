@@ -43,7 +43,7 @@ export function SignInForm({ next }: { next: string }) {
             type="button"
             aria-pressed={shown}
             onClick={() => setShown((v) => !v)}
-            className="rounded px-1 py-0.5 text-[12px] font-medium text-dim hover:text-bright focus-visible:outline-2 focus-visible:outline-jade"
+            className="rounded px-1 py-0.5 text-[13px] font-medium text-dim hover:text-bright focus-visible:outline-2 focus-visible:outline-jade"
           >
             {shown ? "Hide" : "Show"}
           </button>
@@ -53,7 +53,7 @@ export function SignInForm({ next }: { next: string }) {
       <AuthSubmit pending={pending} pendingLabel="Signing in…">
         Sign in
       </AuthSubmit>
-      <p className="text-[12px] leading-relaxed text-dim">
+      <p className="text-[13px] leading-relaxed text-dim">
         Can’t sign in? There is no reset email. The account can be reset in the database; the
         README explains how.
       </p>

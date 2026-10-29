@@ -33,10 +33,10 @@ export function UsedIn({
   const subs = findSubstitutes(material, library, { limit: 4 });
 
   if (loading) {
-    return <p className="px-4 py-3 text-[11px] text-mute">Looking up references…</p>;
+    return <p className="px-4 py-3 text-[12px] text-mute">Looking up references…</p>;
   }
   if (!used) {
-    return <p className="px-4 py-3 text-[11px] text-mute">References unavailable.</p>;
+    return <p className="px-4 py-3 text-[12px] text-mute">References unavailable.</p>;
   }
 
   const nothing =
@@ -44,31 +44,31 @@ export function UsedIn({
 
   return (
     <div className="space-y-3 px-4 py-3">
-      <div className="flex flex-wrap items-baseline gap-x-4 gap-y-1 text-[11px]">
+      <div className="flex flex-wrap items-baseline gap-x-4 gap-y-1 text-[12px]">
         <Count n={used.formulas.length} one="formula" many="formulas" />
         <Count n={used.accords.length} one="accord" many="accords" />
         <Count n={used.batches.length} one="batch" many="batches" />
-        <span className="text-[11px] text-mute">
+        <span className="text-[12px] text-mute">
           last used{" "}
           <span className="num text-dim">{used.lastUsed ?? "never"}</span>
         </span>
       </div>
 
       {nothing && (
-        <p className="text-[11px] text-mute">
+        <p className="text-[12px] text-mute">
           Not referenced anywhere yet — safe to edit or remove.
         </p>
       )}
 
       {used.formulas.length > 0 && (
         <div>
-          <div className="mb-1 text-[11px] font-medium text-mute">Formulas</div>
+          <div className="mb-1 text-[12px] font-medium text-mute">Formulas</div>
           <div className="flex flex-wrap gap-1.5">
             {used.formulas.map((f) => (
               <Link
                 key={f.id}
                 href={`/formulas/${f.id}`}
-                className="rounded border border-ink-600 bg-ink-800 px-1.5 py-0.5 text-[11px] text-dim hover:text-bright"
+                className="rounded border border-ink-600 bg-ink-800 px-1.5 py-0.5 text-[12px] text-dim hover:text-bright"
                 title={f.direct ? "dosed directly" : `via ${f.via.join(", ")}`}
               >
                 {f.name} v{f.version}
@@ -81,13 +81,13 @@ export function UsedIn({
 
       {used.accords.length > 0 && (
         <div>
-          <div className="mb-1 text-[11px] font-medium text-mute">Accords</div>
+          <div className="mb-1 text-[12px] font-medium text-mute">Accords</div>
           <div className="flex flex-wrap gap-1.5">
             {used.accords.map((a) => (
               <Link
                 key={a.id}
                 href={`/accords?open=${a.id}`}
-                className="rounded border border-jade-dim bg-jade-muted px-1.5 py-0.5 text-[11px] text-jade hover:bg-jade-muted"
+                className="rounded border border-jade-dim bg-jade-muted px-1.5 py-0.5 text-[12px] text-jade hover:bg-jade-muted"
               >
                 {a.name}
               </Link>
@@ -98,12 +98,12 @@ export function UsedIn({
 
       {used.batches.length > 0 && (
         <div>
-          <div className="mb-1 text-[11px] font-medium text-mute">
+          <div className="mb-1 text-[12px] font-medium text-mute">
             Production history
           </div>
           <ul className="space-y-0.5">
             {used.batches.slice(0, 6).map((b) => (
-              <li key={b.id} className="flex items-baseline gap-2 text-[11px]">
+              <li key={b.id} className="flex items-baseline gap-2 text-[12px]">
                 <span className="num text-mute">{b.date}</span>
                 <span className="flex-1 truncate text-dim">{b.code}</span>
                 <span className="num text-jade">{grams(b.grams)}</span>
@@ -115,7 +115,7 @@ export function UsedIn({
 
       {subs.length > 0 && (
         <div>
-          <div className="mb-1 text-[11px] font-medium text-mute">
+          <div className="mb-1 text-[12px] font-medium text-mute">
             Possible substitutes
           </div>
           <div className="flex flex-wrap gap-1.5">
@@ -124,7 +124,7 @@ export function UsedIn({
                 key={s.ingredient.id}
                 href={`/ingredients?open=${s.ingredient.id}`}
                 title={s.why.join(" · ")}
-                className={`rounded border border-ink-700 px-1.5 py-0.5 text-[11px] ${
+                className={`rounded border border-ink-700 px-1.5 py-0.5 text-[12px] ${
                   s.inStock ? "text-dim hover:text-bright" : "text-mute"
                 }`}
               >

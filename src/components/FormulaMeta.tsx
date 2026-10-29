@@ -151,7 +151,7 @@ export function FormulaMeta({
                 <h3 className="text-xl font-medium text-bright leading-tight truncate" title={formula.name}>
                   {formula.name}
                 </h3>
-                <div className="mt-1 flex flex-wrap items-center gap-1.5 text-[11px]">
+                <div className="mt-1 flex flex-wrap items-center gap-1.5 text-[12px]">
                   {formula.code && (
                     <span className="font-mono text-jade bg-jade-muted border border-jade-dim px-1.5 py-0.5 rounded-sm">
                       {formula.code}
@@ -170,7 +170,7 @@ export function FormulaMeta({
               </div>
 
               {formula.brief && (
-                <div className="text-[13px] text-dim leading-relaxed flex-1 min-h-0 overflow-y-auto whitespace-pre-wrap pr-1.5 custom-scrollbar">
+                <div className="text-[14px] text-dim leading-relaxed flex-1 min-h-0 overflow-y-auto whitespace-pre-wrap pr-1.5 custom-scrollbar">
                   {formula.brief}
                 </div>
               )}
@@ -180,7 +180,7 @@ export function FormulaMeta({
                   href={formula.sourceUrl}
                   target="_blank"
                   rel="noreferrer"
-                  className="text-[11px] text-jade hover:underline truncate inline-block max-w-full pt-0.5 shrink-0"
+                  className="text-[12px] text-jade hover:underline truncate inline-block max-w-full pt-0.5 shrink-0"
                 >
                   {formula.sourceUrl}
                 </a>
@@ -191,10 +191,10 @@ export function FormulaMeta({
 
         {/* Revision Lineage Tree */}
         <div className="border-t border-ink-700 bg-ink-950/60 p-2.5 mt-auto space-y-1.5 shrink-0">
-          <div className="flex items-center justify-between text-[11px]">
+          <div className="flex items-center justify-between text-[12px]">
             <span className="font-semibold text-bright flex items-center gap-1.5">
               <span>Revision Lineage</span>
-              <span className="text-[11px] text-mute font-mono">
+              <span className="text-[12px] text-mute font-mono">
                 ({family.length} version{family.length === 1 ? "" : "s"})
               </span>
             </span>
@@ -202,7 +202,7 @@ export function FormulaMeta({
               <input type="hidden" name="id" value={formula.id} />
               <button
                 type="submit"
-                className="tap text-[11px] font-medium text-jade hover:underline flex items-center gap-1"
+                className="tap text-[12px] font-medium text-jade hover:underline flex items-center gap-1"
               >
                 <span>+ Fork Mod v{formula.version + 1}</span>
               </button>
@@ -237,7 +237,7 @@ export function FormulaMeta({
                     )}
 
                     <span
-                      className={`text-[11px] px-1 rounded font-mono ${
+                      className={`text-[12px] px-1 rounded font-mono ${
                         f.status === "production"
                           ? "bg-jade/20 text-jade"
                           : f.status === "trial"
@@ -252,7 +252,7 @@ export function FormulaMeta({
                       <Link
                         href={`/formulas/compare?a=${f.id}&b=${formula.id}`}
                         title={`Side-by-side compare v${f.version} with active v${formula.version}`}
-                        className="text-[11px] text-mute hover:text-jade ml-0.5 font-mono"
+                        className="text-[12px] text-mute hover:text-jade ml-0.5 font-mono"
                       >
                         ⇄
                       </Link>
@@ -302,7 +302,7 @@ export function FormulaMeta({
                   <button
                     type="button"
                     onClick={() => fileRef.current?.click()}
-                    className="flex aspect-square w-full flex-col items-center justify-center gap-1 rounded border border-dashed border-ink-600 bg-ink-850 text-[11px] text-mute transition-colors hover:border-jade-dim hover:text-dim"
+                    className="flex aspect-square w-full flex-col items-center justify-center gap-1 rounded border border-dashed border-ink-600 bg-ink-850 text-[12px] text-mute transition-colors hover:border-jade-dim hover:text-dim"
                   >
                     <span className="text-lg leading-none">+</span>
                     Add a reference image
@@ -318,7 +318,7 @@ export function FormulaMeta({
                     e.target.value = "";
                   }}
                 />
-                {imageError && <p className="mt-1 text-[11px] text-danger">{imageError}</p>}
+                {imageError && <p className="mt-1 text-[12px] text-danger">{imageError}</p>}
               </div>
 
               <div className="grid grid-cols-2 gap-3">

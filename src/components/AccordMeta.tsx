@@ -19,7 +19,7 @@ export function AccordMeta({
       className="flex h-full flex-col"
       right={
         editing ? (
-          <span className="rounded-full border border-jade-dim bg-jade-muted px-2 py-0.5 text-[11px] font-medium text-jade">
+          <span className="rounded-full border border-jade-dim bg-jade-muted px-2 py-0.5 text-[12px] font-medium text-jade">
             Editing
           </span>
         ) : (
@@ -39,8 +39,8 @@ export function AccordMeta({
       {!editing && (
         /* Laid out like the formula's brief: the name, what it is, then its notes, scrolling within the card. */
         <div className="custom-scrollbar min-h-0 flex-1 space-y-2.5 overflow-y-auto p-3.5">
-          <h3 className="text-[18px] font-medium leading-snug text-bright">{accord.name}</h3>
-          <div className="flex flex-wrap items-center gap-1.5 text-[11px]">
+          <h3 className="text-[19px] font-medium leading-snug text-bright">{accord.name}</h3>
+          <div className="flex flex-wrap items-center gap-1.5 text-[12px]">
             <span className="rounded border border-ink-700 bg-ink-850 px-1.5 py-0.5 text-dim">
               {accord.classification || "Original"}
             </span>
@@ -50,12 +50,12 @@ export function AccordMeta({
             {accord.sourceName && <span className="text-mute">from <span className="text-bright">{accord.sourceName}</span></span>}
           </div>
           {accord.notes ? (
-            <p className="whitespace-pre-wrap text-[13px] leading-relaxed text-dim">{accord.notes}</p>
+            <p className="whitespace-pre-wrap text-[14px] leading-relaxed text-dim">{accord.notes}</p>
           ) : (
-            <p className="text-[12px] text-mute">No notes yet. Use Edit details to describe this accord.</p>
+            <p className="text-[13px] text-mute">No notes yet. Use Edit details to describe this accord.</p>
           )}
           {accord.sourceUrl && (
-            <a href={accord.sourceUrl} target="_blank" rel="noreferrer" className="block truncate text-[11px] text-jade hover:underline">
+            <a href={accord.sourceUrl} target="_blank" rel="noreferrer" className="block truncate text-[12px] text-jade hover:underline">
               {accord.sourceUrl}
             </a>
           )}

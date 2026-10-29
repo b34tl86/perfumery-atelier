@@ -542,7 +542,7 @@ export function AccordBench({
       {/* ---------------------------------------------------------- header */}
       <div className="flex flex-wrap items-center gap-3 rounded-lg border border-ink-800 bg-ink-900/80 p-3.5 shadow-sm backdrop-blur-sm">
         <div className="flex flex-wrap items-baseline gap-2.5">
-          <h1 className="font-display text-[26px] font-medium leading-tight text-bright">{accord.name}</h1>
+          <h1 className="font-display text-[28px] font-medium leading-tight text-bright">{accord.name}</h1>
           <span className="rounded border border-ink-700 bg-ink-850 px-2 py-0.5 font-mono text-xs text-mute">
             v{accord.version}
           </span>
@@ -722,7 +722,7 @@ export function AccordBench({
                   onChange={(e) => setAnchor({ ...anchor, parts: Number(e.target.value) })}
                   className="num w-24 text-right"
                 />
-                <span className="text-[11px] text-mute">parts</span>
+                <span className="text-[12px] text-mute">parts</span>
                 {[10, 100, 200, 1000].map((v) => (
                   <Button key={v} type="button" onClick={() => setAnchor({ ...anchor, parts: v })}>
                     {v}
@@ -732,12 +732,12 @@ export function AccordBench({
             </div>
 
             {(components[anchor.idx]?.parts || 0) <= 0 ? (
-              <p className="text-[11px] text-danger">
+              <p className="text-[12px] text-danger">
                 {nameOf(components[anchor.idx])} is dosed at nothing, so there is no ratio to
                 scale from. Give it some parts first, or pick another line.
               </p>
             ) : (
-              <p className="text-[11px] text-mute">
+              <p className="text-[12px] text-mute">
                 Every line multiplies by{" "}
                 <span className="num text-dim">
                   {n2(anchor.parts / (components[anchor.idx]?.parts || 1))}×
@@ -991,7 +991,7 @@ export function AccordBench({
                           <Td dense className="sheet-name">
                             <div className="flex items-center gap-1.5">
                               {c.kind === "accord" && (
-                                <span className="rounded border border-jade-dim bg-jade-muted px-1 text-[11px] text-jade">
+                                <span className="rounded border border-jade-dim bg-jade-muted px-1 text-[12px] text-jade">
                                   Accord
                                 </span>
                               )}
@@ -1007,7 +1007,7 @@ export function AccordBench({
                               {ing && <NoteTag note={ing.note} />}
                             </div>
                             {ing && (
-                              <div className="text-[11px] text-mute">
+                              <div className="text-[12px] text-mute">
                                 {labelize(ing.family)} · impact {ing.impact} · {ing.tenacity}h
                               </div>
                             )}
@@ -1075,7 +1075,7 @@ export function AccordBench({
                                   type="button"
                                   onClick={() => toggleAccordExpand(c.refId)}
                                   title="Show or hide materials in this accord"
-                                  className="rounded border border-ink-700 bg-ink-800 px-1.5 py-0.5 text-[11px] text-mute hover:text-bright hover:border-jade"
+                                  className="rounded border border-ink-700 bg-ink-800 px-1.5 py-0.5 text-[12px] text-mute hover:text-bright hover:border-jade"
                                 >
                                   {expandedAccords.has(c.refId) ? "Hide" : "Show"}
                                 </button>
@@ -1098,7 +1098,7 @@ export function AccordBench({
                               return (
                                 <Tr key={`sub-${idx}-${subLine.ingredient.id}-${subK}`} className="sheet-sub bg-ink-900/50">
                                   {selecting && <Td dense className="sheet-check" />}
-                                  <Td dense className="sheet-name pl-6 text-[11px]">
+                                  <Td dense className="sheet-name pl-6 text-[12px]">
                                     <div className="flex items-center gap-1.5 pl-3">
                                       <span className="text-mute/60">↳</span>
                                       <MaterialHover material={subLine.ingredient} library={ingredients}>
@@ -1122,7 +1122,7 @@ export function AccordBench({
                             })
                           ) : (
                             <Tr className="sheet-sub bg-ink-900/30">
-                              <td colSpan={selecting ? 10 : 9} className="sheet-note px-3 py-2 pl-10 text-[11px] text-mute italic">
+                              <td colSpan={selecting ? 10 : 9} className="sheet-note px-3 py-2 pl-10 text-[12px] text-mute italic">
                                 No ingredients found in this accord.
                               </td>
                             </Tr>
@@ -1208,7 +1208,7 @@ export function AccordBench({
                           </MaterialHover>{" "}
                           <NoteTag note={line.ingredient.note} />
                         </Td>
-                        <Td className="text-[11px] text-mute">
+                        <Td className="text-[12px] text-mute">
                           {line.via.length > 0 ? line.via.join(" › ") : "direct"}
                         </Td>
                         <Td align="right" mono>{n2(line.pct)}</Td>
@@ -1247,7 +1247,7 @@ export function AccordBench({
                         <Td dense className="text-bright">
                           {f.name}
                           {cap && (
-                            <div className="num mt-0.5 text-[11px] text-mute">
+                            <div className="num mt-0.5 text-[12px] text-mute">
                               legal at {n2(cap.parts)} parts
                             </div>
                           )}
@@ -1332,7 +1332,7 @@ export function AccordBench({
                             </MaterialHover>
                           </div>
                           {directDoseCount > 1 && (
-                            <div className="text-[11px] text-mute">
+                            <div className="text-[12px] text-mute">
                               dosed in {directDoseCount} lines
                             </div>
                           )}
@@ -1350,7 +1350,7 @@ export function AccordBench({
                               }
                             />
                             {isIndirect && (
-                              <p className="mt-1 text-[11px] text-mute">
+                              <p className="mt-1 text-[12px] text-mute">
                                 dosed through accords — swap it in the accord
                               </p>
                             )}
@@ -1359,7 +1359,7 @@ export function AccordBench({
                         <Td dense align="right" mono className="text-warn whitespace-nowrap align-top">
                           <div>{grams(s.needed)}</div>
                           {s.hasDilution && (
-                            <div className="text-[11px] font-sans text-mute">
+                            <div className="text-[12px] font-sans text-mute">
                               neat ({grams(s.solutionG)} sol.)
                             </div>
                           )}
@@ -1370,11 +1370,11 @@ export function AccordBench({
                         <Td dense align="right" mono className="text-jade font-medium whitespace-nowrap align-top">
                           <div className="font-semibold">{grams(buyG)}</div>
                           {packs > 0 ? (
-                            <div className="text-[11px] font-sans text-mute">
+                            <div className="text-[12px] font-sans text-mute">
                               {packs} pk ({offer?.packSizeG}g)
                             </div>
                           ) : s.ingredient.reorderG > 0 && buyG < s.ingredient.reorderG ? (
-                            <div className="text-[11px] font-sans text-mute">
+                            <div className="text-[12px] font-sans text-mute">
                               min {grams(s.ingredient.reorderG)}
                             </div>
                           ) : null}
@@ -1389,7 +1389,7 @@ export function AccordBench({
 
           {analysis.unresolved.length > 0 && (
             <Panel title="Unresolved references">
-              <div className="p-3 text-[11px] text-danger">
+              <div className="p-3 text-[12px] text-danger">
                 {analysis.unresolved.length} line(s) point at a material or accord that no
                 longer exists. Remove them from the sheet.
               </div>

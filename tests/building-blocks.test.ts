@@ -28,7 +28,7 @@ describe("Shared building blocks", () => {
     const sm = (variant: string) => renderToStaticMarkup(h(ui.Button, { variant, size: "sm" } as never, "Go"));
     for (const v of ["default", "primary", "danger"]) {
       assert.ok(md(v).includes("px-3 py-1.5 text-xs"), `${v} md shares the md size`);
-      assert.ok(sm(v).includes("px-2 py-1 text-[11px]"), `${v} sm shares the sm size`);
+      assert.ok(sm(v).includes("px-2 py-1 text-[12px]"), `${v} sm shares the sm size`);
     }
     assert.ok(md("primary").includes("bg-jade"), "primary keeps its colour at md");
   });

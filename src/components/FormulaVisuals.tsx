@@ -74,7 +74,7 @@ function Legend({ active }: { active?: Position | null }) {
       {POSITIONS.map((p) => (
         <span
           key={p}
-          className={`flex items-center gap-1.5 text-[11px] transition-opacity ${
+          className={`flex items-center gap-1.5 text-[12px] transition-opacity ${
             active && active !== p ? "opacity-40" : ""
           } text-dim`}
         >
@@ -151,7 +151,7 @@ export function BalanceDonut({
           <div className="h-full w-full rounded-full border border-ink-800 bg-ink-950/40" />
         )}
       </div>
-      <div className="mt-2 text-center text-[11px] font-medium text-mute hidden">
+      <div className="mt-2 text-center text-[12px] font-medium text-mute hidden">
         {label}
       </div>
     </div>
@@ -169,7 +169,7 @@ export function OdourProfile({
   families: { family: string; pct: number }[];
 }) {
   if (families.length === 0)
-    return <div className="px-3 py-8 text-center text-[11px] text-mute">No materials dosed.</div>;
+    return <div className="px-3 py-8 text-center text-[12px] text-mute">No materials dosed.</div>;
 
   const ranked = [...families].sort((a, b) => b.pct - a.pct);
   const head = ranked.slice(0, TOP_SLICES);
@@ -229,7 +229,7 @@ export function OdourProfile({
               if (active && payload && payload.length && payload[0].payload.name) {
                 const data = payload[0].payload;
                 return (
-                  <div className="rounded border border-ink-700 bg-ink-900 px-2 py-1 text-[11px] shadow-lg flex items-center justify-between gap-3 min-w-[100px]">
+                  <div className="rounded border border-ink-700 bg-ink-900 px-2 py-1 text-[12px] shadow-lg flex items-center justify-between gap-3 min-w-[100px]">
                     <span className="font-medium text-bright">{data.name}</span>
                     <span className="num text-mute">{n1(data.value)}%</span>
                   </div>
@@ -308,12 +308,12 @@ export function BalanceFlask({
 
         {/* Hover Tooltips Overlay */}
         <div className="absolute inset-0 opacity-0 group-hover:opacity-100 transition-opacity duration-200 pointer-events-none flex flex-col items-center justify-center text-center backdrop-blur-[1px] bg-ink-900/40 rounded-md">
-          <div className="text-[11px] text-bright font-medium">{n1(top)}% Top</div>
-          <div className="text-[11px] text-bright font-medium">{n1(heart)}% Heart</div>
-          <div className="text-[11px] text-bright font-medium">{n1(base)}% Base</div>
+          <div className="text-[12px] text-bright font-medium">{n1(top)}% Top</div>
+          <div className="text-[12px] text-bright font-medium">{n1(heart)}% Heart</div>
+          <div className="text-[12px] text-bright font-medium">{n1(base)}% Base</div>
         </div>
       </div>
-      <div className="mt-2 text-center text-[11px] font-medium text-mute hidden">
+      <div className="mt-2 text-center text-[12px] font-medium text-mute hidden">
         {label}
       </div>
     </div>
@@ -521,7 +521,7 @@ export function TemporalArcCard({ analysis }: { analysis: FormulaAnalysis }) {
           <span>Temporal arc</span>
           <Tooltip label="Simulates the olfactory evolution and evaporation profile of each fragrance family from the opening Top notes, through the Heart blend, into the deep Base dry-down.">
             <span
-              className="inline-flex h-3.5 w-3.5 items-center justify-center rounded-full border border-ink-600 font-serif text-[11px] text-mute hover:border-ink-400 hover:text-bright"
+              className="inline-flex h-3.5 w-3.5 items-center justify-center rounded-full border border-ink-600 font-serif text-[12px] text-mute hover:border-ink-400 hover:text-bright"
               onClick={(e) => e.stopPropagation()}
             >
               i
@@ -534,7 +534,7 @@ export function TemporalArcCard({ analysis }: { analysis: FormulaAnalysis }) {
             <button
               type="button"
               onClick={(e) => { e.stopPropagation(); setViewMode("chart"); setCollapsed(false); }}
-              className={`pointer-coarse:min-h-11 px-2.5 py-0.5 text-[11px] font-medium transition-colors ${
+              className={`pointer-coarse:min-h-11 px-2.5 py-0.5 text-[12px] font-medium transition-colors ${
                 viewMode === "chart" ? "bg-ink-700 text-bright" : "text-mute hover:text-bright"
               }`}
             >
@@ -543,14 +543,14 @@ export function TemporalArcCard({ analysis }: { analysis: FormulaAnalysis }) {
             <button
               type="button"
               onClick={(e) => { e.stopPropagation(); setViewMode("data"); setCollapsed(false); }}
-              className={`pointer-coarse:min-h-11 px-2.5 py-0.5 text-[11px] font-medium transition-colors ${
+              className={`pointer-coarse:min-h-11 px-2.5 py-0.5 text-[12px] font-medium transition-colors ${
                 viewMode === "data" ? "bg-ink-700 text-bright" : "text-mute hover:text-bright"
               }`}
             >
               Data
             </button>
           </div>
-          <div className="hidden sm:flex items-center gap-2 text-[11px] text-mute font-mono">
+          <div className="hidden sm:flex items-center gap-2 text-[12px] text-mute font-mono">
             <span>Top {topFamilies.length} families</span>
             <span className="text-ink-600">·</span>
             <span>{analysis.lines.length} materials</span>
@@ -642,7 +642,7 @@ export function TemporalArcCard({ analysis }: { analysis: FormulaAnalysis }) {
                           x={sx}
                           y={H - 10}
                           textAnchor="middle"
-                          className="fill-dim font-sans text-[11px] font-medium select-none"
+                          className="fill-dim font-sans text-[12px] font-medium select-none"
                         >
                           {s.label}
                         </text>
@@ -715,7 +715,7 @@ export function TemporalArcCard({ analysis }: { analysis: FormulaAnalysis }) {
                       top: `${hoverPoint.clientY - 15}px`,
                     }}
                   >
-                    <div className="flex items-center gap-1.5 whitespace-nowrap text-[11px]">
+                    <div className="flex items-center gap-1.5 whitespace-nowrap text-[12px]">
                       <span
                         className="h-2 w-2 shrink-0 rounded-sm"
                         style={{ backgroundColor: hoverPoint.color }}
@@ -762,7 +762,7 @@ export function TemporalArcCard({ analysis }: { analysis: FormulaAnalysis }) {
                         {labelize(fam)}
                       </span>
                       {initShare > 0 && (
-                        <span className="text-[11px] font-mono text-mute">
+                        <span className="text-[12px] font-mono text-mute">
                           {n1(initShare)}%
                         </span>
                       )}
@@ -778,7 +778,7 @@ export function TemporalArcCard({ analysis }: { analysis: FormulaAnalysis }) {
             <div className="w-full flex-1 flex flex-col justify-evenly px-4 py-2 z-10 overflow-hidden">
               {/* 1. Opening Dominant */}
               <div className="space-y-0.5">
-                <div className="text-[11px] font-medium text-mute">
+                <div className="text-[12px] font-medium text-mute">
                   Opening Dominant
                 </div>
                 {openingLeader ? (
@@ -791,7 +791,7 @@ export function TemporalArcCard({ analysis }: { analysis: FormulaAnalysis }) {
                       <div className="text-sm font-semibold text-bright capitalize truncate">
                         {labelize(openingLeader.fam)}
                       </div>
-                      <div className="text-[11px] font-mono text-mute">
+                      <div className="text-[12px] font-mono text-mute">
                         {n1(openingLeader.share)}% opening share
                       </div>
                     </div>
@@ -799,14 +799,14 @@ export function TemporalArcCard({ analysis }: { analysis: FormulaAnalysis }) {
                 ) : (
                   <span className="text-sm text-mute">—</span>
                 )}
-                <div className="text-[11px] text-mute">
+                <div className="text-[12px] text-mute">
                   Loudest note at 0–15m
                 </div>
               </div>
 
               {/* 2. Tenacity Horizon */}
               <div className="border-t border-ink-800/80 pt-2 space-y-0.5">
-                <div className="text-[11px] font-medium text-mute">
+                <div className="text-[12px] font-medium text-mute">
                   Tenacity Horizon
                 </div>
                 <div className="flex items-baseline gap-1.5">
@@ -817,14 +817,14 @@ export function TemporalArcCard({ analysis }: { analysis: FormulaAnalysis }) {
                     {arc.horizon >= 24 ? `days (${n1(arc.horizon)}h)` : "hours"}
                   </span>
                 </div>
-                <div className="text-[11px] text-mute">
+                <div className="text-[12px] text-mute">
                   Substantivity limit of formula
                 </div>
               </div>
 
               {/* 3. 10% Fade Threshold */}
               <div className="border-t border-ink-800/80 pt-2 space-y-0.5">
-                <div className="text-[11px] font-medium text-mute">
+                <div className="text-[12px] font-medium text-mute">
                   10% Fade Threshold
                 </div>
                 <div className="flex items-baseline gap-1.5">
@@ -835,7 +835,7 @@ export function TemporalArcCard({ analysis }: { analysis: FormulaAnalysis }) {
                     {arc.fadeHour >= 24 ? `days (${n1(arc.fadeHour)}h)` : "hours"}
                   </span>
                 </div>
-                <div className="text-[11px] text-mute">
+                <div className="text-[12px] text-mute">
                   Projection life on skin/blotter
                 </div>
               </div>
@@ -883,7 +883,7 @@ export function FormulaVisuals({
       <div className="flex flex-col min-w-0 h-[300px]">
         <Panel 
           title={
-            <span className="flex items-center gap-4 text-[13px] tracking-[-0.01em]">
+            <span className="flex items-center gap-4 text-[14px] tracking-[-0.01em]">
               <button
                 type="button"
                 onClick={() => setRightPanel("pyramid")}
@@ -907,7 +907,7 @@ export function FormulaVisuals({
           className="flex flex-col min-w-0 h-full"
           right={
             rightPanel === "pyramid" && (
-              <div className="inline-flex rounded-md border border-ink-800 bg-ink-900/60 p-0.5 text-[11px]">
+              <div className="inline-flex rounded-md border border-ink-800 bg-ink-900/60 p-0.5 text-[12px]">
                 <button
                   type="button"
                   onClick={() => setBalanceMode("mass")}
@@ -946,7 +946,7 @@ export function FormulaVisuals({
                 <div className="flex justify-center pt-1 shrink-0">
                   <Legend />
                 </div>
-                <p className="border-t border-ink-700 pt-1.5 mt-1 text-[11px] text-dim leading-relaxed shrink-0 line-clamp-2">
+                <p className="border-t border-ink-700 pt-1.5 mt-1 text-[12px] text-dim leading-relaxed shrink-0 line-clamp-2">
                   {verdict(analysis.pyramid)}
                 </p>
               </>

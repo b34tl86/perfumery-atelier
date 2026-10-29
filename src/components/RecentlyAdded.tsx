@@ -76,14 +76,14 @@ export function RecentlyAdded({
                 className="flex items-center gap-2 px-3 py-1.5 transition-colors hover:bg-ink-850"
               >
                 <span
-                  className={`shrink-0 rounded border px-1 py-px text-[11px] ${KIND_STYLE[it.kind]}`}
+                  className={`shrink-0 rounded border px-1 py-px text-[12px] ${KIND_STYLE[it.kind]}`}
                 >
                   {it.kind === "material" ? "Material" : it.kind === "accord" ? "Accord" : "Formula"}
                 </span>
-                <span className="min-w-0 flex-1 truncate text-[12px] text-bright">{it.name}</span>
+                <span className="min-w-0 flex-1 truncate text-[13px] text-bright">{it.name}</span>
                 {it.note && <NoteTag note={it.note} />}
-                <span className="hidden shrink-0 text-[11px] text-mute sm:inline">{it.sub}</span>
-                <span className="num shrink-0 text-[11px] text-mute">{ago(it.at)}</span>
+                <span className="hidden shrink-0 text-[12px] text-mute sm:inline">{it.sub}</span>
+                <span className="num shrink-0 text-[12px] text-mute">{ago(it.at)}</span>
               </Link>
             </li>
           ))}

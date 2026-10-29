@@ -1,6 +1,7 @@
 import { redirect } from "next/navigation";
 import { hasSession } from "@/lib/auth";
-import { authConfigured } from "@/lib/session";
+import { authConfigured, devLoginEnabled } from "@/lib/session";
+import { devSignIn } from "./actions";
 import { countUsers } from "@/lib/users";
 import { AuthNotice, AuthShell } from "@/components/AuthShell";
 import { SignInForm } from "./SignInForm";
@@ -23,6 +24,20 @@ export default async function LoginPage({
           Sign-in is not set up yet. Set AUTH_SECRET (32 characters or more) in the environment, then
           redeploy.
         </AuthNotice>
+      </AuthShell>
+    );
+  }
+
+  if (devLoginEnabled()) {
+    return (
+      <AuthShell title="Local development">
+        <form action={devSignIn} className="flex flex-col gap-3">
+          <input type="hidden" name="next" value={typeof next === "string" ? next : ""} />
+          <p className="text-sm text-dim">Running under npm run dev with ATELIER_DEV_LOGIN=1. Nothing is stored.</p>
+          <button type="submit" className="min-h-11 rounded-lg bg-jade px-4 font-medium text-ink-950 hover:opacity-90">
+            Continue as local dev
+          </button>
+        </form>
       </AuthShell>
     );
   }

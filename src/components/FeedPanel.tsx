@@ -16,7 +16,7 @@ export function FeedPanel({ items }: { items: FeedItemRow[] }) {
     <Panel
       title="Feed"
       right={
-        <Link href="/feeds" className="py-1 text-[11px] text-mute hover:text-dim">
+        <Link href="/feeds" className="py-1 text-[12px] text-mute hover:text-dim">
           manage sources
         </Link>
       }
@@ -51,8 +51,8 @@ export function FeedPanel({ items }: { items: FeedItemRow[] }) {
                   />
                 )}
                 <div className="min-w-0 flex-1">
-                  <div className="line-clamp-2 text-[12px] text-bright">{it.title}</div>
-                  <div className="mt-0.5 flex items-center gap-1.5 text-[11px] text-mute">
+                  <div className="line-clamp-2 text-[13px] text-bright">{it.title}</div>
+                  <div className="mt-0.5 flex items-center gap-1.5 text-[12px] text-mute">
                     <span
                       className={`rounded border px-1 py-px ${
                         it.feedKind === "youtube"

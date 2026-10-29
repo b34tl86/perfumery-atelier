@@ -49,7 +49,7 @@ type WaveTooltipProps = {
 function WaveTooltip({ active, payload, label }: WaveTooltipProps) {
   if (!active || !payload?.length) return null;
   return (
-    <div className="rounded border border-ink-700 bg-ink-900 px-2 py-1.5 text-[11px] shadow-lg">
+    <div className="rounded border border-ink-700 bg-ink-900 px-2 py-1.5 text-[12px] shadow-lg">
       <p className="mb-1 font-medium text-bright">{label}</p>
       {payload.map((p) => (
         <div key={p.dataKey} className="flex items-center gap-2 text-dim">
@@ -84,8 +84,8 @@ function CompactTooltip({
 }: CompactTooltipProps) {
   if (!active || !payload?.length || !sortedSlices) return null;
   return (
-    <div className="rounded border border-ink-700 bg-ink-900 px-2.5 py-2 text-[11px] shadow-lg min-w-[140px]">
-      <p className="mb-1.5 text-[11px] text-mute">Odour families</p>
+    <div className="rounded border border-ink-700 bg-ink-900 px-2.5 py-2 text-[12px] shadow-lg min-w-[140px]">
+      <p className="mb-1.5 text-[12px] text-mute">Odour families</p>
       {sortedSlices.map((s: WaveSeries, i: number) => {
         const pct = total > 0 ? (s.value / total) * 100 : 0;
         return (
@@ -129,7 +129,7 @@ export function WaveChart({
   if (!slices.length || slices.every((s) => s.value === 0)) {
     return (
       <div
-        className="grid place-items-center text-[11px] text-mute"
+        className="grid place-items-center text-[12px] text-mute"
         style={{ height }}
       >
         nothing to show
@@ -239,7 +239,7 @@ export function WaveChart({
               key={s.key}
               onMouseEnter={() => setHover(s.key)}
               onMouseLeave={() => setHover(null)}
-              className={`flex items-center gap-2 text-[11px] transition-opacity ${
+              className={`flex items-center gap-2 text-[12px] transition-opacity ${
                 hover && hover !== s.key ? "opacity-40" : ""
               }`}
             >
@@ -289,7 +289,7 @@ export function WaveChartCompact({
   if (!slices.length || slices.every((s) => s.value === 0)) {
     return (
       <div
-        className="grid place-items-center text-[11px] text-mute"
+        className="grid place-items-center text-[12px] text-mute"
         style={{ height }}
       >
         nothing to show
@@ -414,7 +414,7 @@ export function WaveChartCompact({
             </span>
           )}
           {centreLabel && (
-            <span className="text-[11px] text-mute drop-shadow-md">
+            <span className="text-[12px] text-mute drop-shadow-md">
               {centreLabel}
             </span>
           )}

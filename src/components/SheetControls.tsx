@@ -54,7 +54,7 @@ export function SheetControls({
 }) {
   const select = "shrink-0 rounded border border-ink-700 bg-ink-900 px-2 py-1 text-xs outline-none focus:border-jade";
   const segment = (on: boolean) =>
-    `rounded px-2 py-1 text-[11px] font-medium transition-colors ${
+    `rounded px-2 py-1 text-[12px] font-medium transition-colors ${
       on ? "border border-jade/40 bg-jade-muted text-jade" : "border border-transparent text-mute hover:text-bright"
     }`;
 
@@ -127,7 +127,7 @@ export function SheetControls({
           </button>
         </div>
         <label className="flex items-center gap-1.5">
-          <span className="text-[11px] font-medium text-mute">Batch</span>
+          <span className="text-[12px] font-medium text-mute">Batch</span>
           {/* One field: type any amount, or pick a usual size from its list. */}
           <input
             type="number"
@@ -144,7 +144,7 @@ export function SheetControls({
               <option key={size} value={size} />
             ))}
           </datalist>
-          <span className="text-[11px] text-mute">g</span>
+          <span className="text-[12px] text-mute">g</span>
         </label>
         {extra}
       </div>

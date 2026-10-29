@@ -183,7 +183,7 @@ export function ComponentPicker({
             className="absolute left-0 right-0 top-full z-40 mt-1 max-h-64 overflow-y-auto rounded-md border border-ink-600 bg-ink-900 shadow-2xl"
           >
             {results.length === 0 && !onCreateWishlist && (
-              <li className="px-3 py-2 text-[11px] text-mute">Nothing matches that.</li>
+              <li className="px-3 py-2 text-[12px] text-mute">Nothing matches that.</li>
             )}
             {results.map((c, k) => (
               <li key={`${c.kind}-${c.id}`} role="option" aria-selected={k === cursor}>
@@ -198,15 +198,15 @@ export function ComponentPicker({
                     k === cursor ? "bg-ink-800" : ""
                   }`}
                 >
-                  <span className="text-[12px] text-bright">
+                  <span className="text-[13px] text-bright">
                     {c.name}
                     {c.kind === "accord" && (
-                      <span className="ml-1.5 rounded border border-jade-dim bg-jade-muted px-1 text-[11px] text-jade">
+                      <span className="ml-1.5 rounded border border-jade-dim bg-jade-muted px-1 text-[12px] text-jade">
                         Accord
                       </span>
                     )}
                   </span>
-                  <span className="text-[11px] text-mute">{c.detail}</span>
+                  <span className="text-[12px] text-mute">{c.detail}</span>
                 </button>
               </li>
             ))}
@@ -231,10 +231,10 @@ export function ComponentPicker({
                     results.length === cursor ? "bg-ink-800 text-bright" : "text-jade hover:text-bright hover:bg-ink-800"
                   }`}
                 >
-                  <span className="text-[13px] font-medium leading-none">+</span>
+                  <span className="text-[14px] font-medium leading-none">+</span>
                   <div className="flex flex-col">
-                    <span className="text-[12px] font-medium">Add &quot;{query.trim()}&quot; (outside library)</span>
-                    <span className="text-[11px] text-mute">Creates as wishlist material &amp; doses onto sheet</span>
+                    <span className="text-[13px] font-medium">Add &quot;{query.trim()}&quot; (outside library)</span>
+                    <span className="text-[12px] text-mute">Creates as wishlist material &amp; doses onto sheet</span>
                   </div>
                 </button>
               </li>
@@ -259,7 +259,7 @@ export function ComponentPicker({
       <div className="w-28">
         <label htmlFor="component-dilution">Dil %</label>
         {chosen?.kind !== "ingredient" ? (
-          <div className="rounded border border-ink-700 bg-ink-900 px-2 py-1.5 text-[12px] text-mute">
+          <div className="rounded border border-ink-700 bg-ink-900 px-2 py-1.5 text-[13px] text-mute">
             —
           </div>
         ) : custom ? (

@@ -3,7 +3,7 @@ import "server-only";
 import { cache } from "react";
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
-import { SESSION_COOKIE, readSession } from "./session";
+import { DEV_USER_ID, SESSION_COOKIE, devLoginEnabled, readSession } from "./session";
 import { findUserById } from "./users";
 
 export interface SignedInUser {
@@ -22,6 +22,9 @@ export interface SignedInUser {
 export const currentUser = cache(async (): Promise<SignedInUser | null> => {
   const claims = readSession((await cookies()).get(SESSION_COOKIE)?.value);
   if (!claims) return null;
+  if (claims.userId === DEV_USER_ID) {
+    return devLoginEnabled() ? { id: DEV_USER_ID, email: "dev@localhost", name: "Local dev", sessionVersion: 0 } : null;
+  }
   try {
     const user = await findUserById(claims.userId);
     if (!user || user.sessionVersion !== claims.sessionVersion) return null;

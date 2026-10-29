@@ -62,17 +62,17 @@ export function BenchHero({
         <dl className="grid grid-cols-3 gap-x-4 gap-y-3">
           {tiles.map((t) => (
             <Link key={t.label} href={t.href} className="group flex flex-col">
-              <dd className={`num order-1 text-[22px] leading-none ${t.warn ? "text-warn" : "text-bright"} group-hover:underline decoration-ink-500 underline-offset-4`}>
+              <dd className={`num order-1 text-[24px] leading-none ${t.warn ? "text-warn" : "text-bright"} group-hover:underline decoration-ink-500 underline-offset-4`}>
                 {t.value}
               </dd>
-              <dt className="order-2 mt-1 text-[11px] text-dim">{t.label}</dt>
+              <dt className="order-2 mt-1 text-[12px] text-dim">{t.label}</dt>
             </Link>
           ))}
         </dl>
 
         {/* ── Owned materials by note position ─────────────────────── */}
         <div className="border-t border-ink-700 pt-3">
-          <p className="mb-2 text-[11px] font-medium text-dim">Owned materials by note</p>
+          <p className="mb-2 text-[12px] font-medium text-dim">Owned materials by note</p>
           <div className="flex gap-1.5">
             {POSITIONS.map((p) => {
               const n = c.notes[p];
@@ -81,7 +81,7 @@ export function BenchHero({
                 <div key={p} className="flex min-w-0 flex-col" style={{ flex: `${pct} 1 0%` }}>
                   <div className="h-1.5 w-full rounded-sm" style={{ background: MARK[p] }} />
                   <div className="flex items-baseline justify-between gap-1 pt-1.5">
-                    <span className="text-[11px] font-medium" style={{ color: NOTE_TEXT[p] }}>
+                    <span className="text-[12px] font-medium" style={{ color: NOTE_TEXT[p] }}>
                       {NOTE_LABEL[p]}
                     </span>
                     <span className="num text-sm font-medium leading-none" style={{ color: NOTE_TEXT[p] }}>
@@ -95,7 +95,7 @@ export function BenchHero({
         </div>
 
         {/* ── What the shelf is worth ──────────────────────────────── */}
-        <div className="flex items-baseline justify-between border-t border-ink-700 pt-3 text-[12px]">
+        <div className="flex items-baseline justify-between border-t border-ink-700 pt-3 text-[13px]">
           <span className="text-dim">Value of stock on hand</span>
           <span className="num text-bright">{money(c.stockValue)}</span>
         </div>

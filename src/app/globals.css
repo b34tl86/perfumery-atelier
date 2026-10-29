@@ -53,6 +53,12 @@
   --font-sans: var(--font-sans, ui-sans-serif, system-ui, sans-serif);
   --font-mono: var(--font-mono, ui-monospace, "SF Mono", "JetBrains Mono", Menlo, monospace);
   --font-display: var(--font-display, "Didot", "Bodoni 72", Georgia, serif);
+
+  /* Text one step up from Tailwind's defaults: xs 13px, sm 15px. */
+  --text-xs: 0.8125rem;
+  --text-xs--line-height: 1.5;
+  --text-sm: 0.9375rem;
+  --text-sm--line-height: 1.5;
 }
 
 /* Height of the top bar shown below the lg width. Anything that sticks
@@ -90,7 +96,7 @@
   body {
     background: var(--color-ink-950);
     color: var(--color-bright);
-    font-size: 13px;
+    font-size: 15px;
     font-weight: 400;
     line-height: 1.55;
     -webkit-font-smoothing: antialiased;
@@ -119,7 +125,7 @@
     padding: 5px 8px;
     color: var(--color-bright);
     width: 100%;
-    font-size: 12px;
+    font-size: 14px;
     font-family: var(--font-sans);
   }
   input:focus,
@@ -132,7 +138,7 @@
   /* Labels: sentence-case, medium weight, no uppercase transform */
   label {
     display: block;
-    font-size: 11px;
+    font-size: 12px;
     font-weight: 500;
     color: var(--color-dim);
     margin-bottom: 3px;
@@ -444,7 +450,7 @@ body.privacy-mode .obfuscated {
   .sheet td.sheet-comment::before {
     content: "Comment";
     flex: none;
-    font-size: 11px;
+    font-size: 12px;
     color: var(--color-mute);
   }
   .sheet .sheet-comment:has(input:placeholder-shown):not(:focus-within),
@@ -467,4 +473,49 @@ body.privacy-mode .obfuscated {
     min-height: 36px;
     font-size: 16px;
   }
+
+}
+
+/* ── Glass layout ─────────────────────────────────────────────────── *
+ * Cards are dark bottle glass over a faint glow of the three notes.
+ * The glow is the only colour in the chrome, and it is scent colour. */
+.ov-backdrop {
+  position: fixed; inset: 0; z-index: -1; pointer-events: none;
+  background:
+    radial-gradient(55% 45% at 88% 6%,  rgb(76 201 232 / 0.07), transparent 70%),
+    radial-gradient(50% 45% at 55% 55%, rgb(232 116 155 / 0.05), transparent 70%),
+    radial-gradient(55% 50% at 12% 95%, rgb(224 164 88 / 0.08), transparent 70%);
+}
+.ov-card {
+  background: linear-gradient(127deg, rgb(32 29 25 / 0.88) 19%, rgb(20 18 15 / 0.62) 77%);
+  border: 1px solid rgb(244 237 225 / 0.07);
+  border-radius: 18px;
+  backdrop-filter: blur(40px);
+  -webkit-backdrop-filter: blur(40px);
+}
+.ov-inset {
+  background: linear-gradient(127deg, rgb(10 9 8 / 0.8), rgb(23 21 18 / 0.6));
+}
+.ov-chip {
+  background: linear-gradient(135deg, #f4ede1, #cbbfae);
+  box-shadow: 0 6px 18px -8px rgb(244 237 225 / 0.45);
+}
+.ov-hero {
+  background:
+    radial-gradient(70% 120% at 100% 50%, rgb(224 164 88 / 0.14), transparent 60%),
+    linear-gradient(127deg, rgb(32 29 25 / 0.92) 19%, rgb(20 18 15 / 0.7) 77%);
+}
+@keyframes bar-in {
+  from { clip-path: inset(0 100% 0 0); }
+  to   { clip-path: inset(0 0 0 0); }
+}
+@keyframes ov-gauge { from { stroke-dashoffset: var(--gauge-from); } }
+@keyframes ov-rise  { from { transform: scaleY(0); } }
+@keyframes ov-float { 50% { transform: translateY(-6px); } }
+.bar-in   { animation: bar-in 900ms cubic-bezier(0.3, 0.7, 0.2, 1) both; }
+.ov-gauge { animation: ov-gauge 1200ms cubic-bezier(0.3, 0.7, 0.2, 1) 200ms both; }
+.ov-rise  { transform-origin: bottom; animation: ov-rise 600ms cubic-bezier(0.2, 0.7, 0.2, 1) both; }
+.ov-flask { animation: ov-float 6s ease-in-out infinite; }
+@media (prefers-reduced-motion: reduce) {
+  .bar-in, .ov-gauge, .ov-rise, .ov-flask { animation: none; }
 }

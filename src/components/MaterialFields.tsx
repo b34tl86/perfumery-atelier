@@ -44,7 +44,7 @@ export function Field({
   return (
     <div className={`flex min-w-0 flex-col gap-1 ${SPAN[span]}`} data-issue={issue?.level}>
       <div className="flex items-center gap-1.5">
-        <label htmlFor={id} className="mb-0 text-[11px] font-medium text-dim">
+        <label htmlFor={id} className="mb-0 text-[12px] font-medium text-dim">
           {label}
         </label>
         {dirty && (
@@ -56,7 +56,7 @@ export function Field({
           <Tooltip label={help} side="top">
             <span
               tabIndex={0}
-              className="flex h-3.5 w-3.5 cursor-help items-center justify-center rounded-full bg-ink-800 text-[11px] font-bold text-mute transition-colors hover:bg-ink-700 hover:text-bright focus-visible:outline focus-visible:outline-1 focus-visible:outline-jade"
+              className="flex h-3.5 w-3.5 cursor-help items-center justify-center rounded-full bg-ink-800 text-[12px] font-bold text-mute transition-colors hover:bg-ink-700 hover:text-bright focus-visible:outline focus-visible:outline-1 focus-visible:outline-jade"
             >
               ?
             </span>
@@ -120,7 +120,7 @@ export function NumberInput({
         className={`num text-right disabled:opacity-50 ${unit ? "pr-8" : ""}`}
       />
       {unit && (
-        <span className="pointer-events-none absolute right-2 top-1/2 -translate-y-1/2 text-[11px] text-mute">
+        <span className="pointer-events-none absolute right-2 top-1/2 -translate-y-1/2 text-[12px] text-mute">
           {unit}
         </span>
       )}
@@ -199,12 +199,12 @@ export function TagInput({
             }}
             aria-label={`Edit tag ${tag}`}
             style={{ width: `${Math.max(4, editText.length + 2)}ch` }}
-            className="!w-auto rounded-full !border-jade-dim !bg-ink-800 !px-2 !py-0 text-[11px]"
+            className="!w-auto rounded-full !border-jade-dim !bg-ink-800 !px-2 !py-0 text-[12px]"
           />
         ) : (
           <span
             key={tag}
-            className="inline-flex items-center rounded-full border border-ink-600 bg-ink-800 text-[11px] text-dim"
+            className="inline-flex items-center rounded-full border border-ink-600 bg-ink-800 text-[12px] text-dim"
           >
             <button
               type="button"
@@ -257,7 +257,7 @@ export function TagInput({
           }
         }}
         placeholder={value.length === 0 ? placeholder : "add…"}
-        className="!w-auto min-w-[7ch] flex-1 !border-0 !bg-transparent !p-0 !px-1 text-[12px] [&::-webkit-calendar-picker-indicator]:!hidden"
+        className="!w-auto min-w-[7ch] flex-1 !border-0 !bg-transparent !p-0 !px-1 text-[13px] [&::-webkit-calendar-picker-indicator]:!hidden"
       />
       {open.length > 0 && (
         <datalist id={listId}>
@@ -320,7 +320,7 @@ export function ScaleInput({
           tabIndex={-1}
           onClick={() => onChange(n)}
           aria-hidden
-          className={`num flex-1 rounded-sm text-[11px] transition-colors ${
+          className={`num flex-1 rounded-sm text-[12px] transition-colors ${
             value !== null && n <= value
               ? n === value
                 ? "bg-jade font-semibold text-ink-950"
@@ -361,7 +361,7 @@ export function AllergenChecklist({
     <fieldset className="min-w-0 rounded border border-ink-700">
       <legend className="sr-only">EU declarable fragrance allergens</legend>
       <div className="flex flex-wrap items-center gap-2 border-b border-ink-700 bg-ink-850 px-2.5 py-1.5">
-        <span className="text-[11px] font-medium text-dim">
+        <span className="text-[12px] font-medium text-dim">
           EU allergens
           <span className={`num ml-2 ${value.length ? "text-warn" : "text-mute"}`}>
             {value.length} of 26 declared
@@ -372,13 +372,13 @@ export function AllergenChecklist({
           onChange={(e) => setFilter(e.target.value)}
           placeholder="Filter by name or CAS"
           aria-label="Filter allergens"
-          className="ml-auto !w-44 !py-0.5 text-[11px]"
+          className="ml-auto !w-44 !py-0.5 text-[12px]"
         />
         {value.length > 0 && (
           <button
             type="button"
             onClick={() => onChange(selfKey && value.includes(selfKey) ? [selfKey] : [])}
-            className="text-[11px] text-mute underline-offset-2 hover:text-bright hover:underline"
+            className="text-[12px] text-mute underline-offset-2 hover:text-bright hover:underline"
           >
             Clear
           </button>
@@ -413,13 +413,13 @@ export function AllergenChecklist({
                     this material
                   </span>
                 )}
-                <span className="num shrink-0 text-[11px] text-mute">{a.cas}</span>
+                <span className="num shrink-0 text-[12px] text-mute">{a.cas}</span>
               </label>
             </li>
           );
         })}
         {shown.length === 0 && (
-          <li className="px-1.5 py-2 text-[11px] text-mute">No allergen matches “{filter}”.</li>
+          <li className="px-1.5 py-2 text-[12px] text-mute">No allergen matches “{filter}”.</li>
         )}
       </ul>
     </fieldset>

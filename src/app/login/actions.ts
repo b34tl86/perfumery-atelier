@@ -12,6 +12,8 @@ import {
   authConfigured,
   issueSession,
   setupCodeMatches,
+  DEV_USER_ID,
+  devLoginEnabled,
 } from "@/lib/session";
 import {
   countUsers,
@@ -205,4 +207,11 @@ export async function changePassword(formData: FormData): Promise<{ ok: boolean;
   const sessionVersion = await setPassword(user.id, await hashPassword(next));
   await startSession({ id: user.id, sessionVersion });
   return { ok: true, message: "Password changed. Other devices have been signed out." };
+}
+
+/** Local development only: signs in without an account. Refused everywhere else. */
+export async function devSignIn(formData: FormData) {
+  if (!devLoginEnabled()) redirect("/login");
+  await startSession({ id: DEV_USER_ID, sessionVersion: 0 });
+  redirect(safeNext(field(formData, "next")));
 }

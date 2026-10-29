@@ -207,7 +207,7 @@ export function ImportMaterialPicker({
           {open && query ? (
             <button
               type="button"
-              className="pointer-events-auto text-[11px] hover:text-bright"
+              className="pointer-events-auto text-[12px] hover:text-bright"
               onClick={() => {
                 setQuery("");
                 inputRef.current?.focus();
@@ -232,16 +232,16 @@ export function ImportMaterialPicker({
       {open && (
         <div className="absolute left-0 top-full z-50 mt-1 max-h-60 w-80 overflow-y-auto rounded-md border border-ink-600 bg-ink-900 shadow-2xl animate-in fade-in zoom-in-95 duration-100">
           {!needle ? (
-            <div className="border-b border-ink-800 bg-ink-950/80 px-3 py-1.5 text-[11px] text-mute flex items-center justify-between">
+            <div className="border-b border-ink-800 bg-ink-950/80 px-3 py-1.5 text-[12px] text-mute flex items-center justify-between">
               <span>Type in search box to filter library…</span>
-              <span className="font-mono text-[11px] text-ink-500">{ingredients.length} total</span>
+              <span className="font-mono text-[12px] text-ink-500">{ingredients.length} total</span>
             </div>
           ) : (
-            <div className="border-b border-ink-800 bg-ink-950/80 px-3 py-1.5 text-[11px] text-mute flex items-center justify-between">
+            <div className="border-b border-ink-800 bg-ink-950/80 px-3 py-1.5 text-[12px] text-mute flex items-center justify-between">
               <span>
                 Filtered for <strong className="text-bright font-mono">&quot;{query}&quot;</strong>
               </span>
-              <span className="font-mono text-[11px] text-ink-500">
+              <span className="font-mono text-[12px] text-ink-500">
                 {filteredIngredients.length} shown
               </span>
             </div>
@@ -277,18 +277,18 @@ export function ImportMaterialPicker({
                       )}
                     </span>
                     {item.ingredient && !item.ingredient.owned && (
-                      <span className="rounded border border-jade/30 bg-jade/10 px-1 text-[11px] text-jade">
+                      <span className="rounded border border-jade/30 bg-jade/10 px-1 text-[12px] text-jade">
                         Wishlist
                       </span>
                     )}
                     {item.type === "new" && (
-                      <span className="rounded border border-jade/30 bg-jade/10 px-1 text-[11px] text-jade font-medium">
+                      <span className="rounded border border-jade/30 bg-jade/10 px-1 text-[12px] text-jade font-medium">
                         + Wishlist
                       </span>
                     )}
                   </div>
                   {item.sub && (
-                    <span className="text-[11px] text-mute truncate mt-0.5">
+                    <span className="text-[12px] text-mute truncate mt-0.5">
                       {item.type === "ingredient" ? highlightMatch(item.sub, query) : item.sub}
                     </span>
                   )}
@@ -297,9 +297,9 @@ export function ImportMaterialPicker({
             })}
 
             {needle && filteredIngredients.length === 0 && (
-              <li className="px-3 py-2 text-[11px] text-mute italic text-center">
+              <li className="px-3 py-2 text-[12px] text-mute italic text-center">
                 No materials in library matching &quot;{query}&quot;.
-                <div className="mt-0.5 text-[11px] text-dim">
+                <div className="mt-0.5 text-[12px] text-dim">
                   Click &quot;+ Create&quot; above to import as a wishlist item.
                 </div>
               </li>

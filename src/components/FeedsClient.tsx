@@ -124,7 +124,7 @@ export function FeedsClient({ feeds }: { feeds: Feed[] }) {
           </Button>
         </form>
 
-        {error && <p className="border-b border-ink-700 px-3 py-2 text-[11px] text-danger">{error}</p>}
+        {error && <p className="border-b border-ink-700 px-3 py-2 text-[12px] text-danger">{error}</p>}
 
         {feeds.length === 0 ? (
           <Empty>No sources yet.</Empty>
@@ -147,7 +147,7 @@ export function FeedsClient({ feeds }: { feeds: Feed[] }) {
                     <span className={f.enabled ? "text-bright" : "text-mute line-through"}>
                       {f.title}
                     </span>
-                    <div className="max-w-[320px] truncate text-[11px] text-mute">{f.url}</div>
+                    <div className="max-w-[320px] truncate text-[12px] text-mute">{f.url}</div>
                   </Td>
                   <Td className="text-dim">{f.kind === "youtube" ? "YouTube" : "Web"}</Td>
                   <Td className="text-dim">{f.category}</Td>
@@ -156,11 +156,11 @@ export function FeedsClient({ feeds }: { feeds: Feed[] }) {
                   </Td>
                   <Td>
                     {f.lastError ? (
-                      <span className="text-[11px] text-danger" title={f.lastError}>
+                      <span className="text-[12px] text-danger" title={f.lastError}>
                         failing
                       </span>
                     ) : (
-                      <span className="text-[11px] text-ok">ok</span>
+                      <span className="text-[12px] text-ok">ok</span>
                     )}
                   </Td>
                   <Td align="right">
@@ -209,7 +209,7 @@ export function FeedsClient({ feeds }: { feeds: Feed[] }) {
 
       <Panel title="Known to work">
         <div className="space-y-2 p-3">
-          <p className="text-[11px] text-mute">
+          <p className="text-[12px] text-mute">
             Most large fragrance sites — Fragrantica, Basenotes, Perfumer &amp; Flavorist,
             The Perfume Society — sit behind bot protection and refuse automated readers
             with a 403. That is their choice and there is no legitimate way around it.

@@ -26,6 +26,15 @@ function secret(): string | null {
 /** False until AUTH_SECRET is set and long enough; nobody can sign in. */
 export const authConfigured = () => secret() !== null;
 
+/**
+ * Local development sign-in, for working on the app without an account.
+ * Only under `next dev`, only when .env.local opts in, and never stored:
+ * a production build runs as "production", so this is always off there.
+ */
+export const DEV_USER_ID = "local-dev";
+export const devLoginEnabled = () =>
+  process.env.NODE_ENV === "development" && process.env.ATELIER_DEV_LOGIN === "1" && authConfigured();
+
 export interface SessionClaims {
   userId: string;
   sessionVersion: number;

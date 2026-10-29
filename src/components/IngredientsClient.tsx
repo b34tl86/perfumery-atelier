@@ -395,7 +395,7 @@ export function IngredientsClient({
         actions={
           <>
             {selecting && (
-              <span className="flex items-center gap-1.5 text-[11px] text-mute">
+              <span className="flex items-center gap-1.5 text-[12px] text-mute">
                 <span className="num text-jade">{picked.length}</span> selected
               </span>
             )}
@@ -569,13 +569,13 @@ export function IngredientsClient({
                           {i.name}
                         </span>
                         {!i.owned && (
-                          <span className="rounded border border-ink-600 bg-ink-800 px-1 text-[11px] text-mute">
+                          <span className="rounded border border-ink-600 bg-ink-800 px-1 text-[12px] text-mute">
                             wishlist
                           </span>
                         )}
                       </div>
                       {!compact && (i.synonym || i.cas) && (
-                        <div className="text-[11px] text-mute">
+                        <div className="text-[12px] text-mute">
                           {[
                             i.synonym,
                             i.cas ? <span key="cas" className="num">CAS {i.cas}</span> : null,
@@ -624,7 +624,7 @@ export function IngredientsClient({
                     <Td className="text-dim">
                       {i.supplier ?? "—"}
                       {i.suppliers.length > 1 && (
-                        <span className="num ml-1 text-[11px] text-mute">
+                        <span className="num ml-1 text-[12px] text-mute">
                           +{i.suppliers.length - 1}
                         </span>
                       )}
@@ -650,7 +650,7 @@ export function IngredientsClient({
           </div>
         )}
 
-        <div className="flex flex-wrap items-center justify-between gap-2 border-t border-ink-700 px-3 py-1.5 text-[11px] text-mute">
+        <div className="flex flex-wrap items-center justify-between gap-2 border-t border-ink-700 px-3 py-1.5 text-[12px] text-mute">
           <span>
             Inventory value{" "}
             <span className="num text-dim">

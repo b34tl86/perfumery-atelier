@@ -75,7 +75,7 @@ export function BulkEditModal({
     >
       <div className="grid grid-cols-2 gap-4 p-4">
         <div className="flex flex-col gap-1">
-          <label className="text-[11px] font-medium text-mute">Family</label>
+          <label className="text-[12px] font-medium text-mute">Family</label>
           <select value={updates.family ?? ""} onChange={(e) => handleUpdate("family", e.target.value)}>
             <option value="">— Keep existing —</option>
             {FAMILIES.map(f => <option key={f} value={f}>{labelize(f)}</option>)}
@@ -83,7 +83,7 @@ export function BulkEditModal({
         </div>
         
         <div className="flex flex-col gap-1">
-          <label className="text-[11px] font-medium text-mute">Note</label>
+          <label className="text-[12px] font-medium text-mute">Note</label>
           <select value={updates.note ?? ""} onChange={(e) => handleUpdate("note", e.target.value)}>
             <option value="">— Keep existing —</option>
             {NOTES.map(n => <option key={n} value={n}>{labelize(n)}</option>)}
@@ -91,7 +91,7 @@ export function BulkEditModal({
         </div>
 
         <div className="flex flex-col gap-1">
-          <label className="text-[11px] font-medium text-mute">Type</label>
+          <label className="text-[12px] font-medium text-mute">Type</label>
           <select value={updates.type ?? ""} onChange={(e) => handleUpdate("type", e.target.value)}>
             <option value="">— Keep existing —</option>
             {TYPES.map(t => <option key={t} value={t}>{labelize(t)}</option>)}
@@ -99,7 +99,7 @@ export function BulkEditModal({
         </div>
 
         <div className="flex flex-col gap-1">
-          <label className="text-[11px] font-medium text-mute">Status</label>
+          <label className="text-[12px] font-medium text-mute">Status</label>
           <select value={updates.status ?? ""} onChange={(e) => handleUpdate("status", e.target.value)}>
             <option value="">— Keep existing —</option>
             {STATUSES.map(s => <option key={s} value={s}>{labelize(s)}</option>)}
@@ -107,7 +107,7 @@ export function BulkEditModal({
         </div>
 
         <div className="flex flex-col gap-1">
-          <label className="text-[11px] font-medium text-mute">Dilution %</label>
+          <label className="text-[12px] font-medium text-mute">Dilution %</label>
           <input
             type="number"
             step="0.1"
@@ -121,7 +121,7 @@ export function BulkEditModal({
         </div>
 
         <div className="flex flex-col gap-1 col-span-2">
-          <label className="text-[11px] font-medium text-mute">Inventory Status</label>
+          <label className="text-[12px] font-medium text-mute">Inventory Status</label>
           <select value={ownedValue} onChange={(e) => handleUpdate("owned", e.target.value)}>
             <option value="">— Keep existing —</option>
             <option value="1">Owned (In Lab)</option>

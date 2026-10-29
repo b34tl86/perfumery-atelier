@@ -153,7 +153,7 @@ function MaterialView({
           >
             <span>Stock Ledger</span>
             {transactions.length > 0 && (
-              <span className="font-mono text-[11px] px-1 rounded bg-ink-700 text-dim">
+              <span className="font-mono text-[12px] px-1 rounded bg-ink-700 text-dim">
                 {transactions.length}
               </span>
             )}
@@ -194,7 +194,7 @@ function MaterialView({
               ? "border-warn/40 bg-warn/10"
               : "border-ink-700 bg-ink-900/60"
         }`}>
-          <div className="flex items-center justify-between text-[11px] font-medium text-mute">
+          <div className="flex items-center justify-between text-[12px] font-medium text-mute">
             <span>Stock on hand</span>
             <span className={`h-1.5 w-1.5 rounded-full ${
               !effectiveOwned ? "bg-warn" : effectiveLowStock ? "bg-warn animate-pulse" : "bg-jade"
@@ -207,58 +207,58 @@ function MaterialView({
               {effectiveOwned ? grams(effectiveStock) : "Wishlist"}
             </span>
           </div>
-          <span className="text-[11px] text-mute">
+          <span className="text-[12px] text-mute">
             {effectiveOwned ? `Reorder threshold: ${grams(i.reorderG)}` : "Zero lab stock recorded"}
           </span>
         </div>
 
         {/* KPI 2: COST BASIS */}
         <div className="flex flex-col justify-between rounded border border-ink-700 bg-ink-900/60 p-2.5">
-          <div className="flex items-center justify-between text-[11px] font-medium text-mute">
+          <div className="flex items-center justify-between text-[12px] font-medium text-mute">
             <span>Unit cost (AED)</span>
-            <span className="text-[11px] text-dim">{preferred?.name ? preferred.name.slice(0, 12) : "Basis"}</span>
+            <span className="text-[12px] text-dim">{preferred?.name ? preferred.name.slice(0, 12) : "Basis"}</span>
           </div>
           <div className="mt-1 flex items-baseline gap-1">
             <span className="num text-xl font-semibold tracking-tight text-bright">
               {money(costPerG, { decimals: 2 })}
             </span>
-            <span className="text-[11px] text-mute">/ g</span>
+            <span className="text-[12px] text-mute">/ g</span>
           </div>
-          <span className="text-[11px] text-mute truncate" title={preferred?.name || "Direct recorded price"}>
+          <span className="text-[12px] text-mute truncate" title={preferred?.name || "Direct recorded price"}>
             {preferred?.packSizeG ? `${preferred.packSizeG}g pack size` : "Standard pack"}
           </span>
         </div>
 
         {/* KPI 3: WORKING DILUTION */}
         <div className="flex flex-col justify-between rounded border border-ink-700 bg-ink-900/60 p-2.5">
-          <div className="flex items-center justify-between text-[11px] font-medium text-mute">
+          <div className="flex items-center justify-between text-[12px] font-medium text-mute">
             <span>Working solution</span>
-            <span className="text-[11px] text-dim">{i.solvent || "Neat"}</span>
+            <span className="text-[12px] text-dim">{i.solvent || "Neat"}</span>
           </div>
           <div className="mt-1 flex items-baseline gap-1">
             <span className="num text-xl font-semibold tracking-tight text-bright">
               {n1(i.dilution)}
             </span>
-            <span className="text-[11px] text-mute">%</span>
+            <span className="text-[12px] text-mute">%</span>
           </div>
-          <span className="text-[11px] text-mute">
+          <span className="text-[12px] text-mute">
             {i.dilutions.length > 0 ? `${i.dilutions.length} standing strengths` : "Standing bench dilution"}
           </span>
         </div>
 
         {/* KPI 4: PRODUCTION DEPENDENCE */}
         <div className="flex flex-col justify-between rounded border border-ink-700 bg-ink-900/60 p-2.5">
-          <div className="flex items-center justify-between text-[11px] font-medium text-mute">
+          <div className="flex items-center justify-between text-[12px] font-medium text-mute">
             <span>Formulation active</span>
-            <span className="text-[11px] text-jade font-mono">{usedLoading ? "…" : formulaCount}</span>
+            <span className="text-[12px] text-jade font-mono">{usedLoading ? "…" : formulaCount}</span>
           </div>
           <div className="mt-1 flex items-baseline gap-1">
             <span className="num text-xl font-semibold tracking-tight text-bright">
               {usedLoading ? "…" : formulaCount}
             </span>
-            <span className="text-[11px] text-mute">recipes</span>
+            <span className="text-[12px] text-mute">recipes</span>
           </div>
-          <span className="text-[11px] text-mute">
+          <span className="text-[12px] text-mute">
             {used?.formulas?.length ?? 0} formulas · {used?.accords?.length ?? 0} accords
           </span>
         </div>
@@ -266,7 +266,7 @@ function MaterialView({
 
       {/* Delivery intake feedback notification */}
       {deliveryFeedback && (
-        <div className="rounded border border-jade/40 bg-jade/10 px-3 py-2 text-[11px] font-medium text-jade flex items-center justify-between">
+        <div className="rounded border border-jade/40 bg-jade/10 px-3 py-2 text-[12px] font-medium text-jade flex items-center justify-between">
           <div className="flex items-center gap-2">
             <span className="h-1.5 w-1.5 rounded-full bg-jade" />
             <span>{deliveryFeedback}</span>
@@ -283,10 +283,10 @@ function MaterialView({
 
       {/* ----------------- WHAT NEEDS ATTENTION? (DYNAMIC ALERT STRIP) ----------------- */}
       {(!effectiveOwned || effectiveLowStock || isExpired || isMissingSafety) ? (
-        <div className="flex flex-col gap-2 rounded border border-warn/30 bg-warn/5 px-3 py-2 text-[11px]">
+        <div className="flex flex-col gap-2 rounded border border-warn/30 bg-warn/5 px-3 py-2 text-[12px]">
           <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-2.5">
             <div className="flex items-start gap-2">
-              <span className="mt-0.5 flex h-4 w-4 shrink-0 items-center justify-center rounded-full bg-warn/20 text-[11px] font-bold text-warn">
+              <span className="mt-0.5 flex h-4 w-4 shrink-0 items-center justify-center rounded-full bg-warn/20 text-[12px] font-bold text-warn">
                 !
               </span>
               <div>
@@ -299,7 +299,7 @@ function MaterialView({
                         ? `Batch expired on ${i.expiryDate}. Requires bench odour re-evaluation.`
                         : "Regulatory & CAS profile incomplete."}
                 </span>
-                <p className="text-[11px] text-mute mt-0.5">
+                <p className="text-[12px] text-mute mt-0.5">
                   {!effectiveOwned
                     ? "Assign a supplier quote or intake a delivery to enable formulation batch costing."
                     : effectiveLowStock
@@ -312,7 +312,7 @@ function MaterialView({
             </div>
             <div className="flex items-center gap-1.5 shrink-0 self-end sm:self-auto">
               {isMissingSafety && (
-                <Button type="button" variant="default" className="!py-1 !text-[11px]" onClick={onEnrich}>
+                <Button type="button" variant="default" className="!py-1 !text-[12px]" onClick={onEnrich}>
                   Auto-enrich
                 </Button>
               )}
@@ -320,7 +320,7 @@ function MaterialView({
                 <Button
                   type="button"
                   variant="primary"
-                  className="!py-1 !text-[11px]"
+                  className="!py-1 !text-[12px]"
                   onClick={() => setReceivingDelivery((v) => !v)}
                 >
                   {receivingDelivery ? "Cancel" : "Receive delivery"}
@@ -329,7 +329,7 @@ function MaterialView({
               <Button
                 type="button"
                 variant={(!effectiveOwned || effectiveLowStock) ? "default" : "primary"}
-                className="!py-1 !text-[11px]"
+                className="!py-1 !text-[12px]"
                 onClick={() => onEdit()}
               >
                 Edit details
@@ -340,21 +340,21 @@ function MaterialView({
           {/* Inline delivery intake drawer */}
           {receivingDelivery && (
             <div className="pt-2 border-t border-warn/20 flex flex-wrap items-center gap-2">
-              <span className="text-[11px] font-medium text-bright">Grams received:</span>
+              <span className="text-[12px] font-medium text-bright">Grams received:</span>
               <input
                 type="number"
                 min="0.1"
                 step="any"
                 value={deliveryG}
                 onChange={(e) => setDeliveryG(Number(e.target.value))}
-                className="w-20 rounded border border-ink-600 bg-ink-950 px-2 py-0.5 text-right font-mono text-[11px] text-bright focus:border-jade outline-none"
+                className="w-20 rounded border border-ink-600 bg-ink-950 px-2 py-0.5 text-right font-mono text-[12px] text-bright focus:border-jade outline-none"
                 aria-label="Delivery grams received"
               />
-              <span className="text-[11px] text-mute">g</span>
+              <span className="text-[12px] text-mute">g</span>
               <Button
                 type="button"
                 variant="primary"
-                className="!py-1 !text-[11px]"
+                className="!py-1 !text-[12px]"
                 disabled={submittingDelivery || deliveryG <= 0}
                 onClick={async () => {
                   setSubmittingDelivery(true);
@@ -376,7 +376,7 @@ function MaterialView({
               <button
                 type="button"
                 onClick={() => setReceivingDelivery(false)}
-                className="text-[11px] text-mute hover:text-bright ml-1"
+                className="text-[12px] text-mute hover:text-bright ml-1"
               >
                 Cancel
               </button>
@@ -384,7 +384,7 @@ function MaterialView({
           )}
         </div>
       ) : (
-        <div className="flex items-center justify-between rounded border border-ink-800 bg-ink-900/30 px-3 py-1.5 text-[11px]">
+        <div className="flex items-center justify-between rounded border border-ink-800 bg-ink-900/30 px-3 py-1.5 text-[12px]">
           <div className="flex items-center gap-2">
             <span className="h-1.5 w-1.5 rounded-full bg-jade" />
             <span className="text-dim">
@@ -392,7 +392,7 @@ function MaterialView({
             </span>
           </div>
           {i.lastUsedAt && (
-            <span className="text-[11px] text-mute">
+            <span className="text-[12px] text-mute">
               Last dosed: <span className="font-mono text-dim">{new Date(i.lastUsedAt).toISOString().slice(0, 10)}</span>
             </span>
           )}
@@ -405,11 +405,11 @@ function MaterialView({
         <div className="rounded border border-ink-700 bg-ink-900/40 p-3 flex flex-col justify-between">
           <div>
             <div className="flex items-center justify-between border-b border-ink-800 pb-2 mb-2.5">
-              <h4 className="text-[11px] font-semibold text-bright">Olfactive & Formulation Profile</h4>
+              <h4 className="text-[12px] font-semibold text-bright">Olfactive & Formulation Profile</h4>
               <NoteTag note={i.note} />
             </div>
 
-            <div className="space-y-2 text-[11px]">
+            <div className="space-y-2 text-[12px]">
               <div className="flex items-center justify-between">
                 <span className="text-mute">Odour family</span>
                 <span className="font-medium text-bright">{labelize(i.family)}</span>
@@ -422,7 +422,7 @@ function MaterialView({
                 <span className="text-mute">Impact strength</span>
                 <div className="flex items-center gap-1.5 font-mono">
                   <span className="text-bright">{i.impact}</span>
-                  <span className="text-[11px] text-mute">/ 10</span>
+                  <span className="text-[12px] text-mute">/ 10</span>
                   <div className="h-1.5 w-12 rounded-full bg-ink-800 overflow-hidden ml-1">
                     <div className="h-full bg-jade" style={{ width: `${Math.min(100, (i.impact / 10) * 100)}%` }} />
                   </div>
@@ -450,7 +450,7 @@ function MaterialView({
 
             {/* Odour descriptors */}
             <div className="mt-3 pt-2.5 border-t border-ink-800">
-              <span className="text-[11px] font-medium text-mute block mb-1.5">Odour descriptors:</span>
+              <span className="text-[12px] font-medium text-mute block mb-1.5">Odour descriptors:</span>
               {i.descriptors.length > 0 ? (
                 <div className="flex flex-wrap gap-1">
                   {i.descriptors.map((d) => (
@@ -458,13 +458,13 @@ function MaterialView({
                   ))}
                 </div>
               ) : (
-                <span className="text-[11px] text-mute italic">No odour tags recorded</span>
+                <span className="text-[12px] text-mute italic">No odour tags recorded</span>
               )}
             </div>
           </div>
 
           {i.description && (
-            <p className="mt-3 pt-2 border-t border-ink-800 text-[11px] text-dim leading-relaxed italic">
+            <p className="mt-3 pt-2 border-t border-ink-800 text-[12px] text-dim leading-relaxed italic">
               “{i.description}”
             </p>
           )}
@@ -474,11 +474,11 @@ function MaterialView({
         <div className="rounded border border-ink-700 bg-ink-900/40 p-3 flex flex-col justify-between">
           <div>
             <div className="flex items-center justify-between border-b border-ink-800 pb-2 mb-2.5">
-              <h4 className="text-[11px] font-semibold text-bright">Procurement & Traceability</h4>
-              <span className="font-mono text-[11px] text-dim">CAS: {i.cas || "Unassigned"}</span>
+              <h4 className="text-[12px] font-semibold text-bright">Procurement & Traceability</h4>
+              <span className="font-mono text-[12px] text-dim">CAS: {i.cas || "Unassigned"}</span>
             </div>
 
-            <div className="space-y-2 text-[11px]">
+            <div className="space-y-2 text-[12px]">
               <div className="flex items-center justify-between">
                 <span className="text-mute">Preferred vendor</span>
                 <span className="font-medium text-bright truncate max-w-[160px]" title={preferred?.name || i.supplier || "—"}>
@@ -506,20 +506,20 @@ function MaterialView({
             </div>
 
             {audit && (
-              <div className="mt-2.5 rounded bg-ink-950/60 p-2 text-[11px] text-mute border border-ink-800/80">
+              <div className="mt-2.5 rounded bg-ink-950/60 p-2 text-[12px] text-mute border border-ink-800/80">
                 {audit}
               </div>
             )}
           </div>
 
           <div className="mt-3 pt-2.5 border-t border-ink-800 flex items-center justify-between">
-            <span className="text-[11px] text-mute">
+            <span className="text-[12px] text-mute">
               {i.suppliers.length} vendor quote{i.suppliers.length === 1 ? "" : "s"} on file
             </span>
             <button
               type="button"
               onClick={() => onEdit("inventory")}
-              className="text-[11px] font-medium text-jade hover:underline"
+              className="text-[12px] font-medium text-jade hover:underline"
             >
               Compare quotes
             </button>
@@ -530,16 +530,16 @@ function MaterialView({
       {/* ----------------- SAFETY & PHYSICAL DATA ----------------- */}
       <div className="rounded border border-ink-700 bg-ink-900/40 p-3">
         <div className="mb-2.5 flex items-center justify-between border-b border-ink-800 pb-2">
-          <h4 className="text-[11px] font-semibold text-bright">Safety and physical data</h4>
+          <h4 className="text-[12px] font-semibold text-bright">Safety and physical data</h4>
           <button
             type="button"
             onClick={() => onEdit("safety")}
-            className="text-[11px] font-medium text-jade hover:underline"
+            className="text-[12px] font-medium text-jade hover:underline"
           >
             Edit safety data
           </button>
         </div>
-        <dl className="grid grid-cols-2 gap-x-4 gap-y-2 text-[11px] sm:grid-cols-4">
+        <dl className="grid grid-cols-2 gap-x-4 gap-y-2 text-[12px] sm:grid-cols-4">
           {(
             [
               ["IFRA status", labelize(ifraStatus), ifraStatus === "prohibited" ? "text-danger" : ifraStatus === "unrestricted" ? "text-dim" : "text-warn"],
@@ -563,9 +563,9 @@ function MaterialView({
           ))}
         </dl>
         <div className="mt-3 flex flex-wrap items-center gap-1.5 border-t border-ink-800 pt-2.5">
-          <span className="mr-1 text-[11px] text-mute">EU allergens</span>
+          <span className="mr-1 text-[12px] text-mute">EU allergens</span>
           {allergens.length === 0 ? (
-            <span className="text-[11px] text-mute">None declared</span>
+            <span className="text-[12px] text-mute">None declared</span>
           ) : (
             allergens.map((a) => (
               <span
@@ -583,20 +583,20 @@ function MaterialView({
               href={spec.sdsUrl}
               target="_blank"
               rel="noopener noreferrer"
-              className="ml-auto text-[11px] font-medium text-jade hover:underline"
+              className="ml-auto text-[12px] font-medium text-jade hover:underline"
             >
               Open safety data sheet
             </a>
           )}
         </div>
-        {i.safetyNotes && <p className="mt-2 text-[11px] leading-relaxed text-dim">{i.safetyNotes}</p>}
+        {i.safetyNotes && <p className="mt-2 text-[12px] leading-relaxed text-dim">{i.safetyNotes}</p>}
       </div>
 
       {/* ----------------- WHERE USED FORMULATIONS ----------------- */}
       <div className="rounded border border-ink-700 bg-ink-900/30 p-3">
         <div className="flex items-center justify-between mb-2">
-          <span className="text-[11px] font-semibold text-bright">Active Formulations & Accords</span>
-          <span className="text-[11px] text-mute">
+          <span className="text-[12px] font-semibold text-bright">Active Formulations & Accords</span>
+          <span className="text-[12px] text-mute">
             {formulaCount === 0 ? "Not yet dosed in library" : `Dosed in ${formulaCount} composition(s)`}
           </span>
         </div>
@@ -608,36 +608,36 @@ function MaterialView({
       {/* Top inventory status telemetry */}
       <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
         <div className="rounded border border-ink-700 bg-ink-900/60 p-2.5">
-          <span className="text-[11px] text-mute font-medium block">Current on-hand</span>
+          <span className="text-[12px] text-mute font-medium block">Current on-hand</span>
           <span className="num mt-1 text-lg font-semibold text-bright block">
             {effectiveOwned ? grams(effectiveStock) : "Wishlist"}
           </span>
-          <span className="text-[11px] text-mute block">
+          <span className="text-[12px] text-mute block">
             Reorder at {grams(i.reorderG)}
           </span>
         </div>
         <div className="rounded border border-ink-700 bg-ink-900/60 p-2.5">
-          <span className="text-[11px] text-mute font-medium block">Total movements</span>
+          <span className="text-[12px] text-mute font-medium block">Total movements</span>
           <span className="num mt-1 text-lg font-semibold text-bright block">
             {transactions.length}
           </span>
-          <span className="text-[11px] text-mute block">Logged transactions</span>
+          <span className="text-[12px] text-mute block">Logged transactions</span>
         </div>
         <div className="rounded border border-ink-700 bg-ink-900/60 p-2.5">
-          <span className="text-[11px] text-mute font-medium block">Active lot / batch</span>
+          <span className="text-[12px] text-mute font-medium block">Active lot / batch</span>
           <span className="num mt-1 text-lg font-semibold text-bright font-mono truncate block">
             {i.lotNumber || "—"}
           </span>
-          <span className="text-[11px] text-mute block">
+          <span className="text-[12px] text-mute block">
             {i.expiryDate ? `Exp: ${i.expiryDate}` : "No expiry date"}
           </span>
         </div>
         <div className="rounded border border-ink-700 bg-ink-900/60 p-2.5">
-          <span className="text-[11px] text-mute font-medium block">Unit price basis</span>
+          <span className="text-[12px] text-mute font-medium block">Unit price basis</span>
           <span className="num mt-1 text-lg font-semibold text-bright block">
             {money(costPerG)}/g
           </span>
-          <span className="text-[11px] text-mute block truncate" title={preferred?.name || i.supplier || "—"}>
+          <span className="text-[12px] text-mute block truncate" title={preferred?.name || i.supplier || "—"}>
             {preferred?.name || i.supplier || "—"}
           </span>
         </div>
@@ -651,11 +651,11 @@ function MaterialView({
         >
           <div className="flex items-center justify-between border-b border-ink-800 pb-2">
             <span className="text-xs font-semibold text-bright">Record Manual Stock Adjustment</span>
-            <span className="text-[11px] text-mute">Updates shelf balance and logs audit trail</span>
+            <span className="text-[12px] text-mute">Updates shelf balance and logs audit trail</span>
           </div>
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
-              <label className="text-[11px] text-mute block mb-1">
+              <label className="text-[12px] text-mute block mb-1">
                 Grams adjustment (use + for add, - for decant/draw)
               </label>
               <input
@@ -669,7 +669,7 @@ function MaterialView({
               />
             </div>
             <div>
-              <label className="text-[11px] text-mute block mb-1">Reason / Note</label>
+              <label className="text-[12px] text-mute block mb-1">Reason / Note</label>
               <input
                 type="text"
                 value={adjustNote}
@@ -696,8 +696,8 @@ function MaterialView({
       {/* Ledger Table */}
       <div className="rounded border border-ink-700 bg-ink-900/40 overflow-hidden">
         <div className="flex items-center justify-between border-b border-ink-800 px-3 py-2 bg-ink-900/80">
-          <span className="text-[11px] font-semibold text-bright">Stock Movement Audit Trail</span>
-          <span className="text-[11px] text-mute font-mono">
+          <span className="text-[12px] font-semibold text-bright">Stock Movement Audit Trail</span>
+          <span className="text-[12px] text-mute font-mono">
             {txLoading ? "Loading ledger…" : `${transactions.length} records`}
           </span>
         </div>
@@ -707,15 +707,15 @@ function MaterialView({
         ) : transactions.length === 0 ? (
           <div className="p-8 text-center space-y-1">
             <p className="text-xs font-medium text-dim">No stock movements recorded yet</p>
-            <p className="text-[11px] text-mute max-w-sm mx-auto">
+            <p className="text-[12px] text-mute max-w-sm mx-auto">
               When you compound formulas in Weigh Mode, receive deliveries, or record manual adjustments,
               every transaction will be logged here with its timestamp and balance delta.
             </p>
           </div>
         ) : (
           <div className="max-h-80 overflow-y-auto custom-scrollbar">
-            <table className="w-full text-left text-[11px]">
-              <thead className="sticky top-0 bg-ink-950 text-[11px] text-mute font-mono border-b border-ink-800">
+            <table className="w-full text-left text-[12px]">
+              <thead className="sticky top-0 bg-ink-950 text-[12px] text-mute font-mono border-b border-ink-800">
                 <tr>
                   <th className="px-3 py-2">Timestamp</th>
                   <th className="px-3 py-2">Action / Type</th>
@@ -736,12 +736,12 @@ function MaterialView({
 
                   return (
                     <tr key={t.id} className="hover:bg-ink-850/40 transition-colors">
-                      <td className="px-3 py-2 text-mute font-mono text-[11px] whitespace-nowrap">
+                      <td className="px-3 py-2 text-mute font-mono text-[12px] whitespace-nowrap">
                         {dateStr}
                       </td>
                       <td className="px-3 py-2 whitespace-nowrap">
                         <span
-                          className={`rounded px-1.5 py-0.5 text-[11px] font-medium font-mono ${
+                          className={`rounded px-1.5 py-0.5 text-[12px] font-medium font-mono ${
                             t.type === "delivery"
                               ? "bg-jade-muted text-jade border border-jade-dim"
                               : t.type === "batch_draw"
@@ -963,18 +963,18 @@ export function MaterialModal({
   }
 
   const status = saving ? (
-    <span className="text-[11px] text-dim">Saving…</span>
+    <span className="text-[12px] text-dim">Saving…</span>
   ) : editor.issues.some((x) => x.level === "error") ? (
-    <span role="status" className="text-[11px] font-medium text-danger">
+    <span role="status" className="text-[12px] font-medium text-danger">
       {editor.errorCount} {editor.errorCount === 1 ? "field needs" : "fields need"} fixing before this can be saved
     </span>
   ) : dirtyCount > 0 ? (
-    <span role="status" className="flex items-center gap-1.5 text-[11px] font-medium text-bright">
+    <span role="status" className="flex items-center gap-1.5 text-[12px] font-medium text-bright">
       <span className="h-1.5 w-1.5 rounded-full bg-jade" />
       Unsaved changes in {dirtyCount} {dirtyCount === 1 ? "field" : "fields"}
     </span>
   ) : (
-    <span className="text-[11px] text-mute">{i ? "No changes" : "Nothing entered yet"}</span>
+    <span className="text-[12px] text-mute">{i ? "No changes" : "Nothing entered yet"}</span>
   );
 
   return (
@@ -1024,7 +1024,7 @@ export function MaterialModal({
           </div>
         ) : leaving ? (
           <div key="discard-actions" role="alertdialog" aria-label="Unsaved changes" className="contents">
-            <span className="mr-1 text-[12px] font-medium text-bright">
+            <span className="mr-1 text-[13px] font-medium text-bright">
               Discard unsaved changes in {dirtyCount} {dirtyCount === 1 ? "field" : "fields"}?
             </span>
             <Button type="button" variant="danger" onClick={() => discard(leaving)}>
@@ -1068,7 +1068,7 @@ export function MaterialModal({
     >
       {i?.deletedAt && (
         <div role="status" className="flex flex-wrap items-center justify-between gap-2 border-b border-warn/30 bg-warn/10 px-4 py-2.5">
-          <p className="text-[12px] text-warn">
+          <p className="text-[13px] text-warn">
             This material is not in your library. It was removed on {new Date(i.deletedAt).toLocaleDateString()}; formulas
             and accords that use it keep all of its details, and changes saved here apply to it as it is.
             {liveCopy && (
@@ -1117,17 +1117,17 @@ export function MaterialModal({
         >
           {blocked && (
             <div className="border-b border-warn/30 bg-warn/10 px-4 py-3">
-              <p className="text-[11px] font-medium text-warn">
+              <p className="text-[12px] font-medium text-warn">
                 This material is dosed in active formulas and accords. Removing it from your library moves it to your{" "}
                 <strong>Wishlist</strong>: it stays resolved in every formula, but shows as unowned with zero stock.
               </p>
               {blocked.formulas.length > 0 && (
-                <p className="mt-1 text-[11px] text-dim">
+                <p className="mt-1 text-[12px] text-dim">
                   <span className="text-mute">Formulas:</span> {blocked.formulas.join(", ")}
                 </p>
               )}
               {blocked.accords.length > 0 && (
-                <p className="mt-0.5 text-[11px] text-dim">
+                <p className="mt-0.5 text-[12px] text-dim">
                   <span className="text-mute">Accords:</span> {blocked.accords.join(", ")}
                 </p>
               )}
@@ -1143,7 +1143,7 @@ export function MaterialModal({
           )}
 
           {saveError && (
-            <p role="alert" className="border-b border-danger/40 bg-danger/10 px-4 py-2 text-[12px] text-danger">
+            <p role="alert" className="border-b border-danger/40 bg-danger/10 px-4 py-2 text-[13px] text-danger">
               {saveError}
             </p>
           )}

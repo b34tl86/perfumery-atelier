@@ -139,7 +139,7 @@ export function DeletedClient({ rows }: { rows: DeletedRow[] }) {
         )}
       </Panel>
 
-      <p className="max-w-[72ch] text-[11px] leading-relaxed text-mute">
+      <p className="max-w-[72ch] text-[12px] leading-relaxed text-mute">
         Restoring a formula that had production batches does not take their materials out of stock again: deleting it
         returned them to the shelf.
       </p>
