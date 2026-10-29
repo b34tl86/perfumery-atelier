@@ -234,7 +234,7 @@ export function ProductionClient({
       </Panel>
 
       <Panel title="Costing basis">
-        <div className="grid gap-3 p-3 text-[12px] text-mute sm:grid-cols-3">
+        <div className="grid gap-3 p-3 text-[11px] text-mute sm:grid-cols-3">
           <p>
             <span className="text-dim">Compound cost</span> comes from the formula as
             written: each line&apos;s neat material at its price per gram, plus the
@@ -428,7 +428,7 @@ function BatchForm({
       {formula && (
         <div className="border-t border-ink-700 px-3 py-2">
           <div className="mb-1.5 flex flex-wrap items-center justify-between gap-2">
-            <span className="text-[12px] font-medium text-mute">
+            <span className="text-[11px] font-medium text-mute">
               Will draw from stock — {grams(compoundG)} of compound across {draw.length}{" "}
               materials
             </span>
@@ -439,14 +439,14 @@ function BatchForm({
                 onChange={(e) => setSkipStock(e.target.checked)}
                 className="h-3.5 w-3.5"
               />
-              <span className="text-[12px] text-dim">
+              <span className="text-[11px] text-dim">
                 Record without touching stock
               </span>
             </label>
           </div>
 
           {shortages.length > 0 && !skipStock && (
-            <p className="mb-1.5 text-[12px] text-warn">
+            <p className="mb-1.5 text-[11px] text-warn">
               {shortages.length} material{shortages.length === 1 ? "" : "s"} short of what
               this batch needs. Stock will floor at zero rather than go negative — fix the
               inventory or tick the box above.
@@ -503,7 +503,7 @@ function BatchForm({
         <Button type="button" onClick={onDone}>
           Cancel
         </Button>
-        <span className="ml-auto text-[12px] text-mute">
+        <span className="ml-auto text-[11px] text-mute">
           Ready after {settings.maturationDays} days maturation and {settings.macerationDays} days maceration.
         </span>
       </div>

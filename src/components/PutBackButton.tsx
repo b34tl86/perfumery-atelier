@@ -38,7 +38,7 @@ export function PutBackButton({
           }
         });
       }}
-      className={`tap rounded border border-ink-600 bg-ink-800 px-1.5 py-0.5 text-[12px] text-dim transition-colors hover:border-jade-dim hover:text-jade disabled:opacity-60 ${
+      className={`tap rounded border border-ink-600 bg-ink-800 px-1.5 py-0.5 text-[11px] text-dim transition-colors hover:border-jade-dim hover:text-jade disabled:opacity-60 ${
         failed ? "border-danger/40 text-danger" : ""
       } ${className}`}
     >

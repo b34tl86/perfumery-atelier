@@ -134,7 +134,7 @@ export function CompareClient({
             <label>Baseline (A)</label>
             <Picker formulas={formulas} value={aId} onPick={(id) => setSide("a", id)} />
             {aFormula && (
-              <div className="mt-1 flex items-center gap-2 text-[12px] text-mute">
+              <div className="mt-1 flex items-center gap-2 text-[11px] text-mute">
                 <StatusTag status={aFormula.status} />
                 <Link href={`/formulas/${aFormula.id}`} className="hover:text-jade">
                   open
@@ -147,7 +147,7 @@ export function CompareClient({
             <label>Compared (B)</label>
             <Picker formulas={formulas} value={bId} onPick={(id) => setSide("b", id)} />
             {bFormula && (
-              <div className="mt-1 flex items-center gap-2 text-[12px] text-mute">
+              <div className="mt-1 flex items-center gap-2 text-[11px] text-mute">
                 <StatusTag status={bFormula.status} />
                 <Link href={`/formulas/${bFormula.id}`} className="hover:text-jade">
                   open
@@ -192,7 +192,7 @@ export function CompareClient({
             <Panel
               title={`Material differences — ${diff.changed} edited`}
               right={
-                <span className="text-[12px] text-mute">
+                <span className="text-[11px] text-mute">
                   “shifted” = dose untouched, share moved because the rest changed
                 </span>
               }
@@ -215,7 +215,7 @@ export function CompareClient({
                       <Td className={r.status === "same" ? "text-dim" : "text-bright"}>
                         {r.ingredient.name}
                       </Td>
-                      <Td className={`text-[12px] ${STATUS[r.status].cls}`}>
+                      <Td className={`text-[11px] ${STATUS[r.status].cls}`}>
                         {STATUS[r.status].label}
                       </Td>
                       <Td align="right" mono className="text-dim">
@@ -243,17 +243,17 @@ export function CompareClient({
               <Panel title="Structure">
                 <div className="space-y-3 p-3">
                   <div>
-                    <div className="mb-1 text-[12px] font-medium text-mute">A</div>
+                    <div className="mb-1 text-[11px] font-medium text-mute">A</div>
                     <PyramidBar pyramid={A.pyramid} />
                   </div>
                   <div>
-                    <div className="mb-1 text-[12px] font-medium text-mute">B</div>
+                    <div className="mb-1 text-[11px] font-medium text-mute">B</div>
                     <PyramidBar pyramid={B.pyramid} />
                   </div>
                   <div className="grid grid-cols-3 gap-2 border-t border-ink-700 pt-2 text-center">
                     {(["top", "heart", "base"] as const).map((p) => (
                       <div key={p}>
-                        <div className="text-[12px] font-medium text-mute">{p}</div>
+                        <div className="text-[11px] font-medium text-mute">{p}</div>
                         <Delta v={diff.pyramid[p]} places={1} />
                       </div>
                     ))}

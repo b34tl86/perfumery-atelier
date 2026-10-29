@@ -101,8 +101,8 @@ export function BenchDashboard({ ingredients, accords, formulas, alcoholPricePer
           <FlaskArt />
           <div className="relative flex h-full flex-col p-7 sm:max-w-[66%]">
             <p className="text-dim">Welcome back</p>
-            <h2 className="mt-1 font-display text-[36px] leading-tight text-bright">The atelier today</h2>
-            <p className="mt-3 text-[16px] leading-relaxed text-dim">
+            <h2 className="mt-1 font-display text-[34px] leading-tight text-bright">The atelier today</h2>
+            <p className="mt-3 text-[14px] leading-relaxed text-dim">
               {alerts.length
                 ? `${alerts.length} things need you, starting with ${alerts[0].title.toLowerCase()}.`
                 : "Everything is in stock and within IFRA limits."}
@@ -114,19 +114,19 @@ export function BenchDashboard({ ingredients, accords, formulas, alcoholPricePer
         </Card>
 
         <Card className="flex flex-col p-6 xl:col-span-3">
-          <h2 className="text-[18px] font-semibold text-bright">Stock health</h2>
+          <h2 className="text-[17px] font-semibold text-bright">Stock health</h2>
           <p className="text-dim">Materials above reorder point</p>
           <div className="relative mx-auto mt-4 w-[190px]">
             <Gauge value={stockHealth} color="var(--color-jade)" />
             <div className="absolute inset-x-0 top-[38%] text-center">
-              <div className="num text-[36px] font-medium leading-none text-bright">{Math.round(stockHealth)}%</div>
-              <div className="mt-1 text-[14px] text-mute">{shelf.length - low.length} of {shelf.length}</div>
+              <div className="num text-[34px] font-medium leading-none text-bright">{Math.round(stockHealth)}%</div>
+              <div className="mt-1 text-[12px] text-mute">{shelf.length - low.length} of {shelf.length}</div>
             </div>
           </div>
         </Card>
 
         <Card className="flex flex-col p-6 xl:col-span-3">
-          <h2 className="text-[18px] font-semibold text-bright">IFRA compliance</h2>
+          <h2 className="text-[17px] font-semibold text-bright">IFRA compliance</h2>
           <p className="text-dim">Live formulas within limits</p>
           <div className="mt-4 grid flex-1 grid-cols-[auto_1fr] items-center gap-4">
             <div className="space-y-3">
@@ -136,8 +136,8 @@ export function BenchDashboard({ ingredients, accords, formulas, alcoholPricePer
             <div className="relative">
               <Gauge value={compliance} color={flagged ? "var(--color-danger)" : "var(--color-jade)"} />
               <div className="absolute inset-x-0 top-[36%] text-center">
-                <div className="num text-[28px] font-medium leading-none text-bright">{Math.round(compliance)}%</div>
-                <div className="mt-1 text-[13px] text-mute">compliant</div>
+                <div className="num text-[26px] font-medium leading-none text-bright">{Math.round(compliance)}%</div>
+                <div className="mt-1 text-[11px] text-mute">compliant</div>
               </div>
             </div>
           </div>
@@ -149,14 +149,14 @@ export function BenchDashboard({ ingredients, accords, formulas, alcoholPricePer
         <Card className="p-6 xl:col-span-7">
           <div className="flex flex-wrap items-baseline justify-between gap-2">
             <div>
-              <h2 className="text-[18px] font-semibold text-bright">Cost per gram</h2>
+              <h2 className="text-[17px] font-semibold text-bright">Cost per gram</h2>
               <p className="text-dim">
                 {costs.length} formulas, cheapest to dearest. Average{" "}
                 <span className="num font-medium text-jade">{money(avgCost, { decimals: 2 })}</span>
               </p>
             </div>
             {costs.length > 0 && (
-              <Link href={`/formulas/${costs[costs.length - 1].id}`} className="text-[14px] text-dim hover:text-jade">
+              <Link href={`/formulas/${costs[costs.length - 1].id}`} className="text-[12px] text-dim hover:text-jade">
                 Dearest: <span className="text-bright">{costs[costs.length - 1].name}</span>
               </Link>
             )}
@@ -168,7 +168,7 @@ export function BenchDashboard({ ingredients, accords, formulas, alcoholPricePer
           <div className="ov-inset rounded-2xl px-4 pb-3 pt-5">
             <ThinBars data={families} />
           </div>
-          <h2 className="mt-5 text-[18px] font-semibold text-bright">Odour families</h2>
+          <h2 className="mt-5 text-[17px] font-semibold text-bright">Odour families</h2>
           <p className="text-dim">{familyCount.size} families across the shelf</p>
           <div className="mt-5 grid grid-cols-2 gap-5 sm:grid-cols-4">
             <Mini icon="materials" label="Top" value={noteCount("top")} of={shelf.length} color="var(--color-top)" />
@@ -184,15 +184,15 @@ export function BenchDashboard({ ingredients, accords, formulas, alcoholPricePer
         <Card className="min-w-0 p-6 xl:col-span-8">
           <div className="flex items-baseline justify-between">
             <div>
-              <h2 className="text-[18px] font-semibold text-bright">Formulas</h2>
+              <h2 className="text-[17px] font-semibold text-bright">Formulas</h2>
               <p className="text-dim">Most recently changed</p>
             </div>
-            <Link href="/formulas" className="text-[14px] text-dim hover:text-jade">All formulas</Link>
+            <Link href="/formulas" className="text-[12px] text-dim hover:text-jade">All formulas</Link>
           </div>
           <div className="mt-4 overflow-x-auto">
             <table className="w-full min-w-[560px]">
               <thead>
-                <tr className="border-b border-white/5 text-left text-[13px] text-mute">
+                <tr className="border-b border-white/5 text-left text-[11px] text-mute">
                   <th className="py-2 font-medium">Formula</th>
                   <th className="py-2 font-medium">Status</th>
                   <th className="py-2 text-right font-medium">Lines</th>
@@ -218,7 +218,7 @@ export function BenchDashboard({ ingredients, accords, formulas, alcoholPricePer
         </Card>
 
         <Card className="min-w-0 p-6 xl:col-span-4">
-          <h2 className="text-[18px] font-semibold text-bright">Needs attention</h2>
+          <h2 className="text-[17px] font-semibold text-bright">Needs attention</h2>
           <p className="text-dim">
             <span className={alerts.length ? "font-medium text-warn" : "font-medium text-ok"}>{alerts.length}</span>{" "}
             {alerts.length === 1 ? "item" : "items"} open
@@ -243,7 +243,7 @@ export function BenchDashboard({ ingredients, accords, formulas, alcoholPricePer
                   </span>
                   <Link href={al.href} className="min-w-0 group">
                     <div className="truncate font-medium text-bright group-hover:text-jade">{al.title}</div>
-                    <div className="truncate text-[13px] text-mute">{al.sub}</div>
+                    <div className="truncate text-[11px] text-mute">{al.sub}</div>
                   </Link>
                 </li>
               ))}
@@ -308,7 +308,7 @@ function CostCurve({ costs, avg }: { costs: { name: string; v: number }[]; avg: 
 function Mini({ icon, label, value, of, color }: { icon: IconName; label: string; value: number; of: number; color: string }) {
   return (
     <div>
-      <div className="flex items-center gap-2 text-[14px] text-dim">
+      <div className="flex items-center gap-2 text-[12px] text-dim">
         <span className="grid h-6 w-6 place-items-center rounded-md" style={{ background: color, color: "var(--color-ink-950)" }}>
           <Icon name={icon} width={13} height={13} />
         </span>

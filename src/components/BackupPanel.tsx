@@ -123,15 +123,15 @@ export function BackupPanel() {
 
   const touched = preview?.tables.filter((t) => t.add + t.change > 0) ?? [];
   const noteClass = (tone: "ok" | "error") =>
-    `rounded border p-2 text-[12px] ${tone === "ok" ? "border-jade-dim bg-jade-muted text-jade" : "border-danger/30 bg-danger/10 text-danger"}`;
+    `rounded border p-2 text-[11px] ${tone === "ok" ? "border-jade-dim bg-jade-muted text-jade" : "border-danger/30 bg-danger/10 text-danger"}`;
 
   return (
     <Panel title="Backup & restore">
       <div className="space-y-3 border-b border-ink-800 p-4">
         <div className="flex flex-wrap items-center justify-between gap-4">
           <div>
-            <span className="mb-1 block text-[14px] font-semibold text-bright">Download a backup</span>
-            <p className="max-w-md text-[12px] leading-relaxed text-mute">
+            <span className="mb-1 block text-[12px] font-semibold text-bright">Download a backup</span>
+            <p className="max-w-md text-[11px] leading-relaxed text-mute">
               One file with every formula, accord, material, inspired oil, batch, evaluation, document and setting.
               Sign-in accounts and AI keys are not in it.
             </p>
@@ -155,8 +155,8 @@ export function BackupPanel() {
       <div className="space-y-3 p-4">
         <div className="flex flex-wrap items-center justify-between gap-4">
           <div>
-            <span className="mb-1 block text-[14px] font-semibold text-bright">Restore from a backup</span>
-            <p className="max-w-md text-[12px] leading-relaxed text-mute">
+            <span className="mb-1 block text-[12px] font-semibold text-bright">Restore from a backup</span>
+            <p className="max-w-md text-[11px] leading-relaxed text-mute">
               Puts back what is missing and returns changed items to the backup&apos;s version. Nothing you added
               since the backup is removed. Choosing a file only shows what would happen.
             </p>
@@ -182,17 +182,17 @@ export function BackupPanel() {
 
         {preview && file && (
           <div className="space-y-3 rounded border border-ink-700 bg-ink-950/40 p-3">
-            <p className="text-[13px] text-dim">
+            <p className="text-[11px] text-dim">
               <span className="font-medium text-bright">{file.name}</span>, made {when(preview.createdAt)}
               {preview.includesFiles ? "" : ". It has no pictures or document contents, so those are left as they are"}.
             </p>
             {preview.total === 0 ? (
-              <p className="text-[13px] text-bright">Nothing to restore: the bench already has everything in this backup.</p>
+              <p className="text-[11px] text-bright">Nothing to restore: the bench already has everything in this backup.</p>
             ) : (
               <>
-                <table className="w-full text-[13px]">
+                <table className="w-full text-[11px]">
                   <thead>
-                    <tr className="text-left text-[12px] text-mute">
+                    <tr className="text-left text-[11px] text-mute">
                       <th className="py-1 font-medium">What</th>
                       <th className="py-1 text-right font-medium">Put back (missing)</th>
                       <th className="py-1 text-right font-medium">Return to backup (changed)</th>
@@ -210,7 +210,7 @@ export function BackupPanel() {
                     ))}
                   </tbody>
                 </table>
-                <p className="text-[12px] leading-relaxed text-mute">
+                <p className="text-[11px] leading-relaxed text-mute">
                   Changed items lose the edits made since {when(preview.createdAt)}. Before anything is written, a backup
                   of the bench as it is now is downloaded, so this can be undone.
                 </p>

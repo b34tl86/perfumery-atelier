@@ -235,7 +235,7 @@ export function AccordsClient({
                       <PyramidBar pyramid={an.pyramid} height={6} />
                     </Td>
                     <Td align="right" mono>{money(an.costPerGCompound, { decimals: 3 })}</Td>
-                    <Td className="max-w-[420px] whitespace-normal text-[12px] text-mute">
+                    <Td className="max-w-[420px] whitespace-normal text-[11px] text-mute">
                       {an.lines
                         .slice(0, 6)
                         .map((l) => `${l.ingredient.name} ${n1(l.pct)}%`)

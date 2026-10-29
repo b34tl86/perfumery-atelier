@@ -208,7 +208,7 @@ export function WeighMode({
       >
       {/* Sort controls — buttons are self-labelling, no uppercase eyebrow needed */}
       <div className="flex flex-wrap items-center gap-2 border-b border-ink-700 px-4 py-2.5">
-        <span className="text-[12px] font-medium text-mute">Sort:</span>
+        <span className="text-[11px] font-medium text-mute">Sort:</span>
         <Button onClick={() => setOrder("note")} variant={order === "note" ? "primary" : "default"}>
           Base → top
         </Button>
@@ -218,14 +218,14 @@ export function WeighMode({
         >
           Heaviest first
         </Button>
-        <span className="ml-auto max-w-[200px] text-right text-[12px] text-mute">
+        <span className="ml-auto max-w-[200px] text-right text-[11px] text-mute">
           Tick each line as it goes in. Type the balance reading if it overshot.
         </span>
       </div>
 
       {slip && (
         <div className="border-b border-warn/30 bg-warn/10 px-4 py-2.5">
-          <p className="text-[12px] text-warn">
+          <p className="text-[11px] text-warn">
             {slip.name} went in at {(slip.factor * 100 - 100).toFixed(0)}% over. The batch can
             grow to match it instead of being thrown away — every other line scales with it.
           </p>
@@ -255,13 +255,13 @@ export function WeighMode({
             {/* checkbox spacer */}
             <div className="w-5 shrink-0" />
             {/* material name */}
-            <div className="min-w-0 flex-1 pl-3 text-[12px] font-medium text-mute">Material</div>
+            <div className="min-w-0 flex-1 pl-3 text-[11px] font-medium text-mute">Material</div>
             {/* target — fixed width that fits "Target (g)" on one line */}
-            <div className="w-20 shrink-0 text-right text-[12px] font-medium text-mute whitespace-nowrap">
+            <div className="w-20 shrink-0 text-right text-[11px] font-medium text-mute whitespace-nowrap">
               Target (g)
             </div>
             {/* actual — fixed width */}
-            <div className="w-20 shrink-0 text-right text-[12px] font-medium text-mute whitespace-nowrap">
+            <div className="w-20 shrink-0 text-right text-[11px] font-medium text-mute whitespace-nowrap">
               Actual (g)
             </div>
           </div>
@@ -289,23 +289,23 @@ export function WeighMode({
                   <div className="min-w-0 flex-1">
                     <div className="flex flex-wrap items-center gap-1.5">
                       <span
-                        className={`text-[14px] font-medium ${
+                        className={`text-[12px] font-medium ${
                           ticked ? "text-mute line-through" : "text-bright"
                         }`}
                       >
                         {r.name}
                       </span>
                       {r.isAccord && (
-                        <span className="rounded border border-jade-dim bg-jade-muted px-1 text-[12px] text-jade font-medium">
+                        <span className="rounded border border-jade-dim bg-jade-muted px-1 text-[11px] text-jade font-medium">
                           Accord
                         </span>
                       )}
                       {r.note && <NoteTag note={r.note} />}
                       {r.dilution != null && r.dilution < 100 && (
-                        <span className="num text-[12px] text-mute">{n1(r.dilution)}%</span>
+                        <span className="num text-[11px] text-mute">{n1(r.dilution)}%</span>
                       )}
                     </div>
-                    <div className="num mt-0.5 text-[12px] text-mute">
+                    <div className="num mt-0.5 text-[11px] text-mute">
                       balance {n2(r.before)} g →{" "}
                       <span className="text-dim">{n2(r.after)} g</span>
                     </div>
@@ -314,7 +314,7 @@ export function WeighMode({
                   {/* Target weight — primary action number, jade accent */}
                   <div className="w-20 shrink-0 text-right">
                     <div
-                      className={`num text-[16px] font-medium leading-none ${
+                      className={`num text-[14px] font-medium leading-none ${
                         ticked ? "text-mute" : "text-jade"
                       }`}
                     >
@@ -338,7 +338,7 @@ export function WeighMode({
                         })
                       }
                       aria-label={`Actual grams weighed for ${r.name}`}
-                      className="num w-full bg-transparent text-right text-[16px] font-medium text-bright outline-none placeholder:text-mute/30 focus:text-jade [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none"
+                      className="num w-full bg-transparent text-right text-[14px] font-medium text-bright outline-none placeholder:text-mute/30 focus:text-jade [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none"
                     />
                   </div>
                 </li>
@@ -420,15 +420,15 @@ export function WeighMode({
               {/* Telemetry card: Target vs Weighed */}
               <div className="grid grid-cols-3 gap-2 rounded border border-ink-700 bg-ink-900/50 p-3 text-center">
                 <div>
-                  <div className="text-[12px] text-mute font-mono">Target Compound</div>
+                  <div className="text-[11px] text-mute font-mono">Target Compound</div>
                   <div className="num mt-1 text-sm font-semibold text-bright">{g(batchSize)}</div>
                 </div>
                 <div>
-                  <div className="text-[12px] text-mute font-mono">Actual Weighed</div>
+                  <div className="text-[11px] text-mute font-mono">Actual Weighed</div>
                   <div className="num mt-1 text-sm font-semibold text-jade">{g(totalWeighed)}</div>
                 </div>
                 <div>
-                  <div className="text-[12px] text-mute font-mono">Variance</div>
+                  <div className="text-[11px] text-mute font-mono">Variance</div>
                   <div
                     className={`num mt-1 text-sm font-semibold ${
                       Math.abs(totalWeighed - batchSize) < 0.05
@@ -440,7 +440,7 @@ export function WeighMode({
                   >
                     {totalWeighed - batchSize >= 0 ? "+" : ""}
                     {g(totalWeighed - batchSize)}
-                    <span className="text-[12px] font-normal text-mute block">
+                    <span className="text-[11px] font-normal text-mute block">
                       {(((totalWeighed - batchSize) / (batchSize || 1)) * 100).toFixed(2)}%
                     </span>
                   </div>
@@ -451,7 +451,7 @@ export function WeighMode({
               <div className="space-y-1.5">
                 <label className="text-xs font-medium text-bright flex items-center justify-between">
                   <span>Batch code / Lot ID</span>
-                  <span className="text-[12px] text-mute font-mono">Unique reference</span>
+                  <span className="text-[11px] text-mute font-mono">Unique reference</span>
                 </label>
                 <input
                   type="text"
@@ -475,7 +475,7 @@ export function WeighMode({
                     <span className="text-xs font-medium text-bright block">
                       Deduct from inventory stock
                     </span>
-                    <span className="text-[12px] text-mute leading-snug block">
+                    <span className="text-[11px] text-mute leading-snug block">
                       Automatically draw neat materials from shelf inventory and log to the stock ledger.
                       Uncheck to perform a scale dry-run without affecting inventory.
                     </span>
@@ -497,7 +497,7 @@ export function WeighMode({
 
               {/* Quick preview of lines weighed */}
               <div className="rounded border border-ink-850 bg-ink-950/60 p-2.5 space-y-1.5">
-                <div className="flex items-center justify-between text-[12px] text-mute font-mono">
+                <div className="flex items-center justify-between text-[11px] text-mute font-mono">
                   <span>Weighed components ({rows.length})</span>
                   <span>{deductStock ? "Neat draw" : "Solution weighed"}</span>
                 </div>
@@ -505,7 +505,7 @@ export function WeighMode({
                   {rows.map((r) => {
                     const neat = ((r.weighed * (r.dilution ?? 100)) / 100);
                     return (
-                      <div key={r.key} className="flex items-center justify-between text-[12px]">
+                      <div key={r.key} className="flex items-center justify-between text-[11px]">
                         <span className="text-dim truncate max-w-[200px]" title={r.name}>
                           {r.name}
                         </span>

@@ -151,7 +151,7 @@ export function MaterialImport({
     >
       <div className="space-y-3 p-4">
         {done && (
-          <p className="rounded border border-ok/30 bg-ok/10 px-3 py-2 text-[12px] text-ok">
+          <p className="rounded border border-ok/30 bg-ok/10 px-3 py-2 text-[11px] text-ok">
             Imported — {done.created} created, {done.updated} updated. They are in the library now.
           </p>
         )}
@@ -159,7 +159,7 @@ export function MaterialImport({
         <div className="grid gap-4 sm:grid-cols-2">
           {/* Left: Paste Area */}
           <div className="flex flex-col gap-1.5">
-            <label htmlFor="import-paste" className="text-[12px] font-medium text-mute">
+            <label htmlFor="import-paste" className="text-[11px] font-medium text-mute">
               Paste raw text, CSV or table
             </label>
             <textarea
@@ -170,16 +170,16 @@ export function MaterialImport({
               placeholder={
                 "A table:\nMaterial,CAS,Maker,Family,Note,AED/g,Stock (g)\nIso E Super,54464-57-2,IFF,woody,base,0.42,250\n\nor just a list of names:\nIso E Super\nCashmeran\nJavanol"
               }
-              className="font-mono text-[12px] leading-relaxed resize-none transition-colors border border-ink-700 bg-ink-900 rounded p-2 focus:border-jade focus:outline-none w-full"
+              className="font-mono text-[11px] leading-relaxed resize-none transition-colors border border-ink-700 bg-ink-900 rounded p-2 focus:border-jade focus:outline-none w-full"
             />
-            <p className="text-[12px] text-mute leading-snug">
+            <p className="text-[11px] text-mute leading-snug">
               A table needs a header row. A file exported from this page imports back unchanged. A plain list of names works too.
             </p>
           </div>
 
           {/* Right: Upload Area */}
           <div className="flex flex-col gap-1.5">
-            <label className="text-[12px] font-medium text-mute">
+            <label className="text-[11px] font-medium text-mute">
               Or upload a document
             </label>
             <label className="group relative flex flex-1 cursor-pointer flex-col items-center justify-center gap-2 rounded border border-dashed border-ink-600 bg-ink-850 hover:bg-ink-800 transition-all hover:border-jade/50 min-h-[140px]">
@@ -194,16 +194,16 @@ export function MaterialImport({
                 <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
               </div>
               <div className="text-center">
-                <span className="block text-[12px] font-medium text-bright group-hover:text-jade transition-colors">Choose file to upload</span>
-                <span className="mt-0.5 block text-[12px] text-mute">PDF, PNG, JPG, or CSV</span>
-                {fileName && <span className="mt-1 block text-[12px] text-ok font-mono">{fileName}</span>}
+                <span className="block text-[11px] font-medium text-bright group-hover:text-jade transition-colors">Choose file to upload</span>
+                <span className="mt-0.5 block text-[11px] text-mute">PDF, PNG, JPG, or CSV</span>
+                {fileName && <span className="mt-1 block text-[11px] text-ok font-mono">{fileName}</span>}
               </div>
             </label>
           </div>
         </div>
 
         {error && (
-          <p className="rounded border border-danger/30 bg-danger/10 px-3 py-2 text-[12px] text-danger">
+          <p className="rounded border border-danger/30 bg-danger/10 px-3 py-2 text-[11px] text-danger">
             {error}
           </p>
         )}
@@ -211,7 +211,7 @@ export function MaterialImport({
         {report && (
           <>
             {report.mode === "list" && (
-              <div className="flex flex-wrap items-center gap-2 rounded border border-ink-700 bg-ink-850 px-3 py-2 text-[12px]">
+              <div className="flex flex-wrap items-center gap-2 rounded border border-ink-700 bg-ink-850 px-3 py-2 text-[11px]">
                 <span className="text-mute">
                   Read as a list of names. Everything else takes the defaults of the
                   material form, for you to correct later.
@@ -230,7 +230,7 @@ export function MaterialImport({
               </div>
             )}
 
-            <div className="flex flex-wrap items-center gap-x-4 gap-y-1 rounded border border-ink-700 bg-ink-850 px-3 py-2 text-[12px]">
+            <div className="flex flex-wrap items-center gap-x-4 gap-y-1 rounded border border-ink-700 bg-ink-850 px-3 py-2 text-[11px]">
               <span>
                 <span className="num text-ok">{report.created}</span>{" "}
                 <span className="text-mute">to create</span>
@@ -253,7 +253,7 @@ export function MaterialImport({
             </div>
 
             {report.skipped.length > 0 && (
-              <ul className="space-y-0.5 text-[12px] text-danger">
+              <ul className="space-y-0.5 text-[11px] text-danger">
                 {report.skipped.slice(0, 6).map((s) => (
                   <li key={s.line}>
                     Line {s.line}: {s.reason}
@@ -330,7 +330,7 @@ export function MaterialImport({
                 </div>
                 {totalPages > 1 && (
                   <div className="flex items-center justify-between px-4 pt-2">
-                    <span className="text-[12px] text-mute">
+                    <span className="text-[11px] text-mute">
                       Page {importPage} of {totalPages} · {rows.length} materials
                     </span>
                     <div className="flex items-center gap-1">

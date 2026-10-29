@@ -17,7 +17,7 @@ export function CardHead({ title, sub, right }: { title: ReactNode; sub?: ReactN
   return (
     <div className="flex flex-wrap items-baseline justify-between gap-2">
       <div className="min-w-0">
-        <h2 className="text-[18px] font-semibold text-bright">{title}</h2>
+        <h2 className="text-[17px] font-semibold text-bright">{title}</h2>
         {sub && <p className="text-dim">{sub}</p>}
       </div>
       {right}
@@ -31,9 +31,9 @@ export function Figure({ label, value, note, icon, href, tone }: {
   const body = (
     <>
       <div className="min-w-0">
-        <div className="text-[14px] text-dim">{label}</div>
-        <div className="num mt-0.5 truncate text-[24px] font-medium text-bright">{value}</div>
-        {note && <div className={`text-[13px] ${tone === "danger" ? "text-danger" : tone === "warn" ? "text-warn" : "text-mute"}`}>{note}</div>}
+        <div className="text-[12px] text-dim">{label}</div>
+        <div className="num mt-0.5 truncate text-[22px] font-medium text-bright">{value}</div>
+        {note && <div className={`text-[11px] ${tone === "danger" ? "text-danger" : tone === "warn" ? "text-warn" : "text-mute"}`}>{note}</div>}
       </div>
       <span className="ov-chip grid h-11 w-11 shrink-0 place-items-center rounded-xl text-ink-950">
         <Icon name={icon} width={20} height={20} />
@@ -51,7 +51,7 @@ export function Figure({ label, value, note, icon, href, tone }: {
 export function Tile({ label, value, tone }: { label: string; value: ReactNode; tone?: "warn" | "danger" }) {
   return (
     <div className="ov-inset rounded-2xl px-4 py-3">
-      <div className="text-[13px] text-mute">{label}</div>
+      <div className="text-[11px] text-mute">{label}</div>
       <div className={`num text-xl font-medium ${tone === "danger" ? "text-danger" : tone === "warn" ? "text-warn" : "text-bright"}`}>{value}</div>
     </div>
   );
@@ -117,9 +117,9 @@ export function ThinBars({ data, height = 170 }: { data: [string, number][]; hei
     <div className="flex items-end justify-between gap-2" style={{ height }}>
       {data.map(([label, n], k) => (
         <div key={label} className="flex h-full min-w-0 flex-1 flex-col items-center justify-end gap-1.5" title={`${label}: ${n}`}>
-          <span className="num text-[12px] text-dim">{n}</span>
+          <span className="num text-[11px] text-dim">{n}</span>
           <span className="ov-rise w-[6px] rounded-full bg-bright" style={{ height: `${(n / max) * 100}%`, animationDelay: `${300 + k * 50}ms` }} />
-          <span className="w-full truncate text-center text-[12px] capitalize text-mute">{label}</span>
+          <span className="w-full truncate text-center text-[11px] capitalize text-mute">{label}</span>
         </div>
       ))}
     </div>
@@ -135,5 +135,5 @@ export function IconDot({ icon, tone }: { icon: IconName; tone: "danger" | "warn
   );
 }
 
-export const th = "py-2 text-left text-[13px] font-medium text-mute";
+export const th = "py-2 text-left text-[11px] font-medium text-mute";
 export const tr = "border-b border-white/5 last:border-0";

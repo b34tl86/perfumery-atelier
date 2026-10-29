@@ -32,10 +32,10 @@ function Field({
   return (
     <div className={`flex flex-col gap-1.5 ${cls}`}>
       <div className="flex items-center gap-1.5 mb-0.5">
-        <label className="text-[12px] font-medium text-mute tracking-wide">{label}</label>
+        <label className="text-[11px] font-medium text-mute tracking-wide">{label}</label>
         {help && (
           <Tooltip label={help} side="top">
-            <span className="flex h-3.5 w-3.5 cursor-help items-center justify-center rounded-full bg-ink-800 text-[12px] font-bold text-mute transition-colors hover:bg-ink-700 hover:text-bright">
+            <span className="flex h-3.5 w-3.5 cursor-help items-center justify-center rounded-full bg-ink-800 text-[11px] font-bold text-mute transition-colors hover:bg-ink-700 hover:text-bright">
               ?
             </span>
           </Tooltip>
@@ -146,7 +146,7 @@ export function SettingsClient({
           actions={
             settings.houseName ? (
               <div className="rounded border border-ink-800 bg-ink-900/60 px-3 py-1.5 text-right">
-                <span className="block text-[12px] text-mute">House</span>
+                <span className="block text-[11px] text-mute">House</span>
                 <span className="text-xs font-medium text-dim">{String(settings.houseName)}</span>
               </div>
             ) : undefined
@@ -166,7 +166,7 @@ export function SettingsClient({
               <button
                 key={tab.id}
                 onClick={() => setActiveTab(tab.id)}
-                className={`flex items-center justify-between text-left px-3.5 py-2.5 rounded text-[13px] transition-colors whitespace-nowrap ${
+                className={`flex items-center justify-between text-left px-3.5 py-2.5 rounded text-[11px] transition-colors whitespace-nowrap ${
                   isActive
                     ? "bg-ink-800 text-bright font-medium border-l-2 border-jade shadow-sm"
                     : "text-dim hover:text-bright hover:bg-ink-900/80"
@@ -175,7 +175,7 @@ export function SettingsClient({
                 <span>{tab.label}</span>
                 {tab.badge && (
                   <span
-                    className={`ml-2 text-[12px] px-1.5 py-0.5 rounded font-mono ${
+                    className={`ml-2 text-[11px] px-1.5 py-0.5 rounded font-mono ${
                       isActive ? "bg-ink-700 text-bright" : "bg-ink-900 text-mute"
                     }`}
                   >
@@ -201,7 +201,7 @@ export function SettingsClient({
                         type="text"
                         name="houseName"
                         defaultValue={valueText(settings.houseName, "Maison Rivera Perfumery")}
-                        className="w-full bg-ink-950 border border-ink-700 rounded px-3 py-2 text-[13px] text-bright focus:border-jade outline-none"
+                        className="w-full bg-ink-950 border border-ink-700 rounded px-3 py-2 text-[11px] text-bright focus:border-jade outline-none"
                         placeholder="Maison Rivera Perfumery"
                       />
                     </Field>
@@ -210,7 +210,7 @@ export function SettingsClient({
                       <select
                         name="balancePrecision"
                         defaultValue={valueText(settings.balancePrecision, "0.001")}
-                        className="w-full bg-ink-950 border border-ink-700 rounded px-3 py-2 text-[13px] text-bright focus:border-jade outline-none"
+                        className="w-full bg-ink-950 border border-ink-700 rounded px-3 py-2 text-[11px] text-bright focus:border-jade outline-none"
                       >
                         <option value="0.001">0.001 g — Analytical Balance (3 decimal places)</option>
                         <option value="0.01">0.01 g — Precision Bench Scale (2 decimal places)</option>
@@ -225,7 +225,7 @@ export function SettingsClient({
                         min="1"
                         name="defaultTrialBatchSize"
                         defaultValue={valueText(settings.defaultTrialBatchSize, "20")}
-                        className="w-full bg-ink-950 border border-ink-700 rounded px-3 py-2 text-[13px] text-bright focus:border-jade outline-none num"
+                        className="w-full bg-ink-950 border border-ink-700 rounded px-3 py-2 text-[11px] text-bright focus:border-jade outline-none num"
                       />
                     </Field>
 
@@ -233,7 +233,7 @@ export function SettingsClient({
                       <select
                         name="defaultCarrierSolvent"
                         defaultValue={valueText(settings.defaultCarrierSolvent, "Ethanol 96° (SDA 40-B)")}
-                        className="w-full bg-ink-950 border border-ink-700 rounded px-3 py-2 text-[13px] text-bright focus:border-jade outline-none"
+                        className="w-full bg-ink-950 border border-ink-700 rounded px-3 py-2 text-[11px] text-bright focus:border-jade outline-none"
                       >
                         <option value="Ethanol 96° (SDA 40-B)">Ethanol 96° (SDA 40-B / Denatured)</option>
                         <option value="DPG (Dipropylene Glycol)">DPG (Dipropylene Glycol)</option>
@@ -250,7 +250,7 @@ export function SettingsClient({
                         min="0"
                         name="alcoholPricePerG"
                         defaultValue={valueText(settings.alcoholPricePerG, "0.012")}
-                        className="w-full bg-ink-950 border border-ink-700 rounded px-3 py-2 text-[13px] text-bright focus:border-jade outline-none num"
+                        className="w-full bg-ink-950 border border-ink-700 rounded px-3 py-2 text-[11px] text-bright focus:border-jade outline-none num"
                       />
                     </Field>
                   </div>
@@ -273,7 +273,7 @@ export function SettingsClient({
                         min="0"
                         name="maturationDays"
                         defaultValue={valueText(settings.maturationDays, "14")}
-                        className="w-full bg-ink-950 border border-ink-700 rounded px-3 py-2 text-[13px] text-bright focus:border-jade outline-none num"
+                        className="w-full bg-ink-950 border border-ink-700 rounded px-3 py-2 text-[11px] text-bright focus:border-jade outline-none num"
                       />
                     </Field>
 
@@ -284,7 +284,7 @@ export function SettingsClient({
                         min="0"
                         name="macerationDays"
                         defaultValue={valueText(settings.macerationDays, "28")}
-                        className="w-full bg-ink-950 border border-ink-700 rounded px-3 py-2 text-[13px] text-bright focus:border-jade outline-none num"
+                        className="w-full bg-ink-950 border border-ink-700 rounded px-3 py-2 text-[11px] text-bright focus:border-jade outline-none num"
                       />
                     </Field>
                   </div>
@@ -305,7 +305,7 @@ export function SettingsClient({
                         type="text"
                         name="lotPrefix"
                         defaultValue={valueText(settings.lotPrefix, "LOT-")}
-                        className="w-full bg-ink-950 border border-ink-700 rounded px-3 py-2 text-[13px] text-bright focus:border-jade outline-none font-mono"
+                        className="w-full bg-ink-950 border border-ink-700 rounded px-3 py-2 text-[11px] text-bright focus:border-jade outline-none font-mono"
                         placeholder="LOT-"
                       />
                     </Field>
@@ -317,7 +317,7 @@ export function SettingsClient({
                         min="1"
                         name="lotNextNumber"
                         defaultValue={valueText(settings.lotNextNumber, "1000")}
-                        className="w-full bg-ink-950 border border-ink-700 rounded px-3 py-2 text-[13px] text-bright focus:border-jade outline-none num font-mono"
+                        className="w-full bg-ink-950 border border-ink-700 rounded px-3 py-2 text-[11px] text-bright focus:border-jade outline-none num font-mono"
                       />
                     </Field>
                   </div>
@@ -436,7 +436,7 @@ export function SettingsClient({
                         min="1"
                         name="retestAlertIntervalDays"
                         defaultValue={valueText(settings.retestAlertIntervalDays, "180")}
-                        className="w-full bg-ink-950 border border-ink-700 rounded px-3 py-2 text-[13px] text-bright focus:border-jade outline-none num"
+                        className="w-full bg-ink-950 border border-ink-700 rounded px-3 py-2 text-[11px] text-bright focus:border-jade outline-none num"
                       />
                     </Field>
 
@@ -450,7 +450,7 @@ export function SettingsClient({
                         min="1"
                         name="lowStockThresholdGrams"
                         defaultValue={valueText(settings.lowStockThresholdGrams, "15")}
-                        className="w-full bg-ink-950 border border-ink-700 rounded px-3 py-2 text-[13px] text-bright focus:border-jade outline-none num"
+                        className="w-full bg-ink-950 border border-ink-700 rounded px-3 py-2 text-[11px] text-bright focus:border-jade outline-none num"
                       />
                     </Field>
                   </div>
@@ -470,7 +470,7 @@ export function SettingsClient({
                       <select
                         name="tableRowsPerPage"
                         defaultValue={String(settings.tableRowsPerPage ?? 25)}
-                        className="w-full bg-ink-950 border border-ink-700 rounded px-3 py-2 text-[13px] text-bright focus:border-jade outline-none"
+                        className="w-full bg-ink-950 border border-ink-700 rounded px-3 py-2 text-[11px] text-bright focus:border-jade outline-none"
                       >
                         <option value="10">10 rows per page (Compact)</option>
                         <option value="15">15 rows per page</option>
@@ -492,7 +492,7 @@ export function SettingsClient({
                       <select
                         name="benchMaterialRows"
                         defaultValue={String(settings.benchMaterialRows ?? 25)}
-                        className="w-full bg-ink-950 border border-ink-700 rounded px-3 py-2 text-[13px] text-bright focus:border-jade outline-none"
+                        className="w-full bg-ink-950 border border-ink-700 rounded px-3 py-2 text-[11px] text-bright focus:border-jade outline-none"
                       >
                         {BENCH_ROW_CHOICES.map((n) => (
                           <option key={n} value={n}>
@@ -509,7 +509,7 @@ export function SettingsClient({
                       <select
                         name="benchCompositionRows"
                         defaultValue={String(settings.benchCompositionRows ?? 25)}
-                        className="w-full bg-ink-950 border border-ink-700 rounded px-3 py-2 text-[13px] text-bright focus:border-jade outline-none"
+                        className="w-full bg-ink-950 border border-ink-700 rounded px-3 py-2 text-[11px] text-bright focus:border-jade outline-none"
                       >
                         {BENCH_ROW_CHOICES.map((n) => (
                           <option key={n} value={n}>
@@ -526,7 +526,7 @@ export function SettingsClient({
                       <select
                         name="materialsDefaultView"
                         defaultValue={valueText(settings.materialsDefaultView, "all")}
-                        className="w-full bg-ink-950 border border-ink-700 rounded px-3 py-2 text-[13px] text-bright focus:border-jade outline-none"
+                        className="w-full bg-ink-950 border border-ink-700 rounded px-3 py-2 text-[11px] text-bright focus:border-jade outline-none"
                       >
                         {MATERIAL_VIEWS.map((v) => (
                           <option key={v.key} value={v.key}>
@@ -560,7 +560,7 @@ export function SettingsClient({
                         min="1"
                         name="defaultTargetVolume"
                         defaultValue={valueText(settings.defaultTargetVolume, "100")}
-                        className="w-full bg-ink-950 border border-ink-700 rounded px-3 py-2 text-[13px] text-bright focus:border-jade outline-none num"
+                        className="w-full bg-ink-950 border border-ink-700 rounded px-3 py-2 text-[11px] text-bright focus:border-jade outline-none num"
                       />
                     </Field>
 
@@ -572,7 +572,7 @@ export function SettingsClient({
                         max="100"
                         name="defaultConcentratePercent"
                         defaultValue={valueText(settings.defaultConcentratePercent, "20")}
-                        className="w-full bg-ink-950 border border-ink-700 rounded px-3 py-2 text-[13px] text-bright focus:border-jade outline-none num"
+                        className="w-full bg-ink-950 border border-ink-700 rounded px-3 py-2 text-[11px] text-bright focus:border-jade outline-none num"
                       />
                     </Field>
 
@@ -582,7 +582,7 @@ export function SettingsClient({
                         step="0.01"
                         name="defaultBottleCost"
                         defaultValue={valueText(settings.defaultBottleCost, "5")}
-                        className="w-full bg-ink-950 border border-ink-700 rounded px-3 py-2 text-[13px] text-bright focus:border-jade outline-none num"
+                        className="w-full bg-ink-950 border border-ink-700 rounded px-3 py-2 text-[11px] text-bright focus:border-jade outline-none num"
                       />
                     </Field>
 
@@ -592,7 +592,7 @@ export function SettingsClient({
                         step="0.01"
                         name="defaultBoxCost"
                         defaultValue={valueText(settings.defaultBoxCost, "2")}
-                        className="w-full bg-ink-950 border border-ink-700 rounded px-3 py-2 text-[13px] text-bright focus:border-jade outline-none num"
+                        className="w-full bg-ink-950 border border-ink-700 rounded px-3 py-2 text-[11px] text-bright focus:border-jade outline-none num"
                       />
                     </Field>
 
@@ -602,7 +602,7 @@ export function SettingsClient({
                         step="0.01"
                         name="defaultLaborCost"
                         defaultValue={valueText(settings.defaultLaborCost, "1")}
-                        className="w-full bg-ink-950 border border-ink-700 rounded px-3 py-2 text-[13px] text-bright focus:border-jade outline-none num"
+                        className="w-full bg-ink-950 border border-ink-700 rounded px-3 py-2 text-[11px] text-bright focus:border-jade outline-none num"
                       />
                     </Field>
 
@@ -612,7 +612,7 @@ export function SettingsClient({
                         step="0.1"
                         name="defaultOverheadPercent"
                         defaultValue={valueText(settings.defaultOverheadPercent, "5")}
-                        className="w-full bg-ink-950 border border-ink-700 rounded px-3 py-2 text-[13px] text-bright focus:border-jade outline-none num"
+                        className="w-full bg-ink-950 border border-ink-700 rounded px-3 py-2 text-[11px] text-bright focus:border-jade outline-none num"
                       />
                     </Field>
 
@@ -624,7 +624,7 @@ export function SettingsClient({
                         max="99"
                         name="defaultTargetMargin"
                         defaultValue={valueText(settings.defaultTargetMargin, "50")}
-                        className="w-full bg-ink-950 border border-ink-700 rounded px-3 py-2 text-[13px] text-bright focus:border-jade outline-none num"
+                        className="w-full bg-ink-950 border border-ink-700 rounded px-3 py-2 text-[11px] text-bright focus:border-jade outline-none num"
                       />
                     </Field>
                   </div>
@@ -642,7 +642,7 @@ export function SettingsClient({
                   <div className="rounded border border-ink-700 bg-ink-950 px-3.5 py-2.5 text-xs text-bright w-full max-w-sm font-medium">
                     AED — United Arab Emirates Dirham
                   </div>
-                  <p className="text-[12px] text-mute leading-relaxed">
+                  <p className="text-[11px] text-mute leading-relaxed">
                     All ingredient inventory prices, compounding batches, and bottle costs are converted and stored in AED.
                   </p>
                 </div>
@@ -677,7 +677,7 @@ export function SettingsClient({
                               name="rate"
                               defaultValue={e.manual ? e.rate.toFixed(4) : ""}
                               placeholder="Auto"
-                              className="num w-24 rounded border border-ink-700 bg-ink-950 px-2 py-1 text-right text-[13px] text-bright focus:border-jade outline-none"
+                              className="num w-24 rounded border border-ink-700 bg-ink-950 px-2 py-1 text-right text-[11px] text-bright focus:border-jade outline-none"
                             />
                             <Button type="submit" variant="default" className="!py-1">
                               Pin
@@ -716,7 +716,7 @@ export function SettingsClient({
                       <select
                         name="aiModel"
                         defaultValue={valueText(settings.aiModel, "gemini-3.8-flash")}
-                        className="w-full bg-ink-950 border border-ink-700 rounded px-3 py-2 text-[13px] text-bright focus:border-jade outline-none"
+                        className="w-full bg-ink-950 border border-ink-700 rounded px-3 py-2 text-[11px] text-bright focus:border-jade outline-none"
                       >
                         <option value="gemini-3.8-flash">Gemini 3.8 Flash (Default — High Speed & High Accuracy)</option>
                         <option value="gemini-3.8-pro">Gemini 3.8 Pro (Advanced Chemistry & Multimodal Reasoning)</option>
@@ -733,11 +733,11 @@ export function SettingsClient({
                         name="googleApiKey"
                         defaultValue=""
                         autoComplete="off"
-                        className="w-full bg-ink-950 border border-ink-700 rounded px-3 py-2 text-[13px] text-bright focus:border-jade outline-none font-mono"
+                        className="w-full bg-ink-950 border border-ink-700 rounded px-3 py-2 text-[11px] text-bright focus:border-jade outline-none font-mono"
                         placeholder={hasGoogleKey ? "Saved — leave blank to keep" : "AIzaSy..."}
                       />
                       {hasGoogleKey && (
-                        <label className="mt-1.5 flex items-center gap-1.5 text-[12px] text-mute">
+                        <label className="mt-1.5 flex items-center gap-1.5 text-[11px] text-mute">
                           <input type="checkbox" name="clearGoogleApiKey" value="1" />
                           Remove the saved key
                         </label>
@@ -750,11 +750,11 @@ export function SettingsClient({
                         name="openaiApiKey"
                         defaultValue=""
                         autoComplete="off"
-                        className="w-full bg-ink-950 border border-ink-700 rounded px-3 py-2 text-[13px] text-bright focus:border-jade outline-none font-mono"
+                        className="w-full bg-ink-950 border border-ink-700 rounded px-3 py-2 text-[11px] text-bright focus:border-jade outline-none font-mono"
                         placeholder={hasOpenaiKey ? "Saved — leave blank to keep" : "sk-..."}
                       />
                       {hasOpenaiKey && (
-                        <label className="mt-1.5 flex items-center gap-1.5 text-[12px] text-mute">
+                        <label className="mt-1.5 flex items-center gap-1.5 text-[11px] text-mute">
                           <input type="checkbox" name="clearOpenaiApiKey" value="1" />
                           Remove the saved key
                         </label>
@@ -773,8 +773,8 @@ export function SettingsClient({
               <Panel title="Security & Confidentiality">
                 <div className="flex items-center justify-between p-4">
                   <div>
-                    <span className="text-[14px] font-semibold text-bright block mb-1">Privacy Mode</span>
-                    <p className="text-[12px] text-mute max-w-md leading-relaxed">
+                    <span className="text-[12px] font-semibold text-bright block mb-1">Privacy Mode</span>
+                    <p className="text-[11px] text-mute max-w-md leading-relaxed">
                       Mask all confidential ingredient pricing, formula costs, and financial margins across the dashboard during client consultations or screen shares.
                     </p>
                   </div>
@@ -796,10 +796,10 @@ export function SettingsClient({
               <Panel title="Account">
                 <div className="flex items-center justify-between gap-4 border-b border-ink-800 p-4">
                   <div>
-                    <span className="text-[14px] font-semibold text-bright block mb-1">
+                    <span className="text-[12px] font-semibold text-bright block mb-1">
                       {account?.name || account?.email || "Signed in"}
                     </span>
-                    <p className="text-[12px] text-mute max-w-md leading-relaxed">
+                    <p className="text-[11px] text-mute max-w-md leading-relaxed">
                       {account?.name ? `${account.email}. ` : ""}Signing out affects this device only.
                     </p>
                   </div>
@@ -810,17 +810,17 @@ export function SettingsClient({
                 <form action={handleChangePassword} className="flex flex-col gap-5 p-4">
                   <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
                     <Field label="Current password">
-                      <input type="password" name="currentPassword" required autoComplete="current-password" className="w-full bg-ink-950 border border-ink-700 rounded px-3 py-2 text-[13px] text-bright focus:border-jade outline-none" />
+                      <input type="password" name="currentPassword" required autoComplete="current-password" className="w-full bg-ink-950 border border-ink-700 rounded px-3 py-2 text-[11px] text-bright focus:border-jade outline-none" />
                     </Field>
                     <Field label="New password" help="At least 12 characters.">
-                      <input type="password" name="newPassword" required minLength={12} maxLength={128} autoComplete="new-password" className="w-full bg-ink-950 border border-ink-700 rounded px-3 py-2 text-[13px] text-bright focus:border-jade outline-none" />
+                      <input type="password" name="newPassword" required minLength={12} maxLength={128} autoComplete="new-password" className="w-full bg-ink-950 border border-ink-700 rounded px-3 py-2 text-[11px] text-bright focus:border-jade outline-none" />
                     </Field>
                     <Field label="Repeat new password">
-                      <input type="password" name="confirmPassword" required autoComplete="new-password" className="w-full bg-ink-950 border border-ink-700 rounded px-3 py-2 text-[13px] text-bright focus:border-jade outline-none" />
+                      <input type="password" name="confirmPassword" required autoComplete="new-password" className="w-full bg-ink-950 border border-ink-700 rounded px-3 py-2 text-[11px] text-bright focus:border-jade outline-none" />
                     </Field>
                   </div>
                   <div className="border-t border-ink-800 pt-4 flex items-center justify-between gap-4">
-                    <p className="text-[12px] text-mute leading-relaxed">
+                    <p className="text-[11px] text-mute leading-relaxed">
                       Changing the password signs every other device out.
                     </p>
                     <Button type="submit" variant="primary" disabled={isPending}>
@@ -833,7 +833,7 @@ export function SettingsClient({
               <BackupPanel />
 
               <Panel title="System Status & Infrastructure">
-                <div className="space-y-3 p-4 text-[13px]">
+                <div className="space-y-3 p-4 text-[11px]">
                   <div className="flex items-center justify-between pb-3 border-b border-ink-800">
                     <span className="text-dim">AI Gateway Connectivity</span>
                     <div className="flex items-center gap-2">
@@ -847,7 +847,7 @@ export function SettingsClient({
                           }`}
                         ></span>
                       </span>
-                      <span className="text-[12px] font-medium text-mute">
+                      <span className="text-[11px] font-medium text-mute">
                         {aiGatewayConnected ? "Online" : "Disconnected"}
                       </span>
                     </div>
@@ -855,12 +855,12 @@ export function SettingsClient({
 
                   <div className="flex items-center justify-between pb-3 border-b border-ink-800">
                     <span className="text-dim">Database Engine</span>
-                    <span className="text-mute font-mono text-[12px]">Neon Serverless PostgreSQL</span>
+                    <span className="text-mute font-mono text-[11px]">Neon Serverless PostgreSQL</span>
                   </div>
 
                   <div className="flex items-center justify-between">
                     <span className="text-dim">Atelier Release</span>
-                    <span className="text-mute font-mono text-[12px]">v0.2.0 (Atelier Edition)</span>
+                    <span className="text-mute font-mono text-[11px]">v0.2.0 (Atelier Edition)</span>
                   </div>
                 </div>
               </Panel>
@@ -872,7 +872,7 @@ export function SettingsClient({
       </div>
 
       {toast && (
-        <div className="fixed bottom-5 right-5 z-50 rounded bg-jade px-4 py-2.5 text-[13px] font-semibold text-ink-950 shadow-xl animate-in fade-in slide-in-from-bottom-3">
+        <div className="fixed bottom-5 right-5 z-50 rounded bg-jade px-4 py-2.5 text-[11px] font-semibold text-ink-950 shadow-xl animate-in fade-in slide-in-from-bottom-3">
           {toast}
         </div>
       )}

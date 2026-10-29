@@ -54,10 +54,10 @@
   --font-mono: var(--font-mono, ui-monospace, "SF Mono", "JetBrains Mono", Menlo, monospace);
   --font-display: var(--font-display, "Didot", "Bodoni 72", Georgia, serif);
 
-  /* Text one step up from Tailwind's defaults: xs 13px, sm 15px. */
-  --text-xs: 0.8125rem;
+  /* Compact text: xs 11.5px, sm 13px, body 12px. */
+  --text-xs: 0.71875rem;
   --text-xs--line-height: 1.5;
-  --text-sm: 0.9375rem;
+  --text-sm: 0.8125rem;
   --text-sm--line-height: 1.5;
 }
 
@@ -96,7 +96,7 @@
   body {
     background: var(--color-ink-950);
     color: var(--color-bright);
-    font-size: 15px;
+    font-size: 12px;
     font-weight: 400;
     line-height: 1.55;
     -webkit-font-smoothing: antialiased;
@@ -125,7 +125,7 @@
     padding: 5px 8px;
     color: var(--color-bright);
     width: 100%;
-    font-size: 14px;
+    font-size: 12px;
     font-family: var(--font-sans);
   }
   input:focus,
@@ -138,7 +138,7 @@
   /* Labels: sentence-case, medium weight, no uppercase transform */
   label {
     display: block;
-    font-size: 12px;
+    font-size: 11px;
     font-weight: 500;
     color: var(--color-dim);
     margin-bottom: 3px;
@@ -450,7 +450,7 @@ body.privacy-mode .obfuscated {
   .sheet td.sheet-comment::before {
     content: "Comment";
     flex: none;
-    font-size: 12px;
+    font-size: 11px;
     color: var(--color-mute);
   }
   .sheet .sheet-comment:has(input:placeholder-shown):not(:focus-within),

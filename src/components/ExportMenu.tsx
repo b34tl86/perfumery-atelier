@@ -74,18 +74,18 @@ export function ExportMenu<T>({
               onClick={() => run(f.key)}
               className="flex w-full items-baseline justify-between gap-2 px-3 py-2 text-left transition-colors hover:bg-ink-800"
             >
-              <span className="text-[13px] text-bright">{f.label}</span>
-              <span className="text-[12px] text-mute">{f.hint}</span>
+              <span className="text-[11px] text-bright">{f.label}</span>
+              <span className="text-[11px] text-mute">{f.hint}</span>
             </button>
           ))}
-          <p className="border-t border-ink-700 px-3 py-1.5 text-[12px] text-mute">
+          <p className="border-t border-ink-700 px-3 py-1.5 text-[11px] text-mute">
             Exports the {rows.length} row{rows.length === 1 ? "" : "s"} currently shown.
           </p>
         </div>
       )}
 
       {note && (
-        <p role="alert" className="absolute right-0 top-full mt-1 w-56 rounded border border-danger/40 bg-danger/10 px-2 py-1 text-[12px] text-danger">
+        <p role="alert" className="absolute right-0 top-full mt-1 w-56 rounded border border-danger/40 bg-danger/10 px-2 py-1 text-[11px] text-danger">
           {note}
         </p>
       )}

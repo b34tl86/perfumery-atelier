@@ -379,9 +379,9 @@ export function FormulasClient({
                       >
                         {f.name}
                       </Link>
-                      {f.code && <span className="num ml-2 text-[12px] text-mute">{f.code}</span>}
+                      {f.code && <span className="num ml-2 text-[11px] text-mute">{f.code}</span>}
                       {f.brief && (
-                        <div className="max-w-[360px] truncate text-[12px] text-mute">{f.brief}</div>
+                        <div className="max-w-[360px] truncate text-[11px] text-mute">{f.brief}</div>
                       )}
                     </Td>
                     <Td>
@@ -392,7 +392,7 @@ export function FormulasClient({
                     <Td align="right" mono>{a.lines.length}</Td>
                     <Td className="w-40">
                       <PyramidBar pyramid={a.pyramid} height={6} />
-                      <div className="num mt-0.5 text-[12px] text-mute">
+                      <div className="num mt-0.5 text-[11px] text-mute">
                         {n1(a.pyramid.top)} / {n1(a.pyramid.heart)} / {n1(a.pyramid.base)}
                       </div>
                     </Td>

@@ -137,7 +137,7 @@ export function Modal({
             <h2 id={titleId} className="truncate text-base font-semibold text-bright">
               {title}
             </h2>
-            {subtitle && <div className="mt-0.5 text-[12px] text-mute">{subtitle}</div>}
+            {subtitle && <div className="mt-0.5 text-[11px] text-mute">{subtitle}</div>}
           </div>
           <button
             onClick={onClose}

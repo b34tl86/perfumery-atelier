@@ -116,8 +116,8 @@ export function PageHeader({
   return (
     <header className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
       <div className="flex min-w-0 flex-wrap items-baseline gap-x-2.5 gap-y-0.5">
-        <h1 className="font-display text-[30px] font-medium leading-tight text-bright">{title}</h1>
-        {meta != null && <span className="text-[14px] text-dim">{meta}</span>}
+        <h1 className="font-display text-[28px] font-medium leading-tight text-bright">{title}</h1>
+        {meta != null && <span className="text-[12px] text-dim">{meta}</span>}
       </div>
       {actions != null && <div className="flex flex-wrap items-center gap-2">{actions}</div>}
     </header>
@@ -145,9 +145,9 @@ export function DataSection({
       {title && (
         <header className="flex flex-wrap items-end justify-between gap-x-4 gap-y-2 pb-2 mb-2 border-b border-ink-800">
           {typeof title === "string" ? (
-            <h2 className="min-w-0 text-[14px] font-semibold text-bright">{title}</h2>
+            <h2 className="min-w-0 text-[12px] font-semibold text-bright">{title}</h2>
           ) : (
-            <div className="min-w-0 text-[14px] font-semibold text-bright">{title}</div>
+            <div className="min-w-0 text-[12px] font-semibold text-bright">{title}</div>
           )}
           {right}
         </header>
@@ -182,11 +182,11 @@ export function Panel({
       {title && (
         <header className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 border-b border-white/5 px-5 py-4">
           {typeof title === "string" ? (
-            <h2 className="min-w-0 text-[16px] font-semibold tracking-[-0.01em] text-bright">
+            <h2 className="min-w-0 text-[14px] font-semibold tracking-[-0.01em] text-bright">
               {title}
             </h2>
           ) : (
-            <div className="min-w-0 text-[16px] font-semibold tracking-[-0.01em] text-bright">
+            <div className="min-w-0 text-[14px] font-semibold tracking-[-0.01em] text-bright">
               {title}
             </div>
           )}
@@ -217,16 +217,16 @@ export function Stat({
   }[tone];
   return (
     <div className="ov-card min-w-0 px-4 py-3.5">
-      <div className="text-[13px] font-medium text-dim">{label}</div>
+      <div className="text-[11px] font-medium text-dim">{label}</div>
       {/* Figures line up in the figures face; a verdict such as "Sufficient" is a word and reads as one. */}
       <div
-        className={`mt-1.5 text-[24px] leading-none ${
+        className={`mt-1.5 text-[22px] leading-none ${
           typeof value === "string" && !/\d/.test(value) ? "font-medium" : "num"
         } ${toneClass}`}
       >
         {value}
       </div>
-      {sub && <div className="mt-1 text-[12px] text-mute">{sub}</div>}
+      {sub && <div className="mt-1 text-[11px] text-mute">{sub}</div>}
     </div>
   );
 }
@@ -244,7 +244,7 @@ const NOTE_CLASS: Record<string, string> = {
 export function NoteTag({ note }: { note: string }) {
   return (
     <span
-      className={`inline-block rounded border px-2 py-0.5 text-[12px] capitalize font-medium ${
+      className={`inline-block rounded border px-2 py-0.5 text-[11px] capitalize font-medium ${
         NOTE_CLASS[note] ?? "border-ink-600 bg-ink-800 text-dim"
       }`}
     >
@@ -264,7 +264,7 @@ const STATUS_CLASS: Record<string, string> = {
 export function StatusTag({ status }: { status: string }) {
   return (
     <span
-      className={`inline-block rounded border px-2 py-0.5 text-[12px] capitalize font-medium ${
+      className={`inline-block rounded border px-2 py-0.5 text-[11px] capitalize font-medium ${
         STATUS_CLASS[status] ?? STATUS_CLASS.concept
       }`}
     >
@@ -275,7 +275,7 @@ export function StatusTag({ status }: { status: string }) {
 
 export function Tag({ children }: { children: ReactNode }) {
   return (
-    <span className="inline-block rounded border border-ink-600 bg-ink-800 px-1.5 py-px text-[12px] text-dim">
+    <span className="inline-block rounded border border-ink-600 bg-ink-800 px-1.5 py-px text-[11px] text-dim">
       {children}
     </span>
   );
@@ -324,7 +324,7 @@ export function ScentStrip({ pyramid }: { pyramid: { top: number; heart: number;
             <div key={p.key} style={{ width: `${p.value}%`, background: `var(--color-${p.key})` }} />
           ))}
       </div>
-      <figcaption className="mt-1.5 flex gap-5 text-[12px] text-dim">
+      <figcaption className="mt-1.5 flex gap-5 text-[11px] text-dim">
         {total > 0 ? (
           parts.map((p) => (
             <span key={p.key}>
@@ -358,7 +358,7 @@ export function Info({
   const cls = { 1: "", 2: "sm:col-span-2", 3: "sm:col-span-3", 4: "sm:col-span-4" }[span];
   return (
     <div className={`min-w-0 ${cls}`}>
-      <dt className="text-[12px] font-medium text-mute">{label}</dt>
+      <dt className="text-[11px] font-medium text-mute">{label}</dt>
       <dd className={`mt-0.5 break-words text-sm text-dim ${mono ? "num" : ""}`}>{children}</dd>
     </div>
   );
@@ -402,7 +402,7 @@ export function Meter({
 /** One height per size, whatever the variant, so a row of buttons lines up. */
 const BUTTON_SIZE = {
   md: "px-3 py-1.5 text-xs",
-  sm: "px-2 py-1 text-[12px]",
+  sm: "px-2 py-1 text-[11px]",
 } as const;
 
 export function Button({
@@ -458,7 +458,7 @@ export function LinkButton({
   return (
     <Link
       href={href}
-      className={`tap rounded-md border px-2.5 py-1 text-[12px] font-medium transition-colors ${
+      className={`tap rounded-md border px-2.5 py-1 text-[11px] font-medium transition-colors ${
         variant === "primary"
           ? "border-jade-dim bg-jade text-ink-950 hover:brightness-110"
           : "border-ink-600 bg-ink-800 text-dim hover:border-ink-500 hover:text-bright"
@@ -514,7 +514,7 @@ export function Th({
     <th
       aria-sort={ariaSort}
       className={`sticky top-0 z-10 whitespace-nowrap border-b border-ink-700 bg-ink-850 ${
-        dense ? "px-2.5 py-1.5 text-[12px]" : "px-3.5 py-2 text-[12px]"
+        dense ? "px-2.5 py-1.5 text-[11px]" : "px-3.5 py-2 text-[11px]"
       } font-medium text-dim ${ALIGN[align]} ${className}`}
     >
       {children}
@@ -541,7 +541,7 @@ export function Td({
     <td
       onClick={onClick}
       className={`border-b border-ink-800 ${
-        dense ? "px-2.5 py-1.5 text-[12px]" : "px-3.5 py-2 whitespace-nowrap"
+        dense ? "px-2.5 py-1.5 text-[11px]" : "px-3.5 py-2 whitespace-nowrap"
       } ${ALIGN[align]} ${mono ? "num" : ""} ${className}`}
     >
       {children}
@@ -717,7 +717,7 @@ export function UndoToastBottom({
             </div>
             <div className="min-w-0">
               <div className="text-xs font-semibold text-bright truncate">{message}</div>
-              <div className="text-[12px] text-mute font-mono">
+              <div className="text-[11px] text-mute font-mono">
                 {submessage || `Moved to trash · Auto-permanent in ${secondsLeft}s`}
               </div>
             </div>
@@ -735,7 +735,7 @@ export function UndoToastBottom({
                 <path d="M21 17a9 9 0 0 0-9-9 9 9 0 0 0-6 2.3L3 13"/>
               </svg>
               <span>{undoing ? "Restoring…" : "Undo"}</span>
-              <span className="font-mono text-[12px] text-jade/80">({secondsLeft}s)</span>
+              <span className="font-mono text-[11px] text-jade/80">({secondsLeft}s)</span>
             </button>
             <button
               type="button"

@@ -675,7 +675,7 @@ export function FormulaBench({
       {/* ---------------------------------------------------------- atelier header */}
       <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-ink-800 bg-ink-900/80 p-3.5 backdrop-blur-sm shadow-sm">
         <div className="flex flex-wrap items-baseline gap-2.5">
-          <h1 className="font-display text-[28px] font-medium leading-tight text-bright">{formula.name}</h1>
+          <h1 className="font-display text-[26px] font-medium leading-tight text-bright">{formula.name}</h1>
           <span className="rounded border border-ink-700 bg-ink-850 px-2 py-0.5 font-mono text-xs text-mute">
             v{formula.version}
           </span>
@@ -816,7 +816,7 @@ export function FormulaBench({
               <select
                 value={costQty}
                 onChange={(e) => setCostQty(Number(e.target.value))}
-                className="bg-transparent text-mute hover:text-bright outline-none cursor-pointer border-b border-dashed border-ink-600 hover:border-bright p-0 m-0 w-auto text-left font-mono text-[12px]"
+                className="bg-transparent text-mute hover:text-bright outline-none cursor-pointer border-b border-dashed border-ink-600 hover:border-bright p-0 m-0 w-auto text-left font-mono text-[11px]"
                 style={{ paddingBottom: '1px' }}
               >
                 <option value="1">per 1 g</option>
@@ -911,7 +911,7 @@ export function FormulaBench({
                   onChange={(e) => setAnchor({ ...anchor, parts: Number(e.target.value) })}
                   className="num w-24 text-right"
                 />
-                <span className="text-[12px] text-mute">parts</span>
+                <span className="text-[11px] text-mute">parts</span>
                 {[10, 100, 200, 1000].map((v) => (
                   <Button key={v} type="button" onClick={() => setAnchor({ ...anchor, parts: v })}>
                     {v}
@@ -921,12 +921,12 @@ export function FormulaBench({
             </div>
 
             {(components[anchor.idx]?.parts || 0) <= 0 ? (
-              <p className="text-[12px] text-danger">
+              <p className="text-[11px] text-danger">
                 {nameOf(components[anchor.idx])} is dosed at nothing, so there is no ratio to
                 scale from. Give it some parts first, or pick another line.
               </p>
             ) : (
-              <p className="text-[12px] text-mute">
+              <p className="text-[11px] text-mute">
                 Every line multiplies by{" "}
                 <span className="num text-dim">
                   {n2(anchor.parts / (components[anchor.idx]?.parts || 1))}×
@@ -972,7 +972,7 @@ export function FormulaBench({
                   </span>
                   <Link
                     href={`/formulas/compare?a=${diffTarget.id}&b=${formula.id}`}
-                    className="text-[12px] text-jade hover:underline ml-2"
+                    className="text-[11px] text-jade hover:underline ml-2"
                   >
                     Open side-by-side view →
                   </Link>
@@ -988,7 +988,7 @@ export function FormulaBench({
 
               <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 pt-1 text-xs">
                 <div className="rounded bg-ink-950/70 p-2 border border-ink-800">
-                  <span className="text-[12px] text-mute block font-mono">Delta Parts</span>
+                  <span className="text-[11px] text-mute block font-mono">Delta Parts</span>
                   <span className={`num font-semibold font-mono ${
                     diffStats.deltaTotalParts > 0 ? "text-ok" : diffStats.deltaTotalParts < 0 ? "text-danger" : "text-bright"
                   }`}>
@@ -996,7 +996,7 @@ export function FormulaBench({
                   </span>
                 </div>
                 <div className="rounded bg-ink-950/70 p-2 border border-ink-800">
-                  <span className="text-[12px] text-mute block font-mono">Delta Cost/g</span>
+                  <span className="text-[11px] text-mute block font-mono">Delta Cost/g</span>
                   <span className={`num font-semibold ${
                     diffStats.deltaCost > 0 ? "text-danger" : diffStats.deltaCost < 0 ? "text-ok" : "text-bright"
                   }`}>
@@ -1004,13 +1004,13 @@ export function FormulaBench({
                   </span>
                 </div>
                 <div className="rounded bg-ink-950/70 p-2 border border-ink-800">
-                  <span className="text-[12px] text-mute block font-mono">Modified Lines</span>
+                  <span className="text-[11px] text-mute block font-mono">Modified Lines</span>
                   <span className="font-semibold text-bright">
                     {diffStats.modified} changed, {diffStats.added} added
                   </span>
                 </div>
                 <div className="rounded bg-ink-950/70 p-2 border border-ink-800">
-                  <span className="text-[12px] text-mute block font-mono">Removed Lines</span>
+                  <span className="text-[11px] text-mute block font-mono">Removed Lines</span>
                   <span className={`font-semibold ${diffStats.removed > 0 ? "text-warn" : "text-dim"}`}>
                     {diffStats.removed} removed from parent
                   </span>
@@ -1095,7 +1095,7 @@ export function FormulaBench({
               extra={
                 /* A property of the whole formula, so it sits with the batch, not with adding a line. */
                 <label className="flex items-center gap-1.5" title="Concentration % of the compound in the finished product">
-                  <span className="whitespace-nowrap text-[12px] font-medium text-mute">Conc. %</span>
+                  <span className="whitespace-nowrap text-[11px] font-medium text-mute">Conc. %</span>
                   <input
                     type="number"
                     step="0.5"
@@ -1287,12 +1287,12 @@ export function FormulaBench({
                           <Td dense className="sheet-name min-w-[130px] sm:min-w-[180px]">
                             <div className="flex items-center gap-1.5 min-w-0">
                               {c.kind === "accord" && (
-                                <span className="rounded border border-jade-dim bg-jade-muted px-1 text-[12px] text-jade shrink-0">
+                                <span className="rounded border border-jade-dim bg-jade-muted px-1 text-[11px] text-jade shrink-0">
                                   Accord
                                 </span>
                               )}
                               {diffMode && diff?.isNew && (
-                                <span className="rounded border border-ok/40 bg-ok/20 px-1 py-0.5 text-[12px] font-mono text-ok font-semibold shrink-0">
+                                <span className="rounded border border-ok/40 bg-ok/20 px-1 py-0.5 text-[11px] font-mono text-ok font-semibold shrink-0">
                                   NEW
                                 </span>
                               )}
@@ -1312,13 +1312,13 @@ export function FormulaBench({
                               )}
                               {ing && <NoteTag note={ing.note} />}
                               {diffMode && diff?.dilutionChanged && (
-                                <span className="text-[12px] text-mute font-mono">
+                                <span className="text-[11px] text-mute font-mono">
                                   ({diff.parentComp?.dilution}% → {c.dilution}%)
                                 </span>
                               )}
                             </div>
                             {ing && (
-                              <div className="text-[12px] text-mute truncate max-w-[130px] xs:max-w-[170px] sm:max-w-[210px] md:max-w-none">
+                              <div className="text-[11px] text-mute truncate max-w-[130px] xs:max-w-[170px] sm:max-w-[210px] md:max-w-none">
                                 {lineFlags(ing).map((flag) => (
                                   <span key={flag} className={flag === "wishlist" ? "text-dim" : "text-danger"}>
                                     {LINE_FLAG_LABEL[flag]} ·{" "}
@@ -1339,7 +1339,7 @@ export function FormulaBench({
                                     })
                                   }
                                   title={`Your library has ${twin.name}. Dose it on this line in place of the deleted record; parts and dilution stay as they are. Save the formula to keep it.`}
-                                  className="tap mt-1 rounded border border-jade-dim bg-jade-muted px-1.5 py-0.5 text-[12px] text-jade transition-colors hover:brightness-110"
+                                  className="tap mt-1 rounded border border-jade-dim bg-jade-muted px-1.5 py-0.5 text-[11px] text-jade transition-colors hover:brightness-110"
                                 >
                                   Use {twin.name} instead
                                 </button>
@@ -1375,7 +1375,7 @@ export function FormulaBench({
                             />
                             {diffMode && diff && (
                               <div
-                                className={`num text-[12px] font-mono leading-none mt-1 text-right whitespace-nowrap ${
+                                className={`num text-[11px] font-mono leading-none mt-1 text-right whitespace-nowrap ${
                                   diff.isNew
                                     ? "text-ok"
                                     : diff.deltaParts > 0.001
@@ -1416,7 +1416,7 @@ export function FormulaBench({
                           <Td align="right" mono dense className="sheet-pct hidden sm:table-cell w-14 sm:w-16 shrink-0 whitespace-nowrap">
                             <div>{n2(pct)}</div>
                             {diffMode && diff && !diff.isNew && Math.abs(diff.pctDelta) > 0.05 && (
-                              <div className={`text-[12px] font-mono leading-none ${diff.pctDelta > 0 ? "text-ok" : "text-danger"}`}>
+                              <div className={`text-[11px] font-mono leading-none ${diff.pctDelta > 0 ? "text-ok" : "text-danger"}`}>
                                 {diff.pctDelta > 0 ? "+" : ""}{n1(diff.pctDelta)}%
                               </div>
                             )}
@@ -1447,7 +1447,7 @@ export function FormulaBench({
                                   type="button"
                                   onClick={() => toggleAccordExpand(c.refId)}
                                   title="Show or hide materials in this accord"
-                                  className="rounded border border-ink-700 bg-ink-800 px-1.5 py-0.5 text-[12px] text-mute hover:text-bright hover:border-jade"
+                                  className="rounded border border-ink-700 bg-ink-800 px-1.5 py-0.5 text-[11px] text-mute hover:text-bright hover:border-jade"
                                 >
                                   {expandedAccords.has(c.refId) ? "Hide" : "Show"}
                                 </button>
@@ -1478,7 +1478,7 @@ export function FormulaBench({
                               return (
                                 <Tr key={`sub-${idx}-${subLine.ingredient.id}-${subK}`} className="sheet-sub bg-ink-900/50">
                                   {selecting && <Td dense className="sheet-check w-8 shrink-0" />}
-                                  <Td dense className="sheet-name pl-4 sm:pl-6 text-[12px] min-w-[130px] sm:min-w-[180px]">
+                                  <Td dense className="sheet-name pl-4 sm:pl-6 text-[11px] min-w-[130px] sm:min-w-[180px]">
                                     <div className="flex items-center gap-1.5 pl-2 sm:pl-3 min-w-0">
                                       <span className="text-mute/60 shrink-0">↳</span>
                                       <MaterialHover material={subLine.ingredient} library={ingredients}>
@@ -1505,7 +1505,7 @@ export function FormulaBench({
                             })
                           ) : (
                             <Tr className="sheet-sub bg-ink-900/30">
-                              <td colSpan={selecting ? 10 : 9} className="sheet-note px-3 py-2 pl-8 sm:pl-10 text-[12px] text-mute italic">
+                              <td colSpan={selecting ? 10 : 9} className="sheet-note px-3 py-2 pl-8 sm:pl-10 text-[11px] text-mute italic">
                                 No ingredients found in this accord.
                               </td>
                             </Tr>
@@ -1539,7 +1539,7 @@ export function FormulaBench({
                     <span className="h-2 w-2 rounded-full bg-danger" />
                     <span>Components removed from v{diffTarget.version} ({removedComponents.length})</span>
                   </span>
-                  <span className="text-[12px] text-mute">
+                  <span className="text-[11px] text-mute">
                     Present in {diffTarget.name} v{diffTarget.version} but omitted here
                   </span>
                 </div>
@@ -1557,11 +1557,11 @@ export function FormulaBench({
                       >
                         <div className="flex items-center gap-2">
                           <span className="line-through text-dim font-medium">{name}</span>
-                          <span className="rounded bg-danger/20 text-danger border border-danger/30 px-1 py-0.5 text-[12px] font-mono">
+                          <span className="rounded bg-danger/20 text-danger border border-danger/30 px-1 py-0.5 text-[11px] font-mono">
                             REMOVED
                           </span>
                           {ing?.note && <NoteTag note={ing.note} />}
-                          <span className="text-[12px] text-mute font-mono">
+                          <span className="text-[11px] text-mute font-mono">
                             was {rc.parts} pts @ {rc.dilution ?? 100}%
                           </span>
                         </div>
@@ -1571,7 +1571,7 @@ export function FormulaBench({
                           onClick={() => {
                             mutate((d) => [...d, { ...rc }]);
                           }}
-                          className="text-[12px] text-jade hover:border-jade"
+                          className="text-[11px] text-jade hover:border-jade"
                         >
                           + Restore line
                         </Button>
@@ -1671,7 +1671,7 @@ export function FormulaBench({
                           </MaterialHover>{" "}
                           <NoteTag note={line.ingredient.note} />
                         </Td>
-                        <Td dense className="text-[12px] text-mute">
+                        <Td dense className="text-[11px] text-mute">
                           {line.via.length > 0 ? line.via.join(" › ") : "direct"}
                         </Td>
                         <Td dense align="right" mono className="whitespace-nowrap">{n2(line.pct)}</Td>
@@ -1711,7 +1711,7 @@ export function FormulaBench({
                         <Td dense className="text-bright">
                           {f.name}
                           {cap && (
-                            <div className="num mt-0.5 text-[12px] text-mute">
+                            <div className="num mt-0.5 text-[11px] text-mute">
                               legal at {n2(cap.parts)} parts
                             </div>
                           )}
@@ -1796,7 +1796,7 @@ export function FormulaBench({
                             </MaterialHover>
                           </div>
                           {directDoseCount > 1 && (
-                            <div className="text-[12px] text-mute">
+                            <div className="text-[11px] text-mute">
                               dosed in {directDoseCount} lines
                             </div>
                           )}
@@ -1804,7 +1804,7 @@ export function FormulaBench({
                         <Td dense align="right" mono className="text-warn whitespace-nowrap">
                           <div>{grams(s.needed)}</div>
                           {s.hasDilution && (
-                            <div className="text-[12px] font-sans text-mute">
+                            <div className="text-[11px] font-sans text-mute">
                               neat ({grams(s.solutionG)} sol.)
                             </div>
                           )}
@@ -1815,11 +1815,11 @@ export function FormulaBench({
                         <Td dense align="right" mono className="text-jade font-medium whitespace-nowrap">
                           <div className="font-semibold">{grams(buyG)}</div>
                           {packs > 0 ? (
-                            <div className="text-[12px] font-sans text-mute">
+                            <div className="text-[11px] font-sans text-mute">
                               {packs} pk ({offer?.packSizeG}g)
                             </div>
                           ) : s.ingredient.reorderG > 0 && buyG < s.ingredient.reorderG ? (
-                            <div className="text-[12px] font-sans text-mute">
+                            <div className="text-[11px] font-sans text-mute">
                               min {grams(s.ingredient.reorderG)}
                             </div>
                           ) : null}
@@ -1834,7 +1834,7 @@ export function FormulaBench({
 
           {analysis.unresolved.length > 0 && (
             <Panel title="Unresolved references">
-              <div className="p-3 text-[12px] text-danger">
+              <div className="p-3 text-[11px] text-danger">
                 {analysis.unresolved.length} line(s) point at a material or accord that no
                 longer exists. Remove them from the sheet.
               </div>
@@ -1945,7 +1945,7 @@ export function FormulaBench({
           width="md"
         >
           <div className="p-4 sm:p-5 h-[300px]">
-            <label className="text-[13px] font-medium text-mute block mb-3">
+            <label className="text-[11px] font-medium text-mute block mb-3">
               Search for a replacement. When no match exists, you can create one and it
               will be automatically added to your wishlist.
             </label>
