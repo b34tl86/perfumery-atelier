@@ -386,7 +386,7 @@ export function InspiredOilsClient({
                         {oil.description && <span className="text-mute truncate text-[11px] font-normal">— {oil.description}</span>}
                       </div>
                       {oil.internalName && (
-                        <div className="mt-0.5 truncate text-[12px] text-dim" title="Internal name">
+                        <div className="mt-0.5 truncate text-[11px] text-dim" title="Internal name">
                           {oil.internalName}
                         </div>
                       )}

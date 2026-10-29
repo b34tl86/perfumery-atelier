@@ -116,8 +116,8 @@ export function PageHeader({
   return (
     <header className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
       <div className="flex min-w-0 flex-wrap items-baseline gap-x-2.5 gap-y-0.5">
-        <h1 className="font-display text-[22px] font-medium leading-tight text-bright">{title}</h1>
-        {meta != null && <span className="text-xs text-dim">{meta}</span>}
+        <h1 className="font-display text-[28px] font-medium leading-tight text-bright">{title}</h1>
+        {meta != null && <span className="text-[12px] text-dim">{meta}</span>}
       </div>
       {actions != null && <div className="flex flex-wrap items-center gap-2">{actions}</div>}
     </header>
@@ -145,9 +145,9 @@ export function DataSection({
       {title && (
         <header className="flex flex-wrap items-end justify-between gap-x-4 gap-y-2 pb-2 mb-2 border-b border-ink-800">
           {typeof title === "string" ? (
-            <h2 className="min-w-0 text-[13px] font-semibold text-bright">{title}</h2>
+            <h2 className="min-w-0 text-[12px] font-semibold text-bright">{title}</h2>
           ) : (
-            <div className="min-w-0 text-[13px] font-semibold text-bright">{title}</div>
+            <div className="min-w-0 text-[12px] font-semibold text-bright">{title}</div>
           )}
           {right}
         </header>
@@ -177,16 +177,16 @@ export function Panel({
 }) {
   return (
     <section
-      className={`min-w-0 rounded-lg border border-ink-700 bg-ink-900 ${className}`}
+      className={`ov-card min-w-0 ${className}`}
     >
       {title && (
-        <header className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 border-b border-ink-700 px-4 py-3">
+        <header className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 border-b border-white/5 px-5 py-4">
           {typeof title === "string" ? (
-            <h2 className="min-w-0 text-[13px] font-semibold tracking-[-0.01em] text-bright">
+            <h2 className="min-w-0 text-[14px] font-semibold tracking-[-0.01em] text-bright">
               {title}
             </h2>
           ) : (
-            <div className="min-w-0 text-[13px] font-semibold tracking-[-0.01em] text-bright">
+            <div className="min-w-0 text-[14px] font-semibold tracking-[-0.01em] text-bright">
               {title}
             </div>
           )}
@@ -216,11 +216,11 @@ export function Stat({
     ok: "text-ok",
   }[tone];
   return (
-    <div className="min-w-0 rounded-lg border border-ink-700 bg-ink-900 px-3 py-2.5">
-      <div className="text-[11px] font-medium text-mute">{label}</div>
+    <div className="ov-card min-w-0 px-4 py-3.5">
+      <div className="text-[11px] font-medium text-dim">{label}</div>
       {/* Figures line up in the figures face; a verdict such as "Sufficient" is a word and reads as one. */}
       <div
-        className={`mt-1 text-xl leading-none ${
+        className={`mt-1.5 text-[22px] leading-none ${
           typeof value === "string" && !/\d/.test(value) ? "font-medium" : "num"
         } ${toneClass}`}
       >

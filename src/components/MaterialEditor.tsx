@@ -207,7 +207,7 @@ function Group({ title, aside, children }: { title: string; aside?: React.ReactN
   return (
     <section className="border-t border-ink-700 pt-3">
       <div className="mb-2 flex flex-wrap items-baseline justify-between gap-2">
-        <h4 className="text-[12px] font-semibold text-bright">{title}</h4>
+        <h4 className="text-[11px] font-semibold text-bright">{title}</h4>
         {aside}
       </div>
       {children}
@@ -343,7 +343,7 @@ export function MaterialEditor({
           className="hidden border-b border-ink-700 py-3 pl-3 pr-3 md:block"
           style={{ boxShadow: `inset 3px 0 0 ${NOTE_COLOUR[d.note] ?? "var(--color-ink-600)"}` }}
         >
-          <div className="truncate text-[13px] font-semibold leading-tight text-bright">
+          <div className="truncate text-[12px] font-semibold leading-tight text-bright">
             {d.name.trim() || "Unnamed material"}
           </div>
           <div className="num mt-1 text-[11px] text-dim">{d.cas.trim() || "No CAS"}</div>
@@ -386,7 +386,7 @@ export function MaterialEditor({
                   aria-controls={`material-panel-${s.key}`}
                   tabIndex={active ? 0 : -1}
                   onClick={() => setSection(s.key)}
-                  className={`flex shrink-0 items-center gap-2 whitespace-nowrap border-b-2 px-3 py-2 text-left text-[12px] transition-colors focus-visible:outline focus-visible:outline-1 focus-visible:-outline-offset-1 focus-visible:outline-jade md:w-full md:border-b-0 md:border-l-2 md:py-1.5 ${
+                  className={`flex shrink-0 items-center gap-2 whitespace-nowrap border-b-2 px-3 py-2 text-left text-[11px] transition-colors focus-visible:outline focus-visible:outline-1 focus-visible:-outline-offset-1 focus-visible:outline-jade md:w-full md:border-b-0 md:border-l-2 md:py-1.5 ${
                     active
                       ? "border-jade bg-ink-850 font-medium text-bright"
                       : "border-transparent text-dim hover:bg-ink-850 hover:text-bright"
@@ -687,7 +687,7 @@ export function MaterialEditor({
                           )
                         }
                         style={on ? { borderColor: NOTE_COLOUR[n], color: NOTE_COLOUR[n] } : undefined}
-                        className={`flex h-[30px] flex-1 items-center justify-center gap-1.5 rounded border text-[12px] capitalize transition-colors ${
+                        className={`flex h-[30px] flex-1 items-center justify-center gap-1.5 rounded border text-[11px] capitalize transition-colors ${
                           on ? "bg-ink-850 font-medium" : "border-ink-700 bg-ink-900 text-dim hover:text-bright"
                         }`}
                       >
@@ -792,7 +792,7 @@ export function MaterialEditor({
               {(c) => <NumberInput control={c} value={d.skinLimit} onChange={(v) => set("skinLimit", v)} unit="%" />}
             </Field>
             <div
-              className={`col-span-2 flex items-center rounded border px-2.5 py-1.5 text-[11.5px] lg:col-span-1 ${
+              className={`col-span-2 flex items-center rounded border px-2.5 py-1.5 text-[11px] lg:col-span-1 ${
                 d.ifraStatus === "prohibited"
                   ? "border-danger/40 bg-danger/10 text-danger"
                   : d.ifraStatus === "unrestricted"
@@ -828,7 +828,7 @@ export function MaterialEditor({
           </div>
 
           {selfAllergen && !d.allergens.includes(selfAllergen.key) && (
-            <div className="flex flex-wrap items-center gap-2 rounded border border-warn/40 bg-warn/10 px-2.5 py-1.5 text-[11.5px] text-warn">
+            <div className="flex flex-wrap items-center gap-2 rounded border border-warn/40 bg-warn/10 px-2.5 py-1.5 text-[11px] text-warn">
               <span className="min-w-0 flex-1">
                 CAS {selfAllergen.cas} is {selfAllergen.name}, one of the 26 declarable allergens.
               </span>
@@ -1239,7 +1239,7 @@ export function MaterialEditor({
                           <span className="text-[11px] text-mute">g</span>
                         </div>
                         <div className="flex min-w-[96px] shrink-0 flex-col items-end">
-                          <span className="num text-[12px] font-semibold text-jade">
+                          <span className="num text-[11px] font-semibold text-jade">
                             {aedPerG > 0 ? (aedPerG < 0.1 ? aedPerG.toFixed(4) : aedPerG.toFixed(2)) : "0.00"}
                             <span className="ml-1 text-[11px] font-normal text-mute">AED/g</span>
                           </span>

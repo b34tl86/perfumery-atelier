@@ -1024,7 +1024,7 @@ export function MaterialModal({
           </div>
         ) : leaving ? (
           <div key="discard-actions" role="alertdialog" aria-label="Unsaved changes" className="contents">
-            <span className="mr-1 text-[12px] font-medium text-bright">
+            <span className="mr-1 text-[11px] font-medium text-bright">
               Discard unsaved changes in {dirtyCount} {dirtyCount === 1 ? "field" : "fields"}?
             </span>
             <Button type="button" variant="danger" onClick={() => discard(leaving)}>
@@ -1068,7 +1068,7 @@ export function MaterialModal({
     >
       {i?.deletedAt && (
         <div role="status" className="flex flex-wrap items-center justify-between gap-2 border-b border-warn/30 bg-warn/10 px-4 py-2.5">
-          <p className="text-[12px] text-warn">
+          <p className="text-[11px] text-warn">
             This material is not in your library. It was removed on {new Date(i.deletedAt).toLocaleDateString()}; formulas
             and accords that use it keep all of its details, and changes saved here apply to it as it is.
             {liveCopy && (
@@ -1143,7 +1143,7 @@ export function MaterialModal({
           )}
 
           {saveError && (
-            <p role="alert" className="border-b border-danger/40 bg-danger/10 px-4 py-2 text-[12px] text-danger">
+            <p role="alert" className="border-b border-danger/40 bg-danger/10 px-4 py-2 text-[11px] text-danger">
               {saveError}
             </p>
           )}

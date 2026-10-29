@@ -74,7 +74,7 @@ export function ExportMenu<T>({
               onClick={() => run(f.key)}
               className="flex w-full items-baseline justify-between gap-2 px-3 py-2 text-left transition-colors hover:bg-ink-800"
             >
-              <span className="text-[12px] text-bright">{f.label}</span>
+              <span className="text-[11px] text-bright">{f.label}</span>
               <span className="text-[11px] text-mute">{f.hint}</span>
             </button>
           ))}

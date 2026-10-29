@@ -130,7 +130,7 @@ export function BackupPanel() {
       <div className="space-y-3 border-b border-ink-800 p-4">
         <div className="flex flex-wrap items-center justify-between gap-4">
           <div>
-            <span className="mb-1 block text-[13px] font-semibold text-bright">Download a backup</span>
+            <span className="mb-1 block text-[12px] font-semibold text-bright">Download a backup</span>
             <p className="max-w-md text-[11px] leading-relaxed text-mute">
               One file with every formula, accord, material, inspired oil, batch, evaluation, document and setting.
               Sign-in accounts and AI keys are not in it.
@@ -155,7 +155,7 @@ export function BackupPanel() {
       <div className="space-y-3 p-4">
         <div className="flex flex-wrap items-center justify-between gap-4">
           <div>
-            <span className="mb-1 block text-[13px] font-semibold text-bright">Restore from a backup</span>
+            <span className="mb-1 block text-[12px] font-semibold text-bright">Restore from a backup</span>
             <p className="max-w-md text-[11px] leading-relaxed text-mute">
               Puts back what is missing and returns changed items to the backup&apos;s version. Nothing you added
               since the backup is removed. Choosing a file only shows what would happen.
@@ -182,15 +182,15 @@ export function BackupPanel() {
 
         {preview && file && (
           <div className="space-y-3 rounded border border-ink-700 bg-ink-950/40 p-3">
-            <p className="text-[12px] text-dim">
+            <p className="text-[11px] text-dim">
               <span className="font-medium text-bright">{file.name}</span>, made {when(preview.createdAt)}
               {preview.includesFiles ? "" : ". It has no pictures or document contents, so those are left as they are"}.
             </p>
             {preview.total === 0 ? (
-              <p className="text-[12px] text-bright">Nothing to restore: the bench already has everything in this backup.</p>
+              <p className="text-[11px] text-bright">Nothing to restore: the bench already has everything in this backup.</p>
             ) : (
               <>
-                <table className="w-full text-[12px]">
+                <table className="w-full text-[11px]">
                   <thead>
                     <tr className="text-left text-[11px] text-mute">
                       <th className="py-1 font-medium">What</th>

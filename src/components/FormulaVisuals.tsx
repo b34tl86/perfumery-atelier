@@ -883,7 +883,7 @@ export function FormulaVisuals({
       <div className="flex flex-col min-w-0 h-[300px]">
         <Panel 
           title={
-            <span className="flex items-center gap-4 text-[13px] tracking-[-0.01em]">
+            <span className="flex items-center gap-4 text-[12px] tracking-[-0.01em]">
               <button
                 type="button"
                 onClick={() => setRightPanel("pyramid")}

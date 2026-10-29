@@ -51,7 +51,7 @@ export function FeedPanel({ items }: { items: FeedItemRow[] }) {
                   />
                 )}
                 <div className="min-w-0 flex-1">
-                  <div className="line-clamp-2 text-[12px] text-bright">{it.title}</div>
+                  <div className="line-clamp-2 text-[11px] text-bright">{it.title}</div>
                   <div className="mt-0.5 flex items-center gap-1.5 text-[11px] text-mute">
                     <span
                       className={`rounded border px-1 py-px ${

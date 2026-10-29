@@ -198,7 +198,7 @@ export function ComponentPicker({
                     k === cursor ? "bg-ink-800" : ""
                   }`}
                 >
-                  <span className="text-[12px] text-bright">
+                  <span className="text-[11px] text-bright">
                     {c.name}
                     {c.kind === "accord" && (
                       <span className="ml-1.5 rounded border border-jade-dim bg-jade-muted px-1 text-[11px] text-jade">
@@ -231,9 +231,9 @@ export function ComponentPicker({
                     results.length === cursor ? "bg-ink-800 text-bright" : "text-jade hover:text-bright hover:bg-ink-800"
                   }`}
                 >
-                  <span className="text-[13px] font-medium leading-none">+</span>
+                  <span className="text-[12px] font-medium leading-none">+</span>
                   <div className="flex flex-col">
-                    <span className="text-[12px] font-medium">Add &quot;{query.trim()}&quot; (outside library)</span>
+                    <span className="text-[11px] font-medium">Add &quot;{query.trim()}&quot; (outside library)</span>
                     <span className="text-[11px] text-mute">Creates as wishlist material &amp; doses onto sheet</span>
                   </div>
                 </button>
@@ -259,7 +259,7 @@ export function ComponentPicker({
       <div className="w-28">
         <label htmlFor="component-dilution">Dil %</label>
         {chosen?.kind !== "ingredient" ? (
-          <div className="rounded border border-ink-700 bg-ink-900 px-2 py-1.5 text-[12px] text-mute">
+          <div className="rounded border border-ink-700 bg-ink-900 px-2 py-1.5 text-[11px] text-mute">
             —
           </div>
         ) : custom ? (

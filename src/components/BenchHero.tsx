@@ -95,7 +95,7 @@ export function BenchHero({
         </div>
 
         {/* ── What the shelf is worth ──────────────────────────────── */}
-        <div className="flex items-baseline justify-between border-t border-ink-700 pt-3 text-[12px]">
+        <div className="flex items-baseline justify-between border-t border-ink-700 pt-3 text-[11px]">
           <span className="text-dim">Value of stock on hand</span>
           <span className="num text-bright">{money(c.stockValue)}</span>
         </div>

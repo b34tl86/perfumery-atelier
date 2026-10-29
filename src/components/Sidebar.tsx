@@ -122,7 +122,7 @@ export function Sidebar({ counts }: { counts: NavCounts }) {
                 href={it.href}
                 onClick={() => setDrawer(false)}
                 title={showLabels ? undefined : it.label}
-                className={`group relative flex items-center gap-2.5 rounded-md px-2 py-1.5 my-px text-[12px] font-medium transition-colors ${
+                className={`group relative flex items-center gap-2.5 rounded-md px-2 py-1.5 my-px text-[11px] font-medium transition-colors ${
                   active
                     ? "bg-jade-muted text-jade"
                     : "text-mute hover:bg-ink-800 hover:text-dim"
@@ -172,7 +172,7 @@ export function Sidebar({ counts }: { counts: NavCounts }) {
           <span className="text-jade">
             <FlaskMark size={18} />
           </span>
-          <span className="text-[12px] font-semibold tracking-[0.02em] text-bright">
+          <span className="text-[11px] font-semibold tracking-[0.02em] text-bright">
             Atelier
           </span>
         </Link>
@@ -192,7 +192,7 @@ export function Sidebar({ counts }: { counts: NavCounts }) {
             <div className="flex items-center justify-between border-b border-ink-700 px-3 py-2.5">
               <div className="flex items-center gap-2">
                 <span className="text-jade"><FlaskMark size={17} /></span>
-                <span className="text-[12px] font-semibold tracking-[0.02em] text-bright">Atelier</span>
+                <span className="text-[11px] font-semibold tracking-[0.02em] text-bright">Atelier</span>
               </div>
               <button
                 onClick={() => setDrawer(false)}
@@ -224,7 +224,7 @@ export function Sidebar({ counts }: { counts: NavCounts }) {
             </span>
             {!collapsed && (
               <span className="flex min-w-0 flex-col">
-                <span className="text-[12px] font-semibold tracking-[0.02em] text-bright">Atelier</span>
+                <span className="text-[11px] font-semibold tracking-[0.02em] text-bright">Atelier</span>
                 {houseName && <span className="truncate text-[11px] text-mute">{houseName}</span>}
               </span>
             )}

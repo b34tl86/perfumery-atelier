@@ -101,7 +101,7 @@ export function Donut({
           x={c}
           y={c - 2}
           textAnchor="middle"
-          className="fill-[var(--color-bright)] text-[15px]"
+          className="fill-[var(--color-bright)] text-[14px]"
           style={{ fontVariantNumeric: "tabular-nums" }}
         >
           {active ? `${((active.value / total) * 100).toFixed(1)}%` : (centreValue ?? "")}

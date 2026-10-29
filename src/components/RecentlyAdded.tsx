@@ -80,7 +80,7 @@ export function RecentlyAdded({
                 >
                   {it.kind === "material" ? "Material" : it.kind === "accord" ? "Accord" : "Formula"}
                 </span>
-                <span className="min-w-0 flex-1 truncate text-[12px] text-bright">{it.name}</span>
+                <span className="min-w-0 flex-1 truncate text-[11px] text-bright">{it.name}</span>
                 {it.note && <NoteTag note={it.note} />}
                 <span className="hidden shrink-0 text-[11px] text-mute sm:inline">{it.sub}</span>
                 <span className="num shrink-0 text-[11px] text-mute">{ago(it.at)}</span>

@@ -252,7 +252,7 @@ export function AttachmentPanel({
     <div className={`space-y-2.5 ${compact ? "p-2.5" : "p-3.5"}`}>
       <div className="flex items-center justify-between border-b border-ink-800 pb-2">
         <div className="flex items-center gap-2">
-          <span className="text-[12px] font-semibold text-bright">{title}</span>
+          <span className="text-[11px] font-semibold text-bright">{title}</span>
           <span className="text-[11px] font-mono text-mute px-1.5 py-0.5 rounded bg-ink-900 border border-ink-800">
             {items.length}
           </span>

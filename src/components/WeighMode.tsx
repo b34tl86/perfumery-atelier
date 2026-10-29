@@ -289,7 +289,7 @@ export function WeighMode({
                   <div className="min-w-0 flex-1">
                     <div className="flex flex-wrap items-center gap-1.5">
                       <span
-                        className={`text-[13px] font-medium ${
+                        className={`text-[12px] font-medium ${
                           ticked ? "text-mute line-through" : "text-bright"
                         }`}
                       >
@@ -314,7 +314,7 @@ export function WeighMode({
                   {/* Target weight — primary action number, jade accent */}
                   <div className="w-20 shrink-0 text-right">
                     <div
-                      className={`num text-[15px] font-medium leading-none ${
+                      className={`num text-[14px] font-medium leading-none ${
                         ticked ? "text-mute" : "text-jade"
                       }`}
                     >
@@ -338,7 +338,7 @@ export function WeighMode({
                         })
                       }
                       aria-label={`Actual grams weighed for ${r.name}`}
-                      className="num w-full bg-transparent text-right text-[15px] font-medium text-bright outline-none placeholder:text-mute/30 focus:text-jade [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none"
+                      className="num w-full bg-transparent text-right text-[14px] font-medium text-bright outline-none placeholder:text-mute/30 focus:text-jade [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none"
                     />
                   </div>
                 </li>

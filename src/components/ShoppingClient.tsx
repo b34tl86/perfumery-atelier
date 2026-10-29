@@ -138,7 +138,7 @@ function OrderListModal({
       <div className="relative z-10 w-full max-w-2xl rounded border border-ink-700 bg-ink-950 shadow-2xl flex flex-col max-h-[85vh]">
         {/* Modal header */}
         <div className="flex items-center justify-between px-4 py-3 border-b border-ink-800 shrink-0">
-          <h2 className="text-[13px] font-semibold text-bright">Export order list</h2>
+          <h2 className="text-[12px] font-semibold text-bright">Export order list</h2>
           <div className="flex items-center gap-3">
             {/* Format toggle */}
             <div className="inline-flex items-center rounded border border-ink-700 bg-ink-900 p-0.5 text-[11px]">
@@ -1024,7 +1024,7 @@ export function ShoppingClient({
           <div className="relative z-10 w-full max-w-md rounded border border-ink-700 bg-ink-950 shadow-2xl flex flex-col max-h-[80vh]">
             {/* Modal header */}
             <div className="flex items-center justify-between px-4 py-3 border-b border-ink-800 shrink-0">
-              <h2 className="text-[13px] font-semibold text-bright">Add to batch plan</h2>
+              <h2 className="text-[12px] font-semibold text-bright">Add to batch plan</h2>
               <button
                 type="button"
                 onClick={() => { setBatchPickerOpen(false); setBatchSearch(""); }}
@@ -1050,7 +1050,7 @@ export function ShoppingClient({
             {/* Results list */}
             <div className="flex-1 overflow-y-auto">
               {formulaOptions.length === 0 && accordOptions.length === 0 ? (
-                <div className="px-4 py-10 text-center text-[12px] text-mute">
+                <div className="px-4 py-10 text-center text-[11px] text-mute">
                   {batchSearch ? `No results for "${batchSearch}"` : "All items are already in the plan."}
                 </div>
               ) : null}
@@ -1073,7 +1073,7 @@ export function ShoppingClient({
                         }}
                       >
                         <div>
-                          <span className="text-[12px] font-medium text-bright group-hover:text-jade transition-colors">
+                          <span className="text-[11px] font-medium text-bright group-hover:text-jade transition-colors">
                             {f.name}
                           </span>
                           <span className="text-[11px] text-mute ml-2">v{f.version}</span>
@@ -1109,7 +1109,7 @@ export function ShoppingClient({
                         }}
                       >
                         <div>
-                          <span className="text-[12px] font-medium text-bright group-hover:text-jade transition-colors">
+                          <span className="text-[11px] font-medium text-bright group-hover:text-jade transition-colors">
                             {a.name}
                           </span>
                           <span className="text-[11px] text-mute ml-2">{a.family}</span>
@@ -1146,7 +1146,7 @@ export function ShoppingClient({
       )}
 
       {/* ── Materials order list ── */}
-      <div className="rounded-lg border border-ink-700 bg-ink-900 overflow-hidden">
+      <div className="ov-card overflow-hidden">
         {/* Single compact filter bar */}
         <div className="flex flex-wrap items-end gap-3 px-3 py-2 bg-ink-900 border-b border-ink-700">
           <div className="min-w-[140px] flex-1">
@@ -1499,7 +1499,7 @@ export function ShoppingClient({
               {unskippedNeeds.length} active materials
               {skippedCount > 0 && ` · ${skippedCount} skipped`}
             </span>
-            <span className="num text-[13px] font-semibold text-bright">{money(total)}</span>
+            <span className="num text-[12px] font-semibold text-bright">{money(total)}</span>
           </div>
         )}
 

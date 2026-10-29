@@ -50,9 +50,9 @@ export function AccordMeta({
             {accord.sourceName && <span className="text-mute">from <span className="text-bright">{accord.sourceName}</span></span>}
           </div>
           {accord.notes ? (
-            <p className="whitespace-pre-wrap text-[13px] leading-relaxed text-dim">{accord.notes}</p>
+            <p className="whitespace-pre-wrap text-[12px] leading-relaxed text-dim">{accord.notes}</p>
           ) : (
-            <p className="text-[12px] text-mute">No notes yet. Use Edit details to describe this accord.</p>
+            <p className="text-[11px] text-mute">No notes yet. Use Edit details to describe this accord.</p>
           )}
           {accord.sourceUrl && (
             <a href={accord.sourceUrl} target="_blank" rel="noreferrer" className="block truncate text-[11px] text-jade hover:underline">

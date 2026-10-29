@@ -1945,7 +1945,7 @@ export function FormulaBench({
           width="md"
         >
           <div className="p-4 sm:p-5 h-[300px]">
-            <label className="text-[12px] font-medium text-mute block mb-3">
+            <label className="text-[11px] font-medium text-mute block mb-3">
               Search for a replacement. When no match exists, you can create one and it
               will be automatically added to your wishlist.
             </label>

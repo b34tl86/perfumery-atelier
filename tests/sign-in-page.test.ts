@@ -22,7 +22,7 @@ describe("Sign-in page", () => {
   it("field borders and hints are readable", () => {
     const html = renderToStaticMarkup(h(AuthField, { label: "Password", hint: "At least 12 characters.", name: "password" }));
     assert.ok(!html.includes("border-ink-600"), "the 1.7:1 border is gone");
-    assert.ok(html.includes("text-[12px] leading-relaxed text-dim"), "hints are 12px in the secondary colour");
+    assert.ok(html.includes("text-[11px] leading-relaxed text-dim"), "hints are 11px in the secondary colour");
   });
 
   it("a wrong password costs one field, not two, and the form says what it is doing", () => {

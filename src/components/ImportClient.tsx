@@ -257,7 +257,7 @@ export function ImportClient({
               </svg>
             </div>
             <div className="text-center px-4">
-              <span className="block text-[12px] font-medium text-bright group-hover:text-jade transition-colors">
+              <span className="block text-[11px] font-medium text-bright group-hover:text-jade transition-colors">
                 {busy ?? "Click to browse or drag and drop"}
               </span>
               <span className="mt-1 block text-[11px] text-mute">

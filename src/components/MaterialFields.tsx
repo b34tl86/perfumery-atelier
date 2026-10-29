@@ -257,7 +257,7 @@ export function TagInput({
           }
         }}
         placeholder={value.length === 0 ? placeholder : "add…"}
-        className="!w-auto min-w-[7ch] flex-1 !border-0 !bg-transparent !p-0 !px-1 text-[12px] [&::-webkit-calendar-picker-indicator]:!hidden"
+        className="!w-auto min-w-[7ch] flex-1 !border-0 !bg-transparent !p-0 !px-1 text-[11px] [&::-webkit-calendar-picker-indicator]:!hidden"
       />
       {open.length > 0 && (
         <datalist id={listId}>
@@ -390,7 +390,7 @@ export function AllergenChecklist({
           return (
             <li key={a.key}>
               <label
-                className={`mb-0 flex cursor-pointer items-center gap-2 rounded px-1.5 py-1 text-[11.5px] transition-colors hover:bg-ink-850 ${
+                className={`mb-0 flex cursor-pointer items-center gap-2 rounded px-1.5 py-1 text-[11px] transition-colors hover:bg-ink-850 ${
                   on ? "text-bright" : "text-dim"
                 }`}
               >

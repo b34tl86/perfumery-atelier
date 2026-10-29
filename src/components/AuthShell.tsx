@@ -126,21 +126,21 @@ export function AuthShell({
     <div className="fixed inset-0 z-[100] overflow-y-auto bg-ink-950">
       <div className="grid min-h-full lg:grid-cols-[minmax(380px,5fr)_7fr]">
         <div className="flex flex-col px-6 py-8 sm:px-12 lg:px-16">
-          <p className="text-[15px] font-semibold tracking-tight text-bright">Atelier</p>
+          <p className="text-[14px] font-semibold tracking-tight text-bright">Atelier</p>
           <div className="flex flex-1 flex-col justify-center py-10">
             <div className="mx-auto w-full max-w-[340px] lg:mx-0">
               <div className="mb-8 lg:hidden">
                 <DryDownStrip />
               </div>
               <h1 className="text-[28px] font-light leading-tight tracking-tight text-bright">{title}</h1>
-              {lede && <p className="mt-3 text-[13px] leading-relaxed text-dim">{lede}</p>}
+              {lede && <p className="mt-3 text-[12px] leading-relaxed text-dim">{lede}</p>}
               <div className="mt-8">{children}</div>
             </div>
           </div>
         </div>
         <div className="hidden flex-col justify-center border-l border-ink-700 bg-ink-900 px-12 lg:flex">
           <DryDown />
-          <p className="mt-3 max-w-[46ch] text-[13px] leading-relaxed text-dim">
+          <p className="mt-3 max-w-[46ch] text-[12px] leading-relaxed text-dim">
             Top notes leave first. The base is what stays.
           </p>
         </div>
@@ -150,7 +150,7 @@ export function AuthShell({
 }
 
 const inputClass =
-  "w-full rounded-md border border-[#5a6b7a] bg-ink-900 px-3 py-2.5 text-[14px] text-bright outline-none transition-colors placeholder:text-mute focus:border-jade focus-visible:ring-2 focus-visible:ring-jade/30";
+  "w-full rounded-md border border-[#5a6b7a] bg-ink-900 px-3 py-2.5 text-[13px] text-bright outline-none transition-colors placeholder:text-mute focus:border-jade focus-visible:ring-2 focus-visible:ring-jade/30";
 
 export function AuthField({
   label,
@@ -167,24 +167,24 @@ export function AuthField({
   return (
     <div className="flex flex-col gap-1.5">
       <div className="flex items-center justify-between">
-        <label htmlFor={id} className="text-[12px] font-medium text-dim">
+        <label htmlFor={id} className="text-[11px] font-medium text-dim">
           {label}
         </label>
         {aside}
       </div>
       <input id={id} {...input} className={inputClass} />
-      {hint && <span className="text-[12px] leading-relaxed text-dim">{hint}</span>}
+      {hint && <span className="text-[11px] leading-relaxed text-dim">{hint}</span>}
     </div>
   );
 }
 
 export function AuthNotice({ children }: { children: React.ReactNode }) {
-  return <p className="text-[13px] leading-relaxed text-dim">{children}</p>;
+  return <p className="text-[12px] leading-relaxed text-dim">{children}</p>;
 }
 
 export function AuthError({ children }: { children: React.ReactNode }) {
   return (
-    <p role="alert" className="rounded-md border border-danger/30 bg-danger/10 px-3 py-2 text-[12px] text-danger">
+    <p role="alert" className="rounded-md border border-danger/30 bg-danger/10 px-3 py-2 text-[11px] text-danger">
       {children}
     </p>
   );
@@ -204,7 +204,7 @@ export function AuthSubmit({
     <button
       type="submit"
       disabled={pending}
-      className="mt-1 rounded-md border border-jade-dim bg-jade px-4 py-2.5 text-[14px] font-semibold text-ink-950 transition hover:brightness-110 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-jade disabled:opacity-60"
+      className="mt-1 rounded-md border border-jade-dim bg-jade px-4 py-2.5 text-[13px] font-semibold text-ink-950 transition hover:brightness-110 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-jade disabled:opacity-60"
     >
       {pending && pendingLabel ? pendingLabel : children}
     </button>

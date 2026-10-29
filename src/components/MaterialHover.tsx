@@ -130,7 +130,7 @@ export function MaterialHover({
             }}
             className="pointer-events-none w-72 whitespace-normal rounded-md border border-ink-600 bg-ink-850 p-2.5 text-left shadow-2xl animate-in fade-in-50 duration-100"
           >
-            <span className="block text-[12px] font-medium text-bright">{material.name}</span>
+            <span className="block text-[11px] font-medium text-bright">{material.name}</span>
             <span className="mt-0.5 block text-[11px] font-medium text-mute">
               {labelize(material.type)} · {labelize(material.note)} · impact {material.impact}
             </span>

@@ -170,7 +170,7 @@ export function FormulaMeta({
               </div>
 
               {formula.brief && (
-                <div className="text-[13px] text-dim leading-relaxed flex-1 min-h-0 overflow-y-auto whitespace-pre-wrap pr-1.5 custom-scrollbar">
+                <div className="text-[12px] text-dim leading-relaxed flex-1 min-h-0 overflow-y-auto whitespace-pre-wrap pr-1.5 custom-scrollbar">
                   {formula.brief}
                 </div>
               )}
