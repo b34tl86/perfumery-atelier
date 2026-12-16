@@ -602,8 +602,11 @@ function CostingDashboard({
   const [targetVolume, setTargetVolume] = useState(oil.targetVolume ?? settings?.defaultTargetVolume ?? 100);
   const [name, setName] = useState(oil.name);
   const [internalName, setInternalName] = useState(oil.internalName || "");
-  // A link to a formula since deleted starts as None, so saving clears it.
-  const [formulaId, setFormulaId] = useState(recreationOf({ formulaId: oil.formulaId ?? null }, formulas)?.id ?? "");
+  // A link to a deleted formula shows as None but is kept unless the picker is changed,
+  // so restoring the formula brings the link back.
+  const initialFormulaId = recreationOf({ formulaId: oil.formulaId ?? null }, formulas)?.id ?? "";
+  const [formulaId, setFormulaId] = useState(initialFormulaId);
+  const savedFormulaId = useRef(initialFormulaId);
   const [supplier, setSupplier] = useState(oil.supplier || "");
   const [description, setDescription] = useState(oil.description || "");
   const [quantity, setQuantity] = useState(oil.quantity);
@@ -648,7 +651,7 @@ function CostingDashboard({
     fd.append("id", oil.id ?? "");
     fd.append("name", name);
     fd.append("internalName", internalName);
-    fd.append("formulaId", formulaId);
+    if (formulaId !== savedFormulaId.current) fd.append("formulaId", formulaId);
     fd.append("supplier", supplier ?? "");
     fd.append("description", description ?? "");
     fd.append("quantity", String(quantity));
@@ -664,6 +667,7 @@ function CostingDashboard({
     fd.append("additives", JSON.stringify(additives));
     
     await saveInspiredOil(fd);
+    savedFormulaId.current = formulaId;
     alert("Saved successfully!");
   };
 

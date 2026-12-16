@@ -1,5 +1,5 @@
 import { requireSession } from "@/lib/auth";
-import { listInspiredOils, listIngredients, listFormulas, listAccords, getSettings, toClientSettings } from "@/db/queries";
+import { listInspiredOils, getBenchData } from "@/db/queries";
 import { analyseFormula } from "@/lib/calc";
 import { InspiredOilsClient } from "@/components/InspiredOilsClient";
 
@@ -8,15 +8,10 @@ export const metadata = { title: "Inspired Oils — Atelier" };
 
 export default async function InspiredOilsPage() {
   await requireSession();
-  const [oils, ingredients, settings, formulas, accords] = await Promise.all([
-    listInspiredOils(),
-    listIngredients(),
-    getSettings(),
-    listFormulas(),
-    listAccords(),
-  ]);
-  // The same costing the Bench uses, so a recreation's cost/g matches it there.
+  // The Bench's own read: deleted materials and accords still resolve, so a recreation's cost/g matches it there.
+  const [oils, { ingredients, accords, formulas, settings }] = await Promise.all([listInspiredOils(), getBenchData()]);
   const recreations = formulas
+    .filter((f) => !f.deletedAt)
     .map((f) => ({
       id: f.id,
       name: f.name,
@@ -25,5 +20,12 @@ export default async function InspiredOilsPage() {
     }))
     .sort((a, b) => a.name.localeCompare(b.name));
 
-  return <InspiredOilsClient oils={oils} ingredients={ingredients} formulas={recreations} settings={toClientSettings(settings)} />;
+  return (
+    <InspiredOilsClient
+      oils={oils}
+      ingredients={ingredients.filter((i) => !i.deletedAt)}
+      formulas={recreations}
+      settings={settings}
+    />
+  );
 }

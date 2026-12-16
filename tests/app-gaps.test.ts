@@ -49,3 +49,13 @@ test("accords have a compare page, and it tolerates ids that do not exist", () =
   assert.ok(client.includes("router.replace(`${basePath}?"), "pickers stay on the page they belong to");
   assert.ok(!client.includes("/formulas/compare?"), "no hard-coded formula route");
 });
+
+test("a recreation's cost per gram is read from the same data as the Bench", () => {
+  const page = read("app", "inspired-oils", "page.tsx");
+  assert.ok(page.includes("getBenchData()"), "costs resolve deleted materials and accords, as on the Bench");
+});
+
+test("saving an oil leaves a link to a deleted formula alone unless the picker was changed", () => {
+  const client = read("components", "InspiredOilsClient.tsx");
+  assert.ok(/if \(formulaId !== savedFormulaId.current\) fd\.append\("formulaId", formulaId\)/.test(client));
+});

@@ -60,8 +60,8 @@
     "semantic_hash": ""
   },
   "drizzle/meta/_journal.json": {
-    "mtime": 1790954268.8038511,
-    "seen": 1791313276.0585546,
+    "mtime": 1797456563.0140693,
+    "seen": 1797456773.7809172,
     "ast_hash": "e8208c39e32ce1d684ed3ed263c35031",
     "semantic_hash": ""
   },
@@ -234,9 +234,9 @@
     "semantic_hash": ""
   },
   "src/app/actions/index.ts": {
-    "mtime": 1793302839.4063604,
-    "seen": 1793303525.7340534,
-    "ast_hash": "22df3e852a82974d9a23b008f29eb108",
+    "mtime": 1797456572.933577,
+    "seen": 1797456773.783425,
+    "ast_hash": "7e8af6ea73d9c5331aeed9066607bc27",
     "semantic_hash": ""
   },
   "src/app/evaluations/page.tsx": {
@@ -258,9 +258,9 @@
     "semantic_hash": ""
   },
   "src/app/formulas/compare/page.tsx": {
-    "mtime": 1793302839.4083617,
-    "seen": 1793303525.7340534,
-    "ast_hash": "b7bb936ad672a68af6ce0240be3cd127",
+    "mtime": 1797456676.9486365,
+    "seen": 1797456773.7839282,
+    "ast_hash": "1502e5ca895c5ebbd5a605adc04fa813",
     "semantic_hash": ""
   },
   "src/app/formulas/page.tsx": {
@@ -282,9 +282,9 @@
     "semantic_hash": ""
   },
   "src/app/inspired-oils/page.tsx": {
-    "mtime": 1793302839.4108603,
-    "seen": 1793303525.7340534,
-    "ast_hash": "1e0970e222e0f5d610e1324dbb0b615d",
+    "mtime": 1797456582.4337633,
+    "seen": 1797456773.7839282,
+    "ast_hash": "badd5839a5e25d5249e0aff9437a8742",
     "semantic_hash": ""
   },
   "src/app/layout.tsx": {
@@ -324,9 +324,9 @@
     "semantic_hash": ""
   },
   "src/app/ui-playground/page.tsx": {
-    "mtime": 1793302839.4168608,
-    "seen": 1793303525.7345533,
-    "ast_hash": "f4ca923254cf049a37092c2aca657ae8",
+    "mtime": 1797456265.9234302,
+    "seen": 1797456773.7864277,
+    "ast_hash": "c24edcfb80bdc5e81cd6334c341b95d1",
     "semantic_hash": ""
   },
   "src/components/AccordBench.tsx": {
@@ -366,9 +366,9 @@
     "semantic_hash": ""
   },
   "src/components/CompareClient.tsx": {
-    "mtime": 1793305856.089198,
-    "seen": 1793305861.9742298,
-    "ast_hash": "63b21aa6498d7aee68370d9cd599383b",
+    "mtime": 1797456676.9481351,
+    "seen": 1797456773.7874298,
+    "ast_hash": "8fc1a583c946914c91d8db5b189f6684",
     "semantic_hash": ""
   },
   "src/components/ComponentPicker.tsx": {
@@ -462,9 +462,9 @@
     "semantic_hash": ""
   },
   "src/components/InspiredOilsClient.tsx": {
-    "mtime": 1797455431.4318938,
-    "seen": 1797455545.9641106,
-    "ast_hash": "4419a67f84696e569a0cdc775502c46d",
+    "mtime": 1797456614.5714324,
+    "seen": 1797456773.7894435,
+    "ast_hash": "26ec8c3acd2c904b920fa48493c29cfd",
     "semantic_hash": ""
   },
   "src/components/LibraryClient.tsx": {
@@ -564,9 +564,9 @@
     "semantic_hash": ""
   },
   "src/components/Sidebar.tsx": {
-    "mtime": 1797455524.6313765,
-    "seen": 1797455545.9676101,
-    "ast_hash": "57625206b4026bde5a335cc22bd2b9d6",
+    "mtime": 1797456686.555292,
+    "seen": 1797456773.7919433,
+    "ast_hash": "93fcb6e59da8078953f36b569e3be9f0",
     "semantic_hash": ""
   },
   "src/components/Substitutes.tsx": {
@@ -618,9 +618,9 @@
     "semantic_hash": ""
   },
   "src/components/ui.tsx": {
-    "mtime": 1797455423.414233,
-    "seen": 1797455545.9701147,
-    "ast_hash": "10789b722cc25c3391cb115f9265006a",
+    "mtime": 1797456365.679986,
+    "seen": 1797456773.7929437,
+    "ast_hash": "bf7482efaec042694b8a61ccaf1f045c",
     "semantic_hash": ""
   },
   "src/db/index.ts": {
@@ -636,9 +636,9 @@
     "semantic_hash": ""
   },
   "src/db/schema.ts": {
-    "mtime": 1793302839.4428952,
-    "seen": 1793303525.7360532,
-    "ast_hash": "9bee42d92e8273a182af5fad5df0ed2d",
+    "mtime": 1797456543.1859696,
+    "seen": 1797456773.7929437,
+    "ast_hash": "f42e446adb4ba70f0b85a2a44028dab4",
     "semantic_hash": ""
   },
   "src/db/seed.ts": {
@@ -823,14 +823,14 @@
   },
   "drizzle/0000_powerful_valeria_richards.sql": {
     "mtime": 1790954268.8028512,
-    "seen": 1793305931.9112916,
-    "ast_hash": "",
+    "seen": 1797457106.3982582,
+    "ast_hash": "e786dda59671cef5777f8c5e58b19a2c",
     "semantic_hash": ""
   },
   "drizzle/0001_natural_mach_iv.sql": {
     "mtime": 1790954268.8028512,
-    "seen": 1793305931.9112916,
-    "ast_hash": "",
+    "seen": 1797457106.3982582,
+    "ast_hash": "8ef96f690afcd4102dfbbf8e8d18baea",
     "semantic_hash": ""
   },
   "test-db-ingredients.js": {
@@ -1296,9 +1296,9 @@
     "semantic_hash": ""
   },
   "src/lib/inspiredOils.ts": {
-    "mtime": 1793302839.4488938,
-    "seen": 1793303525.737553,
-    "ast_hash": "32de5e5690c04e708cdf45c1cc6ec884",
+    "mtime": 1797456543.3708534,
+    "seen": 1797456773.7964509,
+    "ast_hash": "7dd990442e6a43a5160798e31ce09726",
     "semantic_hash": ""
   },
   "src/lib/password.ts": {
@@ -1428,9 +1428,9 @@
     "semantic_hash": ""
   },
   "tests/formula-page-tidy.test.ts": {
-    "mtime": 1793302839.4578948,
-    "seen": 1793303525.739053,
-    "ast_hash": "40c4c35eb3d087a80209eef56a6067f9",
+    "mtime": 1797456498.9939096,
+    "seen": 1797456773.802949,
+    "ast_hash": "ab3fd35bfc5d73940cbdeab017334f85",
     "semantic_hash": ""
   },
   "tests/global-setup.ts": {
@@ -1440,15 +1440,15 @@
     "semantic_hash": ""
   },
   "tests/inspired-oils.test.ts": {
-    "mtime": 1793302839.4588943,
-    "seen": 1793303525.739053,
-    "ast_hash": "4ada6697a97d81adbde1ac8807bbcda8",
+    "mtime": 1797456531.1553402,
+    "seen": 1797456773.802949,
+    "ast_hash": "7e11318ee8baddfe086da339fe7559ad",
     "semantic_hash": ""
   },
   "tests/lighter-pages.test.ts": {
-    "mtime": 1793302839.4598944,
-    "seen": 1793303525.739553,
-    "ast_hash": "6b377f431f9a1a45f44274d3d458edcb",
+    "mtime": 1797456498.9939096,
+    "seen": 1797456773.802949,
+    "ast_hash": "94162aecfe32b5279d838dae8f6420d7",
     "semantic_hash": ""
   },
   "tests/material-view.test.ts": {
@@ -1536,33 +1536,33 @@
     "semantic_hash": ""
   },
   "src/components/BenchDashboard.tsx": {
-    "mtime": 1797455352.0772452,
-    "seen": 1797455545.9601107,
-    "ast_hash": "17f88dc09605c9b438335bd9bfb549fa",
+    "mtime": 1797456479.4052584,
+    "seen": 1797456773.7874298,
+    "ast_hash": "1e1de13f04b842ce14d9dda76ac209db",
     "semantic_hash": ""
   },
   "scripts/add-bench-view-settings.sql": {
     "mtime": 1793302839.4013546,
-    "seen": 1793305931.9112916,
-    "ast_hash": "",
+    "seen": 1797457106.4002576,
+    "ast_hash": "96ac5306091159927a0fcbc49048b167",
     "semantic_hash": ""
   },
   "scripts/add-inspired-oil-internal-name.sql": {
     "mtime": 1793302839.4018548,
-    "seen": 1793305931.9112916,
-    "ast_hash": "",
+    "seen": 1797457106.4002576,
+    "ast_hash": "97a979f55828f2fef26d3f7ef4089958",
     "semantic_hash": ""
   },
   "scripts/create-attachments-table.sql": {
     "mtime": 1793302839.4018548,
-    "seen": 1793305931.9112916,
-    "ast_hash": "",
+    "seen": 1797457106.4002576,
+    "ast_hash": "fd3cf2bc74ad583ac54c883b1e5dcfdd",
     "semantic_hash": ""
   },
   "scripts/create-users-table.sql": {
     "mtime": 1793302839.4023561,
-    "seen": 1793305931.9112916,
-    "ast_hash": "",
+    "seen": 1797457106.4002576,
+    "ast_hash": "757e0443494c4a1bd40538b379d9df07",
     "semantic_hash": ""
   },
   "tests/dev-login.test.ts": {
@@ -1989,6 +1989,42 @@
     "mtime": 1797455695.2923398,
     "seen": 1797455806.617845,
     "ast_hash": "19ac260c182f144119a3597cc69d4be0",
+    "semantic_hash": ""
+  },
+  "src/app/accords/compare/page.tsx": {
+    "mtime": 1797456704.4343946,
+    "seen": 1797456773.7824233,
+    "ast_hash": "1635f69cdf178e310e1a21fca90ab38a",
+    "semantic_hash": ""
+  },
+  "src/app/error.tsx": {
+    "mtime": 1797456310.480888,
+    "seen": 1797456773.783425,
+    "ast_hash": "6a8b9b184db678a5e5fc2856424afc67",
+    "semantic_hash": ""
+  },
+  "src/app/loading.tsx": {
+    "mtime": 1797456310.8553517,
+    "seen": 1797456773.7844281,
+    "ast_hash": "72e719c1f62984bf4cac67fa6ba9e29e",
+    "semantic_hash": ""
+  },
+  "src/app/not-found.tsx": {
+    "mtime": 1797456310.6510563,
+    "seen": 1797456773.7854278,
+    "ast_hash": "f8c40a88bd9242f8bccf156e36eaf5de",
+    "semantic_hash": ""
+  },
+  "tests/app-gaps.test.ts": {
+    "mtime": 1797456641.3655047,
+    "seen": 1797456773.7999487,
+    "ast_hash": "0040f3e603d15e32ecfa3ee0dda83580",
+    "semantic_hash": ""
+  },
+  "docs/superpowers/plans/2026-12-17-app-gaps.md": {
+    "mtime": 1797456140.1738834,
+    "seen": 1797456773.813959,
+    "ast_hash": "0084e17075e11c55c04125914f9cd36b",
     "semantic_hash": ""
   }
 }
