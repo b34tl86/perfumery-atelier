@@ -1,255 +1,223 @@
 import Link from "next/link";
-import { Icon, type IconName } from "@/components/icons";
-import { StatusTag } from "@/components/ui";
-import { BalanceBar, Card, Figure, Gauge, ThinBars, Tile } from "@/components/glass";
+import type { CSSProperties, ReactNode } from "react";
+import { InspectorTabs, MetricStrip, PyramidBar, Stat } from "@/components/ui";
 import { analyseFormula } from "@/lib/calc";
 import { money } from "@/lib/currency";
-import type { Accord, Formula, Ingredient } from "@/db/schema";
+import { n1 } from "@/lib/format";
+import type { Accord, FormulaSummary, Ingredient } from "@/db/schema";
 
 /**
- * The top of the bench: figures, what needs doing first, stock and IFRA
- * gauges, cost spread, families, recent formulas and an attention list.
+ * The top of the bench, drawn as an atlas of the shelf. One sentence says what
+ * is wrong; four figures say how things stand; "Needs you" ranks what to act on,
+ * one action per row, with the first row primed; the shelf map shows every
+ * material in its family's colour, its state drawn in the cell's form; and
+ * "Jump back in" returns to recent work.
  * `ingredients`, `accords` and `formulas` include deleted rows so lines still
  * resolve; `low` is the shared reorder list, so "low" means the same here as
  * on Shopping.
  */
 export function BenchDashboard({ ingredients, accords, formulas, alcoholPricePerG, low }: {
-  ingredients: Ingredient[]; accords: Accord[]; formulas: Omit<Formula, "imageUrl">[]; alcoholPricePerG: number; low: Ingredient[];
+  ingredients: Ingredient[]; accords: Accord[]; formulas: FormulaSummary[]; alcoholPricePerG: number; low: Ingredient[];
 }) {
   const shelf = ingredients.filter((i) => !i.deletedAt && !i.archived && i.owned);
   const live = formulas.filter((f) => !f.deletedAt && f.status !== "archived");
-  const liveAccords = accords.filter((a) => !a.deletedAt);
+  const byId = new Map(ingredients.map((i) => [i.id, i]));
   const analysed = live.map((f) => ({
     f,
-    a: analyseFormula(f.components, ingredients, accords, {
-      concentration: f.concentration,
-      alcoholPricePerG,
-    }),
+    a: analyseFormula(f.components, ingredients, accords, { concentration: f.concentration, alcoholPricePerG }),
   }));
 
+  const lowIds = new Set(low.map((i) => i.id));
+  const stateOf = (i: Ingredient): CellState => (!lowIds.has(i.id) ? "ok" : i.stockG <= 0 ? "out" : "low");
+  const orderG = (i: Ingredient) => Math.max(i.reorderG * 2 - i.stockG, 0);
   const shelfValue = shelf.reduce((s, i) => s + i.stockG * i.pricePerG, 0);
-  const restock = low.reduce((s, i) => s + Math.max(i.reorderG * 2 - i.stockG, 0) * i.pricePerG, 0);
-  const stockHealth = shelf.length ? ((shelf.length - low.length) / shelf.length) * 100 : 0;
+  const restock = low.reduce((s, i) => s + orderG(i) * i.pricePerG, 0);
+  const outCount = low.filter((i) => i.stockG <= 0).length;
 
   const flagged = analysed.filter(({ a }) => a.ifra.some((x) => x.ratio > 1)).length;
   const nearLimit = analysed.filter(({ a }) => a.ifra.some((x) => x.ratio >= 0.8 && x.ratio <= 1)).length;
-  const compliance = live.length ? ((live.length - flagged) / live.length) * 100 : 100;
 
-  // ── Attention timeline ───────────────────────────────────────────
-  type Alert = { tone: "danger" | "warn"; icon: IconName; title: string; sub: string; href: string };
+  // ── What needs you, worst first ──────────────────────────────────
   const alerts: Alert[] = [];
-  const inLiveUse = new Map<string, string>();
+  const inLiveUse = new Map<string, string[]>();
   for (const { f, a } of analysed) {
     for (const x of a.ifra) {
-      if (x.ratio >= 0.8)
-        alerts.push({
-          tone: x.ratio > 1 ? "danger" : "warn",
-          icon: "evaluations",
-          title: `${x.name} at ${Math.round(x.ratio * 100)}% of IFRA limit`,
-          sub: f.name,
-          href: `/formulas/${f.id}`,
-        });
+      if (x.ratio < 0.8) continue;
+      const ing = byId.get(x.ingredientId);
+      alerts.push({
+        kind: "review",
+        rank: x.ratio > 1 ? 0 : 2,
+        name: x.name,
+        sub: `${f.name} · ${x.inProduct.toFixed(2)}% in product, limit ${x.limit}%`,
+        family: ing?.family,
+        state: "ok",
+        figure: `${Math.round(x.ratio * 100)}%`,
+        figureLabel: x.ratio > 1 ? "over limit" : "of limit",
+        tone: x.ratio > 1 ? "danger" : "warn",
+        href: `/formulas/${f.id}`,
+      });
     }
     if (a.unresolved.length)
-      alerts.push({ tone: "danger", icon: "formulas", title: "Line points at a deleted material", sub: f.name, href: `/formulas/${f.id}` });
-    for (const l of a.lines) if (!inLiveUse.has(l.ingredient.id)) inLiveUse.set(l.ingredient.id, f.name);
+      alerts.push({
+        kind: "fix",
+        rank: 1,
+        name: "A line points at a deleted material",
+        sub: f.name,
+        figure: String(a.unresolved.length),
+        figureLabel: a.unresolved.length === 1 ? "line" : "lines",
+        tone: "danger",
+        href: `/formulas/${f.id}`,
+      });
+    for (const l of a.lines) {
+      const users = inLiveUse.get(l.ingredient.id) ?? [];
+      if (!users.includes(f.name)) inLiveUse.set(l.ingredient.id, [...users, f.name]);
+    }
   }
   for (const i of low) {
-    const usedBy = inLiveUse.get(i.id);
-    if (usedBy)
-      alerts.push({
-        tone: i.stockG <= 0 ? "danger" : "warn",
-        icon: "shopping",
-        title: `${i.name} ${i.stockG <= 0 ? "out of stock" : `down to ${i.stockG.toFixed(1)} g`}`,
-        sub: `Used in ${usedBy}`,
-        href: "/shopping",
-      });
+    const users = inLiveUse.get(i.id);
+    if (!users) continue;
+    const out = i.stockG <= 0;
+    alerts.push({
+      kind: "order",
+      rank: out ? 3 : 4,
+      name: i.name,
+      sub: `${cap(i.family)} · used in ${users.length === 1 ? users[0] : `${users.length} live formulas`}`,
+      family: i.family,
+      state: out ? "out" : "low",
+      figure: out ? "0 g" : `${n1(i.stockG)} g`,
+      figureLabel: out ? "out of stock" : "left",
+      tone: out ? "danger" : "warn",
+      href: "/shopping",
+    });
   }
-  alerts.sort((x, y) => (x.tone === y.tone ? 0 : x.tone === "danger" ? -1 : 1));
+  alerts.sort((x, y) => x.rank - y.rank || x.name.localeCompare(y.name));
+  const of = (k: Alert["kind"]) => alerts.filter((x) => x.kind === k);
+  const toOrder = of("order"), toReview = of("review"), toFix = of("fix");
 
-  // ── Cost spread: every live formula, cheapest to dearest ─────────
-  const costs = analysed
-    .map(({ f, a }) => ({ id: f.id, name: f.name, v: a.costPerGCompound }))
-    .filter((c) => c.v > 0)
-    .sort((x, y) => x.v - y.v);
-  const avgCost = costs.length ? costs.reduce((s, c) => s + c.v, 0) / costs.length : 0;
+  // ── One sentence for the page, one for the queue ─────────────────
+  const outInUse = toOrder.filter((x) => x.state === "out").length;
+  const headline = [
+    flagged && `${flagged} live ${plural(flagged, "formula")} over an IFRA limit`,
+    nearLimit && `${nearLimit} near a limit`,
+    outInUse && `${outInUse} ${plural(outInUse, "material")} used in live formulas out of stock`,
+  ].filter(Boolean).join("; ");
+  const queueLine = [
+    toReview.length && `${toReview.length} to review against IFRA`,
+    toFix.length && `${toFix.length} to fix`,
+    toOrder.length && `${toOrder.length} to order for live formulas`,
+  ].filter(Boolean).join(", ");
 
-  // ── Families ─────────────────────────────────────────────────────
-  const familyCount = new Map<string, number>();
-  for (const i of shelf) familyCount.set(i.family, (familyCount.get(i.family) ?? 0) + 1);
-  const families = [...familyCount.entries()].sort((a, b) => b[1] - a[1]).slice(0, 12);
+  // ── The shelf map: families, largest first ───────────────────────
+  const families = new Map<string, Ingredient[]>();
+  for (const i of shelf) families.set(i.family, [...(families.get(i.family) ?? []), i]);
+  const order = { ok: 0, low: 1, out: 2 } as const;
+  const rows = [...families.entries()]
+    .map(([family, items]) => ({
+      family,
+      items: items.sort((x, y) => order[stateOf(x)] - order[stateOf(y)] || x.name.localeCompare(y.name)),
+      low: items.filter((i) => lowIds.has(i.id)).length,
+    }))
+    .sort((x, y) => y.items.length - x.items.length);
+  const lowLeaders = [...rows].filter((r) => r.low > 0).sort((x, y) => y.low - x.low).slice(0, 2);
+  const shelfLine = lowLeaders.length
+    ? `${lowLeaders.map((r) => cap(r.family)).join(" and ")} hold ${lowLeaders.reduce((s, r) => s + r.low, 0)} of the ${low.length} below reorder.`
+    : "Every material on the shelf is above its reorder point.";
 
-  const recent = [...analysed]
-    .sort((x, y) => +new Date(y.f.updatedAt) - +new Date(x.f.updatedAt))
-    .slice(0, 7);
-  const noteCount = (n: string) => shelf.filter((i) => i.note === n).length;
+  // ── Jump back in ─────────────────────────────────────────────────
+  const recent = [...analysed].sort((x, y) => +new Date(y.f.updatedAt) - +new Date(x.f.updatedAt)).slice(0, 5);
+  const costs = analysed.map(({ a }) => a.costPerGCompound).filter((v) => v > 0);
+  const avgCost = costs.length ? costs.reduce((s, v) => s + v, 0) / costs.length : 0;
+
+  const tab = (label: string, list: Alert[]) => ({
+    id: label,
+    label: <>{label} <span className="num text-mute">{list.length}</span></>,
+    content: list.length ? <Queue alerts={list} /> : <p className="py-8 text-center text-dim">Nothing here.</p>,
+  });
 
   return (
-    <div className="space-y-5">
+    <div className="space-y-4">
+      <p className="text-[13px] text-dim">{headline ? `${headline}.` : "Everything in live use is in stock and within IFRA limits."}</p>
 
-      {/* ── Figures ─────────────────────────────────────────────── */}
-      <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 xl:grid-cols-4">
-        <Figure label="Materials on the shelf" value={String(shelf.length)} note={`${low.length} below reorder`} tone="warn" icon="materials" href="/ingredients" />
-        <Figure label="Live formulas" value={String(live.length)} note={`${liveAccords.length} accords`} icon="formulas" href="/formulas" />
-        <Figure label="Shelf value" value={money(shelfValue, { decimals: 0 })} note="at purchase price" icon="production" href="/ingredients" />
-        <Figure label="Restock estimate" value={money(restock, { decimals: 0 })} note={`${low.length} materials`} tone="warn" icon="shopping" href="/shopping" />
-      </div>
+      <MetricStrip label="How the bench stands">
+        <Stat variant="cell" label="Above reorder" value={`${shelf.length - low.length} / ${shelf.length}`} sub={`${low.length} below · ${outCount} out`} />
+        <Stat variant="cell" label="Restock estimate" value={money(restock, { decimals: 0 })} sub={`${low.length} ${plural(low.length, "material")}`} />
+        <Stat variant="cell" label="Shelf value" value={money(shelfValue, { decimals: 0 })} sub="at purchase price" />
+        <Stat
+          variant="cell"
+          label="Live formulas within IFRA"
+          value={`${live.length - flagged} / ${live.length}`}
+          sub={`${flagged} over · ${nearLimit} near limit`}
+          tone={flagged ? "danger" : "default"}
+        />
+      </MetricStrip>
 
-      {/* ── Welcome, stock health, compliance ───────────────────── */}
-      <div className="grid grid-cols-1 gap-5 xl:grid-cols-12">
-        <Card className="ov-hero relative min-h-[260px] overflow-hidden xl:col-span-6">
-          <FlaskArt />
-          <div className="relative flex h-full flex-col p-7 sm:max-w-[66%]">
-            <p className="text-dim">Welcome back</p>
-            <h2 className="mt-1 font-display text-[34px] leading-tight text-bright">The atelier today</h2>
-            <p className="mt-3 text-[14px] leading-relaxed text-dim">
-              {alerts.length
-                ? `${alerts.length} things need you, starting with ${alerts[0].title.toLowerCase()}.`
-                : "Everything is in stock and within IFRA limits."}
-            </p>
-            <Link href={alerts.length ? alerts[0].href : "/formulas"} className="mt-auto pt-6 font-medium text-jade hover:underline">
-              {alerts.length ? "Start with the first one" : "Open formulas"}
-            </Link>
-          </div>
-        </Card>
-
-        <Card className="flex flex-col p-6 xl:col-span-3">
-          <h2 className="text-[17px] font-semibold text-bright">Stock health</h2>
-          <p className="text-dim">Materials above reorder point</p>
-          <div className="relative mx-auto mt-4 w-[190px]">
-            <Gauge value={stockHealth} color="var(--color-jade)" />
-            <div className="absolute inset-x-0 top-[38%] text-center">
-              <div className="num text-[34px] font-medium leading-none text-bright">{Math.round(stockHealth)}%</div>
-              <div className="mt-1 text-[12px] text-mute">{shelf.length - low.length} of {shelf.length}</div>
-            </div>
-          </div>
-        </Card>
-
-        <Card className="flex flex-col p-6 xl:col-span-3">
-          <h2 className="text-[17px] font-semibold text-bright">IFRA compliance</h2>
-          <p className="text-dim">Live formulas within limits</p>
-          <div className="mt-4 grid flex-1 grid-cols-[auto_1fr] items-center gap-4">
-            <div className="space-y-3">
-              <Tile label="Over limit" value={flagged} tone={flagged ? "danger" : undefined} />
-              <Tile label="Near limit" value={nearLimit} tone={nearLimit ? "warn" : undefined} />
-            </div>
-            <div className="relative">
-              <Gauge value={compliance} color={flagged ? "var(--color-danger)" : "var(--color-jade)"} />
-              <div className="absolute inset-x-0 top-[36%] text-center">
-                <div className="num text-[26px] font-medium leading-none text-bright">{Math.round(compliance)}%</div>
-                <div className="mt-1 text-[11px] text-mute">compliant</div>
-              </div>
-            </div>
-          </div>
-        </Card>
-      </div>
-
-      {/* ── Growth and families ─────────────────────────────────── */}
-      <div className="grid grid-cols-1 gap-5 xl:grid-cols-12">
-        <Card className="p-6 xl:col-span-7">
-          <div className="flex flex-wrap items-baseline justify-between gap-2">
-            <div>
-              <h2 className="text-[17px] font-semibold text-bright">Cost per gram</h2>
-              <p className="text-dim">
-                {costs.length} formulas, cheapest to dearest. Average{" "}
-                <span className="num font-medium text-jade">{money(avgCost, { decimals: 2 })}</span>
-              </p>
-            </div>
-            {costs.length > 0 && (
-              <Link href={`/formulas/${costs[costs.length - 1].id}`} className="text-[12px] text-dim hover:text-jade">
-                Dearest: <span className="text-bright">{costs[costs.length - 1].name}</span>
-              </Link>
-            )}
-          </div>
-          <CostCurve costs={costs} avg={avgCost} />
-        </Card>
-
-        <Card className="flex flex-col p-5 xl:col-span-5">
-          <div className="ov-inset rounded-2xl px-4 pb-3 pt-5">
-            <ThinBars data={families} />
-          </div>
-          <h2 className="mt-5 text-[17px] font-semibold text-bright">Odour families</h2>
-          <p className="text-dim">{familyCount.size} families across the shelf</p>
-          <div className="mt-5 grid grid-cols-2 gap-5 sm:grid-cols-4">
-            <Mini icon="materials" label="Top" value={noteCount("top")} of={shelf.length} color="var(--color-top)" />
-            <Mini icon="materials" label="Heart" value={noteCount("heart")} of={shelf.length} color="var(--color-heart)" />
-            <Mini icon="materials" label="Base" value={noteCount("base")} of={shelf.length} color="var(--color-base)" />
-            <Mini icon="accords" label="Accords" value={liveAccords.length} of={Math.max(liveAccords.length, 20)} color="var(--color-jade)" />
-          </div>
-        </Card>
-      </div>
-
-      {/* ── Formulas table and attention timeline ───────────────── */}
-      <div className="grid grid-cols-1 gap-5 xl:grid-cols-12">
-        <Card className="min-w-0 p-6 xl:col-span-8">
-          <div className="flex items-baseline justify-between">
-            <div>
-              <h2 className="text-[17px] font-semibold text-bright">Formulas</h2>
-              <p className="text-dim">Most recently changed</p>
-            </div>
-            <Link href="/formulas" className="text-[12px] text-dim hover:text-jade">All formulas</Link>
-          </div>
-          <div className="mt-4 overflow-x-auto">
-            <table className="w-full min-w-[560px]">
-              <thead>
-                <tr className="border-b border-white/5 text-left text-[11px] text-mute">
-                  <th className="py-2 font-medium">Formula</th>
-                  <th className="py-2 font-medium">Status</th>
-                  <th className="py-2 text-right font-medium">Lines</th>
-                  <th className="py-2 text-right font-medium">Cost per g</th>
-                  <th className="w-[160px] py-2 pl-6 font-medium">Top, heart, base</th>
-                </tr>
-              </thead>
-              <tbody>
-                {recent.map(({ f, a }, ri) => (
-                  <tr key={f.id} className="border-b border-white/5 last:border-0">
-                    <td className="max-w-[260px] py-3">
-                      <Link href={`/formulas/${f.id}`} className="block truncate font-medium text-bright hover:text-jade">{f.name}</Link>
-                    </td>
-                    <td className="py-3"><StatusTag status={f.status} /></td>
-                    <td className="num py-3 text-right text-dim">{a.lines.length}</td>
-                    <td className="num py-3 text-right text-bright">{money(a.costPerGCompound, { decimals: 2 })}</td>
-                    <td className="py-3 pl-6"><BalanceBar pyramid={a.perceivedPyramid} delay={600 + ri * 70} /></td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        </Card>
-
-        <Card className="min-w-0 p-6 xl:col-span-4">
-          <h2 className="text-[17px] font-semibold text-bright">Needs attention</h2>
-          <p className="text-dim">
-            <span className={alerts.length ? "font-medium text-warn" : "font-medium text-ok"}>{alerts.length}</span>{" "}
-            {alerts.length === 1 ? "item" : "items"} open
-          </p>
+      <div className="grid grid-cols-1 gap-4 xl:grid-cols-[minmax(0,1fr)_480px]">
+        <section className="ov-card min-w-0 px-4 pb-2 pt-4 sm:px-5" aria-labelledby="needs-you">
+          <Head id="needs-you" title="Needs you" right={`${alerts.length} · worst first`} />
           {alerts.length === 0 ? (
-            <p className="mt-6 text-dim">Nothing pressing right now.</p>
+            <p className="py-10 text-center text-dim">Everything in live use is in stock and within IFRA limits.</p>
           ) : (
-            <ol className="relative mt-5 max-h-[340px] space-y-4 overflow-y-auto pr-1">
-              {alerts.slice(0, 20).map((al, k) => (
-                <li key={k} className="relative flex gap-3">
-                  {k < Math.min(alerts.length, 20) - 1 && (
-                    <span aria-hidden className="absolute left-[13px] top-8 h-[calc(100%-12px)] w-px bg-white/10" />
-                  )}
+            <>
+              <p className="mb-3 mt-1 text-dim">{cap(queueLine)}.</p>
+              <InspectorTabs
+                label="Filter what needs you"
+                tabs={[tab("All", alerts), tab("Order", toOrder), tab("Review", toReview), tab("Fix", toFix)]}
+              />
+            </>
+          )}
+        </section>
+
+        <div className="grid min-w-0 content-start gap-4">
+          <section className="ov-card min-w-0 p-4 sm:p-5" aria-labelledby="shelf-map">
+            <Head id="shelf-map" title="The shelf, by family" right={`${shelf.length} materials · one cell each`} />
+            <p className="mb-3 mt-1 text-dim">{shelfLine}</p>
+            <ul className="space-y-[3px]">
+              {rows.map((r, k) => (
+                <li key={r.family} className="grid grid-cols-[76px_minmax(0,1fr)_28px] items-center gap-2">
+                  <span className="truncate font-display text-[13px] italic text-bright">{cap(r.family)}</span>
                   <span
-                    className="grid h-7 w-7 shrink-0 place-items-center rounded-lg"
-                    style={{
-                      color: al.tone === "danger" ? "var(--color-danger)" : "var(--color-warn)",
-                      background: al.tone === "danger" ? "rgb(248 81 73 / 0.12)" : "rgb(210 153 34 / 0.12)",
-                    }}
+                    className="atlas-in flex flex-wrap gap-px"
+                    style={{ "--c": famColor(r.family), animationDelay: `${120 + k * 45}ms` } as CSSProperties}
+                    role="img"
+                    aria-label={`${cap(r.family)}: ${r.items.length} materials, ${r.low} below reorder`}
                   >
-                    <Icon name={al.icon} width={14} height={14} />
+                    {r.items.map((i) => (
+                      <span key={i.id} className="atlas-cell" data-s={stateOf(i)} title={`${i.name} · ${n1(i.stockG)} g`} />
+                    ))}
                   </span>
-                  <Link href={al.href} className="min-w-0 group">
-                    <div className="truncate font-medium text-bright group-hover:text-jade">{al.title}</div>
-                    <div className="truncate text-[11px] text-mute">{al.sub}</div>
+                  <span className="num text-right text-[11px] text-mute">{r.items.length}</span>
+                </li>
+              ))}
+            </ul>
+            <div className="mt-3 flex flex-wrap gap-x-4 gap-y-1 text-[11px] text-dim" style={{ "--c": "var(--color-bright)" } as CSSProperties}>
+              <span className="flex items-center gap-1.5"><span className="atlas-swatch !h-2.5 !w-2.5" /> stocked</span>
+              <span className="flex items-center gap-1.5"><span className="atlas-swatch !h-2.5 !w-2.5" data-s="low" /> below reorder</span>
+              <span className="flex items-center gap-1.5"><span className="atlas-swatch !h-2.5 !w-2.5" data-s="out" /> out of stock</span>
+            </div>
+          </section>
+
+          <section className="ov-card min-w-0 p-4 sm:p-5" aria-labelledby="jump-back">
+            <Head
+              id="jump-back"
+              title="Jump back in"
+              right={<Link href="/formulas" className="hover:text-jade">All formulas</Link>}
+            />
+            <p className="mb-1 mt-1 text-dim">
+              Recently changed. The average live formula costs <span className="num text-bright">{money(avgCost, { decimals: 2 })}</span> a gram.
+            </p>
+            <ul>
+              {recent.map(({ f, a }) => (
+                <li key={f.id} className="border-b border-ink-700 last:border-0">
+                  <Link href={`/formulas/${f.id}`} className="group grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-1 py-2 sm:grid-cols-[minmax(0,1fr)_160px_64px]">
+                    <span className="truncate font-display text-[14px] italic text-bright group-hover:text-jade">{f.name}</span>
+                    <span className="order-3 col-span-2 sm:order-none sm:col-span-1"><PyramidBar pyramid={a.perceivedPyramid} height={7} /></span>
+                    <span className="num text-right text-dim">{money(a.costPerGCompound, { decimals: 2 })}</span>
                   </Link>
                 </li>
               ))}
-            </ol>
-          )}
-        </Card>
+            </ul>
+          </section>
+        </div>
       </div>
     </div>
   );
@@ -257,94 +225,92 @@ export function BenchDashboard({ ingredients, accords, formulas, alcoholPricePer
 
 /* ── Pieces ────────────────────────────────────────────────────────── */
 
+type CellState = "ok" | "low" | "out";
+type Alert = {
+  kind: "order" | "review" | "fix";
+  /** Lower is worse: over a limit, broken line, near a limit, out, low. */
+  rank: number;
+  name: string;
+  sub: string;
+  family?: string;
+  state?: CellState;
+  figure: string;
+  figureLabel: string;
+  tone: "danger" | "warn";
+  href: string;
+};
 
+/** How many open items a list shows before "Show all". */
+const QUEUE_SHOWN = 10;
 
+const ACTION = { order: "Order", review: "Review", fix: "Fix" } as const;
 
+const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
+const plural = (n: number, word: string) => (n === 1 ? word : `${word}s`);
+const famColor = (family?: string) => (family ? `var(--color-fam-${family}, var(--color-mute))` : "var(--color-danger)");
 
-function CostCurve({ costs, avg }: { costs: { name: string; v: number }[]; avg: number }) {
-  if (costs.length < 2) return <p className="mt-6 text-dim">Cost a couple of formulas to see the spread.</p>;
-  const W = 640, H = 240, L = 44, R = 8, T = 12, B = 20;
-  const max = Math.max(...costs.map((c) => c.v)) * 1.1;
-  const x = (k: number) => L + (k / (costs.length - 1)) * (W - L - R);
-  const y = (v: number) => T + (1 - v / max) * (H - T - B);
-  // Smooth curve: each segment bends through the horizontal midpoint.
-  const line = costs.reduce((d, c, k) => {
-    if (k === 0) return `M${x(0)},${y(c.v)}`;
-    const cx = (x(k - 1) + x(k)) / 2;
-    return `${d} C${cx},${y(costs[k - 1].v)} ${cx},${y(c.v)} ${x(k)},${y(c.v)}`;
-  }, "");
-  const area = `${line} L${x(costs.length - 1)},${H - B} L${x(0)},${H - B} Z`;
-  const ticks = [0, max / 2, max].map((t) => Math.round(t * 100) / 100);
+function Head({ id, title, right }: { id: string; title: string; right: ReactNode }) {
   return (
-    <svg viewBox={`0 0 ${W} ${H}`} className="mt-4 w-full" role="img" aria-label="Cost per gram of each formula, sorted">
-      <defs>
-        <linearGradient id="ov-g1" x1="0" x2="0" y1="0" y2="1">
-          <stop offset="0" stopColor="var(--color-jade)" stopOpacity="0.45" />
-          <stop offset="1" stopColor="var(--color-jade)" stopOpacity="0" />
-        </linearGradient>
-      </defs>
-      {ticks.map((t) => (
-        <g key={t}>
-          <line x1={L} x2={W - R} y1={y(t)} y2={y(t)} stroke="rgb(255 255 255 / 0.06)" strokeDasharray="4 6" />
-          <text x={L - 8} y={y(t) + 4} textAnchor="end" fontSize="11" fill="var(--color-mute)">{t.toFixed(2)}</text>
-        </g>
-      ))}
-      <g className="bar-in">
-        <path d={area} fill="url(#ov-g1)" />
-        <path d={line} fill="none" stroke="var(--color-jade)" strokeWidth="2.5" />
-        {costs.map((c, k) => (
-          <circle key={k} cx={x(k)} cy={y(c.v)} r="9" fill="transparent">
-            <title>{`${c.name}: AED ${c.v.toFixed(2)}/g`}</title>
-          </circle>
-        ))}
-      </g>
-      <line x1={L} x2={W - R} y1={y(avg)} y2={y(avg)} stroke="var(--color-dim)" strokeDasharray="2 4" />
-      <text x={W - R} y={y(avg) - 6} textAnchor="end" fontSize="11" fill="var(--color-dim)">average</text>
-    </svg>
-  );
-}
-
-
-function Mini({ icon, label, value, of, color }: { icon: IconName; label: string; value: number; of: number; color: string }) {
-  return (
-    <div>
-      <div className="flex items-center gap-2 text-[12px] text-dim">
-        <span className="grid h-6 w-6 place-items-center rounded-md" style={{ background: color, color: "var(--color-ink-950)" }}>
-          <Icon name={icon} width={13} height={13} />
-        </span>
-        {label}
-      </div>
-      <div className="num mt-1.5 text-lg font-medium text-bright">{value}</div>
-      <div className="mt-1 h-[3px] rounded-full bg-white/10">
-        <div className="bar-in h-full rounded-full" style={{ width: `${of ? Math.min(100, (value / of) * 100) : 0}%`, background: color }} />
-      </div>
+    <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
+      <h2 id={id} className="font-display text-[18px] font-semibold text-bright">{title}</h2>
+      <span className="text-[12px] text-mute">{right}</span>
     </div>
   );
 }
 
-
-/** Decorative glowing flask for the welcome card. */
-function FlaskArt() {
+function Queue({ alerts }: { alerts: Alert[] }) {
   return (
-    <svg aria-hidden viewBox="0 0 300 300" className="ov-flask pointer-events-none absolute -right-4 top-0 hidden h-full sm:block">
-      <defs>
-        <radialGradient id="ov-glow" cx="50%" cy="62%" r="50%">
-          <stop offset="0" stopColor="var(--color-base)" stopOpacity="0.35" />
-          <stop offset="0.6" stopColor="var(--color-base)" stopOpacity="0.1" />
-          <stop offset="1" stopColor="var(--color-base)" stopOpacity="0" />
-        </radialGradient>
-        <linearGradient id="ov-liquid" x1="0" x2="0" y1="0" y2="1">
-          <stop offset="0" stopColor="var(--color-base)" stopOpacity="0.85" />
-          <stop offset="1" stopColor="var(--color-jade)" stopOpacity="0.35" />
-        </linearGradient>
-      </defs>
-      <circle cx="150" cy="180" r="150" fill="url(#ov-glow)" />
-      <path d="M128 40h44M134 40v70L80 220a22 22 0 0 0 20 32h100a22 22 0 0 0 20-32l-54-110V40"
-        fill="none" stroke="rgb(255 255 255 / 0.55)" strokeWidth="3" strokeLinejoin="round" strokeLinecap="round" />
-      <path d="M104 172h92l26 50a20 20 0 0 1-18 28H96a20 20 0 0 1-18-28z" fill="url(#ov-liquid)" opacity="0.8" />
-      <circle cx="132" cy="205" r="5" fill="white" opacity="0.5" />
-      <circle cx="160" cy="190" r="3" fill="white" opacity="0.4" />
-      <circle cx="170" cy="220" r="4" fill="white" opacity="0.35" />
-    </svg>
+    <>
+      <QueueRows alerts={alerts.slice(0, QUEUE_SHOWN)} primeFirst />
+      {alerts.length > QUEUE_SHOWN && (
+        <details className="group">
+          <summary className="tap cursor-pointer list-none py-3 text-[12px] font-medium text-dim hover:text-bright [&::-webkit-details-marker]:hidden">
+            <span className="group-open:hidden">Show all {alerts.length}</span>
+            <span className="hidden group-open:inline">Show fewer</span>
+          </summary>
+          <QueueRows alerts={alerts.slice(QUEUE_SHOWN)} />
+        </details>
+      )}
+    </>
+  );
+}
+
+/** Each row is one link: the family swatch, what is wrong, how much, and the one thing to do. */
+function QueueRows({ alerts, primeFirst = false }: { alerts: Alert[]; primeFirst?: boolean }) {
+  return (
+    <ol>
+      {alerts.map((al, k) => {
+        const primed = primeFirst && k === 0;
+        return (
+          <li key={`${al.kind}-${al.name}-${al.sub}`} className={primed ? "" : "border-b border-ink-700 last:border-0"}>
+            <Link
+              href={al.href}
+              className={`group grid grid-cols-[14px_minmax(0,1fr)_auto] items-center gap-x-3 py-2.5 sm:grid-cols-[14px_minmax(0,1fr)_112px_76px] ${
+                primed ? "-mx-2 my-1 border border-jade/30 bg-jade-muted px-2" : ""
+              }`}
+            >
+              <span className="atlas-swatch" data-s={al.state} style={{ "--c": famColor(al.family) } as CSSProperties} aria-hidden />
+              <span className="min-w-0">
+                <span className="block truncate font-display text-[15px] italic leading-snug text-bright group-hover:text-jade">{al.name}</span>
+                <span className="block truncate text-[12px] text-mute">{al.sub}</span>
+              </span>
+              <span className="hidden text-right sm:block">
+                <span className={`block text-[11px] ${al.tone === "danger" ? "text-danger" : "text-warn"}`}>{al.figureLabel}</span>
+                <span className="num block text-bright">{al.figure}</span>
+              </span>
+              <span
+                className={`justify-self-end border px-3 py-1 text-[12px] font-semibold transition-colors ${
+                  primed
+                    ? "border-jade bg-jade text-ink-900 group-hover:brightness-125"
+                    : "border-jade/50 text-jade group-hover:border-jade group-hover:bg-jade-muted"
+                }`}
+              >
+                {ACTION[al.kind]}
+              </span>
+            </Link>
+          </li>
+        );
+      })}
+    </ol>
   );
 }

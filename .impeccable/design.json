@@ -1,0 +1,334 @@
+{
+  "schemaVersion": 2,
+  "generatedAt": "2026-12-16T20:07:15.331Z",
+  "title": "Design System: Atelier — Perfumery Bench",
+  "extensions": {
+    "colorMeta": {
+      "ink-950": {
+        "role": "neutral",
+        "displayName": "Ink 950",
+        "canonical": "#0f0e0c",
+        "tonalRamp": [
+          "#0f0e0c",
+          "#171512",
+          "#1d1a16",
+          "#24201b",
+          "#322c25",
+          "#403830",
+          "#52483d",
+          "#958b7c"
+        ]
+      },
+      "bright": {
+        "role": "neutral",
+        "displayName": "Bright",
+        "canonical": "#ede6da",
+        "tonalRamp": [
+          "#24201b",
+          "#403830",
+          "#52483d",
+          "#958b7c",
+          "#b3a999",
+          "#d4ccbf",
+          "#ede6da",
+          "#f8f4ee"
+        ]
+      },
+      "jade": {
+        "role": "primary",
+        "displayName": "Ivory",
+        "canonical": "#f4ede1",
+        "tonalRamp": [
+          "#2b2620",
+          "#4a443b",
+          "#6a6256",
+          "#8a8072",
+          "#aaa08f",
+          "#cbbfae",
+          "#f4ede1",
+          "#fbf8f2"
+        ]
+      },
+      "top": {
+        "role": "secondary",
+        "displayName": "Top",
+        "canonical": "#4cc9e8",
+        "tonalRamp": [
+          "oklch(15% 0.048 220)",
+          "oklch(25% 0.120 220)",
+          "oklch(35% 0.120 220)",
+          "oklch(45% 0.120 220)",
+          "oklch(60% 0.120 220)",
+          "oklch(72% 0.120 220)",
+          "oklch(85% 0.120 220)",
+          "oklch(95% 0.048 220)"
+        ]
+      },
+      "heart": {
+        "role": "secondary",
+        "displayName": "Heart",
+        "canonical": "#e8749b",
+        "tonalRamp": [
+          "oklch(15% 0.056 0)",
+          "oklch(25% 0.140 0)",
+          "oklch(35% 0.140 0)",
+          "oklch(45% 0.140 0)",
+          "oklch(60% 0.140 0)",
+          "oklch(72% 0.140 0)",
+          "oklch(85% 0.140 0)",
+          "oklch(95% 0.056 0)"
+        ]
+      },
+      "base": {
+        "role": "secondary",
+        "displayName": "Base",
+        "canonical": "#e0a458",
+        "tonalRamp": [
+          "oklch(15% 0.048 70)",
+          "oklch(25% 0.120 70)",
+          "oklch(35% 0.120 70)",
+          "oklch(45% 0.120 70)",
+          "oklch(60% 0.120 70)",
+          "oklch(72% 0.120 70)",
+          "oklch(85% 0.120 70)",
+          "oklch(95% 0.048 70)"
+        ]
+      },
+      "ok": {
+        "role": "tertiary",
+        "displayName": "Ok",
+        "canonical": "#3fb950",
+        "tonalRamp": [
+          "oklch(15% 0.064 145)",
+          "oklch(25% 0.160 145)",
+          "oklch(35% 0.160 145)",
+          "oklch(45% 0.160 145)",
+          "oklch(60% 0.160 145)",
+          "oklch(72% 0.160 145)",
+          "oklch(85% 0.160 145)",
+          "oklch(95% 0.064 145)"
+        ]
+      },
+      "warn": {
+        "role": "tertiary",
+        "displayName": "Warn",
+        "canonical": "#d29922",
+        "tonalRamp": [
+          "oklch(15% 0.056 80)",
+          "oklch(25% 0.140 80)",
+          "oklch(35% 0.140 80)",
+          "oklch(45% 0.140 80)",
+          "oklch(60% 0.140 80)",
+          "oklch(72% 0.140 80)",
+          "oklch(85% 0.140 80)",
+          "oklch(95% 0.056 80)"
+        ]
+      },
+      "danger": {
+        "role": "tertiary",
+        "displayName": "Danger",
+        "canonical": "#f85149",
+        "tonalRamp": [
+          "oklch(15% 0.076 25)",
+          "oklch(25% 0.190 25)",
+          "oklch(35% 0.190 25)",
+          "oklch(45% 0.190 25)",
+          "oklch(60% 0.190 25)",
+          "oklch(72% 0.190 25)",
+          "oklch(85% 0.190 25)",
+          "oklch(95% 0.076 25)"
+        ]
+      }
+    },
+    "typographyMeta": {
+      "display": {
+        "displayName": "Display",
+        "purpose": "Page titles and formula or accord names only."
+      },
+      "headline": {
+        "displayName": "Headline",
+        "purpose": "Glass card headings on the Bench."
+      },
+      "title": {
+        "displayName": "Title",
+        "purpose": "Panel headings."
+      },
+      "body": {
+        "displayName": "Body",
+        "purpose": "Compact base size for all running text and controls."
+      },
+      "label": {
+        "displayName": "Label",
+        "purpose": "Field labels, column headers, tags, sidebar items."
+      },
+      "figure": {
+        "displayName": "Figure",
+        "purpose": "Stat values in DM Mono, tabular."
+      },
+      "figure-inline": {
+        "displayName": "Inline figure",
+        "purpose": "Numbers in tables and running text."
+      }
+    },
+    "shadows": [
+      {
+        "name": "chip-lift",
+        "value": "0 6px 18px -8px rgb(244 237 225 / 0.45)",
+        "purpose": "Ivory icon chip on Bench figures only."
+      },
+      {
+        "name": "glass",
+        "value": "backdrop-filter: blur(40px)",
+        "purpose": "Glass cards: depth by translucency, not shadow."
+      }
+    ],
+    "motion": [
+      {
+        "name": "ease-draw",
+        "value": "cubic-bezier(0.3, 0.7, 0.2, 1)",
+        "purpose": "Balance bars (900ms) and gauges (1200ms) drawing in."
+      },
+      {
+        "name": "ease-rise",
+        "value": "cubic-bezier(0.2, 0.7, 0.2, 1)",
+        "purpose": "Chart bars rising (600ms)."
+      },
+      {
+        "name": "pop",
+        "value": "translateY(5px) scale(0.988) to none",
+        "purpose": "Dialogs and toasts entering."
+      }
+    ],
+    "breakpoints": [
+      {
+        "name": "sm",
+        "value": "640px"
+      },
+      {
+        "name": "lg",
+        "value": "1024px"
+      },
+      {
+        "name": "max",
+        "value": "1600px"
+      }
+    ]
+  },
+  "components": [
+    {
+      "name": "Primary Button",
+      "kind": "button",
+      "refersTo": "button-primary",
+      "description": "The one leading action of a view.",
+      "html": "<button class=\"ds-btn-primary\">New formula</button>",
+      "css": ".ds-btn-primary{font:600 11.5px/1.5 'DM Sans',system-ui,sans-serif;background:#f4ede1;color:#0f0e0c;border:1px solid #8a8072;border-radius:6px;padding:6px 12px;cursor:pointer;box-shadow:0 1px 2px rgb(0 0 0/.05);transition:filter .15s}.ds-btn-primary:hover{filter:brightness(1.1)}.ds-btn-primary:focus-visible{outline:2px solid #f4ede1;outline-offset:2px}.ds-btn-primary:active{filter:brightness(.95)}"
+    },
+    {
+      "name": "Default Button",
+      "kind": "button",
+      "refersTo": "button-default",
+      "description": "Every secondary action.",
+      "html": "<button class=\"ds-btn\">Record batch</button>",
+      "css": ".ds-btn{font:500 11.5px/1.5 'DM Sans',system-ui,sans-serif;background:#24201b;color:#b3a999;border:1px solid #403830;border-radius:6px;padding:6px 12px;cursor:pointer;transition:color .15s,border-color .15s}.ds-btn:hover{color:#ede6da;border-color:#52483d}.ds-btn:focus-visible{outline:2px solid #f4ede1;outline-offset:2px}.ds-btn:active{background:#1d1a16}"
+    },
+    {
+      "name": "Input",
+      "kind": "input",
+      "refersTo": "input",
+      "description": "Text, number and select fields.",
+      "html": "<label class=\"ds-label\">Batch<input class=\"ds-input\" value=\"20\"></label>",
+      "css": ".ds-label{display:block;font:500 11px/1.5 'DM Sans',system-ui,sans-serif;color:#b3a999}.ds-input{display:block;margin-top:3px;width:120px;background:#171512;border:1px solid #322c25;border-radius:4px;padding:5px 8px;color:#ede6da;font:400 12px 'DM Mono',ui-monospace,monospace}.ds-input:hover{border-color:#403830}.ds-input:focus,.ds-input:focus-visible{outline:none;border-color:#f4ede1}"
+    },
+    {
+      "name": "Note Tag",
+      "kind": "chip",
+      "refersTo": "tag",
+      "description": "Top, heart or base position of a material.",
+      "html": "<span class=\"ds-note ds-top\">Top</span> <span class=\"ds-note ds-heart\">Heart</span> <span class=\"ds-note ds-base\">Base</span>",
+      "css": ".ds-note{display:inline-block;font:500 11px/1.5 'DM Sans',system-ui,sans-serif;border:1px solid;border-radius:4px;padding:2px 8px}.ds-top{color:#4cc9e8;background:rgb(76 201 232/.1);border-color:rgb(76 201 232/.25)}.ds-heart{color:#e8749b;background:rgb(232 116 155/.1);border-color:rgb(232 116 155/.25)}.ds-base{color:#e0a458;background:rgb(224 164 88/.1);border-color:rgb(224 164 88/.25)}"
+    },
+    {
+      "name": "Stat",
+      "kind": "card",
+      "refersTo": "stat",
+      "description": "A labelled figure on glass.",
+      "html": "<div class=\"ds-stat\"><div class=\"ds-stat-l\">Compound cost</div><div class=\"ds-stat-v\">AED 1.727</div><div class=\"ds-stat-s\">per 1 g</div></div>",
+      "css": ".ds-stat{width:200px;background:linear-gradient(127deg,rgb(32 29 25/.88) 19%,rgb(20 18 15/.62) 77%);border:1px solid rgb(244 237 225/.07);border-radius:18px;padding:14px 16px;font-family:'DM Sans',system-ui,sans-serif}.ds-stat-l{font:500 11px/1.5 inherit;color:#b3a999}.ds-stat-v{margin-top:6px;font:400 22px/1 'DM Mono',ui-monospace,monospace;font-variant-numeric:tabular-nums;color:#ede6da}.ds-stat-s{margin-top:4px;font-size:11px;color:#958b7c}"
+    },
+    {
+      "name": "Scent Strip",
+      "kind": "custom",
+      "description": "A formula's structure as one band, the one place the page is in colour.",
+      "html": "<figure class=\"ds-strip\"><div class=\"ds-strip-b\"><i style=\"width:25%;background:#4cc9e8\"></i><i style=\"width:45%;background:#e8749b\"></i><i style=\"width:30%;background:#e0a458\"></i></div><figcaption><span style=\"color:#4cc9e8\">Top</span> 25% <span style=\"color:#e8749b\">Heart</span> 45% <span style=\"color:#e0a458\">Base</span> 30%</figcaption></figure>",
+      "css": ".ds-strip{margin:0;width:320px;font:400 11px/1.5 'DM Sans',system-ui,sans-serif;color:#b3a999}.ds-strip-b{display:flex;height:10px;border-radius:2px;overflow:hidden;background:#24201b}.ds-strip-b i{display:block}.ds-strip figcaption{margin-top:6px;display:flex;gap:6px}"
+    },
+    {
+      "name": "Nav Item",
+      "kind": "nav",
+      "refersTo": "nav-item",
+      "description": "Sidebar entry with a count.",
+      "html": "<a class=\"ds-nav ds-on\" href=\"#\"><span>Formulas</span><span class=\"ds-n\">56</span></a><a class=\"ds-nav\" href=\"#\"><span>Accords</span><span class=\"ds-n\">15</span></a>",
+      "css": ".ds-nav{display:flex;justify-content:space-between;width:180px;padding:6px 8px;border-radius:6px;font:500 11px/1.5 'DM Sans',system-ui,sans-serif;color:#b3a999;text-decoration:none}.ds-nav:hover{background:#1d1a16;color:#ede6da}.ds-nav:focus-visible{outline:2px solid #f4ede1;outline-offset:1px}.ds-on{background:#24201b;color:#ede6da}.ds-n{font-family:'DM Mono',ui-monospace,monospace;color:#958b7c}"
+    }
+  ],
+  "narrative": {
+    "northStar": "The Lab Notebook",
+    "overview": "Atelier is a compounding record kept by an expert. Every page answers to the numbers on it: parts, grams to weigh, cost per gram, IFRA use, stock. The interface's job is to make those figures exact, aligned and easy to trust. Chrome is quiet warm ink, figures are set in a monospaced face with tabular digits, and nothing decorative competes with a value.\n\nThe material is dark bottle glass. Cards are translucent smoked glass over a faint glow of the three notes. That glow, plus the top, heart and base colours of a formula's own structure, is the only colour in the chrome. Status colours (ok, warn, danger) appear only when something needs attention. Ivory, not a hue, marks what is primary.\n\nIt must never read as luxury-brand marketing (perfume-ad gloss, hero photography, style over figures) or as a generic SaaS admin (blue buttons, white cards, a dashboard template). It is a working notebook with a refined hand. The one flourish is a Didone title, as on a perfume label.",
+    "keyCharacteristics": [
+      "Warm neutral ink chrome. Colour is reserved for scent and for warnings.",
+      "Figures in DM Mono with tabular numerals, right-aligned down columns.",
+      "Smoked-glass cards over a faint top, heart and base glow.",
+      "Dense by default under a mouse, with larger touch targets at the bench.",
+      "Bodoni Moda for page and formula names only."
+    ],
+    "rules": [
+      {
+        "name": "The Colour Means Scent Rule",
+        "body": "Hue in the chrome is reserved for top, heart and base, and for ok, warn and danger. A new feature never introduces a brand hue. Test: cover the scent strip and the warnings, and the page should be near-monochrome.",
+        "section": "colors"
+      },
+      {
+        "name": "The Validated Marks Rule",
+        "body": "Chart `mark-*` colours are not hand-tuned. Rerun the CVD and contrast check before changing them.",
+        "section": "colors"
+      },
+      {
+        "name": "The Bright Bench Rule",
+        "body": "A scoped light theme (`data-theme=\"light\"`, cool paper white with darkened accents that clear 4.5:1) exists for spec sheets read under bench lighting. Print always goes black on white with no chrome.",
+        "section": "colors"
+      },
+      {
+        "name": "The Tabular Figures Rule",
+        "body": "Any number compared down a column or across tiles uses the `num` class (DM Mono with tabular numerals). A verdict word such as \"Sufficient\" or \"None over\" stays in the sans face.",
+        "section": "typography"
+      },
+      {
+        "name": "The 11px Floor Rule",
+        "body": "No text is smaller than 11px. On coarse pointers, form text grows to 16px so iOS never zooms on focus.",
+        "section": "typography"
+      },
+      {
+        "name": "The Glass Not Shadow Rule",
+        "body": "Separate layers with translucency, hairlines and tonal steps. Never add ambient drop shadows to cards.",
+        "section": "elevation"
+      }
+    ],
+    "dos": [
+      "**Do** keep every compared number in DM Mono with tabular numerals and right-align it.",
+      "**Do** reserve hue for top (#4cc9e8), heart (#e8749b) and base (#e0a458), and for ok, warn and danger.",
+      "**Do** use Ivory (#f4ede1) for the single primary action and for focus.",
+      "**Do** separate layers with glass, hairlines and tonal ink steps.",
+      "**Do** give touch users 44px hit areas with `.tap` and 38px or larger `.bench-form` controls while keeping mouse density.",
+      "**Do** respect `prefers-reduced-motion`. Every entry animation stops under it.",
+      "**Do** keep text at 11px or above."
+    ],
+    "donts": [
+      "**Don't** make it look like luxury-brand marketing: no hero photography, gloss or style that outranks the figures.",
+      "**Don't** make it look like a generic SaaS admin: no blue primary buttons, white cards or template dashboards.",
+      "**Don't** introduce a brand hue or recolour status to decorate.",
+      "**Don't** add ambient drop shadows to cards.",
+      "**Don't** uppercase-transform labels. Only note and status tags are categorical.",
+      "**Don't** hand-tune the `mark-*` chart colours without revalidating them."
+    ]
+  }
+}

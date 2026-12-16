@@ -5,54 +5,54 @@
 @source "../lib";
 
 @theme {
-  /* ── Surfaces ─────────────────────────────────────────────────── *
-   * Colour means scent. The chrome is a warm, neutral ink, like the dark
-   * glass of a bottle, so the only colours on a page are a formula's own
-   * top, heart and base, and the few that warn. */
-  --color-ink-950: #0f0e0c;   /* body background */
-  --color-ink-900: #171512;   /* card / panel surface */
-  --color-ink-850: #1d1a16;   /* nested surface, table header */
-  --color-ink-800: #24201b;   /* hover surface */
-  --color-ink-700: #322c25;   /* border (primary) */
-  --color-ink-600: #403830;   /* border (muted) */
-  --color-ink-500: #52483d;   /* border (disabled / ghost) */
+  /* ── Colour tokens ────────────────────────────────────────────── *
+   * The app ships three schemes, picked in Settings and stored in the
+   * "theme" cookie: light (these defaults), dark and atlas, which
+   * override the same tokens through data-scheme on <html>. The names
+   * are old ones kept so every component follows: 950 is the page
+   * ground, 900 a panel, 850 a nested surface, 800 hover, 700 a rule.
+   * "jade" is the action colour: primary buttons, the primed row, focus. */
+  --color-ink-950: #f4f5f7;
+  --color-ink-900: #ffffff;
+  --color-ink-850: #f7f8fa;
+  --color-ink-800: #eef0f3;
+  --color-ink-700: #e1e4e8;
+  --color-ink-600: #cdd2d8;
+  --color-ink-500: #a3abb5;
 
-  /* ── Text ─────────────────────────────────────────────────────── */
-  --color-bright: #ede6da;    /* primary text */
-  --color-dim:    #b3a999;    /* secondary text */
-  --color-mute:   #958b7c;    /* tertiary / ghost labels — 4.5:1 or better on every surface */
+  --color-bright: #1d2127;
+  --color-dim:    #4a525c;
+  --color-mute:   #626b76;
 
-  /* ── Accent — ivory ────────────────────────────────────────────── *
-   * The token keeps its old name so every component follows. Ivory on
-   * ink marks what is primary without adding a colour of its own. */
-  --color-jade:        #f4ede1;
-  --color-jade-dim:    #8a8072;
-  --color-jade-muted:  #2b2620;
+  --color-jade:        #3347b0;
+  --color-jade-dim:    #9aa6dc;
+  --color-jade-muted:  #e8ebf8;
 
+  /* Note positions: one volatility scale, top → base. */
+  --color-top:   #0a7391;
+  --color-heart: #b02c5f;
+  --color-base:  #8a5a0c;
 
-  /* ── Note positions — the visual identity of the app ─────────── *
-   * Reads as one volatility scale: top (volatile) → base (tenacious).
-   * Light enough to read as small tag labels on dark surfaces. */
-  --color-top:   #4cc9e8;
-  --color-heart: #e8749b;
-  --color-base:  #e0a458;
+  --color-mark-top:   #1a87a6;
+  --color-mark-heart: #c0466f;
+  --color-mark-base:  #9a6a1a;
 
-  /* Data-mark steps for charts. Validated as a categorical palette
-   * against the dark chart surface. Do not hand-tune without re-running
-   * the CVD/contrast validator. */
-  --color-mark-top:   #2b9ab8;
-  --color-mark-heart: #cf4f7b;
-  --color-mark-base:  #bb8639;
+  --color-ok:     #1a7f37;
+  --color-warn:   #8a5700;
+  --color-danger: #c0271d;
 
-  /* ── Semantic status ──────────────────────────────────────────── */
-  --color-ok:     #3fb950;
-  --color-warn:   #d29922;
-  --color-danger: #f85149;
+  /* Square corners: an atlas plate is cut, not moulded. */
+  --radius-xs: 1px;
+  --radius-sm: 2px;
+  --radius-md: 2px;
+  --radius-lg: 2px;
+  --radius-xl: 3px;
+  --radius-2xl: 3px;
 
   /* ── Typography ───────────────────────────────────────────────── */
   --font-sans: var(--font-sans, ui-sans-serif, system-ui, sans-serif);
   --font-mono: var(--font-mono, ui-monospace, "SF Mono", "JetBrains Mono", Menlo, monospace);
-  --font-display: var(--font-display, "Didot", "Bodoni 72", Georgia, serif);
+  --font-display: var(--font-display, Georgia, serif);
 
   /* Compact text: xs 11.5px, sm 13px, body 12px. */
   --text-xs: 0.71875rem;
@@ -65,6 +65,31 @@
  * beneath that bar offsets itself by this. */
 :root {
   --app-bar: 47px;
+
+  /* Read through var() only, so they live outside @theme, which
+   * emits only the variables a utility class uses. */
+  /* ── Odour families: the atlas legend ─────────────────────────── *
+   * Each family wears an earth colour taken from its materials. They
+   * are swatches, never text, and each clears 3:1 on paper. */
+  --color-fam-citrus:    #a8820f;
+  --color-fam-floral:    #b0476a;
+  --color-fam-green:     #4f7a3a;
+  --color-fam-herbal:    #6f8440;
+  --color-fam-spicy:     #a5432b;
+  --color-fam-woody:     #7a5a3a;
+  --color-fam-resinous:  #9a6418;
+  --color-fam-balsamic:  #6e4a3a;
+  --color-fam-amber:     #b0702a;
+  --color-fam-musk:      #857b6f;
+  --color-fam-animalic:  #5a3c32;
+  --color-fam-gourmand:  #94583a;
+  --color-fam-aldehydic: #6f7c8c;
+  --color-fam-marine:    #2f6f86;
+  --color-fam-earthy:    #5b4a32;
+  --color-fam-fruity:    #c0583a;
+  --color-fam-leather:   #4a3a30;
+  --color-fam-tobacco:   #7a6234;
+
 }
 
 /* ── Entry animations ─────────────────────────────────────────────── */
@@ -89,9 +114,15 @@
 /* ── Base ─────────────────────────────────────────────────────────── */
 @layer base {
   html {
-    color-scheme: dark;
+    color-scheme: light;
     font-family: var(--font-sans);
+    accent-color: var(--color-jade);
   }
+
+  ::selection { background: var(--color-jade-muted); color: var(--color-bright); }
+
+  /* One focus ring everywhere: the reserved ink, offset off the edge. */
+  :focus-visible { outline: 2px solid var(--color-jade); outline-offset: 2px; }
 
   body {
     background: var(--color-ink-950);
@@ -113,15 +144,15 @@
 
   ::-webkit-scrollbar        { width: 8px; height: 8px; }
   ::-webkit-scrollbar-track  { background: var(--color-ink-900); }
-  ::-webkit-scrollbar-thumb  { background: var(--color-ink-700); border-radius: 4px; }
-  ::-webkit-scrollbar-thumb:hover { background: var(--color-ink-600); }
+  ::-webkit-scrollbar-thumb  { background: var(--color-ink-600); border-radius: 0; }
+  ::-webkit-scrollbar-thumb:hover { background: var(--color-ink-500); }
 
   input,
   select,
   textarea {
     background: var(--color-ink-900);
-    border: 1px solid var(--color-ink-700);
-    border-radius: 4px;
+    border: 1px solid var(--color-ink-600);
+    border-radius: 2px;
     padding: 5px 8px;
     color: var(--color-bright);
     width: 100%;
@@ -145,36 +176,109 @@
   }
 }
 
-/* ── Light theme (scoped) ─────────────────────────────────────────── *
- * A second value for every token, applied to whatever subtree carries
- * data-theme="light". The material dialog uses it: a spec sheet read
- * under bright bench lighting wants dark figures on a white ground.
- * The surface is a cool paper white, and each accent is darkened until
- * it clears 4.5:1 on it, so hazard amber and red stay legible as text. */
-[data-theme="light"] {
+/* ── Dark scheme ──────────────────────────────────────────────────── *
+ * Neutral charcoal, never pure black, and text a step off white so
+ * long sessions do not glare. Colours lift to stay legible on it. */
+[data-scheme="dark"] {
+  color-scheme: dark;
+  --color-ink-950: #141517;
+  --color-ink-900: #1b1d20;
+  --color-ink-850: #212327;
+  --color-ink-800: #272a2e;
+  --color-ink-700: #33373c;
+  --color-ink-600: #43484e;
+  --color-ink-500: #5b6168;
+  --color-bright: #e4e6e9;
+  --color-dim:    #b3b8be;
+  --color-mute:   #8c929a;
+  --color-jade:       #9aabff;
+  --color-jade-dim:   #5a669e;
+  --color-jade-muted: #262c4a;
+  --color-top:   #4cc9e8;
+  --color-heart: #e8749b;
+  --color-base:  #e0a458;
+  --color-mark-top:   #2b9ab8;
+  --color-mark-heart: #cf4f7b;
+  --color-mark-base:  #bb8639;
+  --color-ok:     #3fb950;
+  --color-warn:   #d29922;
+  --color-danger: #f85149;
+}
+/* Family colours are earth tones made for paper; lift them on charcoal. */
+[data-scheme="dark"] :is(.atlas-cell, .atlas-swatch) { filter: brightness(1.55) saturate(0.9); }
+
+/* ── Atlas scheme ─────────────────────────────────────────────────── *
+ * The origin atlas: sand ground, paper panels ruled in tan, deep
+ * green-black ink, indigo kept for the next action. */
+[data-scheme="atlas"] {
   color-scheme: light;
-  color: var(--color-bright);
-
-  --color-ink-950: #e9edf1;
-  --color-ink-900: #ffffff;
-  --color-ink-850: #f3f5f8;
-  --color-ink-800: #e8ecf0;
-  --color-ink-700: #cdd5dd;
-  --color-ink-600: #b1bcc7;
-  --color-ink-500: #8a97a4;
-
-  --color-bright: #0f161d;
-  --color-dim:    #3a4754;
-  --color-mute:   #5f6e7d;
-
-  --color-jade:       #13704a;
-  --color-jade-dim:   #6fae90;
-  --color-jade-muted: #dcf0e5;
-
+  --color-ink-950: #f4efe4;   /* body background: sand */
+  --color-ink-900: #fbf8f1;   /* card / panel surface: paper */
+  --color-ink-850: #f0eadc;   /* nested surface, table header */
+  --color-ink-800: #e9e2d2;   /* hover surface */
+  --color-ink-700: #ddd5c4;   /* rule (primary) */
+  --color-ink-600: #c9bfaa;   /* rule (control edge) */
+  --color-ink-500: #a89e88;   /* rule (disabled / ghost) */
+  --color-bright: #1f2a24;    /* primary text */
+  --color-dim:    #4c524a;    /* secondary text */
+  --color-mute:   #63665c;    /* tertiary labels — 4.5:1 or better on sand */
+  --color-jade:        #2e3a87;
+  --color-jade-dim:    #8d94c6;
+  --color-jade-muted:  #e4e5f2;
   --color-top:   #0a7391;
   --color-heart: #b02c5f;
   --color-base:  #8a5a0c;
+  --color-mark-top:   #1a87a6;
+  --color-mark-heart: #c0466f;
+  --color-mark-base:  #9a6a1a;
+  --color-ok:     #2f6b34;
+  --color-warn:   #8a5700;
+  --color-danger: #b3261e;
+}
 
+/* In the atlas, navigation sits on a deep green-black rail. */
+[data-scheme="atlas"] [data-theme="rail"] {
+  color-scheme: dark;
+  color: var(--color-bright);
+  --color-ink-950: #18211c;
+  --color-ink-900: #1f2a24;
+  --color-ink-850: #26332c;
+  --color-ink-800: #2b3931;
+  --color-ink-700: #3c4a42;
+  --color-ink-600: #4d5c53;
+  --color-ink-500: #66746b;
+  --color-bright: #f4efe4;
+  --color-dim:    #d9d4c6;
+  --color-mute:   #a9a596;
+  --color-jade:       #1f2a24;
+  --color-jade-dim:   #a9a596;
+  --color-jade-muted: #f4efe4;
+  --color-warn:   #e3b35c;
+}
+[data-scheme="atlas"] [data-theme="rail"] :focus-visible { outline-color: #f4efe4; }
+
+/* ── Spec sheet (scoped) ──────────────────────────────────────────── *
+ * The material dialog can be read as a white spec sheet whatever the
+ * scheme: dark figures on white under bright bench light. */
+[data-theme="light"] {
+  color-scheme: light;
+  color: var(--color-bright);
+  --color-ink-950: #f4f5f7;
+  --color-ink-900: #ffffff;
+  --color-ink-850: #f7f8fa;
+  --color-ink-800: #eef0f3;
+  --color-ink-700: #e1e4e8;
+  --color-ink-600: #cdd2d8;
+  --color-ink-500: #a3abb5;
+  --color-bright: #1d2127;
+  --color-dim:    #4a525c;
+  --color-mute:   #626b76;
+  --color-jade:       #3347b0;
+  --color-jade-dim:   #9aa6dc;
+  --color-jade-muted: #e8ebf8;
+  --color-top:   #0a7391;
+  --color-heart: #b02c5f;
+  --color-base:  #8a5a0c;
   --color-ok:     #1a7f37;
   --color-warn:   #8a5700;
   --color-danger: #c0271d;
@@ -476,46 +580,54 @@ body.privacy-mode .obfuscated {
 
 }
 
-/* ── Glass layout ─────────────────────────────────────────────────── *
- * Cards are dark bottle glass over a faint glow of the three notes.
- * The glow is the only colour in the chrome, and it is scent colour. */
-.ov-backdrop {
-  position: fixed; inset: 0; z-index: -1; pointer-events: none;
-  background:
-    radial-gradient(55% 45% at 88% 6%,  rgb(76 201 232 / 0.07), transparent 70%),
-    radial-gradient(50% 45% at 55% 55%, rgb(232 116 155 / 0.05), transparent 70%),
-    radial-gradient(55% 50% at 12% 95%, rgb(224 164 88 / 0.08), transparent 70%);
-}
+/* ── Atlas plates ─────────────────────────────────────────────────── *
+ * A panel is a paper plate ruled in tan on the sand ground: one rule,
+ * square corners, no shadow, no blur. The class keeps its old name. */
 .ov-card {
-  background: linear-gradient(127deg, rgb(32 29 25 / 0.88) 19%, rgb(20 18 15 / 0.62) 77%);
-  border: 1px solid rgb(244 237 225 / 0.07);
-  border-radius: 18px;
-  backdrop-filter: blur(40px);
-  -webkit-backdrop-filter: blur(40px);
+  background: var(--color-ink-900);
+  border: 1px solid var(--color-ink-700);
+  border-radius: 2px;
 }
-.ov-inset {
-  background: linear-gradient(127deg, rgb(10 9 8 / 0.8), rgb(23 21 18 / 0.6));
+
+/* The shelf map: one cell per material in its family's colour. Its state
+ * is drawn in form, so it reads without colour: solid is stocked, hatched
+ * is below reorder, an empty outline is out of stock. */
+.atlas-cell {
+  display: block;
+  width: 4px;
+  height: 12px;
+  background: var(--c);
 }
-.ov-chip {
-  background: linear-gradient(135deg, #f4ede1, #cbbfae);
-  box-shadow: 0 6px 18px -8px rgb(244 237 225 / 0.45);
+.atlas-cell[data-s="low"] {
+  background: repeating-linear-gradient(135deg, var(--c) 0 1.5px, transparent 1.5px 3.5px);
+  box-shadow: inset 0 0 0 1px var(--c);
 }
-.ov-hero {
-  background:
-    radial-gradient(70% 120% at 100% 50%, rgb(224 164 88 / 0.14), transparent 60%),
-    linear-gradient(127deg, rgb(32 29 25 / 0.92) 19%, rgb(20 18 15 / 0.7) 77%);
+.atlas-cell[data-s="out"] {
+  background: none;
+  box-shadow: inset 0 0 0 1px var(--c);
 }
-@keyframes bar-in {
+.atlas-swatch {
+  display: inline-block;
+  flex: none;
+  width: 14px;
+  height: 14px;
+  background: var(--c);
+}
+.atlas-swatch[data-s="low"] {
+  background: repeating-linear-gradient(135deg, var(--c) 0 1.5px, transparent 1.5px 3.5px);
+  box-shadow: inset 0 0 0 1.5px var(--c);
+}
+.atlas-swatch[data-s="out"] {
+  background: none;
+  box-shadow: inset 0 0 0 1.5px var(--c);
+}
+
+/* The map lays itself down once, family by family, left to right. */
+@keyframes atlas-in {
   from { clip-path: inset(0 100% 0 0); }
   to   { clip-path: inset(0 0 0 0); }
 }
-@keyframes ov-gauge { from { stroke-dashoffset: var(--gauge-from); } }
-@keyframes ov-rise  { from { transform: scaleY(0); } }
-@keyframes ov-float { 50% { transform: translateY(-6px); } }
-.bar-in   { animation: bar-in 900ms cubic-bezier(0.3, 0.7, 0.2, 1) both; }
-.ov-gauge { animation: ov-gauge 1200ms cubic-bezier(0.3, 0.7, 0.2, 1) 200ms both; }
-.ov-rise  { transform-origin: bottom; animation: ov-rise 600ms cubic-bezier(0.2, 0.7, 0.2, 1) both; }
-.ov-flask { animation: ov-float 6s ease-in-out infinite; }
+.atlas-in { animation: atlas-in 700ms cubic-bezier(0.16, 1, 0.3, 1) both; }
 @media (prefers-reduced-motion: reduce) {
-  .bar-in, .ov-gauge, .ov-rise, .ov-flask { animation: none; }
+  .atlas-in { animation: none; }
 }

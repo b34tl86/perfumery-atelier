@@ -14,6 +14,7 @@ import {
 import { Tooltip } from "@/components/Tooltip";
 import { BackupPanel } from "@/components/BackupPanel";
 import { MATERIAL_VIEWS } from "@/lib/format";
+import { SCHEMES, THEME_COOKIE, type Scheme } from "@/lib/theme";
 import { clearRateOverride, saveSettings, saveManualRate } from "@/app/actions";
 import { changePassword, signOut } from "@/app/login/actions";
 
@@ -59,7 +60,10 @@ export function SettingsClient({
   hasOpenaiKey = false,
   account,
   ingredients = [],
+  scheme = "light",
 }: {
+  /** The colour scheme in use, read from its cookie on the server. */
+  scheme?: Scheme;
   /** The signed-in account, for the Account panel. */
   account?: { email: string; name: string };
   settings: SettingsRecord;
@@ -193,6 +197,7 @@ export function SettingsClient({
           {/* TAB 1: ATELIER & BENCH */}
           {activeTab === "bench" && (
             <div className="flex flex-col gap-6">
+              <ThemePicker initial={scheme} />
               <Panel title="Compounding & Laboratory Precision">
                 <form action={handleSave} className="flex flex-col gap-5 p-4">
                   <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
@@ -877,5 +882,35 @@ export function SettingsClient({
         </div>
       )}
     </div>
+  );
+}
+/** Built-in colour schemes. The choice applies at once and is kept in a cookie for a year. */
+function ThemePicker({ initial }: { initial: Scheme }) {
+  const [scheme, setScheme] = useState(initial);
+  const choose = (id: Scheme) => {
+    setScheme(id);
+    document.documentElement.dataset.scheme = id;
+    document.cookie = `${THEME_COOKIE}=${id}; path=/; max-age=31536000; samesite=lax`;
+  };
+  return (
+    <Panel title="Appearance">
+      <fieldset className="grid grid-cols-1 gap-3 p-4 sm:grid-cols-3">
+        <legend className="sr-only">Colour scheme</legend>
+        {SCHEMES.map((s) => (
+          <label
+            key={s.id}
+            className={`m-0 flex cursor-pointer flex-col gap-1 rounded-md border p-3 transition-colors ${
+              scheme === s.id ? "border-jade bg-jade-muted" : "border-ink-700 hover:border-ink-500"
+            }`}
+          >
+            <span className="flex items-center gap-2 text-[13px] font-semibold text-bright">
+              <input type="radio" name="scheme" value={s.id} checked={scheme === s.id} onChange={() => choose(s.id)} className="w-auto" />
+              {s.label}
+            </span>
+            <span className="text-[12px] font-normal text-dim">{s.note}</span>
+          </label>
+        ))}
+      </fieldset>
+    </Panel>
   );
 }

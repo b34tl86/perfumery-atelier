@@ -32,7 +32,9 @@ describe("Sign-in page", () => {
     assert.ok(form.includes("defaultValue={state.email}"), "the email is put back after an error");
     assert.ok(form.includes("Signing in…"), "the button reports progress");
     assert.ok(form.includes("aria-pressed={shown}"), "show/hide password says which it is");
-    assert.ok(/Can.t sign in\?/.test(form), "a locked-out owner is told what to do");
+    assert.ok(form.includes('href="/reset"'), "a locked-out owner can reset the password");
+    const proxy = read("proxy.ts");
+    assert.ok(proxy.includes("reset$"), "the reset page is open to a signed-out visitor");
     const actions = read("app", "login", "actions.ts");
     assert.ok(!/redirect\(back\(/.test(actions), "a failed sign-in returns to the form, it does not navigate away");
     assert.ok(!/[?&]email=/.test(actions), "the email never goes into a URL");

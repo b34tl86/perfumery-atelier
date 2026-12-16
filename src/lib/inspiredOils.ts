@@ -13,6 +13,15 @@ export function oilMatchesSearch(
   return [oil.name, oil.supplier, oil.internalName].some((v) => (v ?? "").toLowerCase().includes(needle));
 }
 
+/** The live formula that recreates this oil, or null when none is set, it is unknown, or it was deleted. */
+export function recreationOf(
+  oil: { formulaId: string | null },
+  formulas: { id: string; name: string; deletedAt: Date | null }[],
+): { id: string; name: string } | null {
+  const f = oil.formulaId ? formulas.find((x) => x.id === oil.formulaId && !x.deletedAt) : undefined;
+  return f ? { id: f.id, name: f.name } : null;
+}
+
 /**
  * What a batch writes into Inspired oils, so the oil it made can be costed and
  * sold like any other. `insert` is the first record; `update` is what a later

@@ -21,6 +21,10 @@ import {
   Button,
   DeleteConfirmModal,
   Empty,
+  InspectorTabs,
+  MetricStrip,
+  MoreMenu,
+  menuItem,
   ScentStrip,
   SelectionCheck,
   LinkButton,
@@ -540,7 +544,7 @@ export function AccordBench({
   return (
     <div className="space-y-3">
       {/* ---------------------------------------------------------- header */}
-      <div className="flex flex-wrap items-center gap-3 rounded-lg border border-ink-800 bg-ink-900/80 p-3.5 shadow-sm backdrop-blur-sm">
+      <div className="flex flex-wrap items-center relative z-20 gap-3 rounded-lg border border-ink-800 bg-ink-900/80 p-3.5 shadow-sm backdrop-blur-sm">
         <div className="flex flex-wrap items-baseline gap-2.5">
           <h1 className="font-display text-[26px] font-medium leading-tight text-bright">{accord.name}</h1>
           <span className="rounded border border-ink-700 bg-ink-850 px-2 py-0.5 font-mono text-xs text-mute">
@@ -566,20 +570,23 @@ export function AccordBench({
               </option>
             ))}
           </select>
-          <form action={branchAccord}>
-            <input type="hidden" name="id" value={accord.id} />
-            <Button type="submit">Branch v{accord.version + 1}</Button>
-          </form>
           <LinkButton href={`/production?accord=${accord.id}`}>Record batch</LinkButton>
-          <LinkButton
-            href={
-              accord.parentId
-                ? `/accords/compare?a=${accord.parentId}&b=${accord.id}`
-                : `/accords/compare?b=${accord.id}`
-            }
-          >
-            Compare
-          </LinkButton>
+          <MoreMenu>
+            <form action={branchAccord}>
+              <input type="hidden" name="id" value={accord.id} />
+              <button type="submit" className={menuItem}>Branch to v{accord.version + 1}</button>
+            </form>
+            <a
+              className={menuItem}
+              href={
+                accord.parentId
+                  ? `/accords/compare?a=${accord.parentId}&b=${accord.id}`
+                  : `/accords/compare?b=${accord.id}`
+              }
+            >
+              Compare side by side
+            </a>
+          </MoreMenu>
           <Button variant="primary" size="md" disabled={(!dirty || saving) ? true : undefined} onClick={() => persist()}>
             {saving ? "Saving…" : dirty ? "Save accord" : "Saved"}
           </Button>
@@ -590,8 +597,9 @@ export function AccordBench({
       </div>
 
       {/* ----------------------------------------------------------- stats */}
-      <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3 lg:grid-cols-6">
+      <MetricStrip label="Accord figures">
         <Stat
+          variant="cell"
           label="Materials"
           value={analysis.lines.length}
           tone={analysis.unresolved.length > 0 ? "danger" : "default"}
@@ -610,8 +618,9 @@ export function AccordBench({
             </div>
           }
         />
-        <Stat label="Total parts" value={n1(analysis.totalParts)} sub="solution basis" />
+        <Stat variant="cell" label="Total parts" value={n1(analysis.totalParts)} sub="solution basis" />
         <Stat
+          variant="cell"
           label="Neat material"
           value={`${n1(
             analysis.totalParts > 0
@@ -621,6 +630,7 @@ export function AccordBench({
           sub={`${n2(analysis.totalNeatParts)} parts odorous`}
         />
         <Stat
+          variant="cell"
           label="Compound cost"
           value={money(analysis.costPerGCompound * costQty, { decimals: 3 })}
           sub={
@@ -646,6 +656,7 @@ export function AccordBench({
           }
         />
         <Stat
+          variant="cell"
           label="IFRA Safety"
           value={ifra.headline}
           tone={ifra.tone}
@@ -657,12 +668,13 @@ export function AccordBench({
           }
         />
         <Stat
+          variant="cell"
           label="Batch Stock"
           value={shortages.length > 0 ? `${shortages.length} short` : "Sufficient"}
           tone={shortages.length > 0 ? "warn" : "ok"}
           sub={`for ${n1(batchSize)} g batch`}
         />
-      </div>
+      </MetricStrip>
 
       {/* --------------------------------------- normalise around a line */}
       <Modal
@@ -762,8 +774,6 @@ export function AccordBench({
         recordHref={`/production?accord=${accord.id}`}
         onRescale={setBatchSize}
       />
-
-      <FormulaVisuals analysis={analysis} meta={asideLead} />
 
       <div className={`grid gap-3 transition-all ${
         fullWidthSheet
@@ -1224,8 +1234,23 @@ export function AccordBench({
           })()}
         </div>
 
-        {/* ------------------------------------------------------- analysis */}
-        <div className="min-w-0 space-y-3">
+        {/* ------------------------------------------------------- inspector */}
+        <div className={`min-w-0 space-y-3 ${fullWidthSheet ? "" : "xl:sticky xl:top-5 xl:max-h-[calc(100dvh-2.5rem)] xl:self-start xl:overflow-y-auto"}`}>
+          <InspectorTabs
+            label="Accord inspector"
+            tabs={[
+              { id: "analysis", label: "Analysis", content: <FormulaVisuals analysis={analysis} layout="stack" /> },
+              {
+                id: "ifra",
+                label: (
+                  <>
+                    IFRA
+                    {(ifra.tone === "warn" || ifra.tone === "danger") && (
+                      <span aria-label={ifra.headline} className={`h-1.5 w-1.5 rounded-full ${ifra.tone === "danger" ? "bg-danger" : "bg-warn"}`} />
+                    )}
+                  </>
+                ),
+                content: (
           <Panel title="IFRA — against finished product">
             {analysis.ifra.length === 0 ? (
               <Empty>No restricted materials in this accord.</Empty>
@@ -1287,10 +1312,21 @@ export function AccordBench({
               </TableWrap>
             )}
           </Panel>
-
-          {aside}
-
-          <AttachmentPanel parentType="accord" parentId={accord.id} asPanel compact />
+                ),
+              },
+              { id: "evals", label: "Evaluations", content: <>{aside}</> },
+              {
+                id: "brief",
+                label: "Brief",
+                content: (
+                  <>
+                    {asideLead}
+                    <AttachmentPanel parentType="accord" parentId={accord.id} asPanel compact />
+                  </>
+                ),
+              },
+            ]}
+          />
 
           {shortages.length > 0 && (
             <Panel

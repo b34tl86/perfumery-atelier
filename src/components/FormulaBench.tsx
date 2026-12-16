@@ -28,7 +28,11 @@ import {
   Button,
   DeleteConfirmModal,
   Empty,
+  InspectorTabs,
   LinkButton,
+  MetricStrip,
+  MoreMenu,
+  menuItem,
   Meter,
   NoteTag,
   Panel,
@@ -673,7 +677,7 @@ export function FormulaBench({
   return (
     <div className="space-y-3.5">
       {/* ---------------------------------------------------------- atelier header */}
-      <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-ink-800 bg-ink-900/80 p-3.5 backdrop-blur-sm shadow-sm">
+      <div className="flex flex-wrap items-center relative z-20 justify-between gap-3 rounded-lg border border-ink-800 bg-ink-900/80 p-3.5 backdrop-blur-sm shadow-sm">
         <div className="flex flex-wrap items-baseline gap-2.5">
           <h1 className="font-display text-[26px] font-medium leading-tight text-bright">{formula.name}</h1>
           <span className="rounded border border-ink-700 bg-ink-850 px-2 py-0.5 font-mono text-xs text-mute">
@@ -700,26 +704,12 @@ export function FormulaBench({
               </option>
             ))}
           </select>
-          <form action={branchFormula}>
-            <input type="hidden" name="id" value={formula.id} />
-            <Button type="submit">Branch v{formula.version + 1}</Button>
-          </form>
-          {diffCandidates.length > 0 && (
+          {diffMode && (
             <div className="flex items-center gap-1">
-              <Button
-                type="button"
-                variant={diffMode ? "primary" : "default"}
-                onClick={() => {
-                  if (!diffMode && !diffTargetId && diffCandidates[0]) {
-                    setDiffTargetId(diffCandidates[0].id);
-                  }
-                  setDiffMode((v) => !v);
-                }}
-                className={diffMode ? "shadow-[0_0_10px_rgba(212,175,55,0.3)] ring-1 ring-jade" : ""}
-              >
-                {diffMode ? "✕ Exit Diff" : `⇄ Diff ${diffTarget ? `v${diffTarget.version}` : "Mod"}`}
+              <Button type="button" onClick={() => setDiffMode(false)}>
+                Exit diff
               </Button>
-              {diffMode && diffCandidates.length > 1 && (
+              {diffCandidates.length > 1 && (
                 <select
                   value={diffTargetId ?? ""}
                   onChange={(e) => setDiffTargetId(e.target.value)}
@@ -735,22 +725,40 @@ export function FormulaBench({
             </div>
           )}
           <LinkButton href={`/production?formula=${formula.id}`}>Record batch</LinkButton>
-          <LinkButton
-            href={
-              formula.parentId
-                ? `/formulas/compare?a=${formula.parentId}&b=${formula.id}`
-                : `/formulas/compare?b=${formula.id}`
-            }
-          >
-            Compare
-          </LinkButton>
+          <MoreMenu>
+            <form action={branchFormula}>
+              <input type="hidden" name="id" value={formula.id} />
+              <button type="submit" className={menuItem}>Branch to v{formula.version + 1}</button>
+            </form>
+            {diffCandidates.length > 0 && !diffMode && (
+              <button
+                type="button"
+                className={menuItem}
+                onClick={() => {
+                  if (!diffTargetId && diffCandidates[0]) setDiffTargetId(diffCandidates[0].id);
+                  setDiffMode(true);
+                }}
+              >
+                Diff against {diffTarget ? `v${diffTarget.version}` : "a version"}
+              </button>
+            )}
+            <Link
+              className={menuItem}
+              href={
+                formula.parentId
+                  ? `/formulas/compare?a=${formula.parentId}&b=${formula.id}`
+                  : `/formulas/compare?b=${formula.id}`
+              }
+            >
+              Compare side by side
+            </Link>
+          </MoreMenu>
           {/* The page's one main action; everything else on it is secondary. */}
           <Button
             variant="primary"
             size="md"
             disabled={(!dirty || saving) ? true : undefined}
             onClick={() => persist()}
-            className={dirty ? "shadow-[0_0_12px_rgba(212,175,55,0.3)] ring-1 ring-jade/50" : ""}
           >
             {saving ? "Saving…" : dirty ? "Save formula" : "Saved"}
           </Button>
@@ -761,8 +769,9 @@ export function FormulaBench({
       </div>
 
       {/* ----------------------------------------------------------- laboratory ledger stats */}
-      <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3 lg:grid-cols-6">
+      <MetricStrip label="Formula figures">
         <Stat
+          variant="cell"
           label="Materials"
           value={<span className="font-mono">{analysis.lines.length}</span>}
           // A broken reference is a problem with the formula; a material being
@@ -787,11 +796,13 @@ export function FormulaBench({
           }
         />
         <Stat
+          variant="cell"
           label="Total parts"
           value={<span className="font-mono">{n1(analysis.totalParts)}</span>}
           sub="solution basis"
         />
         <Stat
+          variant="cell"
           label="Neat material"
           value={
             <span className="font-mono">
@@ -805,6 +816,7 @@ export function FormulaBench({
           sub={<span className="font-mono">{n2(analysis.totalNeatParts)} parts neat</span>}
         />
         <Stat
+          variant="cell"
           label="Compound cost"
           value={
             <span className="font-mono text-jade">
@@ -831,6 +843,7 @@ export function FormulaBench({
           }
         />
         <Stat
+          variant="cell"
           label="IFRA Safety"
           value={<span className="font-mono">{ifra.headline}</span>}
           tone={ifra.tone}
@@ -842,6 +855,7 @@ export function FormulaBench({
           }
         />
         <Stat
+          variant="cell"
           label="Batch Stock"
           value={
             <span className="font-mono">
@@ -851,7 +865,7 @@ export function FormulaBench({
           tone={shortages.length > 0 ? "warn" : "ok"}
           sub={`for ${n1(batchSize)} g batch`}
         />
-      </div>
+      </MetricStrip>
 
       {/* --------------------------------------- normalise around a line */}
       <Modal
@@ -952,8 +966,6 @@ export function FormulaBench({
         recordHref={`/production?formula=${formula.id}`}
         onRescale={setBatchSize}
       />
-
-      <FormulaVisuals analysis={analysis} meta={asideLead} />
 
       <div className={`grid gap-3 transition-all ${
         fullWidthSheet
@@ -1687,9 +1699,23 @@ export function FormulaBench({
           })()}
         </div>
 
-        {/* ------------------------------------------------------- analysis */}
-        <div className="min-w-0 space-y-3">
-
+        {/* ------------------------------------------------------- inspector */}
+        <div className={`min-w-0 space-y-3 ${fullWidthSheet ? "" : "xl:sticky xl:top-5 xl:max-h-[calc(100dvh-2.5rem)] xl:self-start xl:overflow-y-auto"}`}>
+          <InspectorTabs
+            label="Formula inspector"
+            tabs={[
+              { id: "analysis", label: "Analysis", content: <FormulaVisuals analysis={analysis} layout="stack" /> },
+              {
+                id: "ifra",
+                label: (
+                  <>
+                    IFRA
+                    {(ifra.tone === "warn" || ifra.tone === "danger") && (
+                      <span aria-label={ifra.headline} className={`h-1.5 w-1.5 rounded-full ${ifra.tone === "danger" ? "bg-danger" : "bg-warn"}`} />
+                    )}
+                  </>
+                ),
+                content: (
           <Panel title="IFRA — against finished product">
             {analysis.ifra.length === 0 ? (
               <Empty>No restricted materials in this formula.</Empty>
@@ -1752,10 +1778,21 @@ export function FormulaBench({
               </TableWrap>
             )}
           </Panel>
-
-          {aside}
-
-          <AttachmentPanel parentType="formula" parentId={formula.id} asPanel compact />
+                ),
+              },
+              { id: "evals", label: "Evaluations", content: <>{aside}</> },
+              {
+                id: "brief",
+                label: "Brief",
+                content: (
+                  <>
+                    {asideLead}
+                    <AttachmentPanel parentType="formula" parentId={formula.id} asPanel compact />
+                  </>
+                ),
+              },
+            ]}
+          />
 
           {shortages.length > 0 && (
             <Panel

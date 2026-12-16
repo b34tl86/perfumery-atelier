@@ -9,11 +9,13 @@ const walk = (d: string): string[] =>
   fs.readdirSync(d, { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? walk(path.join(d, e.name)) : /\.tsx$/.test(e.name) ? [path.join(d, e.name)] : []));
 const pages = walk(src).map((f) => [path.relative(src, f), fs.readFileSync(f, "utf8")] as const);
 
-test("colour means scent: the chrome is neutral, the accent is ivory", () => {
+test("three built-in schemes: light by default, dark and atlas from Settings", () => {
   const css = read("app", "globals.css");
-  assert.ok(/--color-jade:\s+#f4ede1;/.test(css), "the accent token is ivory");
-  assert.ok(/--color-ink-950: #0f0e0c;/.test(css), "the ink is warm and neutral");
-  assert.ok(/--color-top:\s+#4cc9e8;/.test(css) && /--color-heart: #e8749b;/.test(css) && /--color-base:\s+#e0a458;/.test(css), "the scent keeps its colours");
+  assert.ok(/--color-ink-950: #f4f5f7;/.test(css), "light is the default ground");
+  assert.ok(css.includes('[data-scheme="dark"]') && css.includes('[data-scheme="atlas"]'), "dark and atlas override the tokens");
+  assert.ok(/--color-top:\s+#0a7391;/.test(css) && /--color-heart: #b02c5f;/.test(css) && /--color-base:\s+#8a5a0c;/.test(css), "the scent keeps its colours");
+  assert.ok(/--color-fam-woody:/.test(css), "odour families have their legend colours");
+  assert.ok(read("app", "layout.tsx").includes("data-scheme={scheme}"), "the server paints the chosen scheme first");
 });
 
 test("no Tailwind colour from outside the app's palette", () => {
@@ -29,7 +31,7 @@ test("labels are sentence case and never under 11px", () => {
 });
 
 test("names are set in the display face, and formulas and accords carry their scent strip", () => {
-  assert.ok(read("app", "layout.tsx").includes("Bodoni_Moda"));
+  assert.ok(read("app", "layout.tsx").includes("Source_Serif_4"));
   assert.ok(/<h1 className="font-display/.test(read("components", "ui.tsx")), "the shared page header");
   for (const f of ["FormulaBench.tsx", "AccordBench.tsx"]) {
     const t = read("components", f);

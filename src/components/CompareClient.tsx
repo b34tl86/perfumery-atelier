@@ -29,19 +29,28 @@ const STATUS: Record<DiffStatus, { label: string; cls: string }> = {
   same: { label: "—", cls: "text-mute" },
 };
 
+/** A formula, or an accord compared neat (concentration 100). */
+export type CompareItem = Pick<FormulaSummary, "id" | "name" | "version" | "parentId" | "components" | "concentration" | "status"> & {
+  code?: string | null;
+};
+
 function Picker({
-  formulas,
+  items,
+  noun,
   value,
   onPick,
 }: {
-  formulas: FormulaSummary[];
+  items: CompareItem[];
+  noun: string;
   value: string;
   onPick: (id: string) => void;
 }) {
+  // An id from the URL that is not in the list shows as nothing picked.
+  const known = items.some((f) => f.id === value);
   return (
-    <select value={value} onChange={(e) => onPick(e.target.value)}>
-      <option value="">Select a formula…</option>
-      {formulas.map((f) => (
+    <select value={known ? value : ""} onChange={(e) => onPick(e.target.value)}>
+      <option value="">Select {noun === "accord" ? "an" : "a"} {noun}…</option>
+      {items.map((f) => (
         <option key={f.id} value={f.id}>
           {f.name} v{f.version}
           {f.code ? ` · ${f.code}` : ""}
@@ -65,20 +74,25 @@ function Delta({ v, unit = "", places = 2 }: { v: number; unit?: string; places?
 }
 
 export function CompareClient({
-  formulas,
+  items: formulas,
+  basePath,
   ingredients,
   accords,
   evaluations,
   alcoholPricePerG,
 }: {
-  formulas: FormulaSummary[];
+  items: CompareItem[];
+  basePath: "/formulas/compare" | "/accords/compare";
   ingredients: Ingredient[];
   accords: Accord[];
-  evaluations: Evaluation[];
+  /** Ratings keyed by the compared item's id; accord evaluations arrive with accordId as formulaId. */
+  evaluations: Pick<Evaluation, "formulaId" | "rating">[];
   alcoholPricePerG: number;
 }) {
   const router = useRouter();
   const params = useSearchParams();
+  const noun = basePath === "/accords/compare" ? "accord" : "formula";
+  const plural = noun === "accord" ? "accords" : "formulas";
 
   // Default to the most recent formula against whatever it was branched from.
   const fallback = formulas[0];
@@ -92,7 +106,7 @@ export function CompareClient({
     next.set(side, id);
     if (!next.get("a")) next.set("a", aId);
     if (!next.get("b")) next.set("b", bId);
-    router.replace(`/formulas/compare?${next.toString()}`);
+    router.replace(`${basePath}?${next.toString()}`);
   };
 
   const A = useMemo(
@@ -127,16 +141,16 @@ export function CompareClient({
 
   return (
     <div className="space-y-3">
-      <PageHeader title="Compare formulas" />
-      <Panel title="Formulas to compare">
+      <PageHeader title={`Compare ${plural}`} />
+      <Panel title={noun === "accord" ? "Accords to compare" : "Formulas to compare"}>
         <div className="grid gap-3 p-3 sm:grid-cols-2">
           <div>
             <label>Baseline (A)</label>
-            <Picker formulas={formulas} value={aId} onPick={(id) => setSide("a", id)} />
+            <Picker items={formulas} noun={noun} value={aId} onPick={(id) => setSide("a", id)} />
             {aFormula && (
               <div className="mt-1 flex items-center gap-2 text-[11px] text-mute">
                 <StatusTag status={aFormula.status} />
-                <Link href={`/formulas/${aFormula.id}`} className="hover:text-jade">
+                <Link href={`/${plural}/${aFormula.id}`} className="hover:text-jade">
                   open
                 </Link>
                 {ra && <span className="num">mean {n1(ra.mean)} over {ra.count}</span>}
@@ -145,11 +159,11 @@ export function CompareClient({
           </div>
           <div>
             <label>Compared (B)</label>
-            <Picker formulas={formulas} value={bId} onPick={(id) => setSide("b", id)} />
+            <Picker items={formulas} noun={noun} value={bId} onPick={(id) => setSide("b", id)} />
             {bFormula && (
               <div className="mt-1 flex items-center gap-2 text-[11px] text-mute">
                 <StatusTag status={bFormula.status} />
-                <Link href={`/formulas/${bFormula.id}`} className="hover:text-jade">
+                <Link href={`/${plural}/${bFormula.id}`} className="hover:text-jade">
                   open
                 </Link>
                 {rb && <span className="num">mean {n1(rb.mean)} over {rb.count}</span>}
@@ -163,8 +177,8 @@ export function CompareClient({
         <Panel title="Difference">
           <Empty>
             {formulas.length < 2
-              ? "Compare needs two formulas. Branch one from the bench to create a second version."
-              : "Pick a formula on each side."}
+              ? `Compare needs two ${plural}. Branch one from the bench to create a second version.`
+              : `Pick ${noun === "accord" ? "an" : "a"} ${noun} on each side.`}
           </Empty>
         </Panel>
       ) : (

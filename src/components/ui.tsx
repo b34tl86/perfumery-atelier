@@ -180,7 +180,7 @@ export function Panel({
       className={`ov-card min-w-0 ${className}`}
     >
       {title && (
-        <header className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 border-b border-white/5 px-5 py-4">
+        <header className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 border-b border-ink-700 px-5 py-4">
           {typeof title === "string" ? (
             <h2 className="min-w-0 text-[14px] font-semibold tracking-[-0.01em] text-bright">
               {title}
@@ -203,11 +203,14 @@ export function Stat({
   value,
   sub,
   tone = "default",
+  variant = "card",
 }: {
   label: string;
   value: ReactNode;
   sub?: ReactNode;
   tone?: "default" | "warn" | "danger" | "ok";
+  /** "cell" is one figure inside a MetricStrip: no card of its own, smaller figure. */
+  variant?: "card" | "cell";
 }) {
   const toneClass = {
     default: "text-bright",
@@ -215,12 +218,19 @@ export function Stat({
     danger: "text-danger",
     ok: "text-ok",
   }[tone];
+  const cell = variant === "cell";
   return (
-    <div className="ov-card min-w-0 px-4 py-3.5">
+    <div
+      className={
+        cell
+          ? "min-w-0 flex-1 bg-ink-900 px-4 py-2.5"
+          : "ov-card min-w-0 px-4 py-3.5"
+      }
+    >
       <div className="text-[11px] font-medium text-dim">{label}</div>
       {/* Figures line up in the figures face; a verdict such as "Sufficient" is a word and reads as one. */}
       <div
-        className={`mt-1.5 text-[22px] leading-none ${
+        className={`${cell ? "mt-1 text-[17px]" : "mt-1.5 text-[22px]"} leading-none ${
           typeof value === "string" && !/\d/.test(value) ? "font-medium" : "num"
         } ${toneClass}`}
       >
@@ -228,6 +238,117 @@ export function Stat({
       </div>
       {sub && <div className="mt-1 text-[11px] text-mute">{sub}</div>}
     </div>
+  );
+}
+
+/**
+ * A row of figures read together, as one panel. On a phone it folds into two
+ * columns so every figure is whole on screen; the 1px gaps over the rule colour
+ * draw the lines between cells however they wrap.
+ */
+export function MetricStrip({ label, children }: { label: string; children: ReactNode }) {
+  return (
+    <section aria-label={label} className="ov-card overflow-hidden">
+      <div className="grid grid-cols-2 gap-px bg-ink-700 sm:flex">{children}</div>
+    </section>
+  );
+}
+
+/**
+ * The side rail of a workspace: one panel at a time behind a row of tabs.
+ * The tab bar is not a card, so the panels it shows are never nested in one.
+ */
+export function InspectorTabs({
+  label,
+  tabs,
+}: {
+  label: string;
+  tabs: { id: string; label: ReactNode; content: ReactNode }[];
+}) {
+  const [active, setActive] = React.useState(tabs[0]?.id);
+  const base = React.useId();
+  const current = tabs.find((t) => t.id === active) ?? tabs[0];
+  const move = (e: React.KeyboardEvent, i: number) => {
+    const step = e.key === "ArrowRight" ? 1 : e.key === "ArrowLeft" ? -1 : 0;
+    if (!step) return;
+    e.preventDefault();
+    const next = tabs[(i + step + tabs.length) % tabs.length];
+    setActive(next.id);
+    document.getElementById(`${base}-tab-${next.id}`)?.focus();
+  };
+  return (
+    <div className="min-w-0 space-y-3">
+      <div role="tablist" aria-label={label} className="flex border-b border-ink-700">
+        {tabs.map((t, i) => {
+          const on = t.id === current?.id;
+          return (
+            <button
+              key={t.id}
+              id={`${base}-tab-${t.id}`}
+              type="button"
+              role="tab"
+              aria-selected={on}
+              aria-controls={`${base}-panel`}
+              tabIndex={on ? 0 : -1}
+              onClick={() => setActive(t.id)}
+              onKeyDown={(e) => move(e, i)}
+              className={`tap -mb-px flex flex-1 items-center justify-center gap-1.5 border-b-2 px-2 py-2 text-[12px] font-medium transition-colors ${
+                on ? "border-bright text-bright" : "border-transparent text-mute hover:text-bright"
+              }`}
+            >
+              {t.label}
+            </button>
+          );
+        })}
+      </div>
+      <div role="tabpanel" id={`${base}-panel`} aria-labelledby={`${base}-tab-${current?.id}`} className="min-w-0 space-y-3">
+        {current?.content}
+      </div>
+    </div>
+  );
+}
+
+/** The look of one entry in a MoreMenu, for links, buttons and form buttons alike. */
+export const menuItem =
+  "block w-full rounded px-2.5 py-1.5 text-left text-xs text-dim transition-colors hover:bg-ink-800 hover:text-bright focus-visible:bg-ink-800 focus-visible:text-bright focus-visible:outline-none";
+
+/** Secondary page actions folded behind one button. Closes on choice, outside click or Escape. */
+export function MoreMenu({ label = "More", children }: { label?: string; children: ReactNode }) {
+  const ref = React.useRef<HTMLDetailsElement>(null);
+  React.useEffect(() => {
+    const away = (e: PointerEvent) => {
+      if (ref.current?.open && !ref.current.contains(e.target as Node)) ref.current.open = false;
+    };
+    const esc = (e: KeyboardEvent) => {
+      if (e.key === "Escape" && ref.current?.open) {
+        ref.current.open = false;
+        ref.current.querySelector("summary")?.focus();
+      }
+    };
+    document.addEventListener("pointerdown", away);
+    document.addEventListener("keydown", esc);
+    return () => {
+      document.removeEventListener("pointerdown", away);
+      document.removeEventListener("keydown", esc);
+    };
+  }, []);
+  return (
+    <details ref={ref} className="relative">
+      <summary className="tap flex cursor-pointer list-none items-center gap-1 rounded-md border border-ink-600 bg-ink-900 px-3 py-1.5 text-xs font-medium text-bright transition-colors hover:border-ink-500 hover:bg-ink-800 [&::-webkit-details-marker]:hidden">
+        {label}
+        <svg width="10" height="10" viewBox="0 0 12 12" fill="none" aria-hidden="true">
+          <path d="M2.5 4.5L6 8l3.5-3.5" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
+        </svg>
+      </summary>
+      <div
+        className="absolute right-0 z-30 mt-1 flex min-w-44 flex-col gap-0.5 rounded-lg border border-ink-700 bg-ink-900 p-1 shadow-lg"
+        onClick={() => {
+          if (ref.current) ref.current.open = false;
+        }}
+      >
+        {children}
+      </div>
+    </details>
   );
 }
 
@@ -291,7 +412,7 @@ export function PyramidBar({
 }) {
   return (
     <div
-      className="flex w-full overflow-hidden rounded-full bg-ink-800"
+      className="flex w-full overflow-hidden bg-ink-800"
       style={{ height }}
       title={`top ${pyramid.top.toFixed(1)}% · heart ${pyramid.heart.toFixed(
         1,
@@ -387,13 +508,13 @@ export function Meter({
 }) {
   const pct = max > 0 ? Math.min(100, (value / max) * 100) : 0;
   const color = {
-    jade:   "var(--color-jade)",
+    jade:   "var(--color-dim)",
     ok:     "var(--color-ok)",
     warn:   "var(--color-warn)",
     danger: "var(--color-danger)",
   }[tone];
   return (
-    <div className="h-1.5 w-full overflow-hidden rounded-full bg-ink-800">
+    <div className="h-1.5 w-full overflow-hidden bg-ink-800">
       <div style={{ width: `${pct}%`, background: color }} className="h-full" />
     </div>
   );
@@ -422,8 +543,8 @@ export function Button({
   ref?: React.Ref<HTMLButtonElement>;
 }) {
   const v = {
-    default: "border-ink-600 bg-ink-800 text-dim hover:text-bright hover:border-ink-500",
-    primary: "border-jade-dim bg-jade text-ink-950 font-semibold hover:brightness-110 shadow-sm",
+    default: "border-ink-600 bg-ink-900 text-bright hover:bg-ink-800 hover:border-ink-500",
+    primary: "border-jade bg-jade text-ink-900 font-semibold hover:brightness-125",
     danger:  "border-danger/30 bg-danger/10 text-danger hover:bg-danger/20",
   }[variant];
   const sizeCls = size
@@ -460,8 +581,8 @@ export function LinkButton({
       href={href}
       className={`tap rounded-md border px-2.5 py-1 text-[11px] font-medium transition-colors ${
         variant === "primary"
-          ? "border-jade-dim bg-jade text-ink-950 hover:brightness-110"
-          : "border-ink-600 bg-ink-800 text-dim hover:border-ink-500 hover:text-bright"
+          ? "border-jade bg-jade text-ink-900 hover:brightness-125"
+          : "border-ink-600 bg-ink-900 text-bright hover:border-ink-500 hover:bg-ink-800"
       }`}
     >
       {children}
@@ -654,7 +775,7 @@ export function SelectionCheck({
         style={{ transitionDelay: `${delayMs}ms` }}
         className={`flex h-4 w-4 items-center justify-center rounded border transition-all duration-200 ease-out active:scale-90 ${
           isCheckedOrIndeterminate
-            ? "border-jade bg-jade text-ink-950 shadow-[0_0_8px_rgba(94,200,147,0.35)]"
+            ? "border-jade bg-jade text-ink-950"
             : "border-ink-600 bg-ink-900/90 text-transparent hover:border-ink-500"
         }`}
       >
@@ -704,7 +825,7 @@ export function UndoToastBottom({
     <div className="fixed bottom-6 left-1/2 -translate-x-1/2 z-50 flex w-[min(28rem,calc(100vw-2rem))] flex-col items-center gap-2 pointer-events-none">
       <div
         role="status"
-        className="pointer-events-auto relative w-full overflow-hidden rounded-xl border border-ink-600 bg-ink-900/95 backdrop-blur-md px-4 py-3 shadow-2xl shadow-black/80 motion-safe:animate-in motion-safe:fade-in motion-safe:slide-in-from-bottom-4 motion-safe:duration-200"
+        className="pointer-events-auto relative w-full overflow-hidden rounded-xl border border-ink-600 bg-ink-900 px-4 py-3 shadow-lg motion-safe:animate-in motion-safe:fade-in motion-safe:slide-in-from-bottom-4 motion-safe:duration-200"
       >
         <div className="flex items-center justify-between gap-3">
           <div className="flex items-center gap-2.5 min-w-0">
@@ -779,7 +900,7 @@ export function DeleteConfirmModal({
   if (!open) return null;
   const label = `${count} ${itemName}${count === 1 ? "" : "s"}`;
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm p-4">
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-[#1f2a24]/40 p-4">
       <div className="relative w-full max-w-sm rounded-xl border border-ink-700 bg-ink-900 p-5 shadow-2xl space-y-4 animate-in fade-in zoom-in-95 duration-150">
         <div className="flex items-start gap-3">
           <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-danger/10 text-danger border border-danger/25">

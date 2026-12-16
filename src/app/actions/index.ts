@@ -27,6 +27,7 @@ export async function saveInspiredOil(formData: FormData) {
     // Only when the form sent it: a save from a form without the field must
     // not clear a label someone typed.
     ...(formData.has("internalName") ? { internalName: nullable(formData.get("internalName")) } : {}),
+    ...(formData.has("formulaId") ? { formulaId: nullable(formData.get("formulaId")) } : {}),
     supplier: str(formData.get("supplier")),
     description: str(formData.get("description")),
     quantity: num(formData.get("quantity")) || 0,

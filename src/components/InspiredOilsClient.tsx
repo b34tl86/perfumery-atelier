@@ -16,7 +16,8 @@ import {
 import { SYMBOL, money } from "@/lib/currency";
 import { n2 } from "@/lib/format";
 import { calculateTargetSellPrice } from "@/lib/inspired-oil-costing";
-import { oilMatchesSearch } from "@/lib/inspiredOils";
+import { oilMatchesSearch, recreationOf } from "@/lib/inspiredOils";
+import Link from "next/link";
 import { Modal } from "./Modal";
 
 type IngredientLike = {
@@ -51,6 +52,8 @@ type InspiredOil = {
   id?: string;
   name: string;
   internalName?: string | null;
+  /** The Type formula that recreates this oil. */
+  formulaId?: string | null;
   supplier?: string | null;
   description?: string | null;
   quantity: number;
@@ -64,6 +67,8 @@ type InspiredOil = {
   targetMargin?: number;
   additives?: Additive[];
 };
+
+type FormulaChoice = { id: string; name: string; deletedAt: Date | null; costPerG: number };
 
 type UndoToast = {
   id: number;
@@ -135,10 +140,13 @@ function SelectionCheck({
 export function InspiredOilsClient({
   oils,
   ingredients,
+  formulas,
   settings,
 }: {
   oils: InspiredOil[];
   ingredients: IngredientLike[];
+  /** Live formulas, sorted by name, with their cost per gram. */
+  formulas: FormulaChoice[];
   settings?: InspiredOilSettings;
 }) {
   const [selectedOil, setSelectedOil] = useState<InspiredOil | null>(null);
@@ -390,8 +398,17 @@ export function InspiredOilsClient({
                           {oil.internalName}
                         </div>
                       )}
+                      {(() => {
+                        const r = recreationOf({ formulaId: oil.formulaId ?? null }, formulas);
+                        const cost = r && formulas.find((f) => f.id === r.id)?.costPerG;
+                        return r ? (
+                          <Link href={`/formulas/${r.id}`} onClick={(e) => e.stopPropagation()} className="mt-0.5 truncate text-[11px] text-dim hover:text-jade">
+                            Recreated by {r.name} · {money(cost ?? 0, { decimals: 2 })}/g
+                          </Link>
+                        ) : null;
+                      })()}
                       <div className="mt-0.5 flex flex-wrap gap-1.5 text-[11px] text-mute">
-                        Total paid: {SYMBOL} {money(oil.price)}
+                        Total paid: {money(oil.price)}
                       </div>
                     </div>
                   </Td>
@@ -401,7 +418,7 @@ export function InspiredOilsClient({
                     </span>
                   </Td>
                   <Td align="right"><div className="text-bright">{oil.quantity} ml</div></Td>
-                  <Td align="right" className="text-jade font-medium">
+                  <Td align="right" mono className="text-bright">
                     {money(oil.quantity > 0 ? oil.price / oil.quantity : 0)}
                   </Td>
                 </Tr>
@@ -551,6 +568,7 @@ export function InspiredOilsClient({
         <CostingDashboard 
           oil={selectedOil} 
           ingredients={ingredients}
+          formulas={formulas}
           alcoholPrice={alcoholPrice}
           settings={settings}
           onClose={() => setSelectedOil(null)}
@@ -567,12 +585,14 @@ export function InspiredOilsClient({
 function CostingDashboard({
   oil,
   ingredients,
+  formulas,
   alcoholPrice,
   onClose,
   onDelete,
   settings,
 }: {
   oil: InspiredOil;
+  formulas: FormulaChoice[];
   onDelete: (id: string) => Promise<void>;
   ingredients: IngredientLike[];
   alcoholPrice?: number;
@@ -582,6 +602,8 @@ function CostingDashboard({
   const [targetVolume, setTargetVolume] = useState(oil.targetVolume ?? settings?.defaultTargetVolume ?? 100);
   const [name, setName] = useState(oil.name);
   const [internalName, setInternalName] = useState(oil.internalName || "");
+  // A link to a formula since deleted starts as None, so saving clears it.
+  const [formulaId, setFormulaId] = useState(recreationOf({ formulaId: oil.formulaId ?? null }, formulas)?.id ?? "");
   const [supplier, setSupplier] = useState(oil.supplier || "");
   const [description, setDescription] = useState(oil.description || "");
   const [quantity, setQuantity] = useState(oil.quantity);
@@ -626,6 +648,7 @@ function CostingDashboard({
     fd.append("id", oil.id ?? "");
     fd.append("name", name);
     fd.append("internalName", internalName);
+    fd.append("formulaId", formulaId);
     fd.append("supplier", supplier ?? "");
     fd.append("description", description ?? "");
     fd.append("quantity", String(quantity));
@@ -714,6 +737,10 @@ function CostingDashboard({
                     <div className="text-bright">{internalName || <span className="text-dim">—</span>}</div>
                   </div>
                   <div>
+                    <label className="text-[11px] font-medium text-mute mb-1 block">Recreated by formula</label>
+                    <div className="text-bright">{formulas.find((f) => f.id === formulaId)?.name || <span className="text-dim">—</span>}</div>
+                  </div>
+                  <div>
                     <label className="text-[11px] font-medium text-mute mb-1 block">Supplier</label>
                     <div className="text-bright">{supplier || <span className="text-dim">—</span>}</div>
                   </div>
@@ -728,7 +755,7 @@ function CostingDashboard({
                     </div>
                     <div>
                       <label className="text-[11px] font-medium text-mute mb-1 block">Batch Cost</label>
-                      <div className="text-bright">{SYMBOL} {money(price)}</div>
+                      <div className="text-bright">{money(price)}</div>
                     </div>
                   </div>
                 </div>
@@ -741,6 +768,13 @@ function CostingDashboard({
                   <div>
                     <label className="text-[11px] font-medium text-mute mb-1 block">Internal name</label>
                     <input value={internalName} onChange={e => setInternalName(e.target.value)} maxLength={120} placeholder="Your own label for this oil" className="w-full bg-ink-900 border border-ink-700 rounded p-2 text-bright text-sm" />
+                  </div>
+                  <div>
+                    <label htmlFor="oil-formula" className="text-[11px] font-medium text-mute mb-1 block">Recreated by formula</label>
+                    <select id="oil-formula" name="formulaId" value={formulaId} onChange={e => setFormulaId(e.target.value)} className="w-full bg-ink-900 border border-ink-700 rounded p-2 text-bright text-sm">
+                      <option value="">None</option>
+                      {formulas.filter((f) => !f.deletedAt).map((f) => <option key={f.id} value={f.id}>{f.name}</option>)}
+                    </select>
                   </div>
                   <div>
                     <label className="text-[11px] font-medium text-mute mb-1 block">Supplier</label>

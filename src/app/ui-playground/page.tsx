@@ -1,7 +1,10 @@
+import { notFound } from "next/navigation";
 import { requireSession } from "@/lib/auth";
 import { Button, Tag, StatusTag, NoteTag, Meter, Panel, PyramidBar } from "@/components/ui";
 
 export default async function UIPlayground() {
+  // A design sandbox for development; the live site does not serve it.
+  if (process.env.NODE_ENV === "production") notFound();
   await requireSession();
   return (
     <div className="p-8 space-y-8 max-w-3xl mx-auto">

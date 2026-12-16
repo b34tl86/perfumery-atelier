@@ -2,7 +2,15 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import fs from "node:fs";
 import path from "node:path";
-import { batchOilRecord, oilMatchesSearch } from "../src/lib/inspiredOils";
+import { batchOilRecord, oilMatchesSearch, recreationOf } from "../src/lib/inspiredOils";
+
+test("an oil shows its recreation only when the formula is live", () => {
+  const formulas = [{ id: "f1", name: "Aventus type", deletedAt: null }, { id: "f2", name: "Old", deletedAt: new Date() }];
+  assert.deepEqual(recreationOf({ formulaId: "f1" }, formulas), { id: "f1", name: "Aventus type" });
+  assert.equal(recreationOf({ formulaId: "f2" }, formulas), null);
+  assert.equal(recreationOf({ formulaId: "missing" }, formulas), null);
+  assert.equal(recreationOf({ formulaId: null }, formulas), null);
+});
 
 const oil = { name: "Baccarat Rouge type", supplier: "Luzi", internalName: "Red Crystal No. 3" };
 

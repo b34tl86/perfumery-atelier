@@ -84,9 +84,9 @@ Until all three steps are done the app shows a "locked" notice and nothing else.
   Account) signs every other device out; changing `AUTH_SECRET` signs out all
   of them.
 - Ten wrong passwords pause the account for fifteen minutes.
-- There is no "forgot password" email. To start again, run
-  `DELETE FROM users;` in the Neon SQL editor and register once more with the
-  setup code.
+- Forgot the password? "Forgot your password?" on `/login` opens `/reset`:
+  enter the email, the setup code and a new password. Keep
+  `ATELIER_SETUP_CODE` set for this to work. There is no reset email.
 
 OmniRoute is not a dependency of this app: it talks to a router over HTTP and
 never imports one. Install and run OmniRoute separately (`npm i -g omniroute`),

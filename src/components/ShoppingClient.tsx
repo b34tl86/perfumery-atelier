@@ -1331,7 +1331,7 @@ export function ShoppingClient({
                     <Td>
                       <div className="flex items-center gap-2">
                         <span
-                          className="w-1.5 h-3.5 rounded-full shrink-0"
+                          className="w-2.5 h-3.5 shrink-0"
                           style={{
                             backgroundColor: barColor,
                             opacity: isSkipped ? 0.3 : 0.85,
@@ -1347,7 +1347,7 @@ export function ShoppingClient({
                               setEditingMaterial(n.ingredient);
                             }
                           }}
-                          className={`font-medium text-left leading-tight transition-colors truncate max-w-md ${
+                          className={`font-display text-[14px] italic text-left leading-tight transition-colors truncate max-w-md ${
                             isSkipped ? "line-through text-mute" : "text-bright hover:text-jade"
                           }`}
                         >

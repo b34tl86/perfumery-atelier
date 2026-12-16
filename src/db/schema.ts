@@ -484,6 +484,8 @@ export const inspiredOils = pgTable("inspired_oils", {
   internalName: text("internal_name"),
   description: text("description"),
   supplier: text("supplier"),
+  /** The Type formula that recreates this oil. No foreign key: deleting the formula never blocks or cascades; recreationOf() hides it. */
+  formulaId: text("formula_id"),
   quantity: doublePrecision("quantity").notNull().default(0), // Total volume/weight purchased
   price: doublePrecision("price").notNull().default(0), // Total price paid
   date: timestamp("date", { withTimezone: true }).notNull().defaultNow(),

@@ -2,7 +2,9 @@ import { requireSession } from "@/lib/auth";
 import { getSettings, listIngredients, toClientSettings } from "@/db/queries";
 import { BASE, CURRENCIES, FALLBACK_RATES } from "@/lib/currency";
 import { getRates, listRates } from "@/lib/fx";
+import { cookies } from "next/headers";
 import { SettingsClient } from "@/components/SettingsClient";
+import { schemeOf, THEME_COOKIE } from "@/lib/theme";
 
 export const dynamic = "force-dynamic";
 export const metadata = { title: "Settings — Atelier" };
@@ -38,6 +40,7 @@ export default async function SettingsPage() {
       entries={entries} 
       aiGatewayConnected={aiGatewayConnected}
       ingredients={ingredients}
+      scheme={schemeOf((await cookies()).get(THEME_COOKIE)?.value)}
     />
   );
 }

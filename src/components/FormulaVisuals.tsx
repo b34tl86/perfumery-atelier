@@ -497,7 +497,7 @@ export function TemporalArcCard({ analysis }: { analysis: FormulaAnalysis }) {
   );
 
   return (
-    <section className="min-w-0 rounded-md border border-ink-700 bg-ink-900 shadow-sm flex flex-col overflow-visible h-full">
+    <section className="@container min-w-0 rounded-md border border-ink-700 bg-ink-900 shadow-sm flex flex-col overflow-visible h-full">
       {/* Header: ⌵ TEMPORAL ARC ⓘ with collapsible toggle */}
       <header className="flex items-center justify-between border-b border-ink-800 px-4 py-2.5 bg-ink-850/50 rounded-t-md">
         <button
@@ -550,7 +550,7 @@ export function TemporalArcCard({ analysis }: { analysis: FormulaAnalysis }) {
               Data
             </button>
           </div>
-          <div className="hidden sm:flex items-center gap-2 text-[11px] text-mute font-mono">
+          <div className="hidden @md:flex items-center gap-2 text-[11px] text-mute font-mono">
             <span>Top {topFamilies.length} families</span>
             <span className="text-ink-600">·</span>
             <span>{analysis.lines.length} materials</span>
@@ -732,8 +732,8 @@ export function TemporalArcCard({ analysis }: { analysis: FormulaAnalysis }) {
                 )}
               </div>
 
-              {/* Single-line Centered Legend for Top 5 Families (never wraps to 2 lines) */}
-              <div className="flex shrink-0 items-center justify-center gap-4 sm:gap-6 border-t border-ink-800/80 px-4 py-2 flex-nowrap overflow-x-auto no-scrollbar">
+              {/* Legend for the top 5 families: one line where there is room, wrapped in a narrow rail. */}
+              <div className="flex shrink-0 flex-wrap items-center justify-center gap-x-4 gap-y-1 border-t border-ink-800/80 px-4 py-2 @lg:flex-nowrap @lg:gap-x-6">
                 {topFamilies.map((fam, idx) => {
                   const color = getFamilyColor(fam, idx);
                   const isFamActive = activeFam === fam;
@@ -853,29 +853,35 @@ export function TemporalArcCard({ analysis }: { analysis: FormulaAnalysis }) {
 export function FormulaVisuals({
   analysis,
   meta,
+  layout = "row",
 }: {
   analysis: FormulaAnalysis;
   meta?: React.ReactNode;
+  /** "stack" sets the arc above the pyramid, for a workspace's side rail. */
+  layout?: "row" | "stack";
 }) {
   const [balanceMode, setBalanceMode] = useState<"mass" | "impact">("mass");
   const [rightPanel, setRightPanel] = useState<"pyramid" | "odour">("pyramid");
+  const stack = layout === "stack";
 
   return (
-    <div className={`grid gap-3.5 items-stretch ${
-      meta 
-        ? "grid-cols-1 xl:grid-cols-[minmax(0,1.5fr)_minmax(0,2fr)_minmax(0,1.1fr)]" 
+    <div className={`grid gap-3 items-stretch ${
+      stack
+        ? "grid-cols-1"
+        : meta
+        ? "grid-cols-1 xl:grid-cols-[minmax(0,1.5fr)_minmax(0,2fr)_minmax(0,1.1fr)]"
         : "grid-cols-1 xl:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]"
     }`}>
-      
+
       {/* 1. Brief & Lineage */}
-      {meta && (
+      {meta && !stack && (
         <div className="flex flex-col min-w-0 h-[300px]">
           {meta}
         </div>
       )}
 
       {/* 2. Temporal Arc */}
-      <div className="flex flex-col min-w-0 h-[300px]">
+      <div className={`flex flex-col min-w-0 ${stack ? "min-h-[280px]" : "h-[300px]"}`}>
         <TemporalArcCard analysis={analysis} />
       </div>
 

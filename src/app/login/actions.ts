@@ -11,6 +11,7 @@ import {
   SESSION_MAX_AGE_S,
   authConfigured,
   issueSession,
+  setupCodeConfigured,
   setupCodeMatches,
   DEV_USER_ID,
   devLoginEnabled,
@@ -70,7 +71,7 @@ function safeNext(raw: string): string {
   try {
     const url = new URL(raw, "http://atelier.invalid");
     if (url.origin !== "http://atelier.invalid") return "/";
-    if (url.pathname === "/login" || url.pathname === "/register") return "/";
+    if (["/login", "/register", "/reset"].includes(url.pathname)) return "/";
     return `${url.pathname}${url.search}`;
   } catch {
     return "/";
@@ -166,6 +167,37 @@ export async function register(formData: FormData) {
   if (!user) redirect("/login");
 
   await startSession(user);
+  redirect("/");
+}
+
+/**
+ * Forgotten password: the setup code proves the bench is yours, the same proof
+ * that created the account. Sets the new password and signs every other device out.
+ */
+export async function resetPassword(formData: FormData) {
+  if (!authConfigured() || !setupCodeConfigured()) redirect("/reset");
+
+  const ip = await clientIp();
+  const now = Date.now();
+  if (blocked(ip, now)) redirect("/reset?error=wait");
+
+  if (!setupCodeMatches(field(formData, "setupCode"))) {
+    await recordFailure(ip, now);
+    redirect("/reset?error=code");
+  }
+
+  // Past the code check the visitor is the owner, so naming a wrong email leaks nothing.
+  const email = normalEmail(field(formData, "email"));
+  const user = Email.safeParse(email).success ? await findUserByEmail(email) : null;
+  if (!user) redirect("/reset?error=email");
+  const password = field(formData, "password");
+  const problem = passwordProblem(password, email);
+  if (problem) redirect(`/reset?error=${problem}`);
+  if (password !== field(formData, "confirm")) redirect("/reset?error=mismatch");
+
+  failures.delete(ip);
+  const sessionVersion = await setPassword(user.id, await hashPassword(password));
+  await startSession({ id: user.id, sessionVersion });
   redirect("/");
 }
 

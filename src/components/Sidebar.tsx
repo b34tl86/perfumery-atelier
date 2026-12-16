@@ -69,8 +69,9 @@ const GROUPS: { title: string | null; items: Item[] }[] = [
 
 function isActive(pathname: string, item: Item) {
   if (item.exact) return pathname === item.href;
-  // /formulas/compare must not also light up /formulas.
-  if (item.href === "/formulas") return pathname === "/formulas" || /^\/formulas\/(?!compare)/.test(pathname);
+  // /formulas/compare and /accords/compare must not also light up their lists.
+  if (item.href === "/formulas" || item.href === "/accords")
+    return pathname === item.href || (pathname.startsWith(item.href + "/") && !pathname.startsWith(item.href + "/compare"));
   return pathname === item.href || pathname.startsWith(item.href + "/");
 }
 
@@ -106,9 +107,9 @@ export function Sidebar({ counts }: { counts: NavCounts }) {
   const renderNav = (showLabels: boolean) => (
     <nav className="flex h-full flex-col overflow-y-auto px-2 py-1.5" aria-label="Main navigation">
       {GROUPS.map((g, gi) => (
-        <div key={g.title ?? `g${gi}`} className={gi > 0 ? "mt-1 pt-1 border-t border-ink-700/60" : ""}>
+        <div key={g.title ?? `g${gi}`} className={gi > 0 ? "mt-1.5" : ""}>
           {g.title && showLabels && (
-            <div className="px-2 pt-1.5 pb-0.5 text-[11px] font-medium text-mute tracking-[0.01em]">
+            <div className="px-2 pt-2.5 pb-1 text-[11px] font-semibold tracking-[0.02em] text-mute">
               {g.title}
             </div>
           )}
@@ -122,18 +123,18 @@ export function Sidebar({ counts }: { counts: NavCounts }) {
                 href={it.href}
                 onClick={() => setDrawer(false)}
                 title={showLabels ? undefined : it.label}
-                className={`group relative flex items-center gap-2.5 rounded-md px-2 py-1.5 my-px text-[11px] font-medium transition-colors ${
+                className={`group relative flex items-center gap-2.5 px-2 py-1.5 my-px text-[12px] font-medium transition-colors ${
                   active
-                    ? "bg-jade-muted text-jade"
-                    : "text-mute hover:bg-ink-800 hover:text-dim"
+                    ? "bg-jade-muted font-semibold text-jade"
+                    : "text-dim hover:bg-ink-800 hover:text-bright"
                 }`}
               >
-                <span className={`shrink-0 transition-colors ${active ? "text-jade" : "group-hover:text-dim"}`}>
+                <span className={`shrink-0 transition-colors ${active ? "text-jade" : "text-mute group-hover:text-bright"}`}>
                   <Icon name={it.icon} />
                 </span>
                 {showLabels && <span className="flex-1 truncate">{it.label}</span>}
                 {showLabels && count !== undefined && (
-                  <span className="num text-[11px] text-mute tabular-nums">{count}</span>
+                  <span className={`num text-[11px] tabular-nums ${active ? "text-jade" : "text-mute"}`}>{count}</span>
                 )}
                 {badge !== undefined && badge > 0 && (
                   <span
@@ -158,7 +159,8 @@ export function Sidebar({ counts }: { counts: NavCounts }) {
     <>
       {/* ──────────────────────────────────────── mobile top bar */}
       <header
-        className="sticky z-30 flex min-h-(--app-bar) items-center gap-2.5 border-b border-ink-700 bg-ink-900/95 px-3 py-2 backdrop-blur lg:hidden"
+        data-theme="rail"
+        className="sticky z-30 flex min-h-(--app-bar) items-center gap-2.5 border-b border-ink-700 bg-ink-900 px-3 py-2 lg:hidden"
         style={{ top: "env(safe-area-inset-top, 0px)" }}
       >
         <button
@@ -169,10 +171,10 @@ export function Sidebar({ counts }: { counts: NavCounts }) {
           <Icon name="menu" />
         </button>
         <Link href="/" className="flex items-center gap-2">
-          <span className="text-jade">
+          <span className="text-bright">
             <FlaskMark size={18} />
           </span>
-          <span className="text-[11px] font-semibold tracking-[0.02em] text-bright">
+          <span className="font-display text-[17px] font-semibold leading-none text-bright">
             Atelier
           </span>
         </Link>
@@ -182,17 +184,18 @@ export function Sidebar({ counts }: { counts: NavCounts }) {
       {drawer && (
         <div className="fixed inset-0 z-50 lg:hidden" role="dialog" aria-modal="true">
           <div
-            className="absolute inset-0 bg-ink-950/75 backdrop-blur-sm"
+            className="absolute inset-0 bg-[#1f2a24]/40"
             onClick={() => setDrawer(false)}
           />
           <aside
+            data-theme="rail"
             className="absolute inset-y-0 left-0 flex w-56 flex-col border-r border-ink-700 bg-ink-900"
             style={{ paddingTop: "env(safe-area-inset-top, 0px)" }}
           >
             <div className="flex items-center justify-between border-b border-ink-700 px-3 py-2.5">
               <div className="flex items-center gap-2">
-                <span className="text-jade"><FlaskMark size={17} /></span>
-                <span className="text-[11px] font-semibold tracking-[0.02em] text-bright">Atelier</span>
+                <span className="text-bright"><FlaskMark size={17} /></span>
+                <span className="font-display text-[17px] font-semibold leading-none text-bright">Atelier</span>
               </div>
               <button
                 onClick={() => setDrawer(false)}
@@ -209,6 +212,7 @@ export function Sidebar({ counts }: { counts: NavCounts }) {
 
       {/* ──────────────────────────────────────── desktop sidebar */}
       <aside
+        data-theme="rail"
         className={`fixed inset-y-0 left-0 z-30 hidden shrink-0 flex-col border-r border-ink-700 bg-ink-900 transition-[width] duration-200 lg:flex ${width}`}
         style={{ paddingTop: "env(safe-area-inset-top, 0px)" }}
       >
@@ -219,13 +223,13 @@ export function Sidebar({ counts }: { counts: NavCounts }) {
           }`}
         >
           <Link href="/" className="flex items-center gap-2.5" title="Atelier bench">
-            <span className="shrink-0 text-jade">
+            <span className="shrink-0 text-bright">
               <FlaskMark size={collapsed ? 20 : 18} />
             </span>
             {!collapsed && (
               <span className="flex min-w-0 flex-col">
-                <span className="text-[11px] font-semibold tracking-[0.02em] text-bright">Atelier</span>
-                {houseName && <span className="truncate text-[11px] text-mute">{houseName}</span>}
+                <span className="font-display text-[17px] font-semibold leading-none text-bright">Atelier</span>
+                {houseName && <span className="mt-1 truncate font-display text-[12px] italic text-mute">{houseName}</span>}
               </span>
             )}
           </Link>

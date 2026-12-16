@@ -565,7 +565,7 @@ export function IngredientsClient({
                     )}
                     <Td>
                       <div className="flex items-center gap-1.5">
-                        <span className={`font-medium ${i.owned ? "text-bright" : "text-mute"}`}>
+                        <span className={`font-display text-[14px] italic ${i.owned ? "text-bright" : "text-mute"}`}>
                           {i.name}
                         </span>
                         {!i.owned && (
@@ -597,7 +597,12 @@ export function IngredientsClient({
                         </div>
                       )}
                     </Td>
-                    <Td className="text-dim">{labelize(i.family)}</Td>
+                    <Td className="text-dim">
+                      <span className="inline-flex items-center gap-1.5 whitespace-nowrap">
+                        <span className="atlas-swatch !h-2.5 !w-2.5" style={{ "--c": `var(--color-fam-${i.family}, var(--color-mute))` } as React.CSSProperties} aria-hidden />
+                        {labelize(i.family)}
+                      </span>
+                    </Td>
                     <Td>
                       <NoteTag note={i.note} />
                     </Td>

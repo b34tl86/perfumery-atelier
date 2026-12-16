@@ -53,10 +53,9 @@ export function SignInForm({ next }: { next: string }) {
       <AuthSubmit pending={pending} pendingLabel="Signing in…">
         Sign in
       </AuthSubmit>
-      <p className="text-[11px] leading-relaxed text-dim">
-        Can’t sign in? There is no reset email. The account can be reset in the database; the
-        README explains how.
-      </p>
+      <a href="/reset" className="self-start text-[11px] text-dim underline hover:text-bright">
+        Forgot your password?
+      </a>
     </form>
   );
 }
