@@ -9587,7 +9587,7 @@
       "file_type": "code",
       "norm_label": "costingdashboard()",
       "source_file": "src/components/InspiredOilsClient.tsx",
-      "source_location": "L585"
+      "source_location": "L592"
     },
     {
       "id": "src_components_inspiredoilsclient_inspiredoilsclient",
@@ -15083,7 +15083,7 @@
       "file_type": "code",
       "norm_label": "flaskmark()",
       "source_file": "src/components/Sidebar.tsx",
-      "source_location": "L79"
+      "source_location": "L81"
     },
     {
       "id": "src_components_sidebar_isactive",
@@ -15107,7 +15107,7 @@
       "file_type": "code",
       "norm_label": "sidebar()",
       "source_file": "src/components/Sidebar.tsx",
-      "source_location": "L99"
+      "source_location": "L101"
     },
     {
       "id": "src_db_queries_getnavcounts",
@@ -67313,7 +67313,7 @@
       "confidence_score": 1.0,
       "context": "call",
       "source_file": "src/components/InspiredOilsClient.tsx",
-      "source_location": "L607",
+      "source_location": "L614",
       "weight": 1.0
     },
     {
@@ -67325,7 +67325,7 @@
       "confidence_score": 1.0,
       "context": "call",
       "source_file": "src/components/InspiredOilsClient.tsx",
-      "source_location": "L669",
+      "source_location": "L676",
       "weight": 1.0
     },
     {
@@ -67337,7 +67337,7 @@
       "confidence_score": 1.0,
       "context": "call",
       "source_file": "src/components/InspiredOilsClient.tsx",
-      "source_location": "L701",
+      "source_location": "L708",
       "weight": 1.0
     },
     {
@@ -67349,7 +67349,7 @@
       "confidence_score": 1.0,
       "context": "call",
       "source_file": "src/components/InspiredOilsClient.tsx",
-      "source_location": "L704",
+      "source_location": "L711",
       "weight": 1.0
     },
     {
@@ -67361,7 +67361,7 @@
       "confidence_score": 1.0,
       "context": "call",
       "source_file": "src/components/InspiredOilsClient.tsx",
-      "source_location": "L708",
+      "source_location": "L715",
       "weight": 1.0
     },
     {
@@ -67373,7 +67373,7 @@
       "confidence_score": 1.0,
       "context": "call",
       "source_file": "src/components/InspiredOilsClient.tsx",
-      "source_location": "L713",
+      "source_location": "L720",
       "weight": 1.0
     },
     {
@@ -67385,7 +67385,7 @@
       "confidence_score": 1.0,
       "context": "call",
       "source_file": "src/components/InspiredOilsClient.tsx",
-      "source_location": "L728",
+      "source_location": "L735",
       "weight": 1.0
     },
     {
@@ -67397,7 +67397,7 @@
       "confidence_score": 1.0,
       "context": "call",
       "source_file": "src/components/InspiredOilsClient.tsx",
-      "source_location": "L758",
+      "source_location": "L765",
       "weight": 1.0
     },
     {
@@ -67409,7 +67409,7 @@
       "confidence_score": 1.0,
       "context": "call",
       "source_file": "src/components/InspiredOilsClient.tsx",
-      "source_location": "L865",
+      "source_location": "L872",
       "weight": 1.0
     },
     {
@@ -67421,7 +67421,7 @@
       "confidence_score": 1.0,
       "context": "call",
       "source_file": "src/components/InspiredOilsClient.tsx",
-      "source_location": "L959",
+      "source_location": "L966",
       "weight": 1.0
     },
     {
@@ -67433,7 +67433,7 @@
       "confidence_score": 1.0,
       "context": "call",
       "source_file": "src/components/InspiredOilsClient.tsx",
-      "source_location": "L962",
+      "source_location": "L969",
       "weight": 1.0
     },
     {
@@ -67445,7 +67445,7 @@
       "confidence_score": 1.0,
       "context": "call",
       "source_file": "src/components/InspiredOilsClient.tsx",
-      "source_location": "L972",
+      "source_location": "L979",
       "weight": 1.0
     },
     {
@@ -67457,7 +67457,7 @@
       "confidence_score": 1.0,
       "context": "call",
       "source_file": "src/components/InspiredOilsClient.tsx",
-      "source_location": "L973",
+      "source_location": "L980",
       "weight": 1.0
     },
     {
@@ -67673,7 +67673,7 @@
       "confidence_score": 1.0,
       "context": "call",
       "source_file": "src/components/InspiredOilsClient.tsx",
-      "source_location": "L568",
+      "source_location": "L575",
       "weight": 1.0
     },
     {
@@ -70289,7 +70289,7 @@
       "confidence_score": 1.0,
       "context": "call",
       "source_file": "src/components/Sidebar.tsx",
-      "source_location": "L100",
+      "source_location": "L102",
       "weight": 1.0
     },
     {
@@ -70301,7 +70301,7 @@
       "confidence_score": 1.0,
       "context": "call",
       "source_file": "src/components/Sidebar.tsx",
-      "source_location": "L117",
+      "source_location": "L119",
       "weight": 1.0
     },
     {
@@ -70313,7 +70313,7 @@
       "confidence_score": 1.0,
       "context": "call",
       "source_file": "src/components/Sidebar.tsx",
-      "source_location": "L133",
+      "source_location": "L135",
       "weight": 1.0
     },
     {
@@ -70325,7 +70325,7 @@
       "confidence_score": 1.0,
       "context": "call",
       "source_file": "src/components/Sidebar.tsx",
-      "source_location": "L175",
+      "source_location": "L177",
       "weight": 1.0
     },
     {
@@ -119326,7 +119326,7 @@
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
       "source_file": "src/components/InspiredOilsClient.tsx",
-      "source_location": "L585",
+      "source_location": "L592",
       "weight": 1.0
     },
     {
@@ -120200,6 +120200,17 @@
     },
     {
       "source": "src_components_sidebar",
+      "target": "src_components_sidebar_sidebar",
+      "relation": "contains",
+      "_origin": "ast",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "src/components/Sidebar.tsx",
+      "source_location": "L101",
+      "weight": 1.0
+    },
+    {
+      "source": "src_components_sidebar",
       "target": "src_components_sidebar_navcounts",
       "relation": "contains",
       "_origin": "ast",
@@ -120250,18 +120261,7 @@
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
       "source_file": "src/components/Sidebar.tsx",
-      "source_location": "L79",
-      "weight": 1.0
-    },
-    {
-      "source": "src_components_sidebar",
-      "target": "src_components_sidebar_sidebar",
-      "relation": "contains",
-      "_origin": "ast",
-      "confidence": "EXTRACTED",
-      "confidence_score": 1.0,
-      "source_file": "src/components/Sidebar.tsx",
-      "source_location": "L99",
+      "source_location": "L81",
       "weight": 1.0
     },
     {
@@ -128069,7 +128069,7 @@
       "confidence_score": 0.85,
       "context": "argument",
       "source_file": "src/components/Sidebar.tsx",
-      "source_location": "L102",
+      "source_location": "L104",
       "weight": 1.0
     },
     {
@@ -128081,7 +128081,7 @@
       "confidence_score": 0.85,
       "context": "argument",
       "source_file": "src/components/Sidebar.tsx",
-      "source_location": "L102",
+      "source_location": "L104",
       "weight": 1.0
     },
     {
@@ -129538,5 +129538,5 @@
     }
   ],
   "hyperedges": [],
-  "built_at_commit": "2f27375c5fd79abb2c59029580a90689c3f2842e"
+  "built_at_commit": "69ce08f4c0e2b9f03290e655f4338593f55989ab"
 }

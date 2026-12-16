@@ -29,7 +29,7 @@ test("unknown routes and records have a not-found page, and pages show progress 
 test("the figures strip wraps into two columns on a phone instead of scrolling", () => {
   const ui = read("components", "ui.tsx");
   const strip = ui.slice(ui.indexOf("export function MetricStrip"), ui.indexOf("export function InspectorTabs"));
-  assert.ok(strip.includes("grid-cols-2") && strip.includes("sm:flex"), "two columns on a phone, one row above sm");
+  assert.ok(strip.includes("grid-cols-2") && strip.includes("lg:flex") && !strip.includes("sm:flex"), "two columns up to tablet width, one row from lg");
   assert.ok(!strip.includes("overflow-x-auto"), "nothing is cut off at the edge");
 });
 
@@ -58,4 +58,22 @@ test("a recreation's cost per gram is read from the same data as the Bench", () 
 test("saving an oil leaves a link to a deleted formula alone unless the picker was changed", () => {
   const client = read("components", "InspiredOilsClient.tsx");
   assert.ok(/if \(formulaId !== savedFormulaId.current\) fd\.append\("formulaId", formulaId\)/.test(client));
+});
+
+test("the Compare nav item lights on the accord compare page too", () => {
+  assert.ok(read("components", "Sidebar.tsx").includes('pathname.startsWith("/accords/compare")'));
+});
+
+test("with no parent, side A defaults to another item, never B itself", () => {
+  const client = read("components", "CompareClient.tsx");
+  assert.ok(client.includes("formulas.find((f) => f.id !== bId)?.id"));
+  assert.ok(!client.includes("formulas[1]"));
+});
+
+test("a new inspired oil can be linked to its formula when it is created", () => {
+  assert.equal(read("components", "InspiredOilsClient.tsx").split('name="formulaId"').length - 1, 2, "create and edit forms both carry the picker");
+});
+
+test("overlays use a token, not a raw hex colour", () => {
+  for (const f of ["Sidebar.tsx", "ui.tsx"]) assert.ok(!read("components", f).includes("bg-[#"), f);
 });

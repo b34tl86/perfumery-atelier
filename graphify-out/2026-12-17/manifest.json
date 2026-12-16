@@ -282,9 +282,9 @@
     "semantic_hash": ""
   },
   "src/app/inspired-oils/page.tsx": {
-    "mtime": 1797456582.4337633,
-    "seen": 1797456773.7839282,
-    "ast_hash": "badd5839a5e25d5249e0aff9437a8742",
+    "mtime": 1797457226.444249,
+    "seen": 1797457273.7206175,
+    "ast_hash": "0113898536d381e99769f44f82ac6f6f",
     "semantic_hash": ""
   },
   "src/app/layout.tsx": {
@@ -462,9 +462,9 @@
     "semantic_hash": ""
   },
   "src/components/InspiredOilsClient.tsx": {
-    "mtime": 1797456614.5714324,
-    "seen": 1797456773.7894435,
-    "ast_hash": "26ec8c3acd2c904b920fa48493c29cfd",
+    "mtime": 1797457237.291263,
+    "seen": 1797457273.7241235,
+    "ast_hash": "b0f725f27426e8001f5b13952a531b95",
     "semantic_hash": ""
   },
   "src/components/LibraryClient.tsx": {
@@ -823,13 +823,13 @@
   },
   "drizzle/0000_powerful_valeria_richards.sql": {
     "mtime": 1790954268.8028512,
-    "seen": 1797457106.3982582,
+    "seen": 1797457277.1790671,
     "ast_hash": "e786dda59671cef5777f8c5e58b19a2c",
     "semantic_hash": ""
   },
   "drizzle/0001_natural_mach_iv.sql": {
     "mtime": 1790954268.8028512,
-    "seen": 1797457106.3982582,
+    "seen": 1797457277.1790671,
     "ast_hash": "8ef96f690afcd4102dfbbf8e8d18baea",
     "semantic_hash": ""
   },
@@ -1543,25 +1543,25 @@
   },
   "scripts/add-bench-view-settings.sql": {
     "mtime": 1793302839.4013546,
-    "seen": 1797457106.4002576,
+    "seen": 1797457277.1790671,
     "ast_hash": "96ac5306091159927a0fcbc49048b167",
     "semantic_hash": ""
   },
   "scripts/add-inspired-oil-internal-name.sql": {
     "mtime": 1793302839.4018548,
-    "seen": 1797457106.4002576,
+    "seen": 1797457277.1790671,
     "ast_hash": "97a979f55828f2fef26d3f7ef4089958",
     "semantic_hash": ""
   },
   "scripts/create-attachments-table.sql": {
     "mtime": 1793302839.4018548,
-    "seen": 1797457106.4002576,
+    "seen": 1797457277.1790671,
     "ast_hash": "fd3cf2bc74ad583ac54c883b1e5dcfdd",
     "semantic_hash": ""
   },
   "scripts/create-users-table.sql": {
     "mtime": 1793302839.4023561,
-    "seen": 1797457106.4002576,
+    "seen": 1797457277.1790671,
     "ast_hash": "757e0443494c4a1bd40538b379d9df07",
     "semantic_hash": ""
   },
@@ -2016,15 +2016,21 @@
     "semantic_hash": ""
   },
   "tests/app-gaps.test.ts": {
-    "mtime": 1797456641.3655047,
-    "seen": 1797456773.7999487,
-    "ast_hash": "0040f3e603d15e32ecfa3ee0dda83580",
+    "mtime": 1797457237.291763,
+    "seen": 1797457273.730121,
+    "ast_hash": "adc61a50b0c59d512d40c8bb5299d8f3",
     "semantic_hash": ""
   },
   "docs/superpowers/plans/2026-12-17-app-gaps.md": {
     "mtime": 1797456140.1738834,
     "seen": 1797456773.813959,
     "ast_hash": "0084e17075e11c55c04125914f9cd36b",
+    "semantic_hash": ""
+  },
+  ".claude/skills/impeccable/scripts/data/font-index.json": {
+    "mtime": 1797449420.2794487,
+    "seen": 1797457277.1790671,
+    "ast_hash": "4a4426c85ec12df1d9a487a39d656ff4",
     "semantic_hash": ""
   }
 }

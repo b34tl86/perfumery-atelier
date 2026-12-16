@@ -69,6 +69,8 @@ const GROUPS: { title: string | null; items: Item[] }[] = [
 
 function isActive(pathname: string, item: Item) {
   if (item.exact) return pathname === item.href;
+  // One Compare item serves formulas and accords.
+  if (item.href === "/formulas/compare") return pathname.startsWith("/formulas/compare") || pathname.startsWith("/accords/compare");
   // /formulas/compare and /accords/compare must not also light up their lists.
   if (item.href === "/formulas" || item.href === "/accords")
     return pathname === item.href || (pathname.startsWith(item.href + "/") && !pathname.startsWith(item.href + "/compare"));
@@ -184,7 +186,7 @@ export function Sidebar({ counts }: { counts: NavCounts }) {
       {drawer && (
         <div className="fixed inset-0 z-50 lg:hidden" role="dialog" aria-modal="true">
           <div
-            className="absolute inset-0 bg-[#1f2a24]/40"
+            className="absolute inset-0 bg-scrim/40"
             onClick={() => setDrawer(false)}
           />
           <aside

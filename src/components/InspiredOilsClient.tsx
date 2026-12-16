@@ -537,6 +537,13 @@ export function InspiredOilsClient({
                 <input name="internalName" maxLength={120} className="w-full bg-ink-900 border border-ink-700 rounded p-2 text-bright" placeholder="Your own label for this oil" />
               </div>
               <div>
+                <label htmlFor="new-oil-formula" className="text-[11px] font-medium text-mute mb-1 block">Recreated by formula</label>
+                <select id="new-oil-formula" name="formulaId" defaultValue="" className="w-full bg-ink-900 border border-ink-700 rounded p-2 text-bright">
+                  <option value="">None</option>
+                  {formulas.map((f) => <option key={f.id} value={f.id}>{f.name}</option>)}
+                </select>
+              </div>
+              <div>
                 <label className="text-[11px] font-medium text-mute mb-1 block">Supplier</label>
                 <input name="supplier" className="w-full bg-ink-900 border border-ink-700 rounded p-2 text-bright" placeholder="e.g. Luzi" />
               </div>

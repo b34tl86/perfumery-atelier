@@ -249,7 +249,7 @@ export function Stat({
 export function MetricStrip({ label, children }: { label: string; children: ReactNode }) {
   return (
     <section aria-label={label} className="ov-card overflow-hidden">
-      <div className="grid grid-cols-2 gap-px bg-ink-700 sm:flex">{children}</div>
+      <div className="grid grid-cols-2 gap-px bg-ink-700 lg:flex">{children}</div>
     </section>
   );
 }
@@ -900,7 +900,7 @@ export function DeleteConfirmModal({
   if (!open) return null;
   const label = `${count} ${itemName}${count === 1 ? "" : "s"}`;
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-[#1f2a24]/40 p-4">
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-scrim/40 p-4">
       <div className="relative w-full max-w-sm rounded-xl border border-ink-700 bg-ink-900 p-5 shadow-2xl space-y-4 animate-in fade-in zoom-in-95 duration-150">
         <div className="flex items-start gap-3">
           <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-danger/10 text-danger border border-danger/25">

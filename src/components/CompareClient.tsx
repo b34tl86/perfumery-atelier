@@ -98,7 +98,7 @@ export function CompareClient({
   const fallback = formulas[0];
   const bId = params.get("b") ?? fallback?.id ?? "";
   const bFormula = formulas.find((f) => f.id === bId);
-  const aId = params.get("a") ?? bFormula?.parentId ?? formulas[1]?.id ?? "";
+  const aId = params.get("a") ?? bFormula?.parentId ?? formulas.find((f) => f.id !== bId)?.id ?? "";
   const aFormula = formulas.find((f) => f.id === aId);
 
   const setSide = (side: "a" | "b", id: string) => {

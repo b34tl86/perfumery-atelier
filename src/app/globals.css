@@ -27,6 +27,8 @@
   --color-jade:        #3347b0;
   --color-jade-dim:    #9aa6dc;
   --color-jade-muted:  #e8ebf8;
+  /* Dimming behind drawers and modals, the same in every scheme. */
+  --color-scrim: #1f2a24;
 
   /* Note positions: one volatility scale, top → base. */
   --color-top:   #0a7391;
