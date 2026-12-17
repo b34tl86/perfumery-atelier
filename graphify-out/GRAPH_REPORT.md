@@ -1,17 +1,17 @@
-# Graph Report - perfumery-atelier  (2026-12-17)
+# Graph Report - perfumery-atelier  (2026-12-18)
 
 ## Corpus Check
-- 328 files · ~340,796 words
+- 328 files · ~341,919 words
 - Verdict: corpus is large enough that graph structure adds value.
 - Unclassified: 11 file(s) not represented in the graph (top: (none) 6, .cmd 1, .mdc 1)
 
 ## Summary
-- 3131 nodes · 7916 edges · 164 communities (134 shown, 30 thin omitted)
+- 3132 nodes · 7921 edges · 166 communities (134 shown, 32 thin omitted)
 - Extraction: 98% EXTRACTED · 2% INFERRED · 0% AMBIGUOUS · INFERRED: 175 edges (avg confidence: 0.89)
 - Token cost: 0 input · 0 output
 
 ## Graph Freshness
-- Built from commit: `5ed88585`
+- Built from commit: `d374278a`
 - Run `git rev-parse HEAD` and compare to check if the graph is stale.
 - Run `graphify update .` after code changes (no API cost).
 
@@ -23,7 +23,7 @@
 - actions.ts
 - live-browser.js
 - export.ts
-- parseFormula.ts
+- importMaterials.ts
 - supplierSource.ts
 - resumeSession
 - Neon
@@ -55,25 +55,25 @@
 - connectSSE
 - ref_node_assert
 - @playwright/test
-- LibraryClient.tsx
+- n1
 - offline/page.tsx
 - postcss.config.mjs
 - sw.js
 - el
-- Button
+- Panel
 - attachments.ts
 - Material review and redesign prompt
 - formulaHealth.ts
 - Lakebase Postgres
 - Material detail redesign — wireframe only
-- actions/backup.ts
-- schema.ts
+- audit.native.md
+- db/index.ts
 - EvaluationsPanel.tsx
-- next
+- CompareClient.tsx
 - Neon Auth
-- ShoppingClient.tsx
+- schema.ts
 - new-work.md
-- deleted/page.tsx
+- scheduleAcceptCleanup
 - graphify reference: extra exports and benchmark
 - Semantic Vector Search
 - ui.tsx
@@ -86,7 +86,7 @@
 - Frontend Design
 - graphify reference: query, path, explain
 - initPageChat
-- normalizeManualContextText
+- applyEditing
 - updatePendingCounter
 - onlineLookup.ts
 - shopping-tone.test.ts
@@ -109,11 +109,11 @@
 - GEMINI.md
 - copilot-instructions.md
 - materialSpec.ts
-- getBenchData
+- settings/page.tsx
 - IngredientsClient.tsx
 - animate.md
 - live.md
-- captureElementToBlob
+- phone-sheet.test.ts
 - actions/index.ts
 - queries.ts
 - Responsive Design
@@ -121,28 +121,28 @@
 - src-components-benchdashboard-tsx.md
 - enrich.ts
 - next.config.ts
-- MaterialModal.tsx
+- useMaterialEditor
 - Design System: Atelier — Perfumery Bench
-- typeset.md
+- layout.md
 - onboard.md
 - actOnAgentTarget
 - Impeccable Asset Producer
 - The Toolkit
-- initGlobalBar
+- typeset.md
 - modern-screenshot.umd.js
 - Operate mode depth (and Read notes)
 - createLiveBrowserDomHelpers
 - createLiveBrowserSessionState
 - New visual work
-- onAnnotDown
-- audit.native.md
+- handleGo
+- Generate Report
 - Impeccable Finish Reviewer
 - critique.md
 - Handle `generate`
 - optimize.md
 - document.md
 - Generate Combined Critique Report
-- InspiredOilsClient.tsx
+- LibraryClient.tsx
 - Hardening Dimensions
 - k
 - clarify.md
@@ -154,26 +154,28 @@
 - qt
 - Common Cognitive Load Violations
 - Shape
-- Android platform
+- bolder.md
 - Persona-Based Design Testing
 - Impeccable Manual Edit Applier
 - Impeccable Manual Edit Applier
-- importMaterials.ts
+- inspired-oils.test.ts
 - live-browser-ignores.js
 - jt
 - u
 - Impeccable Motion Reviewer
 - materialDraft.ts
+- feeds/page.tsx
 - Simplify the Design
 - scent-design.test.ts
 - Impeccable Documenter
 - @neondatabase/serverless
-- extract.ts
+- Command guidance
 - iOS platform
-- Extract Flow
+- cost-qty-store.ts
 - inspired-oil-costing.ts
 - polish.md
 - test-ai.js
+- puppeteer-core
 - formulaMeta.ts
 
 ## God Nodes (most connected - your core abstractions)
@@ -203,19 +205,19 @@
 ## Import Cycles
 - None detected.
 
-## Communities (164 total, 30 thin omitted)
+## Communities (166 total, 32 thin omitted)
 
 ### Community 0 - "FormulaBench.tsx"
-Cohesion: 0.09
-Nodes (46): react, AccordBench(), BATCH_PRESETS, DilutionPicker(), AccordMeta(), BenchPrefsContext, useBenchPrefs(), BulkEditMap (+38 more)
+Cohesion: 0.10
+Nodes (40): next, NotFound(), UIPlayground(), AccordBench(), BATCH_PRESETS, DilutionPicker(), BulkEditModal(), Choice (+32 more)
 
 ### Community 1 - "showToast"
 Cohesion: 0.07
-Nodes (46): abandonForeignSession(), abandonSupersededGo(), abortSvelteComponentInjection(), cleanup(), clearHandled(), clearMountErrorCard(), clearScrollY(), clearSession() (+38 more)
+Nodes (50): abandonForeignSession(), abandonSupersededGo(), abortSvelteComponentInjection(), cleanup(), clearHandled(), clearMountErrorCard(), clearScrollY(), commitAcceptedSvelteComponentToDom() (+42 more)
 
 ### Community 2 - "actions/feeds.ts"
-Cohesion: 0.12
-Nodes (27): fast-xml-parser, F-03 — Unrestricted server-side fetch in feeds (SSRF), F-05 — No rate limiting or size checks on paid AI and outbound operations, addFeed(), refreshAllFeeds(), refreshOne(), removeFeed(), removeFeedDirect() (+19 more)
+Cohesion: 0.11
+Nodes (30): fast-xml-parser, zod, F-03 — Unrestricted server-side fetch in feeds (SSRF), F-05 — No rate limiting or size checks on paid AI and outbound operations, enrichMaterial(), addFeed(), refreshAllFeeds(), refreshOne() (+22 more)
 
 ### Community 3 - "ref_fs"
 Cohesion: 0.05
@@ -223,19 +225,19 @@ Nodes (25): fs, code, fs, code, fs, code, fs, code (+17 more)
 
 ### Community 4 - "actions.ts"
 Cohesion: 0.07
-Nodes (74): server-only, blocked(), changePassword(), clientIp(), devSignIn(), Email, failures, field() (+66 more)
+Nodes (75): server-only, blocked(), changePassword(), clientIp(), devSignIn(), Email, failures, field() (+67 more)
 
 ### Community 5 - "live-browser.js"
 Cohesion: 0.03
-Nodes (140): absolutizeUrls(), acceptedDomAlreadyClean(), applyGlobalBarLabelState(), applyOriginalAttrsToSvelteAnchor(), applyPlaceholderSizingStyles(), bindEditBadgeProxy(), bufferToBase64(), buildCollapsible() (+132 more)
+Nodes (138): absolutizeUrls(), applyGlobalBarLabelState(), applyOriginalAttrsToSvelteAnchor(), applyPlaceholderSizingStyles(), averageRgb01(), bindEditBadgeProxy(), bufferToBase64(), buildCollapsible() (+130 more)
 
 ### Community 6 - "export.ts"
 Cohesion: 0.08
 Nodes (32): Architecture and attack surface, Confirmed findings, Defense in depth, Executive verdict (as reviewed, before fixes), F-04 — Unvalidated objects written straight to the database (mass assignment), F-06 — No security response headers or Content Security Policy, F-07 — Heavy unused runtime dependency with an allowed install script, F-08 — Stored URLs are rendered as links without a scheme check (+24 more)
 
-### Community 7 - "parseFormula.ts"
-Cohesion: 0.17
-Nodes (19): applyDoc(), onFile(), readText(), Row, clean(), Confidence, damerauLevenshtein(), isNoise() (+11 more)
+### Community 7 - "importMaterials.ts"
+Cohesion: 0.07
+Nodes (45): Extracted, extractFromDocument(), ExtractResult, applyDoc(), onFile(), readText(), Row, changeListStatus() (+37 more)
 
 ### Community 8 - "supplierSource.ts"
 Cohesion: 0.22
@@ -243,15 +245,15 @@ Nodes (12): checkedPublicUrl(), fetchPublic(), PublicResponse, readBounded(), AL
 
 ### Community 9 - "resumeSession"
 Cohesion: 0.06
-Nodes (82): applyParamDefaults(), applyParamValue(), applyPlaceholderDimensions(), applySavedParamValues(), applySavedSessionMeta(), buildParamsPanel(), checkpointPayload(), clampVariantIndex() (+74 more)
+Nodes (82): applyParamDefaults(), applyParamValue(), applyPlaceholderDimensions(), applySavedParamValues(), applySavedSessionMeta(), buildParamsPanel(), clampVariantIndex(), clearSession() (+74 more)
 
 ### Community 10 - "Neon"
 Cohesion: 0.05
 Nodes (35): Auth, 1. Install the Neon CLI, 2. Install the Neon MCP Server, 3. Install Neon Agent Skills, 4. Link Your Project and Get Started, Architecture: How to Use Neon, Backend Primitives, Bootstrap a New Project (+27 more)
 
 ### Community 11 - "package.json"
-Cohesion: 0.08
-Nodes (22): eslintConfig, name, private, version, @ai-sdk/openai, better-auth, dotenv-cli, drizzle-kit (+14 more)
+Cohesion: 0.09
+Nodes (19): eslintConfig, name, private, version, better-auth, dotenv-cli, drizzle-kit, eslint (+11 more)
 
 ### Community 12 - "WaveChart.tsx"
 Cohesion: 0.22
@@ -282,8 +284,8 @@ Cohesion: 0.14
 Nodes (14): devDependencies, dotenv-cli, drizzle-kit, eslint, eslint-config-next, @playwright/test, puppeteer-core, tailwindcss (+6 more)
 
 ### Community 22 - "lib/backup.ts"
-Cohesion: 0.14
-Nodes (20): BACKUP_FORMAT, BACKUP_TABLES, BACKUP_VERSION, BackupTable, buildBackup(), canonical(), FILE_COLUMNS, isRecord() (+12 more)
+Cohesion: 0.09
+Nodes (40): applyRestore(), BackupDownload, createBackup(), previewRestore(), readBackupFile(), ReadFile, RestorePreview, RestoreResult (+32 more)
 
 ### Community 23 - "Code Review Checklist"
 Cohesion: 0.10
@@ -311,7 +313,7 @@ Nodes (12): scripts, build, check:layout, db:generate, db:push, db:seed, db:stud
 
 ### Community 34 - "MaterialEditor.tsx"
 Cohesion: 0.13
-Nodes (27): SuggestedMaterial, EnrichSource, Group(), MaterialEditor(), MaterialEditorState, NOTE_COLOUR, same(), SOLVENTS (+19 more)
+Nodes (28): EnrichSource, Group(), MaterialEditor(), MaterialEditorState, NOTE_COLOUR, same(), SOLVENTS, span() (+20 more)
 
 ### Community 35 - "Coding Standards"
 Cohesion: 0.10
@@ -323,23 +325,23 @@ Nodes (20): Anti-Pattern 1, Anti-Pattern 2, Anti-Patterns to Avoid, Code Organiz
 
 ### Community 37 - "connectSSE"
 Cohesion: 0.08
-Nodes (72): applyEditing(), applyLiveBarPreference(), beginNewLiveConfiguration(), buildInsertPlaceholderSnapshotFromDom(), buildLocatorForLeaf(), cancelEditing(), cancelEditingToPicking(), cancelInsertConfigure() (+64 more)
+Nodes (74): agentStatusText(), applyLiveBarPreference(), barPaletteForTheme(), beginNewLiveConfiguration(), brandMarkSvg(), buildSavingRow(), cancelEditing(), cancelEditingToPicking() (+66 more)
 
 ### Community 38 - "ref_node_assert"
-Cohesion: 0.07
-Nodes (18): Logs: CLI, Loki, and SDK pagination, Loki-compatible read API, 2. Wrap the element, react-dom, accord, formula, file(), source() (+10 more)
+Cohesion: 0.10
+Nodes (10): Logs: CLI, Loki, and SDK pagination, Loki-compatible read API, react-dom, accord, formula, source(), memory, input (+2 more)
 
-### Community 40 - "LibraryClient.tsx"
-Cohesion: 0.15
-Nodes (21): BalanceDonut(), BalanceFlask(), DEFAULT_CYCLE_COLORS, FormulaVisuals(), FRAGRANCE_FAMILY_PALETTE, getFamilyColor(), getSmoothPath(), Legend() (+13 more)
+### Community 40 - "n1"
+Cohesion: 0.21
+Nodes (16): BalanceDonut(), BalanceFlask(), DEFAULT_CYCLE_COLORS, FormulaVisuals(), FRAGRANCE_FAMILY_PALETTE, getFamilyColor(), getSmoothPath(), Legend() (+8 more)
 
 ### Community 44 - "el"
 Cohesion: 0.07
 Nodes (57): actionLabel(), applyConfigureBarChrome(), bindConfigureCountPillTooltip(), bindConfigureInlineControlHover(), bindConfigureModifierPillHover(), buildConfigureActionControl(), buildConfigureCountControl(), buildConfigureRow() (+49 more)
 
-### Community 45 - "Button"
-Cohesion: 0.18
-Nodes (50): F-02 — AI provider API keys stored in plaintext and sent to the browser, Ten highest-priority actions, bulkDelete(), restoreItems(), dynamic, EvaluationsPage(), metadata, AccordEditor() (+42 more)
+### Community 45 - "Panel"
+Cohesion: 0.11
+Nodes (50): Task 5: Link an inspired oil to the Type formula that recreates it, F-02 — AI provider API keys stored in plaintext and sent to the browser, Ten highest-priority actions, dynamic, EvaluationsPage(), metadata, Dashboard(), dynamic (+42 more)
 
 ### Community 46 - "attachments.ts"
 Cohesion: 0.15
@@ -351,7 +353,7 @@ Nodes (13): 1) Current issue summary, 2) Proposed first-screen layout, 3) Four-q
 
 ### Community 48 - "formulaHealth.ts"
 Cohesion: 0.18
-Nodes (11): costNote(), ifraStatus(), Line, LINE_FLAG_LABEL, LineFlag, lineFlags(), liveCopyOf(), materials() (+3 more)
+Nodes (10): costNote(), ifraStatus(), Line, LINE_FLAG_LABEL, LineFlag, lineFlags(), materials(), nameKey() (+2 more)
 
 ### Community 49 - "Lakebase Postgres"
 Cohesion: 0.07
@@ -361,37 +363,37 @@ Nodes (27): 1. Select the organization and project, 2. Get the connection string
 Cohesion: 0.15
 Nodes (12): 1) Top summary band, 2) Four immediate-answer blocks, 3) Supporting content below, 4) Optional tabs or section anchors, Constraints, Design principles, Example micro-copy, Final quality bar (+4 more)
 
-### Community 51 - "actions/backup.ts"
-Cohesion: 0.18
-Nodes (20): applyRestore(), BackupDownload, createBackup(), previewRestore(), readBackupFile(), ReadFile, RestorePreview, RestoreResult (+12 more)
+### Community 51 - "audit.native.md"
+Cohesion: 0.12
+Nodes (15): 1. Accessibility (VoiceOver / TalkBack), 2. Performance, 3. Appearance & Theming, 4. Platform Conformance (CRITICAL), 5. Adaptivity, Audit Health Score, Detailed Findings by Severity, Diagnostic Scan (+7 more)
 
-### Community 52 - "schema.ts"
-Cohesion: 0.08
-Nodes (28): { getDb }, { ingredients }, main(), drizzle-orm, createDb(), accordEvaluations, accords, Attachment (+20 more)
+### Community 52 - "db/index.ts"
+Cohesion: 0.12
+Nodes (15): { getDb }, { ingredients }, main(), drizzle-orm, createDb(), accords, formulas, ingredients (+7 more)
 
 ### Community 53 - "EvaluationsPanel.tsx"
-Cohesion: 0.12
-Nodes (21): deleteAccordEvaluationDirect(), deleteEvaluationDirect(), restoreAccordEvaluation(), restoreEvaluation(), ComparePage(), dynamic, metadata, dynamic (+13 more)
+Cohesion: 0.22
+Nodes (13): deleteAccordEvaluationDirect(), deleteEvaluationDirect(), restoreAccordEvaluation(), restoreEvaluation(), dynamic, FormulaPage(), generateMetadata(), loadFormula (+5 more)
 
-### Community 54 - "next"
-Cohesion: 0.06
-Nodes (56): Cards and Panels, After the plan, App Gaps Implementation Plan, Audit findings (the evidence), Global Constraints, Review Focus, Task 1: Hide the dev playground in production, Task 3: Phone figure strip wraps instead of clipping (+48 more)
+### Community 54 - "CompareClient.tsx"
+Cohesion: 0.09
+Nodes (31): Cards and Panels, After the plan, App Gaps Implementation Plan, Audit findings (the evidence), Global Constraints, Review Focus, Task 1: Hide the dev playground in production, Task 2: Error, loading and not-found pages (+23 more)
 
 ### Community 55 - "Neon Auth"
 Cohesion: 0.18
 Nodes (10): Availability, Functions and Data API, Managed setup, Neon Auth, Plugin support, Supabase Auth, Trusted domains, Verification (+2 more)
 
-### Community 56 - "ShoppingClient.tsx"
-Cohesion: 0.09
-Nodes (29): LibraryItem, ago(), Kind, KIND_STYLE, RecentlyAdded(), ExportFormat, Need, nextActionId() (+21 more)
+### Community 56 - "schema.ts"
+Cohesion: 0.08
+Nodes (34): run(), highlightMatch(), ImportMaterialPicker(), Need, Substitutes(), Count(), UsedIn(), Attachment (+26 more)
 
 ### Community 57 - "new-work.md"
 Cohesion: 0.06
 Nodes (26): Impeccable Documenter, Input Contract, Output Contract, Workflow, Comps, Directions, Operate, Comps (+18 more)
 
-### Community 58 - "deleted/page.tsx"
-Cohesion: 0.25
-Nodes (9): DeletedPage(), dynamic, metadata, listDeleted(), DeletedKind, DeletedRow, KIND_LABEL, lines() (+1 more)
+### Community 58 - "scheduleAcceptCleanup"
+Cohesion: 0.23
+Nodes (14): acceptedDomAlreadyClean(), clearHandledWrapperReloadStamp(), commitAcceptedVariantToDom(), deferredRecoverySuperseded(), ensureAcceptedDomClean(), findAcceptedRuntimeWrappers(), handledWrapperReloadKey(), reloadAfterMissingAcceptedDom() (+6 more)
 
 ### Community 59 - "graphify reference: extra exports and benchmark"
 Cohesion: 0.22
@@ -402,8 +404,8 @@ Cohesion: 0.22
 Nodes (9): Build the Index, Contents, Create the Extension, Prepare Embeddings, Query, Semantic Vector Search, Tune Search, Tune the Index (+1 more)
 
 ### Community 61 - "ui.tsx"
-Cohesion: 0.14
-Nodes (16): Task 2: Error, loading and not-found pages, Error(), NotFound(), DilutionCalculator(), run(), ALIGN, BUTTON_SIZE, DataSection() (+8 more)
+Cohesion: 0.12
+Nodes (26): react, Error(), AccordMeta(), BulkEditMap, BulkEditPayload, BulkEditValue, DilutionCalculator(), downscale() (+18 more)
 
 ### Community 62 - "Full-Text Search with BM25 Ranking"
 Cohesion: 0.20
@@ -438,28 +440,28 @@ Cohesion: 0.33
 Nodes (5): For /graphify explain, For /graphify path, graphify reference: query, path, explain, Step 0 — Constrained query expansion (REQUIRED before traversal), Step 1 — Traversal
 
 ### Community 70 - "initPageChat"
-Cohesion: 0.09
-Nodes (44): armPageChatForTyping(), attachSteerFocusDebug(), attachSteerFocusGuard(), clearSteerFocusRecoverTimer(), collapsePageChat(), expandPageChat(), finishVoiceSession(), focusConfigureInput() (+36 more)
+Cohesion: 0.07
+Nodes (59): agentHasWorkInFlight(), armPageChatForTyping(), attachSteerFocusDebug(), attachSteerFocusGuard(), buildSteerProcessingDots(), buildSteerQueueHint(), clearSteerAwaitTimer(), clearSteerFocusRecoverTimer() (+51 more)
 
-### Community 71 - "normalizeManualContextText"
-Cohesion: 0.08
-Nodes (28): addManualContextText(), canRestoreManualEditElement(), collectEditableTextRows(), visit(), collectManualContextPieces(), walk(), contextElementForManualEdit(), cssIdent() (+20 more)
+### Community 71 - "applyEditing"
+Cohesion: 0.06
+Nodes (43): addManualContextText(), applyEditing(), buildLocatorForLeaf(), canRestoreManualEditElement(), collectEditableTextRows(), visit(), collectManualContextPieces(), walk() (+35 more)
 
 ### Community 72 - "updatePendingCounter"
-Cohesion: 0.17
-Nodes (28): clearStoredManualApplyState(), fetchPendingCount(), handleManualEditActivity(), hidePendingApplyDock(), manualApplyLoadingText(), manualApplyStateKey(), manualEditEventForCurrentPage(), numberOrNull() (+20 more)
+Cohesion: 0.18
+Nodes (26): clearStoredManualApplyState(), fetchPendingCount(), handleManualEditActivity(), hidePendingApplyDock(), manualApplyLoadingText(), manualApplyStateKey(), manualEditEventForCurrentPage(), numberOrNull() (+18 more)
 
 ### Community 73 - "onlineLookup.ts"
-Cohesion: 0.19
-Nodes (21): NOTES, TYPES, descriptorsFrom(), familyFrom(), firstSentences(), getJson(), isValidCas(), lookupOnline() (+13 more)
+Cohesion: 0.22
+Nodes (18): descriptorsFrom(), familyFrom(), firstSentences(), getJson(), isValidCas(), lookupOnline(), NOTE_BY_FAMILY, ODOUR_WORDS (+10 more)
 
 ### Community 74 - "shopping-tone.test.ts"
 Cohesion: 0.47
 Nodes (3): shoppingTone(), Tone, TONE_COLOUR
 
 ### Community 75 - "benchCounts.ts"
-Cohesion: 0.15
-Nodes (19): Command guidance, No-argument routing: the context-aware menu, Workflow questions, benchCounts(), Deletable, isBelowLevel(), isLowStock(), isOnHand() (+11 more)
+Cohesion: 0.18
+Nodes (18): benchCounts(), Deletable, isBelowLevel(), isLowStock(), isOnHand(), levelOf(), live(), needsBuying() (+10 more)
 
 ### Community 76 - "settings-form.test.ts"
 Cohesion: 0.40
@@ -482,16 +484,16 @@ Cohesion: 0.07
 Nodes (42): EMPTY_COUNTS, maxDuration, metadata, publicSans, redHatMono, RootLayout(), sourceSerif, viewport (+34 more)
 
 ### Community 93 - "materialSpec.ts"
-Cohesion: 0.14
-Nodes (20): dirtyFields(), text(), toDraft(), Allergen, ALLERGEN_KEYS, allergenForCas(), EMPTY_SPEC, EU_ALLERGENS (+12 more)
+Cohesion: 0.15
+Nodes (19): text(), toDraft(), Allergen, ALLERGEN_KEYS, allergenForCas(), EMPTY_SPEC, EU_ALLERGENS, finite() (+11 more)
 
-### Community 94 - "getBenchData"
-Cohesion: 0.09
-Nodes (32): AccordsPage(), dynamic, metadata, dynamic, FormulasPage(), metadata, dynamic, ImportPage() (+24 more)
+### Community 94 - "settings/page.tsx"
+Cohesion: 0.11
+Nodes (25): AccordsPage(), dynamic, metadata, dynamic, FormulasPage(), metadata, dynamic, IngredientsPage() (+17 more)
 
 ### Community 95 - "IngredientsClient.tsx"
-Cohesion: 0.24
-Nodes (10): getServerSnapshot(), getSnapshot, listeners, read(), subscribe(), toggleCompactRows(), NATURAL_TYPES, Segment (+2 more)
+Cohesion: 0.14
+Nodes (22): BenchPrefsContext, useBenchPrefs(), getServerSnapshot(), getSnapshot, listeners, read(), subscribe(), toggleCompactRows() (+14 more)
 
 ### Community 96 - "animate.md"
 Cohesion: 0.09
@@ -501,45 +503,45 @@ Nodes (20): Accessibility and control, Choose material by meaning, Find the job,
 Cohesion: 0.07
 Nodes (27): Step 1: Parse the request, Step 2: Reuse the page, then start, Step 3: Generate, Step 4: Accept and close, Cleanup, Exit, Handle `accept`, Handle `discard` (+19 more)
 
-### Community 98 - "captureElementToBlob"
-Cohesion: 0.12
-Nodes (21): averageRgb01(), captureAndEmit(), captureChromeNodes(), captureElementFromRenderedAncestor(), captureElementToBlob(), compileShader(), cssColorToRgb01(), dominantRgb01() (+13 more)
+### Community 98 - "phone-sheet.test.ts"
+Cohesion: 0.20
+Nodes (5): 2. Wrap the element, file(), CELLS, css, phone
 
 ### Community 99 - "actions/index.ts"
-Cohesion: 0.11
-Nodes (62): F-01 — No authentication or authorization on any page or Server Action, Remediation status (written 2026-10-08), addMaterialDilution(), adjustStock(), branchAccord(), branchFormula(), bulkConvertAccordsToFormulas(), bulkConvertFormulasToAccords() (+54 more)
+Cohesion: 0.10
+Nodes (68): F-01 — No authentication or authorization on any page or Server Action, Remediation status (written 2026-10-08), addMaterialDilution(), adjustStock(), branchAccord(), branchFormula(), bulkConvertAccordsToFormulas(), bulkConvertFormulasToAccords() (+60 more)
 
 ### Community 100 - "queries.ts"
-Cohesion: 0.09
-Nodes (25): CompareAccordsPage(), dynamic, metadata, AccordPage(), dynamic, generateMetadata(), loadAccord, dynamic (+17 more)
+Cohesion: 0.07
+Nodes (40): CompareAccordsPage(), dynamic, metadata, AccordPage(), dynamic, generateMetadata(), loadAccord, DeletedPage() (+32 more)
 
 ### Community 101 - "Responsive Design"
 Cohesion: 0.08
 Nodes (25): Assess Adaptation Challenge, Breakpoints: Content-Driven, Content Adaptation, Desktop Adaptation (Mobile → Desktop), Detect Input Method, Not Just Screen Size, Email Adaptation (Web → Email), Implement Adaptations, Layout Adaptation Patterns (+17 more)
 
 ### Community 103 - "impeccable/SKILL.md"
-Cohesion: 0.10
-Nodes (16): Before you finish, Scope is sovereign, The amplification, The skeleton test, Why it reads flat, Apply at system scale, Audit before choosing, Choose a strategy (+8 more)
+Cohesion: 0.09
+Nodes (18): Apply at system scale, Audit before choosing, Choose a strategy, Contrast and perception, Live-mode signature params, Verify, Visitor mode, Craft (deprecated alias) (+10 more)
 
 ### Community 104 - "src-components-benchdashboard-tsx.md"
 Cohesion: 0.33
 Nodes (5): Constraints, Direction contract, Open decisions, Schemes (user decision, after the first build), Scope
 
 ### Community 105 - "enrich.ts"
-Cohesion: 0.31
-Nodes (9): zod, askModel(), enrichMaterial(), EnrichResult, extractAndParseJson(), lookupMaterialOnline(), normalizeEnum(), Suggested (+1 more)
+Cohesion: 0.20
+Nodes (12): @ai-sdk/openai, askModel(), EnrichResult, extractAndParseJson(), normalizeEnum(), Suggested, SuggestedMaterial, AICandidate (+4 more)
 
-### Community 108 - "MaterialModal.tsx"
-Cohesion: 0.18
-Nodes (16): deleteIngredient(), lookupStockTransactions(), lookupWhereUsed(), ThemeToggle(), useMaterialEditor(), MaterialModal(), remove(), MaterialView() (+8 more)
+### Community 108 - "useMaterialEditor"
+Cohesion: 0.67
+Nodes (3): lookupMaterialOnline(), useMaterialEditor(), dirtyFields()
 
 ### Community 109 - "Design System: Atelier — Perfumery Bench"
 Cohesion: 0.08
 Nodes (25): Buttons, Colors, Components, Design System: Atelier — Perfumery Bench, Do:, Do's and Don'ts, Don't:, Elevation & Depth (+17 more)
 
-### Community 110 - "typeset.md"
+### Community 110 - "layout.md"
 Cohesion: 0.07
-Nodes (27): Adaptation Strategies, Assess Adaptation Challenge, Implement & Verify, Orientation & foldables, Phone → Tablet (iPad / large screens), Platform → platform (iOS ↔ Android), Web → native (porting a website or web app), /impeccable doctor (+19 more)
+Nodes (27): Adaptation Strategies, Assess Adaptation Challenge, Implement & Verify, Orientation & foldables, Phone → Tablet (iPad / large screens), Platform → platform (iOS ↔ Android), Web → native (porting a website or web app), Android platform (+19 more)
 
 ### Community 111 - "onboard.md"
 Cohesion: 0.09
@@ -557,9 +559,9 @@ Nodes (18): Core Rule, Decision Comps, Impeccable Asset Producer, Input Contract
 Cohesion: 0.10
 Nodes (20): Animate complex properties, Assess What "Extraordinary" Means Here, For data-heavy interfaces, For functional UI, For performance-critical UI, For visual/marketing surfaces, Implement with Discipline, Interact with the device (+12 more)
 
-### Community 115 - "initGlobalBar"
-Cohesion: 0.08
-Nodes (39): agentHasWorkInFlight(), agentStatusText(), barPaletteForTheme(), brandMarkSvg(), buildDesignHeader(), buildSteerProcessingDots(), buildSteerQueueHint(), designPanelCss() (+31 more)
+### Community 115 - "typeset.md"
+Cohesion: 0.22
+Nodes (8): Apply, Line breaks, Live-mode signature params, Optical alignment, Set the system, Two isolated assessments, Verify, Visitor mode
 
 ### Community 116 - "modern-screenshot.umd.js"
 Cohesion: 0.20
@@ -570,8 +572,8 @@ Cohesion: 0.10
 Nodes (17): Craft floor, Refuse, Verify, Constraints and failure modes, Flow, /impeccable hooks, Routing, Triage findings (+9 more)
 
 ### Community 118 - "createLiveBrowserDomHelpers"
-Cohesion: 0.16
-Nodes (15): createLiveBrowserDomHelpers(), activeElementDeep(), cloneWithoutChrome(), copyTextViaSelection(), cssId(), liveUiRoot(), makeFrozenAnchor(), raiseHitModal() (+7 more)
+Cohesion: 0.13
+Nodes (19): createLiveBrowserDomHelpers(), activeElementDeep(), cloneWithoutChrome(), copyTextViaSelection(), cssId(), liveUiRoot(), makeFrozenAnchor(), own() (+11 more)
 
 ### Community 119 - "createLiveBrowserSessionState"
 Cohesion: 0.19
@@ -581,13 +583,13 @@ Nodes (17): createLiveBrowserSessionState(), clearHandled(), clearScrollY(), cle
 Cohesion: 0.12
 Nodes (17): 1. Decide what is already true, 2. Ask what will change the work, 3. Choose the right amount of invention, 4. Commit the world, 5. Record the decision, 6. Build with full commitment, 7. Inspect and finish, Both paths (+9 more)
 
-### Community 121 - "onAnnotDown"
-Cohesion: 0.20
-Nodes (17): beginEditPin(), buildAnnotationsForCapture(), buildPinElement(), cancelEditingPin(), clampPlaceholderSize(), finalizeEditingPin(), initAnnotOverlay(), localCoords() (+9 more)
+### Community 121 - "handleGo"
+Cohesion: 0.12
+Nodes (27): beginEditPin(), buildAnnotationsForCapture(), buildInsertPlaceholderSnapshotFromDom(), buildPickedAnchorSnapshot(), buildPinElement(), cancelEditingPin(), clampPlaceholderSize(), finalizeEditingPin() (+19 more)
 
-### Community 122 - "audit.native.md"
-Cohesion: 0.06
-Nodes (30): 1. Accessibility (A11y), 2. Performance, 3. Theming, 4. Responsive Design, 5. Implementation Integrity (CRITICAL), Audit Health Score, Detailed Findings by Severity, Diagnostic Scan (+22 more)
+### Community 122 - "Generate Report"
+Cohesion: 0.12
+Nodes (15): 1. Accessibility (A11y), 2. Performance, 3. Theming, 4. Responsive Design, 5. Implementation Integrity (CRITICAL), Audit Health Score, Detailed Findings by Severity, Diagnostic Scan (+7 more)
 
 ### Community 123 - "Impeccable Finish Reviewer"
 Cohesion: 0.13
@@ -613,9 +615,9 @@ Nodes (12): Scan mode, Seed mode, Step 1: Find the design assets, Step 2: Auto-e
 Cohesion: 0.17
 Nodes (12): All Findings, Design Health Score, Design Specificity Verdict, Generate Combined Critique Report, Minor Observations, Overall Impression, Persona Red Flags, Priority Issues (+4 more)
 
-### Community 129 - "InspiredOilsClient.tsx"
-Cohesion: 0.15
-Nodes (13): Task 5: Link an inspired oil to the Type formula that recreates it, FORMATS, Additive, FormulaChoice, IngredientLike, InspiredOil, InspiredOilSettings, SelectionCheck() (+5 more)
+### Community 129 - "LibraryClient.tsx"
+Cohesion: 0.11
+Nodes (42): bulkDelete(), restoreItems(), AccordsClient(), BenchHero(), MARK, NOTE_LABEL, NOTE_TEXT, POSITIONS (+34 more)
 
 ### Community 130 - "Hardening Dimensions"
 Cohesion: 0.17
@@ -661,9 +663,9 @@ Nodes (9): 1. The Wall of Options, 2. The Memory Bridge, 3. The Hidden Navigatio
 Cohesion: 0.22
 Nodes (8): Cadence, Confirm and stop, Phase 1: Discovery interview, Phase 2: Resolve the design direction, Phase 3: Write the brief, Round 1: purpose, people, and outcome, Round 2: material, behavior, and boundaries, Shape
 
-### Community 143 - "Android platform"
-Cohesion: 0.25
-Nodes (8): Android platform, Color & theming, Components & motion, Layout & structure, The Android slop test, Touch targets, Typography, Verifying the build
+### Community 143 - "bolder.md"
+Cohesion: 0.33
+Nodes (5): Before you finish, Scope is sovereign, The amplification, The skeleton test, Why it reads flat
 
 ### Community 144 - "Persona-Based Design Testing"
 Cohesion: 0.25
@@ -677,9 +679,9 @@ Nodes (6): Checks, Entry Atomicity, Impeccable Manual Edit Applier, Input Contra
 Cohesion: 0.29
 Nodes (6): Checks, Entry Atomicity, Impeccable Manual Edit Applier, Input Contract, Output Contract, Workflow
 
-### Community 147 - "importMaterials.ts"
-Cohesion: 0.15
-Nodes (18): changeListStatus(), onFile(), read(), debullet(), ExistingMaterial, FIELDS, HEADER_TO_FIELD, ImportReport (+10 more)
+### Community 147 - "inspired-oils.test.ts"
+Cohesion: 0.40
+Nodes (4): oilMatchesSearch(), batch, formula, oil
 
 ### Community 148 - "live-browser-ignores.js"
 Cohesion: 0.52
@@ -701,6 +703,10 @@ Nodes (5): Checks, in order, Impeccable Motion Reviewer, Input Contract, Output 
 Cohesion: 0.20
 Nodes (16): save(), SupplierOffer, DraftField, FIELD_SECTION, HARD, MaterialDraft, parseNum(), SectionKey (+8 more)
 
+### Community 153 - "feeds/page.tsx"
+Cohesion: 0.50
+Nodes (4): dynamic, FeedsPage(), metadata, listFeeds()
+
 ### Community 154 - "Simplify the Design"
 Cohesion: 0.17
 Nodes (11): Assess Current State, Code Simplification, Content Simplification, Document Removed Complexity, Information Architecture, Interaction Simplification, Layout Simplification, Plan Simplification (+3 more)
@@ -717,17 +723,13 @@ Nodes (4): Impeccable Documenter, Input Contract, Output Contract, Workflow
 Cohesion: 0.20
 Nodes (9): @neondatabase/serverless, at, sql, TABLES, has(), sql, { neon }, run() (+1 more)
 
-### Community 158 - "extract.ts"
-Cohesion: 0.33
-Nodes (9): Extracted, extractFromDocument(), ExtractResult, AICandidate, getAIAgent(), getAIAgentModelName(), extractDilution(), extractInlineCas() (+1 more)
+### Community 158 - "Command guidance"
+Cohesion: 0.50
+Nodes (3): Command guidance, No-argument routing: the context-aware menu, Workflow questions
 
 ### Community 159 - "iOS platform"
 Cohesion: 0.22
 Nodes (9): Color & materials, Components & controls, iOS platform, Layout & structure, Motion, The iOS slop test, Touch targets, Typography (+1 more)
-
-### Community 160 - "Extract Flow"
-Cohesion: 0.25
-Nodes (7): Extract Flow, Step 1: Discover the Design System, Step 2: Identify Patterns, Step 3: Plan Extraction, Step 4: Extract & Enrich, Step 5: Migrate, Step 6: Document
 
 ### Community 162 - "polish.md"
 Cohesion: 0.33
@@ -738,28 +740,28 @@ Cohesion: 0.33
 Nodes (4): ai, @ai-sdk/google, { createGoogleGenerativeAI }, { generateText }
 
 ### Community 167 - "formulaMeta.ts"
-Cohesion: 0.67
+Cohesion: 0.47
 Nodes (3): formulaMetaPatch(), MetaPatch, text()
 
 ## Knowledge Gaps
 - **1103 isolated node(s):** `{ getDb }`, `{ ingredients }`, `eslintConfig`, `fs`, `fs` (+1098 more)
   These have ≤1 connection - possible missing edges or undocumented components. (Counts symbols only; 1267 node(s) total have ≤1 connection when file, concept and rationale nodes are included.)
-- **30 thin communities (<3 nodes) omitted from report** — run `graphify query` to explore isolated nodes.
+- **32 thin communities (<3 nodes) omitted from report** — run `graphify query` to explore isolated nodes.
 
 ## Suggested Questions
 _Questions this graph is uniquely positioned to answer:_
 
-- **Why does `live()` connect `benchCounts.ts` to `ShoppingClient.tsx`, `Button`, `next`, `impeccable/SKILL.md`?**
+- **Why does `live()` connect `benchCounts.ts` to `IngredientsClient.tsx`, `Panel`, `Command guidance`, `impeccable/SKILL.md`?**
   _High betweenness centrality (0.323) - this node is a cross-community bridge._
-- **Why does `init()` connect `connectSSE` to `live.md`, `Init flow`, `live-browser.js`, `initPageChat`, `normalizeManualContextText`, `updatePendingCounter`, `Neon`, `benchCounts.ts`, `resumeSession`, `impeccable/SKILL.md`, `typeset.md`, `initGlobalBar`, `onAnnotDown`?**
-  _High betweenness centrality (0.302) - this node is a cross-community bridge._
+- **Why does `init()` connect `connectSSE` to `live.md`, `Init flow`, `live-browser.js`, `initPageChat`, `updatePendingCounter`, `resumeSession`, `Neon`, `impeccable/SKILL.md`, `layout.md`, `createLiveBrowserDomHelpers`, `handleGo`, `Command guidance`?**
+  _High betweenness centrality (0.301) - this node is a cross-community bridge._
 - **Why does `Commands` connect `impeccable/SKILL.md` to `benchCounts.ts`, `connectSSE`?**
-  _High betweenness centrality (0.250) - this node is a cross-community bridge._
+  _High betweenness centrality (0.247) - this node is a cross-community bridge._
 - **Are the 2 inferred relationships involving `requireSession()` (e.g. with `Global Constraints` and `Remediation status (written 2026-10-08)`) actually correct?**
   _`requireSession()` has 2 INFERRED edges - model-reasoned connections that need verification._
 - **What connects `{ getDb }`, `{ ingredients }`, `eslintConfig` to the rest of the system?**
   _1103 weakly-connected nodes found - possible documentation gaps or missing edges._
 - **Should `FormulaBench.tsx` be split into smaller, more focused modules?**
-  _Cohesion score 0.08999122036874452 - nodes in this community are weakly interconnected._
+  _Cohesion score 0.10168350168350168 - nodes in this community are weakly interconnected._
 - **Should `showToast` be split into smaller, more focused modules?**
-  _Cohesion score 0.07400555041628122 - nodes in this community are weakly interconnected._
+  _Cohesion score 0.06901960784313725 - nodes in this community are weakly interconnected._

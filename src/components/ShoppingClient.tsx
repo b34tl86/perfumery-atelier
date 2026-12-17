@@ -48,6 +48,7 @@ type ExportFormat = "text" | "csv" | "markdown";
  * makes a handler impure as far as React's compiler rules are concerned.
  */
 let actionSeq = 0;
+const REMOVED_KEY = "perfumery_removed_materials";
 const nextActionId = () => `action-${++actionSeq}`;
 
 // ─── Order list popup ──────────────────────────────────────────────────────────
@@ -233,8 +234,21 @@ export function ShoppingClient({
   const [editingMaterial, setEditingMaterial] = useState<Ingredient | null>(null);
   const [selectedSuppliers, setSelectedSuppliers] = useState<Record<string, string>>({});
   const [skippedIds, setSkippedIds] = useState<Set<string>>(new Set());
-  /** Materials deleted from the order list this session; picking one again brings it back. */
-  const [removedIds, setRemovedIds] = useState<Set<string>>(new Set());
+  /**
+   * Materials deleted from the order list, kept in this browser so a reload does
+   * not bring them back. Picking one again, or Restore, brings it back.
+   */
+  const [removedIds, setRemovedIdsState] = useState<Set<string>>(new Set());
+  // Saved where it changes, not from an effect: an effect would also run on mount
+  // and could write the empty list over the stored one.
+  const setRemovedIds = (update: Set<string> | ((prev: Set<string>) => Set<string>)) =>
+    setRemovedIdsState((prev) => {
+      const next = typeof update === "function" ? update(prev) : update;
+      try {
+        localStorage.setItem(REMOVED_KEY, JSON.stringify([...next]));
+      } catch {}
+      return next;
+    });
   const [history, setHistory] = useState<Array<{ id: string; label: string; undo: () => void }>>([]);
   const [lastToast, setLastToast] = useState<{ id: string; message: string; undo: () => void; expiresAt: number } | null>(null);
   const [undoNow, setUndoNow] = useState(0);
@@ -258,6 +272,14 @@ export function ShoppingClient({
   const [materialSearch, setMaterialSearch] = useState("");
   const [receivingIds, setReceivingIds] = useState<Set<string>>(new Set());
   const [orderedIds, setOrderedIds] = useState<Set<string>>(new Set());
+
+  useEffect(() => {
+    try {
+      const stored = localStorage.getItem(REMOVED_KEY);
+      // eslint-disable-next-line react-hooks/set-state-in-effect
+      if (stored) setRemovedIdsState(new Set(JSON.parse(stored)));
+    } catch {}
+  }, []);
 
   useEffect(() => {
     try {
