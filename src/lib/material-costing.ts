@@ -18,6 +18,22 @@ export function calculateMaterialShortfall({
   return Math.max(0, diff);
 }
 
+/**
+ * Grams to order for one material of a shopping plan. Picked grams are bought
+ * as typed, on top of whatever a formula, low stock or the wishlist asks for.
+ * A material that is only picked gets no top-up: `needsTopUp` is false then.
+ */
+export function calculatePlannedShortfall(input: {
+  requiredG: number;
+  pickedG: number;
+  needsTopUp: boolean;
+  stockG: number;
+  reorderG: number;
+  owned: boolean;
+}): number {
+  return (input.needsTopUp ? calculateMaterialShortfall(input) : 0) + input.pickedG;
+}
+
 /** Round a shortfall up to full packs, then price the grams actually purchased. */
 export function calculateMaterialPurchase(
   shortfallG: number,

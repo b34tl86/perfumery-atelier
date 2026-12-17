@@ -13,7 +13,9 @@ import {
   Td,
   PageHeader,
 } from "./ui";
-import { SYMBOL, money } from "@/lib/currency";
+import { SYMBOL, amount, money } from "@/lib/currency";
+import type { Column } from "@/lib/export";
+import { ExportMenu } from "./ExportMenu";
 import { n2 } from "@/lib/format";
 import { calculateTargetSellPrice } from "@/lib/inspired-oil-costing";
 import { oilMatchesSearch, recreationOf } from "@/lib/inspiredOils";
@@ -287,6 +289,19 @@ export function InspiredOilsClient({
 
   const alcoholPrice = settings?.alcoholPricePerG ?? 0;
 
+  // A selection exports just those oils; otherwise what the search shows.
+  const exportRowsList = selected.size > 0 ? oils.filter((oil) => oil.id && selected.has(oil.id)) : filtered;
+  const exportColumns: Column<InspiredOil>[] = [
+    { key: "name", header: "Oil", value: (o) => o.name },
+    { key: "internal", header: "Internal name", value: (o) => o.internalName },
+    { key: "supplier", header: "Supplier", value: (o) => o.supplier },
+    { key: "formula", header: "Recreated by", value: (o) => recreationOf({ formulaId: o.formulaId ?? null }, formulas)?.name },
+    { key: "description", header: "Description", value: (o) => o.description },
+    { key: "qty", header: "Batch ml", value: (o) => amount(o.quantity), align: "right" },
+    { key: "price", header: `Total paid ${SYMBOL}`, value: (o) => amount(o.price), align: "right" },
+    { key: "perMl", header: `Cost/ml ${SYMBOL}`, value: (o) => amount(o.quantity > 0 ? o.price / o.quantity : 0), align: "right" },
+  ];
+
   return (
     <div className="flex h-screen bg-ink-950">
       <div className="flex-1 overflow-y-auto p-4 space-y-4">
@@ -313,6 +328,12 @@ export function InspiredOilsClient({
                   </Button>
                 </>
               )}
+              <ExportMenu
+                rows={exportRowsList}
+                columns={exportColumns}
+                title="Inspired oils"
+                label={selected.size > 0 ? "Export selected" : "Export"}
+              />
               <Button variant="primary" size="md" onClick={() => setCreating(true)}>Add New Oil</Button>
             </div>
           </div>
@@ -707,6 +728,29 @@ function CostingDashboard({
   const totalBottleCost = totalBottleCostRaw + overheadCost;
   const targetSellPrice = calculateTargetSellPrice(totalBottleCost, targetMargin);
 
+  // The costing sheet as one table: material lines, then the bottle's totals.
+  type SheetRow = { item: string; category: string; pct?: number; weight?: number; costPerMl?: number; lineCost: number | null };
+  const sheetRows: SheetRow[] = [
+    { item: `Concentrated Oil (${name})`, category: "Oil (Core)", pct: concentratePercent, weight: oilWeight, costPerMl: oilCostPerMl, lineCost: oilLineCost },
+    ...additiveRows.map((r) => ({ item: r.ing?.name || "Unknown Material", category: r.ing?.family || "Additive", pct: r.percentage, weight: r.weight, costPerMl: r.costPerG, lineCost: r.lineCost })),
+    { item: "Perfumers Alcohol", category: "Solvent", pct: alcoholPercent, weight: alcoholWeight, costPerMl: safeAlcoholPrice, lineCost: alcoholLineCost },
+    { item: "Material cost", category: "Total", lineCost: coreMaterialCost },
+    { item: "Bottle + Cap", category: "Packaging", lineCost: bottleCost },
+    { item: "Box + Label", category: "Packaging", lineCost: boxCost },
+    { item: "Labor", category: "Packaging", lineCost: laborCost },
+    { item: `Overhead (${n2(overheadPercent)}%)`, category: "Overhead", lineCost: overheadCost },
+    { item: `Total bottle cost (${n2(targetVolume)} ml)`, category: "Total", lineCost: totalBottleCost },
+    { item: `Target sell price (${n2(targetMargin)}% margin)`, category: "Price", lineCost: targetSellPrice },
+  ];
+  const sheetColumns: Column<SheetRow>[] = [
+    { key: "item", header: "Ingredient", value: (r) => r.item },
+    { key: "category", header: "Category", value: (r) => r.category },
+    { key: "pct", header: "%", value: (r) => (r.pct == null ? "" : n2(r.pct)), align: "right" },
+    { key: "weight", header: "Weight ml", value: (r) => (r.weight == null ? "" : n2(r.weight)), align: "right" },
+    { key: "costPerMl", header: `Cost/ml ${SYMBOL}`, value: (r) => (r.costPerMl == null ? "" : amount(r.costPerMl)), align: "right" },
+    { key: "lineCost", header: `Line cost ${SYMBOL}`, value: (r) => (r.lineCost == null ? "—" : amount(r.lineCost)), align: "right" },
+  ];
+
   return (
     <Modal
       open={true}
@@ -721,6 +765,7 @@ function CostingDashboard({
             onDelete(oil.id ?? "");
           }}>Delete Oil</Button>
           <div className="flex gap-2">
+            <ExportMenu rows={sheetRows} columns={sheetColumns} title={`${name} costing`} up />
             <Button variant="default" onClick={onClose}>Close</Button>
             <Button variant="primary" onClick={saveConfiguration}>Save Configuration</Button>
           </div>

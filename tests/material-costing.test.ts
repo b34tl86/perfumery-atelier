@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { calculateMaterialPurchase, calculateMaterialShortfall } from "../src/lib/material-costing";
+import { calculateMaterialPurchase, calculateMaterialShortfall, calculatePlannedShortfall } from "../src/lib/material-costing";
 
 test("owned materials cover demand from stock and replenish to the reorder level", () => {
   assert.equal(
@@ -56,4 +56,26 @@ test("materials without a pack size are priced by their exact shortfall", () => 
     buyG: 2.5,
     cost: 1,
   });
+});
+
+test("hand-picked grams are bought as typed, on top of any formula shortfall", () => {
+  // Picked only: no top-up to the reorder level, no 1 g wishlist minimum.
+  assert.equal(
+    calculatePlannedShortfall({ requiredG: 0, pickedG: 100, needsTopUp: false, stockG: 2, reorderG: 50, owned: true }),
+    100,
+  );
+  assert.equal(
+    calculatePlannedShortfall({ requiredG: 0, pickedG: 100, needsTopUp: false, stockG: 0, reorderG: 0, owned: false }),
+    100,
+  );
+  // A formula needs 60 g it has none of, plus 100 g picked.
+  assert.equal(
+    calculatePlannedShortfall({ requiredG: 60, pickedG: 100, needsTopUp: true, stockG: 0, reorderG: 0, owned: true }),
+    160,
+  );
+  // Nothing picked: the existing rule, unchanged.
+  assert.equal(
+    calculatePlannedShortfall({ requiredG: 12, pickedG: 0, needsTopUp: true, stockG: 8, reorderG: 5, owned: true }),
+    4,
+  );
 });

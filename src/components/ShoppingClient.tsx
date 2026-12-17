@@ -22,7 +22,7 @@ import {
 import { grams } from "@/lib/format";
 import { ExportMenu } from "./ExportMenu";
 import { amount, money } from "@/lib/currency";
-import { calculateMaterialPurchase, calculateMaterialShortfall } from "@/lib/material-costing";
+import { calculateMaterialPurchase, calculatePlannedShortfall } from "@/lib/material-costing";
 import { isBelowLevel, levelOf, live } from "@/lib/benchCounts";
 import { useBenchPrefs } from "./bench-prefs";
 import { TONE_COLOUR, shoppingTone } from "@/lib/tone";
@@ -33,6 +33,8 @@ import { receiveOrder, adjustStock } from "@/app/actions";
 interface Need {
   ingredient: Ingredient;
   required: number;
+  /** Grams picked by hand in the plan, bought as typed. */
+  picked: number;
   shortfall: number;
   reasons: string[];
 }
@@ -224,13 +226,15 @@ export function ShoppingClient({
   tableRowsPerPage?: number;
   rates?: Record<string, number>;
 }) {
-  // Batch plan state — maps id → {mass, type}
-  const [plan, setPlan] = useState<Record<string, { mass: number; type: "formula" | "accord" }>>({});
+  // Batch plan state — maps id → {mass, type}. A material's mass is grams to buy.
+  const [plan, setPlan] = useState<Record<string, { mass: number; type: "formula" | "accord" | "material" }>>({});
   const { lowStockFloorG } = useBenchPrefs();
   const [includeLow, setIncludeLow] = useState(true);
   const [editingMaterial, setEditingMaterial] = useState<Ingredient | null>(null);
   const [selectedSuppliers, setSelectedSuppliers] = useState<Record<string, string>>({});
   const [skippedIds, setSkippedIds] = useState<Set<string>>(new Set());
+  /** Materials deleted from the order list this session; picking one again brings it back. */
+  const [removedIds, setRemovedIds] = useState<Set<string>>(new Set());
   const [history, setHistory] = useState<Array<{ id: string; label: string; undo: () => void }>>([]);
   const [lastToast, setLastToast] = useState<{ id: string; message: string; undo: () => void; expiresAt: number } | null>(null);
   const [undoNow, setUndoNow] = useState(0);
@@ -478,7 +482,7 @@ export function ShoppingClient({
     const acc = new Map<string, Need>();
     const touch = (ing: Ingredient) =>
       acc.get(ing.id) ??
-      acc.set(ing.id, { ingredient: ing, required: 0, shortfall: 0, reasons: [] }).get(ing.id)!;
+      acc.set(ing.id, { ingredient: ing, required: 0, picked: 0, shortfall: 0, reasons: [] }).get(ing.id)!;
 
     if (includeLow) {
       // A deleted material stays loaded so a formula can still resolve it, but
@@ -497,6 +501,14 @@ export function ShoppingClient({
 
     for (const [id, { mass, type }] of Object.entries(plan)) {
       if (!mass) continue;
+      if (type === "material") {
+        const ing = ingredients.find((i) => i.id === id);
+        if (!ing) continue;
+        const n = touch(ing);
+        n.picked += mass;
+        if (!n.reasons.includes("Picked")) n.reasons.push("Picked");
+        continue;
+      }
       let components: import("@/db/schema").Component[];
       let concentration: number;
       let label: string;
@@ -527,16 +539,19 @@ export function ShoppingClient({
     }
 
     for (const n of acc.values()) {
-      n.shortfall = calculateMaterialShortfall({
+      n.shortfall = calculatePlannedShortfall({
         requiredG: n.required,
+        pickedG: n.picked,
+        // Only picked: buy exactly that, with no top-up to the reorder level.
+        needsTopUp: n.reasons.some((r) => r !== "Picked"),
         stockG: n.ingredient.stockG,
         reorderG: levelOf(n.ingredient, lowStockFloorG),
         owned: n.ingredient.owned,
       });
     }
 
-    return [...acc.values()].filter((n) => n.shortfall > 0);
-  }, [plan, includeLow, formulas, accords, ingredients, alcoholPricePerG, lowStockFloorG]);
+    return [...acc.values()].filter((n) => n.shortfall > 0 && !removedIds.has(n.ingredient.id));
+  }, [plan, includeLow, formulas, accords, ingredients, alcoholPricePerG, lowStockFloorG, removedIds]);
 
   const bySupplier = useMemo(() => {
     const groups = new Map<
@@ -776,11 +791,6 @@ export function ShoppingClient({
     }
   };
 
-  const handleBulkSkip = () => {
-    if (selected.size === 0) return;
-    setDeleteModalOpen(true);
-  };
-
   const handleConfirmBulkSkip = () => {
     const targetIds = Array.from(selected);
     const prevSkipped = new Set(skippedIds);
@@ -803,6 +813,32 @@ export function ShoppingClient({
     setDeleteModalOpen(false);
   };
 
+  /** Takes the selected rows off the list; a picked material also leaves the plan. */
+  const handleConfirmBulkDelete = () => {
+    const targetIds = Array.from(selected);
+    const prevRemoved = removedIds;
+    const prevPlan = plan;
+    setRemovedIds((prev) => new Set([...prev, ...targetIds]));
+    setPlan((p) => {
+      const next = { ...p };
+      for (const id of targetIds) if (next[id]?.type === "material") delete next[id];
+      return next;
+    });
+    const action = {
+      id: nextActionId(),
+      label: `Deleted ${targetIds.length} materials`,
+      undo: () => {
+        setRemovedIds(prevRemoved);
+        setPlan(prevPlan);
+      },
+    };
+    setHistory((h) => [...h, action]);
+    showToast(action.id, `Deleted ${targetIds.length} material${targetIds.length === 1 ? "" : "s"} from the list`, action.undo);
+    setSelected(new Set());
+    setSelecting(false);
+    setDeleteModalOpen(false);
+  };
+
   // Batch plan helpers
   const plannedIds = new Set(Object.keys(plan).filter((id) => plan[id]?.mass > 0));
   const formulaOptions = formulas.filter(
@@ -816,6 +852,15 @@ export function ShoppingClient({
       (!batchSearch || a.name.toLowerCase().includes(batchSearch.toLowerCase()))
   );
 
+  const materialOptions = live(ingredients).filter(
+    (i) =>
+      !plannedIds.has(i.id) &&
+      (!batchSearch || i.name.toLowerCase().includes(batchSearch.toLowerCase()))
+  );
+  /** A picked material starts at one pack from its preferred supplier, else 100 g. */
+  const packOf = (i: Ingredient) =>
+    (i.suppliers.find((o) => o.preferred) ?? i.suppliers[0])?.packSizeG || 0;
+
   const plannedItems = [
     ...formulas
       .filter((f) => plannedIds.has(f.id))
@@ -823,6 +868,9 @@ export function ShoppingClient({
     ...accords
       .filter((a) => plannedIds.has(a.id))
       .map((a) => ({ id: a.id, name: a.name, sub: a.family, type: "accord" as const })),
+    ...ingredients
+      .filter((i) => plan[i.id]?.type === "material" && plannedIds.has(i.id))
+      .map((i) => ({ id: i.id, name: i.name, sub: i.family, type: "material" as const })),
   ];
 
   const [batchPickerOpen, setBatchPickerOpen] = useState(false);
@@ -918,7 +966,14 @@ export function ShoppingClient({
       <div className="rounded border border-ink-800 bg-ink-950">
         {/* Panel header */}
         <div className="flex items-center justify-between px-3 py-2 border-b border-ink-800">
-          <span className="text-[11px] font-medium text-bright">Batch plan</span>
+          <div className="flex items-center gap-2">
+            <span className="text-[11px] font-medium text-bright">Batch plan</span>
+            {!includeLow && (
+              <span className="rounded bg-jade-muted px-1.5 py-0.5 text-[11px] font-semibold text-jade">
+                Custom plan only
+              </span>
+            )}
+          </div>
           <div className="flex items-center gap-2">
             {/* Low stock toggle button */}
             <button
@@ -930,7 +985,7 @@ export function ShoppingClient({
                   : "border-ink-700 bg-ink-900 text-mute hover:text-dim hover:border-ink-600"
               }`}
               aria-pressed={includeLow}
-              title="Include low stock and wishlist materials in the order"
+              title="Include low stock and wishlist materials in the order. Off: order only what is in the plan."
             >
               <svg
                 width="10" height="10" viewBox="0 0 12 12" fill="none"
@@ -946,13 +1001,12 @@ export function ShoppingClient({
             <button
               type="button"
               onClick={() => setBatchPickerOpen(true)}
-              className="flex items-center gap-1.5 rounded border border-ink-700 bg-ink-900 px-2.5 py-1 text-[11px] font-medium text-dim hover:border-jade hover:text-jade transition-colors"
-              aria-label="Add formula or accord to batch plan"
+              className="flex items-center gap-1.5 rounded border border-jade bg-ink-900 px-2.5 py-1 text-[11px] font-semibold text-jade hover:bg-jade hover:text-ink-950 transition-colors"
             >
               <svg width="10" height="10" viewBox="0 0 12 12" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round">
                 <path d="M6 2v8M2 6h8" />
               </svg>
-              Add to plan
+              Add formula, accord or material
             </button>
           </div>
         </div>
@@ -961,7 +1015,7 @@ export function ShoppingClient({
         <div className="px-3 py-2.5 min-h-[44px]">
           {plannedItems.length === 0 ? (
             <p className="text-[11px] text-mute italic">
-              No items planned yet — add formulas or accords above.
+              No items planned yet — add formulas, accords or materials above.
             </p>
           ) : (
             <div className="flex flex-wrap gap-1.5">
@@ -972,12 +1026,14 @@ export function ShoppingClient({
                 >
                   <span
                     className={`shrink-0 text-[11px] font-medium px-1 py-0.5 rounded ${
-                      item.type === "accord"
-                        ? "bg-ink-700 text-jade"
-                        : "bg-ink-700 text-dim"
+                      item.type === "material"
+                        ? "bg-jade text-ink-950"
+                        : item.type === "accord"
+                          ? "bg-ink-700 text-jade"
+                          : "bg-ink-700 text-dim"
                     }`}
                   >
-                    {item.type === "accord" ? "ACC" : "FML"}
+                    {item.type === "material" ? "MAT" : item.type === "accord" ? "ACC" : "FML"}
                   </span>
                   <span className="text-[11px] font-medium text-bright whitespace-nowrap">
                     {item.name}
@@ -995,7 +1051,7 @@ export function ShoppingClient({
                     }
                     className="num w-11 text-right bg-ink-800 border border-ink-700 rounded px-1 py-0.5 text-[11px] focus:border-jade outline-none ml-1"
                     placeholder="g"
-                    aria-label={`${item.name} batch size in grams`}
+                    aria-label={item.type === "material" ? `${item.name} grams to buy` : `${item.name} batch size in grams`}
                   />
                   <span className="text-[11px] text-mute shrink-0">g</span>
                   <button
@@ -1010,6 +1066,11 @@ export function ShoppingClient({
                 </div>
               ))}
             </div>
+          )}
+          {!includeLow && (
+            <p className="mt-2 text-[11px] text-mute">
+              Only what&apos;s in this plan is ordered. Low-stock and wishlist materials are left out while the switch is off.
+            </p>
           )}
         </div>
       </div>
@@ -1042,14 +1103,14 @@ export function ShoppingClient({
                 value={batchSearch}
                 onChange={(e) => setBatchSearch(e.target.value)}
                 onClear={() => setBatchSearch("")}
-                placeholder="Search formulas and accords…"
-                aria-label="Search formulas and accords"
+                placeholder="Search formulas, accords and materials…"
+                aria-label="Search formulas, accords and materials"
               />
             </div>
 
             {/* Results list */}
             <div className="flex-1 overflow-y-auto">
-              {formulaOptions.length === 0 && accordOptions.length === 0 ? (
+              {formulaOptions.length === 0 && accordOptions.length === 0 && materialOptions.length === 0 ? (
                 <div className="px-4 py-10 text-center text-[11px] text-mute">
                   {batchSearch ? `No results for "${batchSearch}"` : "All items are already in the plan."}
                 </div>
@@ -1121,6 +1182,45 @@ export function ShoppingClient({
                             <path d="M6 2v8M2 6h8" stroke="currentColor" strokeWidth="2" strokeLinecap="round"/>
                           </svg>
                         )}
+                      </button>
+                    );
+                  })}
+                </div>
+              )}
+              {materialOptions.length > 0 && (
+                <div>
+                  <div className="sticky top-0 px-4 py-1.5 text-[11px] font-semibold text-mute bg-ink-950/90 backdrop-blur-sm border-b border-ink-800/50 tracking-wide">
+                    MATERIALS — {materialOptions.length}
+                  </div>
+                  {materialOptions.map((i) => {
+                    const pack = packOf(i);
+                    return (
+                      <button
+                        key={i.id}
+                        type="button"
+                        className="w-full flex items-center justify-between px-4 py-2.5 text-left hover:bg-ink-900 transition-colors border-b border-ink-800/30 last:border-0 group"
+                        onClick={() => {
+                          setPlan((p) => ({ ...p, [i.id]: { mass: pack || 100, type: "material" } }));
+                          setRemovedIds((prev) => {
+                            const next = new Set(prev);
+                            next.delete(i.id);
+                            return next;
+                          });
+                        }}
+                      >
+                        <div className="min-w-0">
+                          <span className="text-[11px] font-medium text-bright group-hover:text-jade transition-colors">
+                            {i.name}
+                          </span>
+                          <span className="text-[11px] text-mute ml-2">{i.family}</span>
+                          <div className="num text-[11px] text-mute">
+                            {i.owned ? `In stock ${grams(i.stockG)}` : "Wishlist"}
+                            {pack ? ` · ${grams(pack)} pack` : ""}
+                          </div>
+                        </div>
+                        <svg width="12" height="12" viewBox="0 0 12 12" fill="none" className="shrink-0 text-ink-600 group-hover:text-jade transition-colors">
+                          <path d="M6 2v8M2 6h8" stroke="currentColor" strokeWidth="2" strokeLinecap="round"/>
+                        </svg>
                       </button>
                     );
                   })}
@@ -1224,6 +1324,17 @@ export function ShoppingClient({
               {filteredNeeds.length}/{needs.length}
             </span>
           </div>
+          {removedIds.size > 0 && (
+            <div className="flex flex-col justify-end pb-[5px] pl-1">
+              <button
+                type="button"
+                onClick={() => setRemovedIds(new Set())}
+                className="text-[11px] text-mute underline hover:text-jade leading-none"
+              >
+                {removedIds.size} deleted · Restore
+              </button>
+            </div>
+          )}
         </div>
 
         {filteredNeeds.length === 0 ? (
@@ -1542,8 +1653,9 @@ export function ShoppingClient({
         open={deleteModalOpen}
         count={selected.size}
         itemName="material"
+        subtitle="They leave this order list, and picked amounts leave the plan. Nothing is deleted from your library. You can undo for 10 seconds."
         onCancel={() => setDeleteModalOpen(false)}
-        onConfirm={handleConfirmBulkSkip}
+        onConfirm={handleConfirmBulkDelete}
         loading={isBulkActing}
       />
 
@@ -1555,7 +1667,8 @@ export function ShoppingClient({
             <Button variant="default" onClick={handleBulkReceive} disabled={isBulkActing}>
               {isBulkActing ? "Receiving…" : "Receive"}
             </Button>
-            <Button variant="danger" onClick={handleBulkSkip}>Skip</Button>
+            <Button variant="default" onClick={handleConfirmBulkSkip}>Skip</Button>
+            <Button variant="danger" onClick={() => setDeleteModalOpen(true)}>Delete</Button>
             <Button variant="default" onClick={() => setSelected(new Set())}>Clear</Button>
           </div>
         </div>

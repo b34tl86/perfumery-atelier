@@ -1,7 +1,7 @@
 # Graph Report - perfumery-atelier  (2026-12-17)
 
 ## Corpus Check
-- 328 files · ~340,480 words
+- 328 files · ~340,630 words
 - Verdict: corpus is large enough that graph structure adds value.
 - Unclassified: 11 file(s) not represented in the graph (top: (none) 6, .cmd 1, .mdc 1)
 
@@ -11,7 +11,7 @@
 - Token cost: 0 input · 0 output
 
 ## Graph Freshness
-- Built from commit: `2f27375c`
+- Built from commit: `69ce08f4`
 - Run `git rev-parse HEAD` and compare to check if the graph is stale.
 - Run `graphify update .` after code changes (no API cost).
 

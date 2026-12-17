@@ -19,11 +19,14 @@ export function ExportMenu<T>({
   columns,
   title,
   label = "Export",
+  up = false,
 }: {
   rows: T[];
   columns: Column<T>[];
   title: string;
   label?: string;
+  /** Open above the button, for footers inside a clipped container. */
+  up?: boolean;
 }) {
   const [open, setOpen] = useState(false);
   const [note, setNote] = useState<string | null>(null);
@@ -65,7 +68,7 @@ export function ExportMenu<T>({
       {open && (
         <div
           role="menu"
-          className="absolute right-0 top-full z-40 mt-1 w-56 overflow-hidden rounded-md border border-ink-600 bg-ink-900 shadow-xl"
+          className={`absolute right-0 z-40 w-56 ${up ? "bottom-full mb-1" : "top-full mt-1"} overflow-hidden rounded-md border border-ink-600 bg-ink-900 shadow-xl`}
         >
           {FORMATS.map((f) => (
             <button
@@ -85,7 +88,7 @@ export function ExportMenu<T>({
       )}
 
       {note && (
-        <p role="alert" className="absolute right-0 top-full mt-1 w-56 rounded border border-danger/40 bg-danger/10 px-2 py-1 text-[11px] text-danger">
+        <p role="alert" className={`absolute right-0 w-56 ${up ? "bottom-full mb-1" : "top-full mt-1"} rounded border border-danger/40 bg-danger/10 px-2 py-1 text-[11px] text-danger`}>
           {note}
         </p>
       )}
