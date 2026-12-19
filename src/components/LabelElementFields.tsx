@@ -1,0 +1,187 @@
+"use client";
+
+import { useRef, useState } from "react";
+import { FIELD_KEYS } from "@/lib/labelFields";
+import type { LabelElement } from "@/lib/labelTemplate";
+
+export type Asset = { id: string; kind: string; name: string };
+
+const caption = "text-[11px] font-medium text-dim";
+
+/**
+ * A number typed as text: nothing is rounded or rejected mid-typing. Only a
+ * value inside min–max reaches the template; anything else is marked and
+ * dropped when the field is left.
+ */
+export function Num({ label, unit, value, onChange, min, max }: {
+  label: string;
+  unit?: string;
+  value: number;
+  onChange: (v: number) => void;
+  min: number;
+  max: number;
+}) {
+  const [text, setText] = useState<string | null>(null);
+  const ok = (s: string) => {
+    const n = Number(s);
+    return s.trim() !== "" && Number.isFinite(n) && n >= min && n <= max;
+  };
+  const shown = text ?? String(value);
+  return (
+    <label className="block min-w-0 space-y-1">
+      <span className={caption}>
+        {label}
+        {unit && <span className="text-mute"> ({unit})</span>}
+      </span>
+      <input
+        type="text"
+        inputMode="decimal"
+        autoComplete="off"
+        className="num aria-invalid:border-danger"
+        value={shown}
+        aria-invalid={!ok(shown) || undefined}
+        title={`${min} to ${max}`}
+        onChange={(e) => {
+          setText(e.target.value);
+          if (ok(e.target.value)) onChange(Number(e.target.value));
+        }}
+        onBlur={() => setText(null)}
+      />
+    </label>
+  );
+}
+
+export function Pick({ label, value, onChange, children, className = "", flagged = false }: {
+  label: string;
+  value: string;
+  onChange: (v: string) => void;
+  children: React.ReactNode;
+  className?: string;
+  flagged?: boolean;
+}) {
+  return (
+    <label className={`block min-w-0 space-y-1 ${className}`}>
+      <span className={caption}>{label}</span>
+      <select value={value} onChange={(e) => onChange(e.target.value)} className={flagged ? "border-danger" : ""} aria-invalid={flagged || undefined}>
+        {children}
+      </select>
+    </label>
+  );
+}
+
+function Check({ label, checked, onChange }: { label: string; checked: boolean; onChange: (v: boolean) => void }) {
+  return (
+    <label className="flex items-center gap-2 self-end pb-1.5 text-[12px] text-bright">
+      <input type="checkbox" className="w-auto" checked={checked} onChange={(e) => onChange(e.target.checked)} />
+      {label}
+    </label>
+  );
+}
+
+/** Text with {fields}: the Insert field menu puts one at the cursor. */
+function FieldText({ label, value, onChange }: { label: string; value: string; onChange: (v: string) => void }) {
+  const input = useRef<HTMLInputElement>(null);
+  const insert = (key: string) => {
+    const el = input.current;
+    const at = el?.selectionStart ?? value.length;
+    const end = el?.selectionEnd ?? at;
+    onChange(`${value.slice(0, at)}{${key}}${value.slice(end)}`);
+    requestAnimationFrame(() => {
+      el?.focus();
+      el?.setSelectionRange(at + key.length + 2, at + key.length + 2);
+    });
+  };
+  return (
+    <div className="col-span-2 flex min-w-0 items-end gap-2 md:col-span-4">
+      <label className="block min-w-0 flex-1 space-y-1">
+        <span className={caption}>{label}</span>
+        <input ref={input} type="text" value={value} onChange={(e) => onChange(e.target.value)} />
+      </label>
+      <select value="" onChange={(e) => e.target.value && insert(e.target.value)} className="w-auto" aria-label="Insert field">
+        <option value="">Insert field</option>
+        {FIELD_KEYS.map((k) => (
+          <option key={k} value={k}>{`{${k}}`}</option>
+        ))}
+      </select>
+    </div>
+  );
+}
+
+/** Every setting of one layout element. */
+export function ElementFields({ el, assets, onChange }: { el: LabelElement; assets: Asset[]; onChange: (el: LabelElement) => void }) {
+  const gap = <Num label="Gap above" unit="mm" min={0} max={50} value={el.gapMm} onChange={(gapMm) => onChange({ ...el, gapMm })} />;
+  const grid = "grid grid-cols-2 gap-3 md:grid-cols-4";
+
+  if (el.kind === "text") {
+    const set = (p: Partial<typeof el>) => onChange({ ...el, ...p });
+    const fonts = assets.filter((a) => a.kind === "font");
+    return (
+      <div className={grid}>
+        <FieldText label="Text" value={el.text} onChange={(text) => set({ text })} />
+        <Pick label="Font" value={el.fontId ?? ""} onChange={(v) => set({ fontId: v || null })} className="col-span-2">
+          <option value="">Built-in sans</option>
+          {el.fontId && !fonts.some((f) => f.id === el.fontId) && <option value={el.fontId}>Missing font</option>}
+          {fonts.map((f) => (
+            <option key={f.id} value={f.id}>{f.name}</option>
+          ))}
+        </Pick>
+        <Num label="Size" unit="pt" min={2} max={96} value={el.sizePt} onChange={(sizePt) => set({ sizePt })} />
+        <Num label="Shrink to" unit="pt" min={2} max={96} value={el.minSizePt} onChange={(minSizePt) => set({ minSizePt })} />
+        <Num label="Letter spacing" unit="% of size" min={-20} max={200} value={el.letterSpacing} onChange={(letterSpacing) => set({ letterSpacing })} />
+        <Pick label="Align" value={el.align} onChange={(v) => set({ align: v as typeof el.align })}>
+          <option value="left">Left</option>
+          <option value="center">Centre</option>
+          <option value="right">Right</option>
+        </Pick>
+        <Pick label="Max lines" value={String(el.maxLines)} onChange={(v) => set({ maxLines: Number(v) })}>
+          {[1, 2, 3, 4].map((n) => (
+            <option key={n} value={n}>{n}</option>
+          ))}
+        </Pick>
+        {gap}
+        <Check label="All caps" checked={el.caps} onChange={(caps) => set({ caps })} />
+      </div>
+    );
+  }
+
+  if (el.kind === "image") {
+    const images = assets.filter((a) => a.kind === "image");
+    return (
+      <div className={grid}>
+        <Pick label="Image" value={el.assetId} onChange={(assetId) => onChange({ ...el, assetId })} className="col-span-2">
+          {!images.some((a) => a.id === el.assetId) && <option value={el.assetId}>{images.length ? "Missing image" : "Upload one in Settings → Brand"}</option>}
+          {images.map((a) => (
+            <option key={a.id} value={a.id}>{a.name}</option>
+          ))}
+        </Pick>
+        <Num label="Width" unit="mm" min={1} max={200} value={el.widthMm} onChange={(widthMm) => onChange({ ...el, widthMm })} />
+        {gap}
+        <Check label="Dither (photos)" checked={el.dither} onChange={(dither) => onChange({ ...el, dither })} />
+      </div>
+    );
+  }
+
+  if (el.kind === "ornament") {
+    return (
+      <div className={grid}>
+        <Pick label="Style" value={el.style} onChange={(v) => onChange({ ...el, style: v as typeof el.style })}>
+          <option value="wave">Wave</option>
+          <option value="double-wave">Double wave</option>
+          <option value="line">Straight line</option>
+          <option value="dots">Dotted line</option>
+        </Pick>
+        <Num label="Width" unit="mm" min={1} max={200} value={el.widthMm} onChange={(widthMm) => onChange({ ...el, widthMm })} />
+        <Num label="Stroke" unit="mm" min={0.1} max={5} value={el.strokeMm} onChange={(strokeMm) => onChange({ ...el, strokeMm })} />
+        {gap}
+      </div>
+    );
+  }
+
+  return (
+    <div className={grid}>
+      <FieldText label="Content" value={el.content} onChange={(content) => onChange({ ...el, content })} />
+      <Num label={el.kind === "qr" ? "Size" : "Width"} unit="mm" min={3} max={200} value={el.sizeMm} onChange={(sizeMm) => onChange({ ...el, sizeMm })} />
+      {gap}
+    </div>
+  );
+}

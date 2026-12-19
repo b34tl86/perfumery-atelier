@@ -3,6 +3,7 @@ import { cache } from "react";
 import { asc, desc, eq, sql, isNull, isNotNull, and, getTableColumns } from "drizzle-orm";
 import { getDb } from "./index";
 import { needsBuying } from "@/lib/benchCounts";
+import { parseLayout, parsePaper, type LabelTemplate } from "@/lib/labelTemplate";
 import {
   accords,
   batches,
@@ -14,6 +15,7 @@ import {
   ingredients,
   inspiredOils,
   brandAssets,
+  labelTemplates,
   settings,
   stockTransactions,
   type Settings,
@@ -82,7 +84,7 @@ export function toClientSettings(row: Settings): Settings {
 /** The brand library without the file contents, which are served by /api/brand/[id]. */
 export async function listBrandAssets() {
   return getDb()
-    .select({ id: brandAssets.id, kind: brandAssets.kind, name: brandAssets.name, size: brandAssets.size })
+    .select({ id: brandAssets.id, kind: brandAssets.kind, name: brandAssets.name, mime: brandAssets.mime, size: brandAssets.size })
     .from(brandAssets)
     .orderBy(asc(brandAssets.name));
 }
@@ -311,7 +313,21 @@ export async function getAccord(id: string) {
 }
 
 
-export async function listInspiredOils() {
+/** Saved label designs, by name. A row that no longer parses is left out rather than breaking the page. */
+export async function listLabelTemplates(): Promise<LabelTemplate[]> {
+  const rows = await getDb().select().from(labelTemplates).where(isNull(labelTemplates.deletedAt)).orderBy(asc(labelTemplates.name));
+  return rows.flatMap((r) => {
+    try {
+      return [{ id: r.id, name: r.name, paper: parsePaper(r.paper), layout: parseLayout(r.layout) }];
+    } catch (err) {
+      console.error(`Label template ${r.id} could not be read:`, err);
+      return [];
+    }
+  });
+}
+
+export async function listInspiredOils(includeDeleted = false) {
+  if (includeDeleted) return getDb().select().from(inspiredOils).orderBy(desc(inspiredOils.updatedAt));
   return getDb().select().from(inspiredOils).where(isNull(inspiredOils.deletedAt)).orderBy(desc(inspiredOils.updatedAt));
 }
 

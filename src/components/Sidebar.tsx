@@ -54,6 +54,7 @@ const GROUPS: { title: string | null; items: Item[] }[] = [
     title: "Make",
     items: [
       { href: "/production", label: "Production", icon: "production" },
+      { href: "/labels", label: "Labels", icon: "labels" },
     ],
   },
   {

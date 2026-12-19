@@ -20,6 +20,7 @@ export type IconName =
   | "compare"
   | "evaluations"
   | "production"
+  | "labels"
   | "shopping"
   | "import"
   | "deleted"
@@ -73,6 +74,13 @@ export function Icon({ name, ...rest }: { name: IconName } & SVGProps<SVGSVGElem
       return (
         <svg {...p}>
           <path d="M12 4l2.3 4.8 5.2.7-3.8 3.7.9 5.2L12 16l-4.6 2.4.9-5.2L4.5 9.5l5.2-.7L12 4z" />
+        </svg>
+      );
+    case "labels":
+      return (
+        <svg {...p}>
+          <path d="M3 12V4a1 1 0 0 1 1-1h8l9 9-9 9-9-9z" />
+          <circle cx="7.5" cy="7.5" r="1.5" />
         </svg>
       );
     case "production":

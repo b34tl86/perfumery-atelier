@@ -1,13 +1,13 @@
 "use server";
 
-import { eq, isNull } from "drizzle-orm";
+import { and, eq, isNull } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
 import { requireSession } from "@/lib/auth";
 import { getDb } from "@/db";
 import { brandAssets, labelTemplates } from "@/db/schema";
 import { getSettings } from "@/db/queries";
 import { assetUsage, checkBrandAsset } from "@/lib/brandAssets";
-import { parseLayout, type Layout } from "@/lib/labelTemplate";
+import { parseLayout, parsePaper, type Layout } from "@/lib/labelTemplate";
 
 const refresh = () => {
   revalidatePath("/settings");
@@ -65,6 +65,91 @@ export async function deleteBrandAsset(id: string): Promise<{ ok: boolean; error
     return { ok: true };
   } catch (err) {
     console.error("deleteBrandAsset failed:", err);
+    return { ok: false, error: "Delete failed. Please try again." };
+  }
+}
+
+type Result = { ok: boolean; id?: string; error?: string };
+const newId = () => crypto.randomUUID().replace(/-/g, "").slice(0, 20);
+const live = (id: string) => and(eq(labelTemplates.id, id), isNull(labelTemplates.deletedAt));
+const GONE = "That template no longer exists. Reload the page.";
+
+function cleanName(name: unknown): string | null {
+  const n = typeof name === "string" ? name.trim() : "";
+  return n.length >= 1 && n.length <= 80 ? n : null;
+}
+
+/** Create (no id) or update a template. Paper and layout are checked here, whatever the browser sent. */
+export async function saveLabelTemplate(input: { id?: string; name: string; paper: unknown; layout: unknown }): Promise<Result> {
+  await requireSession();
+  const name = cleanName(input.name);
+  if (!name) return { ok: false, error: "A template name is 1 to 80 characters." };
+  let paper, layout;
+  try {
+    paper = parsePaper(input.paper);
+    layout = parseLayout(input.layout);
+  } catch (err) {
+    return { ok: false, error: (err as Error).message };
+  }
+  try {
+    const db = getDb();
+    let id = input.id;
+    if (id) {
+      const rows = await db.update(labelTemplates).set({ name, paper, layout, updatedAt: new Date() }).where(live(id)).returning({ id: labelTemplates.id });
+      if (!rows.length) return { ok: false, error: GONE };
+    } else {
+      id = newId();
+      await db.insert(labelTemplates).values({ id, name, paper, layout });
+    }
+    revalidatePath("/labels");
+    return { ok: true, id };
+  } catch (err) {
+    console.error("saveLabelTemplate failed:", err);
+    return { ok: false, error: "Save failed. Please try again." };
+  }
+}
+
+/** A copy of the saved template, named "<name> copy". */
+export async function duplicateLabelTemplate(id: string): Promise<Result> {
+  await requireSession();
+  try {
+    const db = getDb();
+    const [row] = await db.select().from(labelTemplates).where(live(id));
+    if (!row) return { ok: false, error: GONE };
+    const copy = newId();
+    await db.insert(labelTemplates).values({ id: copy, name: `${row.name.slice(0, 75)} copy`, paper: row.paper, layout: row.layout });
+    revalidatePath("/labels");
+    return { ok: true, id: copy };
+  } catch (err) {
+    console.error("duplicateLabelTemplate failed:", err);
+    return { ok: false, error: "Duplicate failed. Please try again." };
+  }
+}
+
+export async function renameLabelTemplate(id: string, name: string): Promise<Result> {
+  await requireSession();
+  const clean = cleanName(name);
+  if (!clean) return { ok: false, error: "A template name is 1 to 80 characters." };
+  try {
+    const rows = await getDb().update(labelTemplates).set({ name: clean, updatedAt: new Date() }).where(live(id)).returning({ id: labelTemplates.id });
+    if (!rows.length) return { ok: false, error: GONE };
+    revalidatePath("/labels");
+    return { ok: true, id };
+  } catch (err) {
+    console.error("renameLabelTemplate failed:", err);
+    return { ok: false, error: "Rename failed. Please try again." };
+  }
+}
+
+/** Soft delete: the row stays, so a template can still be recovered. */
+export async function deleteLabelTemplate(id: string): Promise<Result> {
+  await requireSession();
+  try {
+    await getDb().update(labelTemplates).set({ deletedAt: new Date() }).where(live(id));
+    revalidatePath("/labels");
+    return { ok: true };
+  } catch (err) {
+    console.error("deleteLabelTemplate failed:", err);
     return { ok: false, error: "Delete failed. Please try again." };
   }
 }

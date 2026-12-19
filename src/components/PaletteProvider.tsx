@@ -12,6 +12,7 @@ const PAGES: PaletteItem[] = [
   { id: "p-for", label: "Formulas", group: "Pages", href: "/formulas", keywords: "compositions" },
   { id: "p-eva", label: "Evaluations", group: "Pages", href: "/evaluations", keywords: "assessments blotter testing" },
   { id: "p-pro", label: "Production", group: "Pages", href: "/production", keywords: "batches bottling costing" },
+  { id: "p-lab", label: "Labels", group: "Pages", href: "/labels", keywords: "label designer templates niimbot print" },
   { id: "p-sho", label: "Shopping", group: "Pages", href: "/shopping", keywords: "order reorder suppliers buy" },
   { id: "p-set", label: "Settings", group: "Pages", href: "/settings", keywords: "currency alcohol maceration" },
 ];
