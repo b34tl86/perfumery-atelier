@@ -28,7 +28,7 @@ export function issueText(issue: LayoutIssue, t: LabelTemplate): string {
     case "missing-image":
       return `${what} uses an image that is no longer in the brand library — choose another`;
     case "missing-font":
-      return `${what} uses a font that is no longer in the brand library — choose another`;
+      return `${what} uses a font that could not be loaded — it may have been removed from the brand library; choose another or reload the page`;
     case "unknown-field":
       return `${what} has an unknown field ${issue.detail.split(", ").map((k) => `{${k}}`).join(", ")} — use Insert field`;
     case "bad-code":
@@ -70,12 +70,18 @@ export function LabelPreview({
   const [error, setError] = useState<string | null>(null);
   /** Kept through a failed render, so the editor's red outlines don't vanish with it. */
   const lastIssues = useRef<LayoutIssue[]>([]);
+  /** The template lastIssues belong to: starter templates share element ids, so another's must not mark this one. */
+  const shownId = useRef(template.id);
   const report = useRef(onIssues);
   useEffect(() => {
     report.current = onIssues;
   });
 
   useEffect(() => {
+    if (shownId.current !== template.id) {
+      shownId.current = template.id;
+      lastIssues.current = [];
+    }
     let stale = false;
     // Drawn off-screen and copied, so a slower earlier render can never paint over a newer one.
     const off = document.createElement("canvas");

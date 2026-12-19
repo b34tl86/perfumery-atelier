@@ -1,7 +1,14 @@
+"use client";
+
+import { useEffect } from "react";
 import { brandAssetUrl } from "@/lib/brandAssets";
 
 /** The print font and logo for a sheet printed from the screen. Both show only under @media print. */
 export function BrandPrintHead({ fontId, logoId }: { fontId: string | null; logoId: string | null }) {
+  // The font is used only in print, so the browser would not fetch it before window.print(): ask for it now.
+  useEffect(() => {
+    if (fontId) document.fonts.load('12px "Atelier Print"').catch(() => {}); // a font that fails prints in the system font
+  }, [fontId]);
   if (!fontId && !logoId) return null;
   return (
     <>

@@ -92,4 +92,6 @@ test("errors look like errors, and a failed render neither shows the old label n
   const preview = src("src/components/LabelPreview.tsx");
   const onError = preview.slice(preview.indexOf(".catch((err) =>"), preview.indexOf("return () => {", preview.indexOf(".catch((err) =>")));
   assert.ok(!onError.includes("setIssues([])") && onError.includes("lastIssues.current") && onError.includes("clearRect("));
+  // Starter templates share element ids: another template's outlines must not land on this one's rows.
+  assert.match(preview, /if \(shownId\.current !== template\.id\) \{\s*shownId\.current = template\.id;\s*lastIssues\.current = \[\];/);
 });

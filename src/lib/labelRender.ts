@@ -10,30 +10,31 @@ import { FALLBACK_FAMILY, layoutLabel, type DrawOp, type FontSpec, type LayoutIs
 import type { LabelTemplate } from "./labelTemplate";
 
 const familyOf = (id: string) => `brand-${id}`;
-const fontCache = new Map<string, Promise<void>>();
+/** Whether each brand font loaded, for the session: a failed one is not fetched again on every edit. */
+const fontCache = new Map<string, Promise<boolean>>();
 
-/** Registers each brand font and waits for it. Rejects if any fails: no silent fallback font. */
+/**
+ * Registers each brand font and waits for it. Only the fonts that loaded are
+ * returned: the layout reports the others as missing-font, which blocks
+ * printing, so a lost font is never silently printed in the fallback.
+ */
 export async function ensureFonts(fontIds: string[]): Promise<Record<string, string>> {
-  await Promise.all(
-    [...new Set(fontIds)].map((id) => {
+  const ids = [...new Set(fontIds)];
+  const loaded = await Promise.all(
+    ids.map((id) => {
       let p = fontCache.get(id);
       if (!p) {
         p = (async () => {
-          try {
-            const face = new FontFace(familyOf(id), `url(${brandAssetUrl(id)})`);
-            await face.load();
-            document.fonts.add(face);
-          } catch {
-            throw new Error(`Font ${id} could not be loaded`);
-          }
-        })();
+          const face = await new FontFace(familyOf(id), `url(${brandAssetUrl(id)})`).load();
+          document.fonts.add(face);
+          return true;
+        })().catch(() => false);
         fontCache.set(id, p);
-        p.catch(() => fontCache.delete(id)); // a later attempt may retry
       }
       return p;
     }),
   );
-  return Object.fromEntries(fontIds.map((id) => [id, familyOf(id)]));
+  return Object.fromEntries(ids.filter((_, i) => loaded[i]).map((id) => [id, familyOf(id)]));
 }
 
 const cssFont = (f: FontSpec) => `${f.sizePx}px ${f.family === FALLBACK_FAMILY ? "ui-sans-serif, system-ui, sans-serif" : `"${f.family}"`}`;
@@ -137,7 +138,7 @@ type RenderOpts = { template: LabelTemplate; values: Record<FieldKey, string>; m
 export async function renderLabel(canvas: HTMLCanvasElement, o: RenderOpts): Promise<{ issues: LayoutIssue[] }> {
   const { template } = o;
   const fontIds = [...new Set(template.layout.elements.flatMap((e) => (e.kind === "text" && e.fontId ? [e.fontId] : [])))];
-  const fonts = await ensureFonts(fontIds); // throws: callers show the error and block printing
+  const fonts = await ensureFonts(fontIds); // a font that failed is left out: the layout flags it
   const assetIds = [...new Set([
     ...template.layout.elements.flatMap((e) => (e.kind === "image" ? [e.assetId] : [])),
     ...(template.layout.arrangement === "picture-left" && template.layout.pictureAssetId ? [template.layout.pictureAssetId] : []),

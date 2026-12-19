@@ -135,3 +135,10 @@ test("every print script is closed", () => {
     assert.equal(count(html, "</script>"), 1);
   }
 });
+
+test("the in-page print font is fetched before the first print, but only applied when printing", () => {
+  const s = src("src/components/BrandPrintHead.tsx");
+  assert.match(s, /useEffect\(\(\) => \{\s*if \(fontId\) document\.fonts\.load\('12px "Atelier Print"'\)\.catch\(\(\) => \{\}\);[^\n]*\s*\}, \[fontId\]\)/);
+  assert.ok(s.indexOf("@font-face {") < s.indexOf("@media print {"), "the face is declared outside @media print so load() finds it");
+  assert.match(s, /@media print \{ body, body \* \{ font-family: "Atelier Print"/);
+});
