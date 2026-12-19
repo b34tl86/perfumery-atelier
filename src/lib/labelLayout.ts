@@ -53,15 +53,21 @@ export function layoutLabel(o: {
   const ops: DrawOp[] = [];
   const issues: LayoutIssue[] = [];
   const issue = (elementId: string, kind: LayoutIssue["kind"], detail: string) => issues.push({ elementId, kind, detail });
+  // An image with no size (e.g. an SVG without width/height) can't be laid out: treat it as missing.
+  const image = (assetId: string) => {
+    const img = o.images[assetId];
+    return img && img.w > 0 && img.h > 0 ? img : undefined;
+  };
 
   // Stack area: the whole inner width, or right of a full-height picture and a 2 mm gutter.
   let areaX = margin;
   let areaW = widthPx - 2 * margin;
   if (layout.arrangement === "picture-left" && layout.pictureAssetId) {
-    const img = o.images[layout.pictureAssetId];
+    const img = image(layout.pictureAssetId);
     if (!img) issue("picture", "missing-image", layout.pictureAssetId);
     else {
       const w = innerH * (img.w / img.h);
+      if (w + 2 * pxPerMm > areaW) issue("picture", "overflow", "wider than the label");
       ops.push({ op: "image", assetId: layout.pictureAssetId, x: margin, y: margin, w, h: innerH, dither: true });
       areaX += w + 2 * pxPerMm;
       areaW -= w + 2 * pxPerMm;
@@ -71,7 +77,9 @@ export function layoutLabel(o: {
   // Each element is laid out at y = 0, then shifted once the stack height is known.
   const blocks: { id: string; gap: number; h: number; ops: DrawOp[] }[] = [];
   const centred = (w: number) => areaX + (areaW - w) / 2;
-  const tooWide = (id: string, w: number) => w > areaW && issue(id, "overflow", "wider than the label");
+  const tooWide = (id: string, w: number) => {
+    if (w > areaW) issue(id, "overflow", "wider than the label");
+  };
 
   for (const el of layout.elements) {
     const gap = el.gapMm * pxPerMm;
@@ -109,7 +117,7 @@ export function layoutLabel(o: {
       const textOps: DrawOp[] = lines.map((l, i) => ({ op: "text", x, y: i * lineH + BASELINE * font.sizePx, text: l, font, align: el.align }));
       blocks.push({ id: el.id, gap, h: lines.length * lineH, ops: textOps });
     } else if (el.kind === "image") {
-      const img = o.images[el.assetId];
+      const img = image(el.assetId);
       if (!img) {
         issue(el.id, "missing-image", el.assetId);
         blocks.push({ id: el.id, gap, h: 0, ops: [] });

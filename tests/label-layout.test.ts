@@ -95,3 +95,42 @@ test("a stack taller than the label is flagged on the element that crosses the b
   const r = run(tpl(els, {}, "m2-40x30"));
   assert.deepEqual(r.issues.map((i) => [i.elementId, i.kind]), [["c", "overflow"]]);
 });
+
+test("an image or picture with zero size is missing, and every op stays finite", () => {
+  const els: LabelElement[] = [{ kind: "image", id: "logo", assetId: "flat", widthMm: 10, dither: true, gapMm: 1 }, text("t", "Hi")];
+  const r = run(tpl(els, { arrangement: "picture-left", pictureAssetId: "nil" }), SAMPLE_VALUES, { flat: { w: 0, h: 0 }, nil: { w: 40, h: 0 } });
+  assert.deepEqual(r.issues.map((i) => [i.elementId, i.kind]), [["picture", "missing-image"], ["logo", "missing-image"]]);
+  assert.ok(!r.ops.some((o) => o.op === "image"));
+  for (const o of r.ops) assert.ok(Number.isFinite(o.x) && Number.isFinite(o.y), JSON.stringify(o));
+});
+
+test("a picture wider than the label is flagged", () => {
+  const r = run(tpl([], { arrangement: "picture-left", pictureAssetId: "wide" }, "m2-50x30"), SAMPLE_VALUES, { wide: { w: 200, h: 100 } });
+  assert.deepEqual(r.issues.map((i) => [i.elementId, i.kind]), [["picture", "overflow"]]);
+});
+
+test("ornament, QR and barcode boxes stack with their gaps, centred", () => {
+  const els: LabelElement[] = [
+    { kind: "ornament", id: "o", style: "wave", widthMm: 18, strokeMm: 0.5, gapMm: 1 },
+    { kind: "qr", id: "q", content: "{code}", sizeMm: 10, gapMm: 2 },
+    { kind: "barcode", id: "b", content: "{code}", sizeMm: 20, gapMm: 3 },
+  ];
+  const r = run(tpl(els));
+  assert.deepEqual(r.issues, []);
+  const [o, q, b] = r.ops;
+  assert.ok(o.op === "ornament" && q.op === "qr" && b.op === "barcode");
+  assert.equal(q.content, "2026-10");
+  const near = (a: number, e: number) => assert.ok(Math.abs(a - e) < 1e-9, `${a} vs ${e}`);
+  near(o.strokePx, 0.5 * mm);
+  near(q.y, o.y + 5 * 0.5 * mm + 2 * mm);
+  near(b.y, q.y + 10 * mm + 3 * mm);
+  near(o.x, (r.widthPx - o.w) / 2);
+  near(q.x, (r.widthPx - q.size) / 2);
+  near(b.x, (r.widthPx - b.size) / 2);
+  near(o.y - 1 * mm, r.heightPx - (b.y + 0.35 * 20 * mm));
+});
+
+test("picture-left without a picture lays out as a column", () => {
+  const els = [text("a", "{house}", { sizePt: 6, minSizePt: 6 })];
+  assert.deepEqual(run(tpl(els, { arrangement: "picture-left", pictureAssetId: null })), run(tpl(els)));
+});
