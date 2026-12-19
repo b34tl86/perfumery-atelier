@@ -1,0 +1,129 @@
+/**
+ * Batch labels, drawn as a self-contained page for the browser's own print
+ * dialog, the same way the PDF export works. Pure: no React, Next or database,
+ * so every label can be checked as text.
+ */
+
+export type LabelFormat = "a4-21" | "roll-62x29";
+
+export const LABEL_FORMATS: { key: LabelFormat; label: string }[] = [
+  { key: "a4-21", label: "A4 sheet, 21 labels (63.5 × 38.1 mm)" },
+  { key: "roll-62x29", label: "Thermal roll, 62 × 29 mm" },
+];
+
+/** A stored value that is not a known format prints on A4. */
+export const labelFormat = (value: unknown): LabelFormat =>
+  LABEL_FORMATS.some((f) => f.key === value) ? (value as LabelFormat) : "a4-21";
+
+export type LabelKind = "bench" | "bottle";
+
+export type LabelBatch = {
+  code: string;
+  date: string;
+  volumeMl: number;
+  concentration: number;
+  formulaName: string;
+  formulaVersion: number;
+};
+
+/** The day a batch is ready: it rests, then macerates. Calendar days, so UTC. */
+export function readyOn(date: string, maturationDays: number, macerationDays: number): string {
+  const d = new Date(date);
+  d.setUTCDate(d.getUTCDate() + maturationDays + macerationDays);
+  return d.toISOString().slice(0, 10);
+}
+
+/** The name a bottle carries for its strength, from percent of compound in the product. */
+export function strengthName(concentration: number): string {
+  if (concentration >= 20) return "Extrait de parfum";
+  if (concentration >= 15) return "Eau de parfum";
+  if (concentration >= 5) return "Eau de toilette";
+  return "Eau de cologne";
+}
+
+/** Whole copies from 1 to 500; blank or not a number is 1. */
+export function clampCopies(value: unknown): number {
+  const n = typeof value === "number" ? value : value === "" || value == null ? NaN : Number(value);
+  if (!Number.isFinite(n)) return 1;
+  return Math.min(500, Math.max(1, Math.round(n)));
+}
+
+const esc = (v: string) =>
+  v.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+
+const num = (n: number) => String(Math.round(n * 10) / 10);
+
+/** Labels on one A4 sheet: 3 across, 7 down. */
+const PER_SHEET = 21;
+
+export function labelSheetHtml(o: {
+  format: LabelFormat;
+  kind: LabelKind;
+  batch: LabelBatch;
+  readyOn: string;
+  houseName: string;
+  copies: number;
+}): string {
+  const b = o.batch;
+  const copies = clampCopies(o.copies);
+  const name = esc(b.formulaName);
+
+  const label = (i: number) =>
+    o.kind === "bench"
+      ? `<div class="label" data-kind="bench">
+  <div class="l name">${name} v${b.formulaVersion}</div>
+  <div class="l code">${esc(b.code)}</div>
+  <div class="l">Made ${esc(b.date)}</div>
+  <div class="l">Ready ${esc(o.readyOn)}</div>
+  <div class="l row"><span>${num(b.volumeMl)} ml · ${num(b.concentration)}%</span><span>${i} of ${copies}</span></div>
+</div>`
+      : `<div class="label" data-kind="bottle">
+  <div class="l house">${esc(o.houseName)}</div>
+  <div class="l product">${name}</div>
+  <div class="l">${strengthName(b.concentration)}</div>
+  <div class="l">${num(b.volumeMl)} ml</div>
+  <div class="l batch">Batch ${esc(b.code)}</div>
+</div>`;
+
+  const labels = Array.from({ length: copies }, (_, k) => label(k + 1));
+
+  const body =
+    o.format === "a4-21"
+      ? Array.from({ length: Math.ceil(copies / PER_SHEET) }, (_, s) =>
+          `<section class="sheet">${labels.slice(s * PER_SHEET, (s + 1) * PER_SHEET).join("")}</section>`,
+        ).join("")
+      : labels.join("");
+
+  // Avery L7160 geometry: 15.15 mm top, 7.21 mm sides, 2.54 mm between columns.
+  const page =
+    o.format === "a4-21"
+      ? `@page { size: A4; margin: 0; }
+  .sheet { width: 210mm; height: 297mm; padding: 15.15mm 7.21mm 0; box-sizing: border-box;
+           display: grid; grid-template-columns: repeat(3, 63.5mm); grid-auto-rows: 38.1mm;
+           column-gap: 2.54mm; break-after: page; }
+  .sheet:last-child { break-after: auto; }
+  .label { width: 63.5mm; height: 38.1mm; padding: 3mm 4mm; }`
+      : `@page { size: 62mm 29mm; margin: 0; }
+  .label { width: 62mm; height: 29mm; padding: 2mm; }
+  .label + .label { break-before: page; }`;
+
+  return `<!doctype html><html><head><meta charset="utf-8"><title>Labels ${esc(b.code)}</title>
+<style>
+  ${page}
+  * { margin: 0; }
+  body { font: 7pt -apple-system, "Segoe UI", system-ui, sans-serif; color: #000; background: #fff; }
+  .label { box-sizing: border-box; overflow: hidden; display: flex; flex-direction: column; justify-content: center; gap: 0.6mm; }
+  .l { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; line-height: 1.2; }
+  .name { font-weight: 700; font-size: 8.5pt; }
+  .code { font-family: ui-monospace, monospace; }
+  .row { display: flex; justify-content: space-between; gap: 2mm; }
+  [data-kind="bottle"] { align-items: center; text-align: center; }
+  [data-kind="bottle"] .l { max-width: 100%; }
+  .house { font-size: 6pt; font-variant: small-caps; letter-spacing: 0.08em; }
+  .product { font-size: 11pt; font-weight: 700; }
+  .batch { font-size: 5.5pt; }
+</style></head><body>
+${body}
+<script>window.addEventListener("load", () => { window.focus(); window.print(); });<\/script>
+</body></html>`;
+}
