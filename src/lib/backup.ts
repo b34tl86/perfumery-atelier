@@ -1,4 +1,4 @@
-import { getTableColumns, sql } from "drizzle-orm";
+import { eq, getTableColumns, sql } from "drizzle-orm";
 import type { NeonHttpDatabase } from "drizzle-orm/neon-http";
 import type { PgTable } from "drizzle-orm/pg-core";
 import * as schema from "@/db/schema";
@@ -206,10 +206,19 @@ export function restoreStatements(db: NeonHttpDatabase<typeof schema>, writes: R
   let rows = 0;
   for (const { name, table, key } of BACKUP_TABLES) {
     const columns = getTableColumns(table);
+    const required = Object.keys(columns).filter((c) => columns[c].notNull && !columns[c].hasDefault);
     // One statement names one set of columns, so rows are grouped by the columns they carry.
     const groups = new Map<string, Row[]>();
     for (const row of writes[name] ?? []) {
       const ready = toDbRow(name, row);
+      // Only a row already there comes without a required column (planRestore skips new ones), and
+      // Postgres checks an upsert's proposed row before the conflict: so it is updated in place.
+      if (required.some((c) => !(c in ready))) {
+        const { [key]: id, ...set } = ready;
+        statements.push(db.update(table).set(set).where(eq(columns[key], id)));
+        rows++;
+        continue;
+      }
       const signature = Object.keys(ready).sort().join(",");
       groups.set(signature, [...(groups.get(signature) ?? []), ready]);
     }

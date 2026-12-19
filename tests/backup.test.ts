@@ -161,6 +161,22 @@ test("the settings page offers it, and the restore button waits for the word", (
   assert.ok(guard >= 0 && restore.slice(guard, restore.indexOf("applyRestore(")).includes("return;"), "and no restore happens if that save failed");
 });
 
+test("a row restored without a column the table requires is updated in place, never inserted", () => {
+  // Postgres checks NOT NULL on an upsert's proposed row before the conflict, so an upsert would fail here.
+  const db = drizzle(neon("postgresql://nobody:nothing@localhost/none"), { schema });
+  const { statements, rows } = restoreStatements(db, {
+    brandAssets: [
+      { id: "b2", kind: "font", name: "Renamed", mime: "font/ttf", size: 3 },
+      { id: "b3", kind: "font", name: "Whole", mime: "font/ttf", size: 3, dataUrl: "data:font/ttf;base64,CCCC" },
+    ],
+  });
+  assert.equal(rows, 2);
+  const [b2, b3] = ["b2", "b3"].map((id) => statements.map((st) => st.toSQL()).find((q) => q.params.includes(id))!);
+  assert.match(b2.sql, /^update "brand_assets" set .* where "brand_assets"\."id" = \$\d+$/);
+  assert.ok(!b2.sql.includes("data_url") && b2.sql.includes('"name" = $'), "only the carried columns are set");
+  assert.match(b3.sql, /^insert into "brand_assets"/);
+});
+
 test("the statements a restore sends only add rows or set the plan's columns on an existing row", () => {
   // Never connects: the statements are only rendered.
   const db = drizzle(neon("postgresql://nobody:nothing@localhost/none"), { schema });
