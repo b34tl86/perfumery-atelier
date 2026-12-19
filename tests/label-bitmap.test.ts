@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { code128, headCrop, paperMismatch, qrMatrix, toMono } from "../src/lib/labelBitmap";
+import { PATTERNS, code128, headCrop, paperMismatch, qrMatrix, toMono } from "../src/lib/labelBitmap";
 import { PAPER_PRESETS } from "../src/lib/labelTemplate";
 
 const paper = PAPER_PRESETS.find((p) => p.key === "m2-50x50")!.paper;
@@ -48,10 +48,12 @@ test("code128 B: quiet zones, known encoding, rejects non-ASCII", () => {
   assert.throws(() => code128("é"));
 });
 
-test("code128 pattern table: 106 six-bar patterns of 11 modules plus stop of 13", () => {
-  const m = code128("");
-  // start B + checksum(104) + stop, no data
-  assert.equal(m.length, 10 + 11 + 11 + 13 + 10);
+test("code128 pattern table: 106 patterns of 11 modules, stop of 13, all distinct", () => {
+  assert.equal(PATTERNS.length, 107);
+  const sum = (p: string) => [...p].reduce((a, d) => a + Number(d), 0);
+  PATTERNS.slice(0, 106).forEach((p, i) => assert.equal(sum(p), 11, `pattern ${i}`));
+  assert.equal(sum(PATTERNS[106]), 13);
+  assert.equal(new Set(PATTERNS).size, 107);
   const bits = (s: string) => [...s].map((c) => c === "1");
   assert.deepEqual(code128("A").slice(21, 32), bits("10100011000"));
 });
