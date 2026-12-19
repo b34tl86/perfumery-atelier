@@ -113,7 +113,7 @@ test("ornament, QR and barcode boxes stack with their gaps, centred", () => {
   const els: LabelElement[] = [
     { kind: "ornament", id: "o", style: "wave", widthMm: 18, strokeMm: 0.5, gapMm: 1 },
     { kind: "qr", id: "q", content: "{code}", sizeMm: 10, gapMm: 2 },
-    { kind: "barcode", id: "b", content: "{code}", sizeMm: 20, gapMm: 3 },
+    { kind: "barcode", id: "b", content: "{code}", sizeMm: 25, gapMm: 3 }, // 132 modules need 264 px
   ];
   const r = run(tpl(els));
   assert.deepEqual(r.issues, []);
@@ -127,7 +127,7 @@ test("ornament, QR and barcode boxes stack with their gaps, centred", () => {
   near(o.x, (r.widthPx - o.w) / 2);
   near(q.x, (r.widthPx - q.size) / 2);
   near(b.x, (r.widthPx - b.size) / 2);
-  near(o.y - 1 * mm, r.heightPx - (b.y + 0.35 * 20 * mm));
+  near(o.y - 1 * mm, r.heightPx - (b.y + 0.35 * 25 * mm));
 });
 
 test("picture-left without a picture lays out as a column", () => {
@@ -147,4 +147,38 @@ test("codes that can't be encoded are flagged and draw nothing, keeping their bo
   assert.equal(ok.issues.length, 0);
   assert.equal(ok.ops.length, 1);
   assert.equal(run(tpl([{ kind: "barcode", id: "b", content: "", sizeMm: 20, gapMm: 0 }])).issues[0].kind, "bad-code");
+});
+
+test("on a NIIMBOT label nothing may sit outside the 48 mm print head; A4 and roll use the whole width", () => {
+  const custom = (target: LabelTemplate["paper"]["target"]): LabelTemplate => ({
+    ...tpl([text("t", "X".repeat(24), { align: "left" })]), // ~51 mm at 10 pt: inside 60 − 2 × 3 mm, outside 48 mm
+    paper: { ...paper("m2-50x50"), preset: "custom", target, widthMm: 60 },
+  });
+  assert.deepEqual(run(custom("niimbot")).issues.map((i) => [i.elementId, i.kind]), [["t", "overflow"]]);
+  assert.deepEqual(run(custom("a4-21")).issues, []);
+  assert.deepEqual(run(custom("roll-62x29")).issues, []);
+  const thin = run(tpl([text("t", "Hi", { align: "left" })], { marginMm: 0.5 }, "m2-50x30"));
+  assert.ok(Math.abs(texts(thin.ops)[0].x - 1 * mm) < 1e-9, "a 50 mm label keeps 1 mm each side for the 48 mm head");
+});
+
+test("letter spacing after the last letter is not counted, so centred and right text sit where they should", () => {
+  const s = (100 / 100) * ((10 * 300) / 72); // 100% of a 10 pt size
+  const word = "X".repeat(8); // 533 px with the trailing space, 492 px without; the area is 520 px
+  for (const align of ["left", "center", "right"] as const) {
+    const r = run(tpl([text("t", word, { letterSpacing: 100, align })]));
+    assert.deepEqual(r.issues, [], `${align}: fits once the trailing space is dropped`);
+    const x = texts(r.ops)[0].x;
+    const want = align === "left" ? 3 * mm : align === "center" ? 591 / 2 + s / 2 : 591 - 3 * mm + s;
+    assert.ok(Math.abs(x - want) < 1e-9, `${align}: ${x} vs ${want}`);
+  }
+});
+
+test("a QR code or barcode too dense for its box is flagged", () => {
+  const r = run(tpl([
+    { kind: "qr", id: "q", content: "{code}", sizeMm: 3, gapMm: 0 }, // 21 modules in 35 px
+    { kind: "barcode", id: "b", content: "ABC-1", sizeMm: 10, gapMm: 0 }, // 90 modules in 118 px
+  ]));
+  assert.deepEqual(r.issues.map((i) => [i.elementId, i.kind]), [["q", "bad-code"], ["b", "bad-code"]]);
+  assert.match(r.issues[1].detail, /^Too much in this barcode for its size — make it wider or shorten the content$/);
+  assert.match(r.issues[0].detail, /^Too much in this QR code for its size/);
 });

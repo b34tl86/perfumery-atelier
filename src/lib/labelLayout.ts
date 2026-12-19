@@ -21,6 +21,10 @@ export const FALLBACK_FAMILY = "Atelier Label Sans";
 const LINE = 1.15;
 const BASELINE = 0.85;
 const ORNAMENT_HEIGHT: Record<OrnamentEl["style"], number> = { line: 1, dots: 1, wave: 5, "double-wave": 8 };
+/** A NIIMBOT print head is 48 mm wide and prints the middle of the label: the rest is cut. */
+const HEAD_MM = 48;
+/** Below 2 px a module, a code is too fine to scan. */
+const MIN_MODULE_PX = 2;
 
 function wrap(words: string[], font: FontSpec, maxW: number, measure: Measure): string[] {
   const lines: string[] = [];
@@ -37,16 +41,22 @@ function wrap(words: string[], font: FontSpec, maxW: number, measure: Measure): 
   return lines;
 }
 
-/** Why a QR/barcode can't be drawn, or null. Mirrors what qrMatrix/code128 accept. */
-function codeProblem(kind: "qr" | "barcode", content: string): string | null {
+/** Why a QR/barcode can't be drawn or scanned, or null. Mirrors what qrMatrix/code128 accept. */
+function codeProblem(kind: "qr" | "barcode", content: string, sizePx: number): string | null {
   if (!content) return "Nothing to encode";
-  if (kind === "barcode") return /^[\x20-\x7e]+$/.test(content) ? null : "Barcodes can only hold plain letters, digits and symbols (no accents)";
-  try {
-    qrMatrix(content);
-    return null;
-  } catch {
-    return "Too much text for a QR code";
+  let modules: number;
+  if (kind === "barcode") {
+    if (!/^[\x20-\x7e]+$/.test(content)) return "Barcodes can only hold plain letters, digits and symbols (no accents)";
+    modules = code128(content).length;
+  } else {
+    try {
+      modules = qrMatrix(content).length;
+    } catch {
+      return "Too much text for a QR code";
+    }
   }
+  if (sizePx / modules >= MIN_MODULE_PX) return null;
+  return `Too much in this ${kind === "qr" ? "QR code" : "barcode"} for its size — make it ${kind === "qr" ? "bigger" : "wider"} or shorten the content`;
 }
 
 export function layoutLabel(o: {
@@ -62,6 +72,8 @@ export function layoutLabel(o: {
   const widthPx = Math.round(paper.widthMm * pxPerMm);
   const heightPx = Math.round(paper.heightMm * pxPerMm);
   const margin = layout.marginMm * pxPerMm;
+  // On a NIIMBOT label anything outside the head would be cut, so it is kept to the head's width.
+  const marginX = paper.target === "niimbot" ? Math.max(margin, ((paper.widthMm - HEAD_MM) / 2) * pxPerMm) : margin;
   const innerH = heightPx - 2 * margin;
   const ops: DrawOp[] = [];
   const issues: LayoutIssue[] = [];
@@ -73,15 +85,15 @@ export function layoutLabel(o: {
   };
 
   // Stack area: the whole inner width, or right of a full-height picture and a 2 mm gutter.
-  let areaX = margin;
-  let areaW = widthPx - 2 * margin;
+  let areaX = marginX;
+  let areaW = widthPx - 2 * marginX;
   if (layout.arrangement === "picture-left" && layout.pictureAssetId) {
     const img = image(layout.pictureAssetId);
     if (!img) issue("picture", "missing-image", layout.pictureAssetId);
     else {
       const w = innerH * (img.w / img.h);
       if (w + 2 * pxPerMm > areaW) issue("picture", "overflow", "wider than the label");
-      ops.push({ op: "image", assetId: layout.pictureAssetId, x: margin, y: margin, w, h: innerH, dither: true });
+      ops.push({ op: "image", assetId: layout.pictureAssetId, x: marginX, y: margin, w, h: innerH, dither: true });
       areaX += w + 2 * pxPerMm;
       areaW -= w + 2 * pxPerMm;
     }
@@ -93,6 +105,9 @@ export function layoutLabel(o: {
   const tooWide = (id: string, w: number) => {
     if (w > areaW) issue(id, "overflow", "wider than the label");
   };
+
+  // Canvas letter spacing also follows the last letter; that space is not part of the text's width.
+  const textWidth: Measure = (t, f) => o.measure(t, f) - f.letterSpacingPx;
 
   for (const el of layout.elements) {
     const gap = el.gapMm * pxPerMm;
@@ -116,8 +131,8 @@ export function layoutLabel(o: {
       for (;;) {
         const sizePx = (pt * paper.dpi) / 72;
         font = { family, sizePx, letterSpacingPx: (el.letterSpacing / 100) * sizePx };
-        lines = wrap(words, font, areaW, o.measure);
-        if (lines.length <= el.maxLines && lines.every((l) => o.measure(l, font) <= areaW)) break;
+        lines = wrap(words, font, areaW, textWidth);
+        if (lines.length <= el.maxLines && lines.every((l) => textWidth(l, font) <= areaW)) break;
         if (pt <= minPt) {
           // Every line is still drawn so the preview shows what doesn't fit; the issue blocks printing.
           issue(el.id, "overflow", `does not fit in ${el.maxLines} line${el.maxLines > 1 ? "s" : ""} at ${minPt} pt`);
@@ -126,7 +141,9 @@ export function layoutLabel(o: {
         pt = Math.max(minPt, pt - 0.5);
       }
       const lineH = LINE * font.sizePx;
-      const x = el.align === "left" ? areaX : el.align === "right" ? areaX + areaW : areaX + areaW / 2;
+      // The canvas aligns the text with its trailing space; the anchor moves to make up for it.
+      const s = font.letterSpacingPx;
+      const x = el.align === "left" ? areaX : el.align === "right" ? areaX + areaW + s : areaX + areaW / 2 + s / 2;
       const textOps: DrawOp[] = lines.map((l, i) => ({ op: "text", x, y: i * lineH + BASELINE * font.sizePx, text: l, font, align: el.align }));
       blocks.push({ id: el.id, gap, h: lines.length * lineH, ops: textOps });
     } else if (el.kind === "image") {
@@ -150,7 +167,7 @@ export function layoutLabel(o: {
       tooWide(el.id, size);
       const h = el.kind === "qr" ? size : 0.35 * size;
       const content = fill(el.content);
-      const bad = codeProblem(el.kind, content);
+      const bad = codeProblem(el.kind, content, size);
       if (bad) issue(el.id, "bad-code", bad);
       blocks.push({ id: el.id, gap, h, ops: bad ? [] : [{ op: el.kind, content, x: centred(size), y: 0, size }] });
     }
