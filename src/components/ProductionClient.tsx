@@ -22,7 +22,9 @@ import {
 import { grams, n1 } from "@/lib/format";
 import { ExportMenu } from "./ExportMenu";
 import { amount } from "@/lib/currency";
-import type { Column } from "@/lib/export";
+import { openPrintWindow, type Column } from "@/lib/export";
+import { LABEL_FORMATS, clampCopies, labelFormat, labelSheetHtml, readyOn, type LabelKind } from "@/lib/labels";
+import { Modal } from "./Modal";
 import { money } from "@/lib/currency";
 
 export function ProductionClient({
@@ -46,6 +48,7 @@ export function ProductionClient({
 }) {
   const [open, setOpen] = useState(startOpen);
   const [deleteTarget, setDeleteTarget] = useState<Batch | null>(null);
+  const [labelTarget, setLabelTarget] = useState<{ batch: Batch; formula: FormulaSummary } | null>(null);
   const [isDeleting, setIsDeleting] = useState(false);
   const [undoToast, setUndoToast] = useState<{ batch: Batch; message: string; expiresAt: number } | null>(null);
   const [undoNow, setUndoNow] = useState(0);
@@ -179,11 +182,9 @@ export function ProductionClient({
             </thead>
             <tbody>
               {rows.map(({ batch: b, formula: f, costing: c }) => {
-                const ready = new Date(b.date);
                 // The concentrate rests, then the diluted batch macerates: both from Settings.
-                ready.setDate(ready.getDate() + settings.maturationDays + settings.macerationDays);
-                const readyStr = ready.toISOString().slice(0, 10);
-                const matured = ready <= new Date();
+                const readyStr = readyOn(b.date, settings.maturationDays, settings.macerationDays);
+                const matured = readyStr <= new Date().toISOString().slice(0, 10);
                 return (
                   <Tr key={b.id}>
                     <Td mono className="font-medium text-bright">{b.code}</Td>
@@ -214,7 +215,17 @@ export function ProductionClient({
                     <Td align="right" mono className={matured ? "text-ok" : "text-warn"}>
                       {readyStr}
                     </Td>
-                    <Td align="right">
+                    <Td align="right" className="whitespace-nowrap">
+                      <Button
+                        type="button"
+                        disabled={!f}
+                        onClick={() => f && setLabelTarget({ batch: b, formula: f })}
+                        title={f ? `Print labels for batch ${b.code}` : "The formula for this batch was deleted"}
+                        aria-label={`Print labels for batch ${b.code}`}
+                        className="mr-1"
+                      >
+                        Label
+                      </Button>
                       <Button
                         variant="danger"
                         type="button"
@@ -269,6 +280,16 @@ export function ProductionClient({
         onConfirm={handleConfirmDelete}
       />
 
+      {labelTarget && (
+        <LabelDialog
+          key={labelTarget.batch.id}
+          batch={labelTarget.batch}
+          formula={labelTarget.formula}
+          settings={settings}
+          onClose={() => setLabelTarget(null)}
+        />
+      )}
+
       {undoToast && (
         <UndoToastBottom
           message={undoToast.message}
@@ -281,6 +302,96 @@ export function ProductionClient({
   );
 }
 
+
+/**
+ * Labels for one batch. The kind and the copies are asked each time, because
+ * a run of bottles and the macerating jar want different labels and counts;
+ * the format is a property of the printer, so it lives in Settings.
+ */
+function LabelDialog({
+  batch: b,
+  formula: f,
+  settings,
+  onClose,
+}: {
+  batch: Batch;
+  formula: FormulaSummary;
+  settings: Settings;
+  onClose: () => void;
+}) {
+  const [kind, setKind] = useState<LabelKind>("bench");
+  const [copies, setCopies] = useState(String(b.units));
+  const [error, setError] = useState<string | null>(null);
+  const format = labelFormat(settings.labelFormat);
+
+  const print = () => {
+    const res = openPrintWindow(
+      labelSheetHtml({
+        format,
+        kind,
+        batch: { code: b.code, date: b.date, volumeMl: b.volumeMl, concentration: b.concentration, formulaName: f.name, formulaVersion: f.version },
+        readyOn: readyOn(b.date, settings.maturationDays, settings.macerationDays),
+        houseName: settings.houseName,
+        copies: clampCopies(copies),
+      }),
+    );
+    if (res.ok) onClose();
+    else setError(res.message ?? "The labels could not be printed.");
+  };
+
+  return (
+    <Modal
+      open
+      onClose={onClose}
+      title={`Labels for ${b.code}`}
+      subtitle={`${f.name} v${f.version}`}
+      width="sm"
+      footer={
+        <>
+          <Button type="button" onClick={onClose}>Cancel</Button>
+          <Button type="button" variant="primary" onClick={print}>Print</Button>
+        </>
+      }
+    >
+      <div className="space-y-4 p-4">
+        <fieldset className="space-y-2">
+          <legend className="mb-1 text-[12px] text-dim">Label</legend>
+          <label className="flex cursor-pointer items-start gap-2">
+            <input type="radio" name="labelKind" value="bench" checked={kind === "bench"} onChange={() => setKind("bench")} className="mt-0.5 accent-jade" />
+            <span>
+              <span className="block text-bright">Bench label</span>
+              <span className="block text-[11px] text-mute">Formula, batch code, made and ready dates, size and strength</span>
+            </span>
+          </label>
+          <label className="flex cursor-pointer items-start gap-2">
+            <input type="radio" name="labelKind" value="bottle" checked={kind === "bottle"} onChange={() => setKind("bottle")} className="mt-0.5 accent-jade" />
+            <span>
+              <span className="block text-bright">Bottle label</span>
+              <span className="block text-[11px] text-mute">House name, product, strength, size and batch code</span>
+            </span>
+          </label>
+        </fieldset>
+        <label className="block">
+          <span className="mb-1 block text-[12px] text-dim">Copies</span>
+          <input
+            type="number"
+            min={1}
+            max={500}
+            step={1}
+            value={copies}
+            onChange={(e) => setCopies(e.target.value)}
+            className="num w-28 border border-ink-700 bg-ink-950 px-3 py-2 text-bright outline-none focus:border-jade"
+          />
+        </label>
+        <p className="text-[12px] text-mute">
+          Printing on {LABEL_FORMATS.find((x) => x.key === format)?.label}.{" "}
+          <Link href="/settings" className="text-dim underline hover:text-jade">Change in Settings</Link>
+        </p>
+        {error && <p className="text-[12px] text-danger" role="alert">{error}</p>}
+      </div>
+    </Modal>
+  );
+}
 
 /**
  * Batch entry with a live preview of what the batch will take out of stock,

@@ -131,6 +131,17 @@ const MIME: Record<Exclude<ExportFormat, "pdf">, string> = {
   md: "text/markdown;charset=utf-8",
 };
 
+/** Opens a self-printing page in a new window. Fails, with a message, when pop-ups are blocked. */
+export function openPrintWindow(html: string): { ok: boolean; message?: string } {
+  const w = window.open("", "_blank");
+  if (!w) {
+    return { ok: false, message: "The browser blocked the print window. Allow pop-ups and retry." };
+  }
+  w.document.write(html);
+  w.document.close();
+  return { ok: true };
+}
+
 export function exportRows<T>(
   format: ExportFormat,
   rows: T[],
@@ -140,15 +151,7 @@ export function exportRows<T>(
   const slug = title.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
   const stamp = new Date().toISOString().slice(0, 10);
 
-  if (format === "pdf") {
-    const w = window.open("", "_blank");
-    if (!w) {
-      return { ok: false, message: "The browser blocked the print window. Allow pop-ups and retry." };
-    }
-    w.document.write(toPrintableHtml(rows, cols, title));
-    w.document.close();
-    return { ok: true };
-  }
+  if (format === "pdf") return openPrintWindow(toPrintableHtml(rows, cols, title));
 
   const text =
     format === "csv"
