@@ -26,6 +26,8 @@ export const DEFAULT_SETTINGS: Settings = {
   lotPrefix: "LOT-",
   lotNextNumber: 1000,
   labelFormat: "a4-21",
+  printFontId: null,
+  printLogoId: null,
   tableRowsPerPage: 25,
   benchRowsPerPage: 25,
   benchMaterialRows: 25,

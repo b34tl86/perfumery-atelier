@@ -46,6 +46,8 @@ export const BACKUP_TABLES: BackupTable[] = [
   { name: "feedItems", label: "Feed items", table: schema.feedItems, key: "id" },
   { name: "fxRates", label: "Exchange rates", table: schema.fxRates, key: "code" },
   { name: "settings", label: "Settings", table: schema.settings, key: "id" },
+  { name: "labelTemplates", label: "Label templates", table: schema.labelTemplates, key: "id" },
+  { name: "brandAssets", label: "Brand assets", table: schema.brandAssets, key: "id" },
 ];
 
 /** Never written to a file and never written from one. */

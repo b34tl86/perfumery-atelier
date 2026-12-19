@@ -1,0 +1,130 @@
+import { z } from "zod";
+
+export type PaperTarget = "niimbot" | "a4-21" | "roll-62x29";
+export type Paper = {
+  preset: string;
+  target: PaperTarget;
+  widthMm: number;
+  heightMm: number;
+  dpi: 203 | 300;
+  direction: "top" | "left";
+  rounded: boolean;
+};
+export type TextEl = {
+  kind: "text";
+  id: string;
+  text: string;
+  fontId: string | null;
+  sizePt: number;
+  minSizePt: number;
+  /** % of size */
+  letterSpacing: number;
+  caps: boolean;
+  align: "left" | "center" | "right";
+  maxLines: number;
+  gapMm: number;
+};
+export type ImageEl = { kind: "image"; id: string; assetId: string; widthMm: number; dither: boolean; gapMm: number };
+export type OrnamentEl = {
+  kind: "ornament";
+  id: string;
+  style: "wave" | "double-wave" | "line" | "dots";
+  widthMm: number;
+  strokeMm: number;
+  gapMm: number;
+};
+export type CodeEl = { kind: "qr" | "barcode"; id: string; content: string; sizeMm: number; gapMm: number };
+export type LabelElement = TextEl | ImageEl | OrnamentEl | CodeEl;
+export type Layout = {
+  arrangement: "column" | "picture-left";
+  pictureAssetId: string | null;
+  marginMm: number;
+  elements: LabelElement[];
+};
+export type LabelTemplate = { id: string; name: string; paper: Paper; layout: Layout };
+
+const m2 = (w: number, h: number) => ({
+  key: `m2-${w}x${h}`,
+  label: `NIIMBOT M2 ${w} x ${h} mm`,
+  paper: { preset: `m2-${w}x${h}`, target: "niimbot", widthMm: w, heightMm: h, dpi: 300, direction: "top", rounded: false } as Paper,
+});
+
+export const PAPER_PRESETS: { key: string; label: string; paper: Paper }[] = [
+  m2(50, 30),
+  m2(50, 50),
+  m2(50, 70),
+  m2(40, 30),
+  m2(40, 40),
+  m2(40, 60),
+  { key: "a4-21", label: "A4 sheet of 21 (63.5 x 38.1 mm)", paper: { preset: "a4-21", target: "a4-21", widthMm: 63.5, heightMm: 38.1, dpi: 300, direction: "top", rounded: false } },
+  { key: "roll-62x29", label: "Roll 62 x 29 mm", paper: { preset: "roll-62x29", target: "roll-62x29", widthMm: 62, heightMm: 29, dpi: 300, direction: "top", rounded: false } },
+];
+
+const size = z.number().min(5).max(200);
+const pos = z.number().positive();
+const id = z.string().min(1);
+const gap = z.number().min(0);
+
+const paperSchema = z.object({
+  preset: z.string().min(1),
+  target: z.enum(["niimbot", "a4-21", "roll-62x29"]),
+  widthMm: size,
+  heightMm: size,
+  dpi: z.union([z.literal(203), z.literal(300)]),
+  direction: z.enum(["top", "left"]),
+  rounded: z.boolean(),
+});
+
+const element = z.discriminatedUnion("kind", [
+  z.object({
+    kind: z.literal("text"), id, text: z.string(), fontId: z.string().nullable(), sizePt: pos, minSizePt: pos,
+    letterSpacing: z.number(), caps: z.boolean(), align: z.enum(["left", "center", "right"]),
+    maxLines: z.number().int().min(1).max(4), gapMm: gap,
+  }),
+  z.object({ kind: z.literal("image"), id, assetId: z.string(), widthMm: pos, dither: z.boolean(), gapMm: gap }),
+  z.object({
+    kind: z.literal("ornament"), id, style: z.enum(["wave", "double-wave", "line", "dots"]),
+    widthMm: pos, strokeMm: pos, gapMm: gap,
+  }),
+  z.object({ kind: z.enum(["qr", "barcode"]), id, content: z.string(), sizeMm: pos, gapMm: gap }),
+]);
+
+const layoutSchema = z.object({
+  arrangement: z.enum(["column", "picture-left"]),
+  pictureAssetId: z.string().nullable(),
+  marginMm: z.number().min(0),
+  elements: z.array(element).max(30),
+});
+
+function parse<T>(schema: z.ZodType<T>, v: unknown, what: string): T {
+  const r = schema.safeParse(v);
+  if (r.success) return r.data;
+  const i = r.error.issues[0];
+  throw new Error(`Invalid ${what}${i ? `: ${i.path.join(".") || "value"} ${i.message}` : ""}`);
+}
+
+export const parsePaper = (v: unknown): Paper => parse(paperSchema, v, "paper") as Paper;
+export const parseLayout = (v: unknown): Layout => parse(layoutSchema, v, "layout") as Layout;
+
+export function starterTemplate(name: string): Omit<LabelTemplate, "id"> {
+  const text = (n: string, t: string, sizePt: number, spacing: number, extra: Partial<TextEl> = {}): TextEl => ({
+    kind: "text", id: n, text: t, fontId: null, sizePt, minSizePt: sizePt, letterSpacing: spacing,
+    caps: true, align: "center", maxLines: 1, gapMm: 2, ...extra,
+  });
+  return {
+    name,
+    paper: { ...PAPER_PRESETS.find((p) => p.key === "m2-50x50")!.paper },
+    layout: {
+      arrangement: "column",
+      pictureAssetId: null,
+      marginMm: 3,
+      elements: [
+        text("house", "{house}", 8, 40),
+        text("title", "{title}", 22, 5, { minSizePt: 12, maxLines: 2 }),
+        { kind: "ornament", id: "ornament", style: "double-wave", widthMm: 18, strokeMm: 0.3, gapMm: 2 },
+        text("strength", "{strength}", 7, 40),
+        text("volume", "{volume} | {floz}", 6, 40, { gapMm: 4 }),
+      ],
+    },
+  };
+}

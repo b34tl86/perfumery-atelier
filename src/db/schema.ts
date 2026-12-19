@@ -381,6 +381,9 @@ export const settings = pgTable("settings", {
   lotNextNumber: integer("lot_next_number").notNull().default(1000),
   /** What batch labels print on: a4-21 | roll-62x29. Read through labelFormat(). */
   labelFormat: text("label_format").notNull().default("a4-21"),
+  /** Brand font and logo (brand_assets ids) used on printed tables and labels. */
+  printFontId: text("print_font_id"),
+  printLogoId: text("print_logo_id"),
   tableRowsPerPage: integer("table_rows_per_page").notNull().default(25),
   benchRowsPerPage: integer("bench_rows_per_page").notNull().default(25),
   /** The two dashboard tables are sized separately; a palette is longer than a list of formulas. */
@@ -506,4 +509,27 @@ export const inspiredOils = pgTable("inspired_oils", {
   
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+});
+
+/** Saved label designs. Soft-deleted so a template used on an old print can be restored. */
+export const labelTemplates = pgTable("label_templates", {
+  id: text("id").primaryKey(),
+  name: text("name").notNull(),
+  paper: jsonb("paper").notNull(),
+  layout: jsonb("layout").notNull(),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+  deletedAt: timestamp("deleted_at", { withTimezone: true }),
+});
+
+/** Uploaded fonts and images, stored as data URLs and served by /api/brand/[id]. */
+export const brandAssets = pgTable("brand_assets", {
+  id: text("id").primaryKey(),
+  /** 'font' or 'image'. */
+  kind: text("kind").notNull(),
+  name: text("name").notNull(),
+  mime: text("mime").notNull(),
+  dataUrl: text("data_url").notNull(),
+  size: integer("size").notNull(),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
 });
