@@ -1,0 +1,14 @@
+{
+  "detector": {
+    "ignoreRules": [],
+    "ignoreFiles": [],
+    "ignoreValues": [
+      {
+        "rule": "design-system-font",
+        "value": "atelier print",
+        "createdAt": "2026-12-19T21:52:59.804Z",
+        "reason": "Agent: family name for the owner-uploaded print font (Settings → Brand), applied only to print output"
+      }
+    ]
+  }
+}
