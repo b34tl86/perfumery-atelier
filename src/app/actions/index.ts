@@ -85,6 +85,7 @@ import { analyseFormula, scaleToMass } from "@/lib/calc";
 import { convertToAed } from "@/lib/currency";
 import { isValidTargetGrossMargin } from "@/lib/inspired-oil-costing";
 import { materialView } from "@/lib/format";
+import { labelFormat } from "@/lib/labels";
 import { batchOilRecord } from "@/lib/inspiredOils";
 import { clearManualRate, getRates, setManualRate } from "@/lib/fx";
 
@@ -1131,6 +1132,7 @@ export async function saveSettings(formData: FormData) {
     maturationDays: formData.has("maturationDays") ? num(formData.get("maturationDays"), 14) : current.maturationDays,
     lotPrefix: formData.has("lotPrefix") ? formData.get("lotPrefix")?.toString() : current.lotPrefix,
     lotNextNumber: formData.has("lotNextNumber") ? num(formData.get("lotNextNumber"), 1000) : current.lotNextNumber,
+    labelFormat: formData.has("labelFormat") ? labelFormat(formData.get("labelFormat")) : current.labelFormat,
     tableRowsPerPage: formData.has("tableRowsPerPage") ? num(formData.get("tableRowsPerPage"), 25) : current.tableRowsPerPage,
     benchRowsPerPage: formData.has("benchRowsPerPage") ? num(formData.get("benchRowsPerPage"), 25) : current.benchRowsPerPage,
     benchMaterialRows: formData.has("benchMaterialRows") ? rowCount(formData.get("benchMaterialRows"), 25) : current.benchMaterialRows,

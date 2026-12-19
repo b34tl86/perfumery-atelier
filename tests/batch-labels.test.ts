@@ -61,3 +61,11 @@ test("a roll prints one 62 × 29 mm label a page, and long names are cut, not wr
   assert.equal(count(h, 'class="sheet"'), 0);
   assert.ok(h.includes("text-overflow: ellipsis") && h.includes("white-space: nowrap"));
 });
+
+test("the label format is a saved setting, validated on save", () => {
+  assert.ok(/labelFormat: text\("label_format"\)\.notNull\(\)\.default\("a4-21"\)/.test(src("src", "db", "schema.ts")));
+  assert.ok(src("src", "db", "queries.ts").includes('labelFormat: "a4-21"'));
+  assert.ok(/labelFormat: formData\.has\("labelFormat"\) \? labelFormat\(/.test(src("src", "app", "actions", "index.ts")));
+  assert.ok(src("src", "components", "SettingsClient.tsx").includes('name="labelFormat"'));
+  assert.ok(/ADD COLUMN IF NOT EXISTS "label_format" text DEFAULT 'a4-21' NOT NULL/.test(src("scripts", "add-label-format-setting.sql")));
+});

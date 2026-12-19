@@ -379,6 +379,8 @@ export const settings = pgTable("settings", {
   maturationDays: integer("maturation_days").notNull().default(14),
   lotPrefix: text("lot_prefix").notNull().default("LOT-"),
   lotNextNumber: integer("lot_next_number").notNull().default(1000),
+  /** What batch labels print on: a4-21 | roll-62x29. Read through labelFormat(). */
+  labelFormat: text("label_format").notNull().default("a4-21"),
   tableRowsPerPage: integer("table_rows_per_page").notNull().default(25),
   benchRowsPerPage: integer("bench_rows_per_page").notNull().default(25),
   /** The two dashboard tables are sized separately; a palette is longer than a list of formulas. */

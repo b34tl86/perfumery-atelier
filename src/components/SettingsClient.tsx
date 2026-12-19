@@ -14,6 +14,7 @@ import {
 import { Tooltip } from "@/components/Tooltip";
 import { BackupPanel } from "@/components/BackupPanel";
 import { MATERIAL_VIEWS } from "@/lib/format";
+import { LABEL_FORMATS, labelFormat } from "@/lib/labels";
 import { SCHEMES, THEME_COOKIE, type Scheme } from "@/lib/theme";
 import { clearRateOverride, saveSettings, saveManualRate } from "@/app/actions";
 import { changePassword, signOut } from "@/app/login/actions";
@@ -324,6 +325,20 @@ export function SettingsClient({
                         defaultValue={valueText(settings.lotNextNumber, "1000")}
                         className="w-full bg-ink-950 border border-ink-700 rounded px-3 py-2 text-[11px] text-bright focus:border-jade outline-none num font-mono"
                       />
+                    </Field>
+
+                    <Field label="Label format" help="What batch labels are printed on. A4 sheets suit an office printer; a roll suits a thermal label printer.">
+                      <select
+                        name="labelFormat"
+                        defaultValue={labelFormat(settings.labelFormat)}
+                        className="w-full bg-ink-950 border border-ink-700 rounded px-3 py-2 text-[11px] text-bright focus:border-jade outline-none"
+                      >
+                        {LABEL_FORMATS.map((f) => (
+                          <option key={f.key} value={f.key}>
+                            {f.label}
+                          </option>
+                        ))}
+                      </select>
                     </Field>
                   </div>
 
