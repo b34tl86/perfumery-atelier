@@ -106,6 +106,22 @@ test("a backup without file contents does not blank the pictures and documents t
   assert.ok(!("imageUrl" in fix.writes.formulas[0]), "the picture column is left alone");
 });
 
+test("a backup without files leaves brand asset contents out; a restore skips new assets and updates the rest without them", () => {
+  const asset = (id: string, over: Record<string, unknown> = {}) => ({ id, kind: "font", name: `Font ${id}`, mime: "font/ttf", dataUrl: "data:font/ttf;base64,CCCC", size: 3, createdAt: at, ...over });
+  const slim = roundTrip({ brandAssets: [asset("b1"), asset("b2", { name: "Renamed" })] }, false);
+  assert.equal(slim.tables.brandAssets[0].dataUrl, null, "fonts and logos are file contents too");
+  const plan = planRestore(slim, { brandAssets: [asset("b2")] });
+  const b = plan.tables.find((t) => t.name === "brandAssets")!;
+  assert.deepEqual([b.add, b.change, b.same, b.skip], [0, 1, 0, 1], "the new asset can't be added without its file");
+  assert.deepEqual(plan.writes.brandAssets.map((r) => r.id), ["b2"]);
+  assert.ok(!("dataUrl" in plan.writes.brandAssets[0]), "the existing asset keeps its file");
+  assert.equal(plan.total, 1);
+  const full = planRestore(roundTrip({ brandAssets: [asset("b1")] }), {});
+  assert.deepEqual(full.tables.find((t) => t.name === "brandAssets")!.add, 1, "a backup with files adds it");
+  assert.equal(full.tables.find((t) => t.name === "brandAssets")!.skip, 0);
+  assert.ok(read("components", "BackupPanel.tsx").includes("t.skip"), "the restore summary says what was skipped");
+});
+
 test("columns this version does not know are dropped, and tables it does not know are ignored", () => {
   const backup = roundTrip(current());
   (backup.tables.formulas[0] as Record<string, unknown>).madeUpColumn = "x";

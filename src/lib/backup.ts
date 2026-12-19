@@ -54,7 +54,7 @@ export const BACKUP_TABLES: BackupTable[] = [
 const SECRET_COLUMNS: Record<string, string[]> = { settings: ["googleApiKey", "openaiApiKey"] };
 
 /** Where the contents of a picture or a document are kept. */
-const FILE_COLUMNS: Record<string, string[]> = { formulas: ["imageUrl"], attachments: ["dataUrl"] };
+const FILE_COLUMNS: Record<string, string[]> = { formulas: ["imageUrl"], attachments: ["dataUrl"], brandAssets: ["dataUrl"] };
 
 export interface Backup {
   format: typeof BACKUP_FORMAT;
@@ -137,7 +137,8 @@ function canonical(value: unknown): string {
 }
 
 export interface RestorePlan {
-  tables: { name: string; label: string; add: number; change: number; same: number }[];
+  /** `skip`: rows missing from the app that can't be added because the file left out contents they need. */
+  tables: { name: string; label: string; add: number; change: number; same: number; skip: number }[];
   /** The rows to write, by table: those to add and those to return to the backup's version. */
   writes: Record<string, Row[]>;
   total: number;
@@ -146,16 +147,22 @@ export interface RestorePlan {
 export function planRestore(backup: Backup, current: Record<string, Row[]>): RestorePlan {
   const plan: RestorePlan = { tables: [], writes: {}, total: 0 };
   for (const { name, label, table, key } of BACKUP_TABLES) {
-    const skipped = new Set([...(SECRET_COLUMNS[name] ?? []), ...(backup.includesFiles ? [] : (FILE_COLUMNS[name] ?? []))]);
-    const columns = Object.keys(getTableColumns(table)).filter((c) => !skipped.has(c));
+    const files = backup.includesFiles ? [] : (FILE_COLUMNS[name] ?? []);
+    const skipped = new Set([...(SECRET_COLUMNS[name] ?? []), ...files]);
+    const all = getTableColumns(table);
+    const columns = Object.keys(all).filter((c) => !skipped.has(c));
+    // A row whose required file column was left out can be updated, but not added.
+    const addable = !files.some((c) => all[c].notNull);
     const existing = new Map((current[name] ?? []).map((row) => [String(row[key]), row]));
-    const counts = { add: 0, change: 0, same: 0 };
+    const counts = { add: 0, change: 0, same: 0, skip: 0 };
     const writes: Row[] = [];
     for (const saved of backup.tables[name] ?? []) {
       const row: Row = {};
       for (const column of columns) if (column in saved) row[column] = saved[column];
       const now = existing.get(String(saved[key]));
-      if (!now) {
+      if (!now && !addable) {
+        counts.skip++;
+      } else if (!now) {
         counts.add++;
         writes.push(row);
       } else if (Object.keys(row).some((column) => canonical(row[column]) !== canonical(now[column]))) {

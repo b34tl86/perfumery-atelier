@@ -89,10 +89,10 @@ test("the asset route needs a session and sends the safe headers", () => {
   assert.ok(route.includes("requireSession()") && route.includes("brandHeaders("));
 });
 
-test("a backup without files still carries brand asset contents", () => {
+test("a backup without files leaves brand asset contents out, one with files keeps them", () => {
   const row = { id: "a", kind: "font", name: "F", mime: "font/ttf", dataUrl: "data:font/ttf;base64,AAAA", size: 3 };
-  const b = buildBackup({ brandAssets: [row] }, { now: new Date(0), includeFiles: false });
-  assert.equal(b.tables.brandAssets[0].dataUrl, row.dataUrl);
+  assert.equal(buildBackup({ brandAssets: [row] }, { now: new Date(0), includeFiles: false }).tables.brandAssets[0].dataUrl, null);
+  assert.equal(buildBackup({ brandAssets: [row] }, { now: new Date(0), includeFiles: true }).tables.brandAssets[0].dataUrl, row.dataUrl);
 });
 
 test("print waits for the brand font only when there is one", () => {

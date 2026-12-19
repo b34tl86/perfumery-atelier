@@ -122,6 +122,7 @@ export function BackupPanel() {
   }
 
   const touched = preview?.tables.filter((t) => t.add + t.change > 0) ?? [];
+  const skipped = preview?.tables.filter((t) => t.skip > 0) ?? [];
   const noteClass = (tone: "ok" | "error") =>
     `rounded border p-2 text-[11px] ${tone === "ok" ? "border-jade-dim bg-jade-muted text-jade" : "border-danger/30 bg-danger/10 text-danger"}`;
 
@@ -184,8 +185,14 @@ export function BackupPanel() {
           <div className="space-y-3 rounded border border-ink-700 bg-ink-950/40 p-3">
             <p className="text-[11px] text-dim">
               <span className="font-medium text-bright">{file.name}</span>, made {when(preview.createdAt)}
-              {preview.includesFiles ? "" : ". It has no pictures or document contents, so those are left as they are"}.
+              {preview.includesFiles ? "" : ". It has no pictures, document contents, fonts or logos, so those are left as they are"}.
             </p>
+            {skipped.length > 0 && (
+              <p className="text-[11px] text-warn">
+                Not put back, because their files are not in this backup:{" "}
+                {skipped.map((t) => `${t.skip} ${t.label.toLowerCase()}`).join(", ")}. Restore from a backup with files to bring them back.
+              </p>
+            )}
             {preview.total === 0 ? (
               <p className="text-[11px] text-bright">Nothing to restore: the bench already has everything in this backup.</p>
             ) : (

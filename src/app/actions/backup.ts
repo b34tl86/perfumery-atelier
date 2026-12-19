@@ -67,7 +67,7 @@ export type RestorePreview =
       createdAt: string;
       includesFiles: boolean;
       total: number;
-      tables: { name: string; label: string; add: number; change: number; same: number }[];
+      tables: { name: string; label: string; add: number; change: number; same: number; skip: number }[];
     }
   | { ok: false; error: string };
 
