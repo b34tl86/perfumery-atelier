@@ -23,13 +23,15 @@ test("saved settings become the preferences the bench reads", () => {
     weighDecimals: 2,
     defaultBatchG: 20,
     defaultSolvent: "Ethanol 96° (SDA 40-B)",
+    printFontId: null,
+    printLogoId: null,
   });
 });
 
 test("nonsense in a setting falls back to how the app behaved before", () => {
   const p = toBenchPrefs({ houseName: "  ", lowStockThresholdGrams: -5, retestAlertIntervalDays: 0, balancePrecision: "fine", defaultTrialBatchSize: Number.NaN, defaultCarrierSolvent: " " });
   assert.deepEqual(p, DEFAULT_BENCH_PREFS);
-  assert.deepEqual(DEFAULT_BENCH_PREFS, { houseName: "", lowStockFloorG: 0, retestWindowDays: 30, weighDecimals: 3, defaultBatchG: 100, defaultSolvent: "" });
+  assert.deepEqual(DEFAULT_BENCH_PREFS, { houseName: "", lowStockFloorG: 0, retestWindowDays: 30, weighDecimals: 3, defaultBatchG: 100, defaultSolvent: "", printFontId: null, printLogoId: null });
   for (const [precision, decimals] of [["1", 0], ["0.1", 1], ["0.01", 2], ["0.001", 3], ["0.0001", 4]] as const) {
     assert.equal(toBenchPrefs({ ...saved, balancePrecision: precision }).weighDecimals, decimals);
   }

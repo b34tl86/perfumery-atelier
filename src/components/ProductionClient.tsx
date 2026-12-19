@@ -1,5 +1,7 @@
 "use client";
 
+import { useBenchPrefs } from "./bench-prefs";
+import { printBrand } from "@/lib/brandAssets";
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import type { Accord, Batch, Ingredient, Settings, FormulaSummary } from "@/db/schema";
@@ -323,6 +325,7 @@ function LabelDialog({
   const [copies, setCopies] = useState(String(b.units));
   const [error, setError] = useState<string | null>(null);
   const format = labelFormat(settings.labelFormat);
+  const prefs = useBenchPrefs();
 
   const print = () => {
     const res = openPrintWindow(
@@ -333,6 +336,7 @@ function LabelDialog({
         readyOn: readyOn(b.date, settings.maturationDays, settings.macerationDays),
         houseName: settings.houseName,
         copies: clampCopies(copies),
+        fontUrl: printBrand(prefs, location.origin).fontUrl,
       }),
     );
     if (res.ok) onClose();

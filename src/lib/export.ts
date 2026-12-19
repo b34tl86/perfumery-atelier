@@ -87,7 +87,12 @@ export function toMarkdown<T>(rows: T[], cols: Column<T>[], title?: string): str
  * pipeline. That keeps the export dependency-free and gives real pagination
  * and selectable text, which a canvas-rendered PDF does not.
  */
-export function toPrintableHtml<T>(rows: T[], cols: Column<T>[], title: string): string {
+export function toPrintableHtml<T>(
+  rows: T[],
+  cols: Column<T>[],
+  title: string,
+  brand?: { fontUrl?: string; logoUrl?: string },
+): string {
   const esc = (v: string) =>
     v.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
   const head = cols
@@ -116,9 +121,13 @@ export function toPrintableHtml<T>(rows: T[], cols: Column<T>[], title: string):
   th { border-bottom: 1.5px solid #333; font-size: 9px; letter-spacing: .06em;
        text-transform: uppercase; color: #333; }
   tr { break-inside: avoid; }
-  thead { display: table-header-group; }
+  thead { display: table-header-group; }${
+    brand?.fontUrl
+      ? `\n  @font-face { font-family: "Atelier Print"; src: url("${brand.fontUrl}"); }\n  body { font-family: "Atelier Print", -apple-system, "Segoe UI", system-ui, sans-serif; }`
+      : ""
+  }
 </style></head><body>
-<h1>${esc(title)}</h1>
+${brand?.logoUrl ? `<img src="${brand.logoUrl}" alt="" style="height:12mm;margin-bottom:3mm">\n` : ""}<h1>${esc(title)}</h1>
 <div class="meta">${rows.length} row${rows.length === 1 ? "" : "s"} · ${new Date().toLocaleString("en-GB")}</div>
 <table><thead><tr>${head}</tr></thead><tbody>${body}</tbody></table>
 <script>window.addEventListener("load", () => { window.focus(); window.print(); });<\/script>
@@ -147,11 +156,12 @@ export function exportRows<T>(
   rows: T[],
   cols: Column<T>[],
   title: string,
+  brand?: { fontUrl?: string; logoUrl?: string },
 ): { ok: boolean; message?: string } {
   const slug = title.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
   const stamp = new Date().toISOString().slice(0, 10);
 
-  if (format === "pdf") return openPrintWindow(toPrintableHtml(rows, cols, title));
+  if (format === "pdf") return openPrintWindow(toPrintableHtml(rows, cols, title, brand));
 
   const text =
     format === "csv"

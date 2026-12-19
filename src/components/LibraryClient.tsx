@@ -1,6 +1,8 @@
 "use client";
 
 import { useState, useMemo, useEffect, useRef } from "react";
+import { useBenchPrefs } from "./bench-prefs";
+import { printBrand } from "@/lib/brandAssets";
 import Link from "next/link";
 import { Modal } from "./Modal";
 import { OdourProfile, TemporalArcCard } from "./FormulaVisuals";
@@ -110,6 +112,7 @@ export function LibraryClient({
   tableRowsPerPage?: number;
   startNew?: boolean;
 }) {
+  const prefs = useBenchPrefs();
   const [tab] = useState<Tab>(initialTab);
   const [search, setSearch] = useState("");
   const [page, setPage] = useState(1);
@@ -384,7 +387,7 @@ export function LibraryClient({
 
   
   const runExport = (format: ExportFormat) => {
-    exportRows(format, filtered, EXPORT_COLUMNS, `${tab}-export`);
+    exportRows(format, filtered, EXPORT_COLUMNS, `${tab}-export`, printBrand(prefs, location.origin));
   };
 
 

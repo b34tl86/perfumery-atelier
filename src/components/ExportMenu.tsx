@@ -1,6 +1,8 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { useBenchPrefs } from "./bench-prefs";
+import { printBrand } from "@/lib/brandAssets";
 import { exportRows, type Column, type ExportFormat } from "@/lib/export";
 
 const FORMATS: { key: ExportFormat; label: string; hint: string }[] = [
@@ -31,6 +33,7 @@ export function ExportMenu<T>({
   const [open, setOpen] = useState(false);
   const [note, setNote] = useState<string | null>(null);
   const box = useRef<HTMLDivElement>(null);
+  const prefs = useBenchPrefs();
 
   useEffect(() => {
     if (!open) return;
@@ -47,7 +50,7 @@ export function ExportMenu<T>({
   }, [open]);
 
   function run(format: ExportFormat) {
-    const res = exportRows(format, rows, columns, title);
+    const res = exportRows(format, rows, columns, title, printBrand(prefs, location.origin));
     setOpen(false);
     setNote(res.ok ? null : (res.message ?? "Export failed."));
   }

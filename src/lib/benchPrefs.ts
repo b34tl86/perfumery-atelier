@@ -16,6 +16,9 @@ export interface BenchPrefs {
   defaultBatchG: number;
   /** Suggested when a dilution has no solvent named. */
   defaultSolvent: string;
+  /** The brand font and logo (asset ids) for the atelier's own prints, or null. */
+  printFontId: string | null;
+  printLogoId: string | null;
 }
 
 export const DEFAULT_BENCH_PREFS: BenchPrefs = {
@@ -25,6 +28,8 @@ export const DEFAULT_BENCH_PREFS: BenchPrefs = {
   weighDecimals: 3,
   defaultBatchG: 100,
   defaultSolvent: "",
+  printFontId: null,
+  printLogoId: null,
 };
 
 /** "0.01" → 2. Anything that is not a power of ten from 1 down to 0.0001 keeps the default. */
@@ -42,6 +47,8 @@ export function toBenchPrefs(s: {
   balancePrecision: string;
   defaultTrialBatchSize: number;
   defaultCarrierSolvent: string;
+  printFontId?: string | null;
+  printLogoId?: string | null;
 }): BenchPrefs {
   return {
     houseName: (s.houseName ?? "").trim(),
@@ -50,5 +57,7 @@ export function toBenchPrefs(s: {
     weighDecimals: decimalsOf(s.balancePrecision),
     defaultBatchG: positive(s.defaultTrialBatchSize, DEFAULT_BENCH_PREFS.defaultBatchG),
     defaultSolvent: (s.defaultCarrierSolvent ?? "").trim(),
+    printFontId: s.printFontId || null,
+    printLogoId: s.printLogoId || null,
   };
 }

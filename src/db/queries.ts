@@ -13,6 +13,7 @@ import {
   formulas,
   ingredients,
   inspiredOils,
+  brandAssets,
   settings,
   stockTransactions,
   type Settings,
@@ -76,6 +77,14 @@ export const getSettings = cache(async (): Promise<Settings> => {
  */
 export function toClientSettings(row: Settings): Settings {
   return { ...row, googleApiKey: "", openaiApiKey: "" };
+}
+
+/** The brand library without the file contents, which are served by /api/brand/[id]. */
+export async function listBrandAssets() {
+  return getDb()
+    .select({ id: brandAssets.id, kind: brandAssets.kind, name: brandAssets.name, size: brandAssets.size })
+    .from(brandAssets)
+    .orderBy(asc(brandAssets.name));
 }
 
 export async function listIngredients(includeDeleted = false) {

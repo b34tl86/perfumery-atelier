@@ -63,6 +63,8 @@ export function labelSheetHtml(o: {
   readyOn: string;
   houseName: string;
   copies: number;
+  /** The brand font, as a URL the print window can load. Absent keeps the system font. */
+  fontUrl?: string;
 }): string {
   const b = o.batch;
   const copies = clampCopies(o.copies);
@@ -121,7 +123,11 @@ export function labelSheetHtml(o: {
   [data-kind="bottle"] .l { max-width: 100%; }
   .house { font-size: 6pt; font-variant: small-caps; letter-spacing: 0.08em; }
   .product { font-size: 11pt; font-weight: 700; }
-  .batch { font-size: 5.5pt; }
+  .batch { font-size: 5.5pt; }${
+    o.fontUrl
+      ? `\n  @font-face { font-family: "Atelier Print"; src: url("${o.fontUrl}"); }\n  body { font-family: "Atelier Print", -apple-system, "Segoe UI", system-ui, sans-serif; }`
+      : ""
+  }
 </style></head><body>
 ${body}
 <script>window.addEventListener("load", () => { window.focus(); window.print(); });<\/script>

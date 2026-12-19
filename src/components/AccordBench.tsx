@@ -10,6 +10,7 @@ import { Substitutes } from "./Substitutes";
 import { WeighMode, type WeighLine } from "./WeighMode";
 import { costNote, ifraStatus } from "@/lib/formulaHealth";
 import { useBenchPrefs } from "./bench-prefs";
+import { BrandPrintHead } from "./BrandPrintHead";
 import { MaterialHover } from "./MaterialHover";
 import { MaterialModal } from "./MaterialModal";
 import { AttachmentPanel } from "./AttachmentPanel";
@@ -153,7 +154,7 @@ export function AccordBench({
     });
   });
   const [concentration] = useState(100);
-  const { defaultBatchG } = useBenchPrefs();
+  const { defaultBatchG, printFontId, printLogoId } = useBenchPrefs();
   const [batchSize, setBatchSize] = useState(defaultBatchG);
   const [dirty, setDirty] = useState(false);
   /**
@@ -543,6 +544,7 @@ export function AccordBench({
 
   return (
     <div className="space-y-3">
+      <BrandPrintHead fontId={printFontId} logoId={printLogoId} />
       {/* ---------------------------------------------------------- header */}
       <div className="flex flex-wrap items-center relative z-20 gap-3 rounded-lg border border-ink-800 bg-ink-900/80 p-3.5 shadow-sm backdrop-blur-sm">
         <div className="flex flex-wrap items-baseline gap-2.5">

@@ -1133,6 +1133,8 @@ export async function saveSettings(formData: FormData) {
     lotPrefix: formData.has("lotPrefix") ? formData.get("lotPrefix")?.toString() : current.lotPrefix,
     lotNextNumber: formData.has("lotNextNumber") ? num(formData.get("lotNextNumber"), 1000) : current.lotNextNumber,
     labelFormat: formData.has("labelFormat") ? labelFormat(formData.get("labelFormat")) : current.labelFormat,
+    printFontId: formData.has("printFontId") ? formData.get("printFontId")?.toString() || null : current.printFontId,
+    printLogoId: formData.has("printLogoId") ? formData.get("printLogoId")?.toString() || null : current.printLogoId,
     tableRowsPerPage: formData.has("tableRowsPerPage") ? num(formData.get("tableRowsPerPage"), 25) : current.tableRowsPerPage,
     benchRowsPerPage: formData.has("benchRowsPerPage") ? num(formData.get("benchRowsPerPage"), 25) : current.benchRowsPerPage,
     benchMaterialRows: formData.has("benchMaterialRows") ? rowCount(formData.get("benchMaterialRows"), 25) : current.benchMaterialRows,

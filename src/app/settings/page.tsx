@@ -1,5 +1,5 @@
 import { requireSession } from "@/lib/auth";
-import { getSettings, listIngredients, toClientSettings } from "@/db/queries";
+import { getSettings, listBrandAssets, listIngredients, toClientSettings } from "@/db/queries";
 import { BASE, CURRENCIES, FALLBACK_RATES } from "@/lib/currency";
 import { getRates, listRates } from "@/lib/fx";
 import { cookies } from "next/headers";
@@ -11,7 +11,7 @@ export const metadata = { title: "Settings — Atelier" };
 
 export default async function SettingsPage() {
   const account = await requireSession();
-  const [settings, rates, rows, ingredients] = await Promise.all([getSettings(), getRates(), listRates(), listIngredients()]);
+  const [settings, rates, rows, ingredients, brandAssets] = await Promise.all([getSettings(), getRates(), listRates(), listIngredients(), listBrandAssets()]);
   const cached = new Map(rows.map((r) => [r.code, r]));
   const entries = CURRENCIES.filter((c) => c.code !== BASE).map((c) => {
     const row = cached.get(c.code);
@@ -40,6 +40,7 @@ export default async function SettingsPage() {
       entries={entries} 
       aiGatewayConnected={aiGatewayConnected}
       ingredients={ingredients}
+      brandAssets={brandAssets}
       scheme={schemeOf((await cookies()).get(THEME_COOKIE)?.value)}
     />
   );

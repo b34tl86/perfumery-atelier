@@ -9,6 +9,7 @@ import { FormulaVisuals, OdourProfile } from "./FormulaVisuals";
 import { calculateMaterialPurchase, calculateMaterialShortfall } from "@/lib/material-costing";
 import { WeighMode, type WeighLine } from "./WeighMode";
 import { useBenchPrefs } from "./bench-prefs";
+import { BrandPrintHead } from "./BrandPrintHead";
 import { MaterialHover } from "./MaterialHover";
 import { MaterialModal } from "./MaterialModal";
 import { PutBackButton } from "./PutBackButton";
@@ -163,7 +164,7 @@ export function FormulaBench({
     });
   });
   const [concentration, setConcentration] = useState(formula.concentration);
-  const { defaultBatchG } = useBenchPrefs();
+  const { defaultBatchG, printFontId, printLogoId } = useBenchPrefs();
   const [batchSize, setBatchSize] = useState(defaultBatchG);
   const [dirty, setDirty] = useState(false);
   /**
@@ -676,6 +677,7 @@ export function FormulaBench({
 
   return (
     <div className="space-y-3.5">
+      <BrandPrintHead fontId={printFontId} logoId={printLogoId} />
       {/* ---------------------------------------------------------- atelier header */}
       <div className="flex flex-wrap items-center relative z-20 justify-between gap-3 rounded-lg border border-ink-800 bg-ink-900/80 p-3.5 backdrop-blur-sm shadow-sm">
         <div className="flex flex-wrap items-baseline gap-2.5">

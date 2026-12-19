@@ -318,6 +318,9 @@
   border-color: var(--color-jade);
 }
 
+/* The brand logo sits at the top of a printed sheet and is hidden on screen. */
+.print-only { display: none; }
+
 /* ── Print ────────────────────────────────────────────────────────── *
  * A batch sheet goes to paper, and paper is white. The dark token set
  * is a screen affordance: printed, it wastes ink and reads badly under
@@ -346,6 +349,8 @@
   }
 
   /* Navigation, controls and anything that cannot be acted on from paper. */
+  .print-only { display: block; }
+
   .no-print,
   nav,
   aside,

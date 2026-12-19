@@ -18,6 +18,7 @@ import { LABEL_FORMATS, labelFormat } from "@/lib/labels";
 import { SCHEMES, THEME_COOKIE, type Scheme } from "@/lib/theme";
 import { clearRateOverride, saveSettings, saveManualRate } from "@/app/actions";
 import { changePassword, signOut } from "@/app/login/actions";
+import { deleteBrandAsset, uploadBrandAsset } from "@/app/actions/labels";
 
 function Field({
   label,
@@ -62,6 +63,7 @@ export function SettingsClient({
   account,
   ingredients = [],
   scheme = "light",
+  brandAssets = [],
 }: {
   /** The colour scheme in use, read from its cookie on the server. */
   scheme?: Scheme;
@@ -74,6 +76,8 @@ export function SettingsClient({
   hasGoogleKey?: boolean;
   hasOpenaiKey?: boolean;
   ingredients?: Array<{ id: string; name: string }>;
+  /** Uploaded fonts and images, without their contents. */
+  brandAssets?: Array<{ id: string; kind: string; name: string; size: number }>;
 }) {
   const [isPending, startTransition] = useTransition();
   const [toast, setToast] = useState<string | null>(null);
@@ -103,6 +107,20 @@ export function SettingsClient({
     startTransition(async () => {
       await saveSettings(formData);
       showToast("Settings saved successfully");
+    });
+  };
+
+  const handleUpload = (formData: FormData) => {
+    startTransition(async () => {
+      const res = await uploadBrandAsset(formData);
+      showToast(res.ok ? "Uploaded" : (res.error ?? "Upload failed"));
+    });
+  };
+
+  const handleDeleteAsset = (id: string) => {
+    startTransition(async () => {
+      const res = await deleteBrandAsset(id);
+      showToast(res.ok ? "Deleted" : (res.error ?? "Delete failed"));
     });
   };
 
@@ -356,6 +374,54 @@ export function SettingsClient({
                     </Button>
                   </div>
                 </form>
+              </Panel>
+
+              <Panel title="Brand">
+                <div className="flex flex-col gap-5 p-4">
+                  <form action={handleUpload} className="grid grid-cols-1 md:grid-cols-3 gap-3 items-end">
+                    <Field label="Font or image" help="TTF, OTF, WOFF, WOFF2 up to 2 MB; PNG, JPG, SVG up to 1 MB.">
+                      <input type="file" name="file" required accept=".ttf,.otf,.woff,.woff2,.png,.jpg,.jpeg,.svg" className="w-full text-[11px] text-dim" />
+                    </Field>
+                    <Field label="Name">
+                      <input type="text" name="name" placeholder="Defaults to the file name" className="w-full bg-ink-950 border border-ink-700 rounded px-3 py-2 text-[11px] text-bright focus:border-jade outline-none" />
+                    </Field>
+                    <Button type="submit" disabled={isPending}>{isPending ? "Uploading..." : "Upload"}</Button>
+                  </form>
+
+                  {brandAssets.length > 0 && (
+                    <ul className="divide-y divide-ink-800 rounded border border-ink-800 text-[11px]">
+                      {brandAssets.map((a) => (
+                        <li key={a.id} className="flex items-center justify-between gap-3 px-3 py-2">
+                          <span className="text-bright">{a.name}</span>
+                          <span className="text-mute">{a.kind} · {Math.max(1, Math.round(a.size / 1024))} KB</span>
+                          <Button type="button" disabled={isPending} onClick={() => handleDeleteAsset(a.id)}>Delete</Button>
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+
+                  <form action={handleSave} className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                    <Field label="Print font" help="Used on table PDFs, built-in labels and formula and accord print sheets.">
+                      <select name="printFontId" defaultValue={valueText(settings.printFontId)} className="w-full bg-ink-950 border border-ink-700 rounded px-3 py-2 text-[11px] text-bright focus:border-jade outline-none">
+                        <option value="">System font</option>
+                        {brandAssets.filter((a) => a.kind === "font").map((a) => (
+                          <option key={a.id} value={a.id}>{a.name}</option>
+                        ))}
+                      </select>
+                    </Field>
+                    <Field label="Print logo" help="Shown at the top of table PDFs and formula and accord print sheets.">
+                      <select name="printLogoId" defaultValue={valueText(settings.printLogoId)} className="w-full bg-ink-950 border border-ink-700 rounded px-3 py-2 text-[11px] text-bright focus:border-jade outline-none">
+                        <option value="">No logo</option>
+                        {brandAssets.filter((a) => a.kind === "image").map((a) => (
+                          <option key={a.id} value={a.id}>{a.name}</option>
+                        ))}
+                      </select>
+                    </Field>
+                    <div className="md:col-span-2 border-t border-ink-800 pt-4 flex justify-end">
+                      <Button type="submit" variant="primary" disabled={isPending}>{isPending ? "Saving..." : "Save Brand"}</Button>
+                    </div>
+                  </form>
+                </div>
               </Panel>
             </div>
           )}
