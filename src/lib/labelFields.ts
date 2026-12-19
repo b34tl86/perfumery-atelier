@@ -8,7 +8,7 @@ export type FieldKey = "title" | "house" | "formula" | "version" | "code" | "mad
 
 export const FIELD_KEYS: FieldKey[] = ["title", "house", "formula", "version", "code", "made", "ready", "volume", "floz", "strength", "concentration"];
 
-type TitleOil = { id: string; name: string; formulaId: string | null; internalName: string | null; deletedAt: Date | null; updatedAt: Date };
+export type TitleOil = { id: string; name: string; formulaId: string | null; internalName: string | null; deletedAt: Date | null; updatedAt: Date };
 
 /** Batch's own oil, then an oil on this formula or an earlier version (nearest, then newest), then the formula name. */
 export function resolveTitle(o: {

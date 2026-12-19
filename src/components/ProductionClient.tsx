@@ -26,7 +26,11 @@ import { ExportMenu } from "./ExportMenu";
 import { amount } from "@/lib/currency";
 import { openPrintWindow, type Column } from "@/lib/export";
 import { LABEL_FORMATS, clampCopies, labelFormat, labelSheetHtml, readyOn, type LabelKind } from "@/lib/labels";
+import { labelValues, resolveTitle, type TitleOil } from "@/lib/labelFields";
+import type { LabelTemplate } from "@/lib/labelTemplate";
 import { Modal } from "./Modal";
+import type { AssetInfo } from "./LabelPreview";
+import { LabelTemplatePrint } from "./LabelTemplatePrint";
 import { money } from "@/lib/currency";
 
 export function ProductionClient({
@@ -35,6 +39,9 @@ export function ProductionClient({
   ingredients,
   accords,
   settings,
+  templates,
+  assets,
+  oils,
   startOpen = false,
   startFormulaId,
 }: {
@@ -43,6 +50,11 @@ export function ProductionClient({
   ingredients: Ingredient[];
   accords: Accord[];
   settings: Settings;
+  /** Saved label templates, offered after the built-in labels. */
+  templates: LabelTemplate[];
+  assets: AssetInfo[];
+  /** Inspired oils, deleted too: the title rule skips those itself. */
+  oils: TitleOil[];
   /** Deep link: /production?new=1 opens the batch form on arrival. */
   startOpen?: boolean;
   /** Deep link: ?formula=<id> also preselects that formula. */
@@ -287,7 +299,11 @@ export function ProductionClient({
           key={labelTarget.batch.id}
           batch={labelTarget.batch}
           formula={labelTarget.formula}
+          formulas={formulas}
           settings={settings}
+          templates={templates}
+          assets={assets}
+          oils={oils}
           onClose={() => setLabelTarget(null)}
         />
       )}
@@ -306,26 +322,44 @@ export function ProductionClient({
 
 
 /**
- * Labels for one batch. The kind and the copies are asked each time, because
- * a run of bottles and the macerating jar want different labels and counts;
- * the format is a property of the printer, so it lives in Settings.
+ * Labels for one batch. The label and the copies are asked each time, because
+ * a run of bottles and the macerating jar want different labels and counts.
+ * The built-in labels print on the format in Settings; a saved template
+ * carries its own paper.
  */
 function LabelDialog({
   batch: b,
   formula: f,
+  formulas,
   settings,
+  templates,
+  assets,
+  oils,
   onClose,
 }: {
   batch: Batch;
   formula: FormulaSummary;
+  formulas: FormulaSummary[];
   settings: Settings;
+  templates: LabelTemplate[];
+  assets: AssetInfo[];
+  oils: TitleOil[];
   onClose: () => void;
 }) {
-  const [kind, setKind] = useState<LabelKind>("bench");
+  /** "bench", "bottle" or a template's id. */
+  const [choice, setChoice] = useState<string>("bench");
+  const template = templates.find((t) => t.id === choice);
+  const kind: LabelKind = choice === "bottle" ? "bottle" : "bench";
   const [copies, setCopies] = useState(String(b.units));
   const [error, setError] = useState<string | null>(null);
   const format = labelFormat(settings.labelFormat);
   const prefs = useBenchPrefs();
+
+  const { title, source } = useMemo(() => resolveTitle({ batchId: b.id, formula: f, formulas, oils }), [b.id, f, formulas, oils]);
+  const values = useMemo(
+    () => labelValues({ batch: b, formula: f, title, houseName: settings.houseName, maturationDays: settings.maturationDays, macerationDays: settings.macerationDays }),
+    [b, f, title, settings.houseName, settings.maturationDays, settings.macerationDays],
+  );
 
   const print = () => {
     const res = openPrintWindow(
@@ -349,32 +383,45 @@ function LabelDialog({
       onClose={onClose}
       title={`Labels for ${b.code}`}
       subtitle={`${f.name} v${f.version}`}
-      width="sm"
+      width={template ? "md" : "sm"}
       footer={
-        <>
-          <Button type="button" onClick={onClose}>Cancel</Button>
-          <Button type="button" variant="primary" onClick={print}>Print</Button>
-        </>
+        template ? (
+          <Button type="button" onClick={onClose}>Close</Button>
+        ) : (
+          <>
+            <Button type="button" onClick={onClose}>Cancel</Button>
+            <Button type="button" variant="primary" onClick={print}>Print</Button>
+          </>
+        )
       }
     >
       <div className="space-y-4 p-4">
-        <fieldset className="space-y-2">
-          <legend className="mb-1 text-[12px] text-dim">Label</legend>
-          <label className="flex cursor-pointer items-start gap-2">
-            <input type="radio" name="labelKind" value="bench" checked={kind === "bench"} onChange={() => setKind("bench")} className="mt-0.5 w-auto shrink-0 accent-jade" />
-            <span>
-              <span className="block text-bright">Bench label</span>
-              <span className="block text-[11px] text-mute">Formula, batch code, made and ready dates, size and strength</span>
+        <label className="block">
+          <span className="mb-1 block text-[12px] text-dim">Label</span>
+          <select
+            name="labelKind"
+            value={choice}
+            onChange={(e) => setChoice(e.target.value)}
+            className="w-full border border-ink-700 bg-ink-950 px-3 py-2 text-bright outline-none focus:border-jade"
+          >
+            <option value="bench">Bench (built-in)</option>
+            <option value="bottle">Bottle (built-in)</option>
+            {templates.length > 0 && (
+              <optgroup label="Saved templates">
+                {templates.map((t) => (
+                  <option key={t.id} value={t.id}>{t.name}</option>
+                ))}
+              </optgroup>
+            )}
+          </select>
+          {!template && (
+            <span className="mt-1 block text-[11px] text-mute">
+              {kind === "bench"
+                ? "Formula, batch code, made and ready dates, size and strength"
+                : "House name, product, strength, size and batch code"}
             </span>
-          </label>
-          <label className="flex cursor-pointer items-start gap-2">
-            <input type="radio" name="labelKind" value="bottle" checked={kind === "bottle"} onChange={() => setKind("bottle")} className="mt-0.5 w-auto shrink-0 accent-jade" />
-            <span>
-              <span className="block text-bright">Bottle label</span>
-              <span className="block text-[11px] text-mute">House name, product, strength, size and batch code</span>
-            </span>
-          </label>
-        </fieldset>
+          )}
+        </label>
         <label className="block">
           <span className="mb-1 block text-[12px] text-dim">Copies</span>
           <input
@@ -387,11 +434,25 @@ function LabelDialog({
             className="num w-28 border border-ink-700 bg-ink-950 px-3 py-2 text-bright outline-none focus:border-jade"
           />
         </label>
-        <p className="text-[12px] text-mute">
-          Printing on {LABEL_FORMATS.find((x) => x.key === format)?.label}.{" "}
-          <Link href="/settings" className="text-dim underline hover:text-jade">Change in Settings</Link>
-        </p>
-        {error && <p className="text-[12px] text-danger" role="alert">{error}</p>}
+        {template ? (
+          <LabelTemplatePrint
+            key={template.id}
+            template={template}
+            values={values}
+            titleSource={source}
+            assets={assets}
+            copies={clampCopies(copies)}
+            onPrinted={onClose}
+          />
+        ) : (
+          <>
+            <p className="text-[12px] text-mute">
+              Printing on {LABEL_FORMATS.find((x) => x.key === format)?.label}.{" "}
+              <Link href="/settings" className="text-dim underline hover:text-jade">Change in Settings</Link>
+            </p>
+            {error && <p className="text-[12px] text-danger" role="alert">{error}</p>}
+          </>
+        )}
       </div>
     </Modal>
   );

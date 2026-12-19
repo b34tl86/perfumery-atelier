@@ -4,7 +4,7 @@
  * so every label can be checked as text.
  */
 
-import { cssUrl, PRINT_AFTER_FONT_SCRIPT } from "./brandAssets";
+import { attrUrl, cssUrl, PRINT_AFTER_FONT_SCRIPT } from "./brandAssets";
 
 export type LabelFormat = "a4-21" | "roll-62x29";
 
@@ -58,6 +58,29 @@ const num = (n: number) => String(Math.round(n * 10) / 10);
 /** Labels on one A4 sheet: 3 across, 7 down. */
 const PER_SHEET = 21;
 
+/** A4 labels grouped into sheets of 21; roll labels one after another. */
+const sheets = (format: LabelFormat, labels: string[]) =>
+  format === "a4-21"
+    ? Array.from({ length: Math.ceil(labels.length / PER_SHEET) }, (_, s) =>
+        `<section class="sheet">${labels.slice(s * PER_SHEET, (s + 1) * PER_SHEET).join("")}</section>`,
+      ).join("")
+    : labels.join("");
+
+// Avery L7160 geometry: 15.15 mm top, 7.21 mm sides, 2.54 mm between columns.
+const pageCss = (format: LabelFormat) =>
+  format === "a4-21"
+    ? `@page { size: A4; margin: 0; }
+  .sheet { width: 210mm; height: 297mm; padding: 15.15mm 7.21mm 0; box-sizing: border-box;
+           display: grid; grid-template-columns: repeat(3, 63.5mm); grid-auto-rows: 38.1mm;
+           column-gap: 2.54mm; break-after: page; }
+  .sheet:last-child { break-after: auto; }
+  .label { width: 63.5mm; height: 38.1mm; padding: 3mm 4mm; }`
+    : `@page { size: 62mm 29mm; margin: 0; }
+  .label { width: 62mm; height: 29mm; padding: 2mm; }
+  .label + .label { break-before: page; }`;
+
+const PRINT_ON_LOAD = `<script>window.addEventListener("load", () => { window.focus(); window.print(); });<\/script>`;
+
 export function labelSheetHtml(o: {
   format: LabelFormat;
   kind: LabelKind;
@@ -89,31 +112,11 @@ export function labelSheetHtml(o: {
   <div class="l batch">Batch ${esc(b.code)}</div>
 </div>`;
 
-  const labels = Array.from({ length: copies }, (_, k) => label(k + 1));
-
-  const body =
-    o.format === "a4-21"
-      ? Array.from({ length: Math.ceil(copies / PER_SHEET) }, (_, s) =>
-          `<section class="sheet">${labels.slice(s * PER_SHEET, (s + 1) * PER_SHEET).join("")}</section>`,
-        ).join("")
-      : labels.join("");
-
-  // Avery L7160 geometry: 15.15 mm top, 7.21 mm sides, 2.54 mm between columns.
-  const page =
-    o.format === "a4-21"
-      ? `@page { size: A4; margin: 0; }
-  .sheet { width: 210mm; height: 297mm; padding: 15.15mm 7.21mm 0; box-sizing: border-box;
-           display: grid; grid-template-columns: repeat(3, 63.5mm); grid-auto-rows: 38.1mm;
-           column-gap: 2.54mm; break-after: page; }
-  .sheet:last-child { break-after: auto; }
-  .label { width: 63.5mm; height: 38.1mm; padding: 3mm 4mm; }`
-      : `@page { size: 62mm 29mm; margin: 0; }
-  .label { width: 62mm; height: 29mm; padding: 2mm; }
-  .label + .label { break-before: page; }`;
+  const body = sheets(o.format, Array.from({ length: copies }, (_, k) => label(k + 1)));
 
   return `<!doctype html><html><head><meta charset="utf-8"><title>Labels ${esc(b.code)}</title>
 <style>
-  ${page}
+  ${pageCss(o.format)}
   * { margin: 0; }
   body { font: 7pt -apple-system, "Segoe UI", system-ui, sans-serif; color: #000; background: #fff; }
   .label { box-sizing: border-box; overflow: hidden; display: flex; flex-direction: column; justify-content: center; gap: 0.6mm; }
@@ -132,6 +135,27 @@ export function labelSheetHtml(o: {
   }
 </style></head><body>
 ${body}
-${o.fontUrl ? PRINT_AFTER_FONT_SCRIPT : `<script>window.addEventListener("load", () => { window.focus(); window.print(); });<\/script>`}
+${o.fontUrl ? PRINT_AFTER_FONT_SCRIPT : PRINT_ON_LOAD}
+</body></html>`;
+}
+
+/**
+ * A designed label, drawn once as a picture, repeated on the same sheet or
+ * roll geometry as the built-in labels. `png` is the picture's URL: a blob URL
+ * keeps 500 copies from repeating the image's bytes 500 times.
+ */
+export function imageSheetHtml(o: { format: LabelFormat; png: string; copies: number }): string {
+  const copies = clampCopies(o.copies);
+  const label = `<div class="label"><img src="${attrUrl(o.png)}" alt=""></div>`;
+  return `<!doctype html><html><head><meta charset="utf-8"><title>Labels</title>
+<style>
+  ${pageCss(o.format)}
+  * { margin: 0; }
+  body { background: #fff; }
+  .label { box-sizing: border-box; overflow: hidden; padding: 0; }
+  .label img { display: block; width: 100%; height: 100%; object-fit: contain; }
+</style></head><body>
+${sheets(o.format, Array(copies).fill(label))}
+${PRINT_ON_LOAD}
 </body></html>`;
 }

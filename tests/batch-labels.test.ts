@@ -70,13 +70,13 @@ test("the label format is a saved setting, validated on save", () => {
   assert.ok(/ADD COLUMN IF NOT EXISTS "label_format" text DEFAULT 'a4-21' NOT NULL/.test(src("scripts", "add-label-format-setting.sql")));
 });
 
-test("each batch prints labels, asking kind and copies; a deleted formula cannot be labelled", () => {
+test("each batch prints labels, asking which label and copies; a deleted formula cannot be labelled", () => {
   const pc = src("src", "components", "ProductionClient.tsx");
   assert.ok(pc.includes("labelSheetHtml(") && pc.includes("openPrintWindow("));
   assert.ok(pc.includes("readyOn("), "the table and the label share one ready-on rule");
   assert.ok(/name="labelKind"/.test(pc) && /value="bench"/.test(pc) && /value="bottle"/.test(pc));
   assert.ok(/type="number"[^>]*min=\{1\}[^>]*max=\{500\}|min=\{1\}[^>]*max=\{500\}[^>]*type="number"/.test(pc), "copies field is bounded");
   assert.ok(pc.includes("The formula for this batch was deleted"), "disabled Label button says why");
-  assert.equal((pc.match(/name="labelKind"[^\n]*w-auto/g) ?? []).length, 2, "radios opt out of the full-width input rule, so each sits beside its text");
+  assert.match(pc, /<option value="bench">Bench \(built-in\)<\/option>\s*<option value="bottle">Bottle \(built-in\)<\/option>/, "built-in labels come first in the label select");
   assert.ok(src("src", "lib", "export.ts").includes("export function openPrintWindow("));
 });
