@@ -39,13 +39,27 @@ test("the Production label dialog offers templates, the title rule and the NIIMB
   assert.match(s, /disabled=\{[^}]*issues\.length/);
 });
 
+test("a template print is gated: its own render's issues, a preview first, one click at a time", () => {
+  const s = src("src/components/LabelTemplatePrint.tsx");
+  const print = s.slice(s.indexOf("const print = async () => {"), s.indexOf("return (\n"));
+  assert.match(print, /^const print = async \(\) => \{\s*setBusy\(true\);/, "busy is set before anything is awaited");
+  // A4/roll and NIIMBOT share one render, and its issues stop the print before either branch.
+  assert.ok(print.indexOf("if (r.issues.length) throw") < print.indexOf("if (!niimbot)"));
+  assert.ok(!s.includes("labelPng("), "the A4 path does not use a render that drops issues");
+  assert.match(s, /disabled=\{busy \|\| !previewed \|\|/);
+  assert.match(s, /usesTitle && !title\.trim\(\)/, "an empty title only blocks a template that shows {title}");
+});
+
 // A stand-in for the library's client: records what the print sequence did.
 function fakeClient(o: { printPage?: () => Promise<void>; waitForFinished?: () => Promise<void> } = {}) {
   const log: string[] = [];
+  const opts = o;
   const listeners = new Map<string, (e: unknown) => void>();
   const client = {
     log,
     listeners,
+    opts,
+    fetchRfidInfo: async () => void log.push("fetchRfidInfo"),
     isConnected: () => true,
     getPrintTaskType: () => undefined,
     stopHeartbeat: () => log.push("stopHeartbeat"),
@@ -54,18 +68,19 @@ function fakeClient(o: { printPage?: () => Promise<void>; waitForFinished?: () =
     off: (n: string) => listeners.delete(n),
     protocol: {
       cancelStatusPoll: () => log.push("cancelStatusPoll"),
-      newPrintTask: (name: string, opts: { totalPages: number; density: number; labelType: number }) => {
-        log.push(`newPrintTask ${name} pages=${opts.totalPages} density=${opts.density} type=${opts.labelType}`);
+      setDefaultPacketTimeout: () => log.push("setDefaultPacketTimeout"),
+      newPrintTask: (name: string, p: { totalPages: number; density: number; labelType: number }) => {
+        log.push(`newPrintTask ${name} pages=${p.totalPages} density=${p.density} type=${p.labelType}`);
         return {
           printInit: async () => void log.push("printInit"),
           printPage: async (_img: unknown, n: number) => {
             log.push(`printPage x${n}`);
-            await o.printPage?.();
+            await opts.printPage?.();
           },
           waitForPageFinished: async () => void log.push("waitForPageFinished"),
           waitForFinished: async () => {
             listeners.get("printprogress")?.({ page: 2, pagesTotal: 3 });
-            await o.waitForFinished?.();
+            await opts.waitForFinished?.();
             log.push("waitForFinished");
           },
           printEnd: async () => {
@@ -99,7 +114,9 @@ test("a print runs the fork's sequence with copies as the page total, falling ba
     "waitForPageFinished",
     "waitForFinished",
     "cancelStatusPoll",
+    "setDefaultPacketTimeout",
     "printEnd",
+    "fetchRfidInfo",
     "startHeartbeat",
   ]);
   assert.deepEqual(progress, [[2, 3]]);
@@ -113,17 +130,33 @@ test("a printer error ends the task and comes back in plain words", async () => 
   assert.equal(c.log.at(-1), "startHeartbeat");
 });
 
-test("cancelling mid-print ends the task at once, and the next print works", async () => {
+test("cancelling mid-print ends the task at once, and the next print on the same printer works", async () => {
   const c = fakeClient({ waitForFinished: () => new Promise(() => {}) }); // the printer never reports done
   const ac = new AbortController();
   const run = runPrint(c as never, {} as never, opts(ac.signal));
   setTimeout(() => ac.abort(), 10);
   await assert.rejects(run, /cancelled/);
-  assert.ok(c.log.includes("printEnd"));
+  assert.deepEqual(c.log.slice(-5), ["cancelStatusPoll", "setDefaultPacketTimeout", "printEnd", "fetchRfidInfo", "startHeartbeat"]);
+  assert.equal(c.listeners.size, 0);
 
-  const again = fakeClient();
-  await runPrint(again as never, {} as never, opts());
-  assert.ok(again.log.includes("waitForFinished"));
+  c.opts.waitForFinished = undefined; // the printer answers again
+  c.log.length = 0;
+  await runPrint(c as never, {} as never, opts());
+  assert.ok(c.log.includes("waitForFinished"));
+  assert.equal(c.log.at(-1), "startHeartbeat");
+});
+
+test("a second print while one is running is refused, and the first still finishes", async () => {
+  let release = () => {};
+  const c = fakeClient({ printPage: () => new Promise<void>((r) => (release = r)) });
+  const first = runPrint(c as never, {} as never, opts());
+  await assert.rejects(runPrint(c as never, {} as never, opts()), /already printing/);
+  assert.equal(c.log.filter((l) => l.startsWith("newPrintTask")).length, 1);
+  while (!c.log.some((l) => l.startsWith("printPage"))) await new Promise((r) => setImmediate(r));
+  release();
+  await first;
+  c.opts.printPage = undefined;
+  await runPrint(c as never, {} as never, opts()); // and the guard is released afterwards
 });
 
 test("a disconnect mid-print says so plainly", async () => {

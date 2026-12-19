@@ -142,12 +142,17 @@ export async function printCanvas(canvas: HTMLCanvasElement, o: PrintOpts): Prom
   await runPrint(client, encoded, o);
 }
 
+/** One print at a time: the printer has one connection and one print task. */
+let printing = false;
+
 /**
  * NiimBlue's sequence for one label printed `copies` times. Cancelling stops
  * waiting at once; the print task is ended whatever happened, so the next
  * print starts clean. Exported for the test, which drives it with a stand-in.
  */
 export async function runPrint(c: NiimbotAbstractClient, encoded: EncodedImage, o: PrintOpts): Promise<void> {
+  if (printing) throw new Error("A label is already printing — wait for it or cancel it.");
+  printing = true;
   let stop = () => {};
   const cancelled = new Promise<never>((_, reject) => {
     stop = () => reject(new Error(CANCELLED));
@@ -159,16 +164,17 @@ export async function runPrint(c: NiimbotAbstractClient, encoded: EncodedImage, 
   const progress = (e: { page: number; pagesTotal: number }) =>
     o.onProgress(Math.max(1, Math.min(e.page, e.pagesTotal)), e.pagesTotal);
 
-  c.stopHeartbeat();
-  c.on("printprogress", progress);
-  const task = c.protocol.newPrintTask(c.getPrintTaskType() ?? "B1", {
-    totalPages: o.copies,
-    density: o.density,
-    labelType: o.labelType,
-    statusPollIntervalMs: 100,
-    statusTimeoutMs: 8_000,
-  });
+  let task: ReturnType<typeof c.protocol.newPrintTask> | undefined;
   try {
+    c.stopHeartbeat();
+    c.on("printprogress", progress);
+    task = c.protocol.newPrintTask(c.getPrintTaskType() ?? "B1", {
+      totalPages: o.copies,
+      density: o.density,
+      labelType: o.labelType,
+      statusPollIntervalMs: 100,
+      statusTimeoutMs: 8_000,
+    });
     await step(task.printInit());
     await step(task.printPage(encoded, o.copies));
     await step(task.waitForPageFinished());
@@ -179,7 +185,13 @@ export async function runPrint(c: NiimbotAbstractClient, encoded: EncodedImage, 
     o.signal.removeEventListener("abort", stop);
     c.off("printprogress", progress);
     c.protocol.cancelStatusPoll();
-    await task.printEnd().catch(() => {}); // a disconnected printer has nothing to end
-    if (c.isConnected()) c.startHeartbeat();
+    c.protocol.setDefaultPacketTimeout(); // waitForFinished raises it and a cancel skips its own reset
+    await task?.printEnd().catch(() => {}); // a disconnected printer has nothing to end
+    if (c.isConnected()) {
+      // The roll's tag is read at connect; read it again so labels left and the size check stay true.
+      await c.fetchRfidInfo();
+      c.startHeartbeat();
+    }
+    printing = false;
   }
 }

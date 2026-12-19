@@ -5,7 +5,7 @@ import { openPrintWindow } from "@/lib/export";
 import { paperMismatch } from "@/lib/labelBitmap";
 import type { FieldKey } from "@/lib/labelFields";
 import type { LayoutIssue } from "@/lib/labelLayout";
-import { labelPng, renderLabel } from "@/lib/labelRender";
+import { renderLabel } from "@/lib/labelRender";
 import { imageSheetHtml } from "@/lib/labels";
 import type { LabelTemplate } from "@/lib/labelTemplate";
 import { connectPrinter, currentPrinter, directPrintSupported, printCanvas, type PrinterInfo } from "@/lib/niimbot";
@@ -55,6 +55,10 @@ export function LabelTemplatePrint({
   const [renderError, setRenderError] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [progress, setProgress] = useState<{ page: number; total: number } | null>(null);
+  /** From the click until the print is sent or fails, so a second click can't start another. */
+  const [busy, setBusy] = useState(false);
+  /** False until the preview has drawn the current title: its issues aren't known before then. */
+  const [previewed, setPreviewed] = useState(false);
   const abort = useRef<AbortController | null>(null);
   useEffect(() => () => abort.current?.abort(), []); // closing the dialog cancels the print
 
@@ -98,19 +102,28 @@ export function LabelTemplatePrint({
     }
   };
 
-  const blocker = !title.trim()
+  const usesTitle = template.layout.elements.some((e) =>
+    (e.kind === "text" ? e.text : e.kind === "qr" || e.kind === "barcode" ? e.content : "").includes("{title}"),
+  );
+  const blocker = usesTitle && !title.trim()
     ? "This label has no title — type one above"
     : renderError ?? (issues.length ? issueText(issues[0], template) : null);
 
   const print = async () => {
+    setBusy(true);
     setError(null);
     try {
+      // Drawn again here and checked: nothing with a layout issue is printed, whatever the preview has shown so far.
+      const canvas = document.createElement("canvas");
+      const r = await renderLabel(canvas, { template, values, mono: niimbot }).catch((e) => {
+        throw new Error(renderErrorText(e, assets));
+      });
+      if (r.issues.length) throw new Error(issueText(r.issues[0], template));
       if (!niimbot) {
-        const png = await labelPng({ template, values, mono: false }).catch((e) => {
-          throw new Error(renderErrorText(e, assets));
-        });
+        const blob = await new Promise<Blob | null>((done) => canvas.toBlob(done, "image/png"));
+        if (!blob) throw new Error("The label could not be drawn.");
         // A blob URL: every copy shares one image instead of repeating its bytes.
-        const url = URL.createObjectURL(await (await fetch(png)).blob());
+        const url = URL.createObjectURL(blob);
         setTimeout(() => URL.revokeObjectURL(url), 60_000);
         const format = template.paper.target === "roll-62x29" ? "roll-62x29" : "a4-21";
         const res = openPrintWindow(imageSheetHtml({ format, png: url, copies }));
@@ -118,11 +131,6 @@ export function LabelTemplatePrint({
         else setError(res.message ?? "The labels could not be printed.");
         return;
       }
-      const canvas = document.createElement("canvas");
-      const r = await renderLabel(canvas, { template, values, mono: true }).catch((e) => {
-        throw new Error(renderErrorText(e, assets));
-      });
-      if (r.issues.length) throw new Error(issueText(r.issues[0], template));
       abort.current = new AbortController();
       setProgress({ page: 1, total: copies });
       await printCanvas(canvas, {
@@ -137,6 +145,7 @@ export function LabelTemplatePrint({
     } finally {
       abort.current = null;
       setProgress(null);
+      setBusy(false);
       if (niimbot) setPrinter(currentPrinter()); // the roll's count, or the bar again after a disconnect
     }
   };
@@ -145,7 +154,15 @@ export function LabelTemplatePrint({
     <div className="space-y-4">
       <label className="block">
         <span className="mb-1 block text-[12px] text-dim">Title</span>
-        <input value={title} onChange={(e) => setTitle(e.target.value)} disabled={!!progress} className={`${field} w-full`} />
+        <input
+          value={title}
+          onChange={(e) => {
+            setTitle(e.target.value);
+            setPreviewed(false);
+          }}
+          disabled={busy}
+          className={`${field} w-full`}
+        />
         <span className="mt-1 block text-[11px] text-mute">
           {title === baseValues.title ? `from ${titleSource}` : "Changed for this print only"}
         </span>
@@ -158,6 +175,7 @@ export function LabelTemplatePrint({
         onIssues={(i, err) => {
           setIssues(i);
           setRenderError(err);
+          setPreviewed(true);
         }}
       />
 
@@ -196,7 +214,7 @@ export function LabelTemplatePrint({
                   <span className="mb-1 block text-[12px] text-dim">
                     Density ({printer.densityMin}–{printer.densityMax})
                   </span>
-                  <select value={density} disabled={!!progress} onChange={(e) => savePrefs({ density: Number(e.target.value) })} className={field}>
+                  <select value={density} disabled={busy} onChange={(e) => savePrefs({ density: Number(e.target.value) })} className={field}>
                     {Array.from({ length: printer.densityMax - printer.densityMin + 1 }, (_, k) => printer.densityMin + k).map((d) => (
                       <option key={d} value={d}>{d}{d === printer.densityDefault ? " (default)" : ""}</option>
                     ))}
@@ -206,7 +224,7 @@ export function LabelTemplatePrint({
                   <span className="mb-1 block text-[12px] text-dim">Label type</span>
                   <select
                     value={labelType}
-                    disabled={!!progress}
+                    disabled={busy}
                     onChange={(e) => {
                       setRollTypeOverride(true);
                       savePrefs({ labelType: Number(e.target.value) });
@@ -240,7 +258,7 @@ export function LabelTemplatePrint({
           type="button"
           variant="primary"
           onClick={print}
-          disabled={!!progress || issues.length > 0 || !!blocker || (niimbot && !printer)}
+          disabled={busy || !previewed || issues.length > 0 || !!blocker || (niimbot && !printer)}
         >
           {mismatch ? "Print anyway" : "Print"}
         </Button>
