@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { PATTERNS, code128, headCrop, paperMismatch, qrMatrix, toMono } from "../src/lib/labelBitmap";
+import { PATTERNS, code128, dpiMismatch, headCrop, paperMismatch, qrMatrix, toMono } from "../src/lib/labelBitmap";
 import { PAPER_PRESETS } from "../src/lib/labelTemplate";
 
 const paper = PAPER_PRESETS.find((p) => p.key === "m2-50x50")!.paper;
@@ -56,4 +56,11 @@ test("code128 pattern table: 106 patterns of 11 modules, stop of 13, all distinc
   assert.equal(new Set(PATTERNS).size, 107);
   const bits = (s: string) => [...s].map((c) => c === "1");
   assert.deepEqual(code128("A").slice(21, 32), bits("10100011000"));
+});
+
+test("dpiMismatch warns when the template and the printer differ in dpi", () => {
+  assert.equal(dpiMismatch({ ...paper, dpi: 203 }, 300), "This template is 203 dpi; your printer prints at 300 dpi, so it will come out smaller.");
+  assert.equal(dpiMismatch({ ...paper, dpi: 300 }, 203), "This template is 300 dpi; your printer prints at 203 dpi, so it will come out larger.");
+  assert.equal(dpiMismatch({ ...paper, dpi: 300 }, 300), null);
+  assert.equal(dpiMismatch(paper, undefined), null, "a printer that does not say is not warned about");
 });

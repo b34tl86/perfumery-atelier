@@ -173,9 +173,3 @@ export async function renderLabel(canvas: HTMLCanvasElement, o: RenderOpts): Pro
   if (o.mono) toBlackWhite(ctx, canvas.width, canvas.height, layout.ops);
   return { issues: layout.issues };
 }
-
-export async function labelPng(o: RenderOpts): Promise<string> {
-  const canvas = document.createElement("canvas");
-  await renderLabel(canvas, o);
-  return canvas.toDataURL("image/png");
-}

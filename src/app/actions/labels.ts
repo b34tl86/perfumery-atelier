@@ -21,7 +21,7 @@ export async function uploadBrandAsset(formData: FormData): Promise<{ ok: boolea
   if (!(file instanceof File)) return { ok: false, error: "Choose a file to upload." };
   const check = checkBrandAsset({ name: file.name, size: file.size });
   if (!check.ok) return check;
-  const name = String(formData.get("name") ?? "").trim() || file.name.replace(/\.[^.]+$/, "");
+  const name = (String(formData.get("name") ?? "").trim() || file.name.replace(/\.[^.]+$/, "")).slice(0, 80);
 
   const id = crypto.randomUUID().replace(/-/g, "").slice(0, 20);
   try {

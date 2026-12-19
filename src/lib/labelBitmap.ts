@@ -42,6 +42,12 @@ export function paperMismatch(paper: Paper, roll: { widthMm?: number; heightMm?:
   return `Loaded roll is ${size}; this template is ${fmt(paper.widthMm)} × ${fmt(paper.heightMm)} mm.`;
 }
 
+/** A warning when the template was drawn for another dpi than the printer's: it prints at another size. */
+export function dpiMismatch(paper: Paper, printerDpi: number | undefined): string | null {
+  if (!printerDpi || printerDpi === paper.dpi) return null;
+  return `This template is ${paper.dpi} dpi; your printer prints at ${printerDpi} dpi, so it will come out ${paper.dpi < printerDpi ? "smaller" : "larger"}.`;
+}
+
 export function qrMatrix(text: string): boolean[][] {
   const qr = qrcode(0, "M");
   qr.addData(text);

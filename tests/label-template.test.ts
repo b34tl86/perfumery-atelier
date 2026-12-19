@@ -29,6 +29,27 @@ test("parsePaper keeps sizes within 5 to 200 mm", () => {
   assert.throws(() => parsePaper({ ...PAPER_PRESETS[0].paper, widthMm: 2 }));
 });
 
+test("sizes are bounded, so a crafted value can't make the shrink loop spin", () => {
+  const layout = starterTemplate("x").layout;
+  const text = layout.elements[0];
+  const ornament = layout.elements[2];
+  for (const over of [{ sizePt: 1e9 }, { minSizePt: 1e9 }, { gapMm: 1e9 }]) {
+    assert.throws(() => parseLayout({ ...layout, elements: [{ ...text, ...over }] }), JSON.stringify(over));
+  }
+  for (const over of [{ widthMm: 1e9 }, { strokeMm: 1e9 }]) {
+    assert.throws(() => parseLayout({ ...layout, elements: [{ ...ornament, ...over }] }), JSON.stringify(over));
+  }
+  assert.throws(() => parseLayout({ ...layout, elements: [{ kind: "image", id: "i", assetId: "a", widthMm: 1e9, dither: true, gapMm: 0 }] }));
+  assert.throws(() => parseLayout({ ...layout, elements: [{ kind: "qr", id: "q", content: "x", sizeMm: 1e9, gapMm: 0 }] }));
+  assert.throws(() => parseLayout({ ...layout, marginMm: 1e9 }));
+  assert.doesNotThrow(() => parseLayout({ ...layout, elements: [{ ...text, sizePt: 96, minSizePt: 96 }] }));
+});
+
+test("an uploaded asset's name is capped at 80 characters", () => {
+  const action = src("src", "app", "actions", "labels.ts");
+  assert.match(action, /const name = \(String\(formData\.get\("name"\) \?\? ""\)\.trim\(\) \|\| file\.name\.replace\([^\n]*\)\)\.slice\(0, 80\);/);
+});
+
 test("SQL script is idempotent and backups include the new tables", () => {
   const sql = src("scripts", "add-label-designer.sql");
   assert.match(sql, /CREATE TABLE IF NOT EXISTS "label_templates"/);

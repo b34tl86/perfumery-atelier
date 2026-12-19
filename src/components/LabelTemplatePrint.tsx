@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import { openPrintWindow } from "@/lib/export";
-import { paperMismatch } from "@/lib/labelBitmap";
+import { dpiMismatch, paperMismatch } from "@/lib/labelBitmap";
 import type { FieldKey } from "@/lib/labelFields";
 import type { LayoutIssue } from "@/lib/labelLayout";
 import { renderLabel } from "@/lib/labelRender";
@@ -89,6 +89,7 @@ export function LabelTemplatePrint({
     printer?.labelTypes[0]?.value ??
     1;
   const mismatch = niimbot && printer ? paperMismatch(template.paper, printer.roll) : null;
+  const dpiWarning = niimbot && printer ? dpiMismatch(template.paper, printer.dpi) : null;
 
   const connect = async (via: "bluetooth" | "serial") => {
     setError(null);
@@ -238,6 +239,7 @@ export function LabelTemplatePrint({
                 </label>
               </div>
               {mismatch && <p className="text-[12px] text-warn" role="alert">{mismatch}</p>}
+              {dpiWarning && <p className="text-[12px] text-warn" role="alert">{dpiWarning}</p>}
             </>
           )}
         </div>
@@ -260,7 +262,7 @@ export function LabelTemplatePrint({
           onClick={print}
           disabled={busy || !previewed || issues.length > 0 || !!blocker || (niimbot && !printer)}
         >
-          {mismatch ? "Print anyway" : "Print"}
+          {mismatch || dpiWarning ? "Print anyway" : "Print"}
         </Button>
       </div>
       {error && <p className="text-[12px] text-danger" role="alert">{error}</p>}

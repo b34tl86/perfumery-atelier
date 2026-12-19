@@ -8,6 +8,8 @@ import { headCrop } from "./labelBitmap";
 
 export type PrinterInfo = {
   model: string;
+  /** Dots per inch of the print head, when the library knows the model. */
+  dpi?: number;
   densityMin: number;
   densityMax: number;
   densityDefault: number;
@@ -42,6 +44,7 @@ function info(l: Lib, c: NiimbotAbstractClient): PrinterInfo {
   const { labelRfidInfo: tag, paperInfo: paper } = c.getRfidInfo();
   return {
     model: meta?.model ?? "NIIMBOT",
+    dpi: meta?.dpi,
     densityMin: meta?.densityMin ?? 1,
     densityMax: meta?.densityMax ?? 5,
     densityDefault: meta?.densityDefault ?? 3,

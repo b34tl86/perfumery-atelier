@@ -33,7 +33,7 @@ test("the printer library is only loaded in the browser, the head is cropped and
 
 test("the Production label dialog offers templates, the title rule and the NIIMBOT printer bar", () => {
   const s = src("src/components/ProductionClient.tsx") + src("src/components/LabelTemplatePrint.tsx");
-  for (const needle of ['"Direct printing needs Chrome or Edge"', '"Print anyway"', "resolveTitle(", "paperMismatch(", "atelier.niimbot", "Bench (built-in)", "Bottle (built-in)", "imageSheetHtml(", "printCanvas("]) {
+  for (const needle of ['"Direct printing needs Chrome or Edge"', '"Print anyway"', "resolveTitle(", "paperMismatch(", "atelier.niimbot", "Bench (built-in)", "Bottle (built-in)", "imageSheetHtml(", "printCanvas(", "dpiMismatch("]) {
     assert.ok(s.includes(needle), `missing ${needle}`);
   }
   assert.match(s, /disabled=\{[^}]*issues\.length/);
@@ -45,7 +45,6 @@ test("a template print is gated: its own render's issues, a preview first, one c
   assert.match(print, /^const print = async \(\) => \{\s*setBusy\(true\);/, "busy is set before anything is awaited");
   // A4/roll and NIIMBOT share one render, and its issues stop the print before either branch.
   assert.ok(print.indexOf("if (r.issues.length) throw") < print.indexOf("if (!niimbot)"));
-  assert.ok(!s.includes("labelPng("), "the A4 path does not use a render that drops issues");
   assert.match(s, /disabled=\{busy \|\| !previewed \|\|/);
   assert.match(s, /usesTitle && !title\.trim\(\)/, "an empty title only blocks a template that shows {title}");
 });
@@ -164,4 +163,8 @@ test("a disconnect mid-print says so plainly", async () => {
   c.isConnected = () => false;
   await assert.rejects(runPrint(c as never, {} as never, opts()), /disconnected/);
   assert.ok(c.log.includes("printEnd"));
+});
+
+test("labelPng, a render that dropped issues, is gone", () => {
+  assert.ok(!src("src/lib/labelRender.ts").includes("labelPng"));
 });

@@ -61,9 +61,11 @@ export const PAPER_PRESETS: { key: string; label: string; paper: Paper }[] = [
 ];
 
 const size = z.number().min(5).max(200);
-const pos = z.number().positive();
+/** Upper bounds keep a crafted value from making the layout's shrink loop spin. */
+const pos = z.number().positive().max(200);
+const pt = z.number().positive().max(96);
 const id = z.string().min(1);
-const gap = z.number().min(0);
+const gap = z.number().min(0).max(200);
 
 const paperSchema = z.object({
   preset: z.string().min(1),
@@ -77,7 +79,7 @@ const paperSchema = z.object({
 
 const element = z.discriminatedUnion("kind", [
   z.object({
-    kind: z.literal("text"), id, text: z.string(), fontId: z.string().nullable(), sizePt: pos, minSizePt: pos,
+    kind: z.literal("text"), id, text: z.string(), fontId: z.string().nullable(), sizePt: pt, minSizePt: pt,
     letterSpacing: z.number(), caps: z.boolean(), align: z.enum(["left", "center", "right"]),
     maxLines: z.number().int().min(1).max(4), gapMm: gap,
   }),
@@ -92,7 +94,7 @@ const element = z.discriminatedUnion("kind", [
 const layoutSchema = z.object({
   arrangement: z.enum(["column", "picture-left"]),
   pictureAssetId: z.string().nullable(),
-  marginMm: z.number().min(0),
+  marginMm: gap,
   elements: z.array(element).max(30),
 });
 
