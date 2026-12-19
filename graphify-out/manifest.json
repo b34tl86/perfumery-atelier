@@ -300,9 +300,9 @@
     "semantic_hash": ""
   },
   "src/app/page.tsx": {
-    "mtime": 1793305856.0308104,
-    "seen": 1793305861.9737298,
-    "ast_hash": "a196d5b19ae878dfd3493112afe668ca",
+    "mtime": 1797670006.1638453,
+    "seen": 1797670194.2792919,
+    "ast_hash": "b56a69fed47a6b5e10c1cb72f78de18c",
     "semantic_hash": ""
   },
   "src/app/production/page.tsx": {
@@ -456,9 +456,9 @@
     "semantic_hash": ""
   },
   "src/components/IngredientsClient.tsx": {
-    "mtime": 1797455423.4147327,
-    "seen": 1797455545.9641106,
-    "ast_hash": "905356ce959859345190a25a4b57fd41",
+    "mtime": 1797669987.063075,
+    "seen": 1797670194.284296,
+    "ast_hash": "7daa0cf5ef6c37c255ecdd3a72760a28",
     "semantic_hash": ""
   },
   "src/components/InspiredOilsClient.tsx": {
@@ -732,9 +732,9 @@
     "semantic_hash": ""
   },
   "src/lib/stock.ts": {
-    "mtime": 1793302839.4508944,
-    "seen": 1793303525.738053,
-    "ast_hash": "26b8d5b29d319158de54b9439712e73c",
+    "mtime": 1797669987.3100727,
+    "seen": 1797670194.297323,
+    "ast_hash": "c1c7cd2d34673ac09dc33377cfae5a15",
     "semantic_hash": ""
   },
   "src/lib/types.ts": {
@@ -823,13 +823,13 @@
   },
   "drizzle/0000_powerful_valeria_richards.sql": {
     "mtime": 1790954268.8028512,
-    "seen": 1797541074.248428,
+    "seen": 1797541426.04845,
     "ast_hash": "",
     "semantic_hash": ""
   },
   "drizzle/0001_natural_mach_iv.sql": {
     "mtime": 1790954268.8028512,
-    "seen": 1797541074.248428,
+    "seen": 1797541426.04845,
     "ast_hash": "",
     "semantic_hash": ""
   },
@@ -1266,9 +1266,9 @@
     "semantic_hash": ""
   },
   "src/lib/benchCounts.ts": {
-    "mtime": 1793302839.444898,
-    "seen": 1793303525.7365534,
-    "ast_hash": "0b9c9885b625f54d3e75495b23e94ce6",
+    "mtime": 1797669986.5735834,
+    "seen": 1797670194.293313,
+    "ast_hash": "b0d004669b9296215574ea64939d2517",
     "semantic_hash": ""
   },
   "src/lib/benchPrefs.ts": {
@@ -1536,32 +1536,32 @@
     "semantic_hash": ""
   },
   "src/components/BenchDashboard.tsx": {
-    "mtime": 1797456479.4052584,
-    "seen": 1797456773.7874298,
-    "ast_hash": "1e1de13f04b842ce14d9dda76ac209db",
+    "mtime": 1797670005.7192268,
+    "seen": 1797670194.281296,
+    "ast_hash": "e1f803ddd6b8410d72854f240237c552",
     "semantic_hash": ""
   },
   "scripts/add-bench-view-settings.sql": {
     "mtime": 1793302839.4013546,
-    "seen": 1797541074.248428,
+    "seen": 1797541426.04845,
     "ast_hash": "",
     "semantic_hash": ""
   },
   "scripts/add-inspired-oil-internal-name.sql": {
     "mtime": 1793302839.4018548,
-    "seen": 1797541074.248428,
+    "seen": 1797541426.04845,
     "ast_hash": "",
     "semantic_hash": ""
   },
   "scripts/create-attachments-table.sql": {
     "mtime": 1793302839.4018548,
-    "seen": 1797541074.248428,
+    "seen": 1797541426.04845,
     "ast_hash": "",
     "semantic_hash": ""
   },
   "scripts/create-users-table.sql": {
     "mtime": 1793302839.4023561,
-    "seen": 1797541074.248428,
+    "seen": 1797541426.04845,
     "ast_hash": "",
     "semantic_hash": ""
   },
@@ -2029,8 +2029,14 @@
   },
   ".claude/skills/impeccable/scripts/data/font-index.json": {
     "mtime": 1797449420.2794487,
-    "seen": 1797541074.248428,
+    "seen": 1797541426.04845,
     "ast_hash": "",
+    "semantic_hash": ""
+  },
+  "tests/inventory-trust.test.ts": {
+    "mtime": 1797670010.7844152,
+    "seen": 1797670194.3053768,
+    "ast_hash": "e4a59bf6f2a3a008e6545b392f7e0cfc",
     "semantic_hash": ""
   }
 }

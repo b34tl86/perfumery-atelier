@@ -31,6 +31,16 @@ export const levelOf = (i: { reorderG: number }, floorG = 0) => (i.reorderG > 0 
 export const isBelowLevel = (i: { stockG: number; reorderG: number }, floorG = 0) =>
   i.stockG <= 0 || i.stockG < levelOf(i, floorG);
 
+/**
+ * Worth smelling again: its retest date has passed or falls within
+ * `windowDays`. A missing or unreadable date is never due.
+ */
+export const isRetestDue = (i: { expiryDate?: string | null }, windowDays: number, now = Date.now()) => {
+  if (!i.expiryDate) return false;
+  const due = new Date(i.expiryDate).getTime();
+  return !Number.isNaN(due) && due <= now + windowDays * 86_400_000;
+};
+
 /** Owned and below its level. A wishlist material has no stock to run low on. */
 export const isLowStock = (i: Stocked, floorG = 0) => i.owned && isBelowLevel(i, floorG);
 

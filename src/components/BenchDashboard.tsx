@@ -2,6 +2,7 @@ import Link from "next/link";
 import type { CSSProperties, ReactNode } from "react";
 import { InspectorTabs, MetricStrip, PyramidBar, Stat } from "@/components/ui";
 import { analyseFormula } from "@/lib/calc";
+import { isRetestDue } from "@/lib/benchCounts";
 import { money } from "@/lib/currency";
 import { n1 } from "@/lib/format";
 import type { Accord, FormulaSummary, Ingredient } from "@/db/schema";
@@ -16,8 +17,10 @@ import type { Accord, FormulaSummary, Ingredient } from "@/db/schema";
  * resolve; `low` is the shared reorder list, so "low" means the same here as
  * on Shopping.
  */
-export function BenchDashboard({ ingredients, accords, formulas, alcoholPricePerG, low }: {
+export function BenchDashboard({ ingredients, accords, formulas, alcoholPricePerG, low, retestWindowDays }: {
   ingredients: Ingredient[]; accords: Accord[]; formulas: FormulaSummary[]; alcoholPricePerG: number; low: Ingredient[];
+  /** From Settings: a retest date this close counts as due. */
+  retestWindowDays: number;
 }) {
   const shelf = ingredients.filter((i) => !i.deletedAt && !i.archived && i.owned);
   const live = formulas.filter((f) => !f.deletedAt && f.status !== "archived");
@@ -90,6 +93,27 @@ export function BenchDashboard({ ingredients, accords, formulas, alcoholPricePer
       href: "/shopping",
     });
   }
+  // A bottle past or near its retest date: smell it before trusting it in a batch.
+  const now = Date.now();
+  let retests = 0;
+  for (const i of shelf) {
+    if (!isRetestDue(i, retestWindowDays, now)) continue;
+    retests++;
+    const days = Math.ceil((new Date(i.expiryDate!).getTime() - now) / 86_400_000);
+    const past = days <= 0;
+    alerts.push({
+      kind: "review",
+      rank: past ? 2 : 5,
+      name: i.name,
+      sub: `${cap(i.family)} · retest ${past ? "was due" : "due"} ${i.expiryDate}${i.lotNumber ? ` · lot ${i.lotNumber}` : ""}`,
+      family: i.family,
+      state: stateOf(i),
+      figure: past ? `${-days} d` : `${days} d`,
+      figureLabel: past ? "past retest" : "to retest",
+      tone: past ? "danger" : "warn",
+      href: `/ingredients?open=${i.id}`,
+    });
+  }
   alerts.sort((x, y) => x.rank - y.rank || x.name.localeCompare(y.name));
   const of = (k: Alert["kind"]) => alerts.filter((x) => x.kind === k);
   const toOrder = of("order"), toReview = of("review"), toFix = of("fix");
@@ -102,7 +126,8 @@ export function BenchDashboard({ ingredients, accords, formulas, alcoholPricePer
     outInUse && `${outInUse} ${plural(outInUse, "material")} used in live formulas out of stock`,
   ].filter(Boolean).join("; ");
   const queueLine = [
-    toReview.length && `${toReview.length} to review against IFRA`,
+    toReview.length - retests && `${toReview.length - retests} to review against IFRA`,
+    retests && `${retests} to retest`,
     toFix.length && `${toFix.length} to fix`,
     toOrder.length && `${toOrder.length} to order for live formulas`,
   ].filter(Boolean).join(", ");

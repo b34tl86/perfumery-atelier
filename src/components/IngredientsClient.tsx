@@ -29,7 +29,7 @@ import {
   UndoToastBottom,
 } from "./ui";
 import { FAMILIES, NOTES, TYPES, grams, labelize, n1, type MaterialView } from "@/lib/format";
-import { isBelowLevel, isLowStock } from "@/lib/benchCounts";
+import { isBelowLevel, isLowStock, isRetestDue } from "@/lib/benchCounts";
 import { userTags } from "@/lib/materialSpec";
 import { amount, money } from "@/lib/currency";
 import type { Column } from "@/lib/export";
@@ -129,12 +129,7 @@ const segmentsFor = (
   {
     key: "retest",
     label: "Requires retest",
-    match: (i) => {
-      if (!i.expiryDate) return false;
-      const due = new Date(i.expiryDate).getTime();
-      if (Number.isNaN(due)) return false;
-      return due <= Date.now() + retestWindowDays * 86_400_000;
-    },
+    match: (i) => isRetestDue(i, retestWindowDays),
   },
 ];
 

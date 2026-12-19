@@ -65,6 +65,8 @@ export async function applyStockMovements(
   const res = await db.execute<{ id: string; stock_g: number; delta: number }>(sql`
     UPDATE ${ingredients} AS i
        SET stock_g   = GREATEST(0, i.stock_g + v.delta),
+           -- A draw is a use; a reversal gives stock back but the use still happened.
+           last_used_at = CASE WHEN v.delta < 0 THEN now() ELSE i.last_used_at END,
            updated_at = now()
       FROM (VALUES ${values}) AS v(id, delta)
      WHERE i.id = v.id

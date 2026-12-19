@@ -40,7 +40,7 @@ export default async function Dashboard() {
 
   // What is owned and running out, most urgent first. Materials never bought
   // are a shopping decision, not a reorder, and are counted on the Shopping page.
-  const { lowStockFloorG, houseName } = toBenchPrefs(settings);
+  const { lowStockFloorG, houseName, retestWindowDays } = toBenchPrefs(settings);
   const lowStock = reorderList(ingredients, lowStockFloorG);
 
   // Palette coverage: which note positions and families the library can reach.
@@ -172,6 +172,7 @@ export default async function Dashboard() {
         formulas={formulas}
         alcoholPricePerG={settings.alcoholPricePerG}
         low={lowStock}
+        retestWindowDays={retestWindowDays}
       />
 
       {/* Row 2 — the two libraries, side by side. */}
