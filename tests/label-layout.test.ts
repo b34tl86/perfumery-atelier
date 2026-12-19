@@ -38,10 +38,19 @@ test("long title wraps then shrinks, never overflows silently", () => {
     const overflow = r.issues.some((i) => i.elementId === "title" && i.kind === "overflow");
     assert.ok(overflow || ops[0].font.sizePx < (22 * 300) / 72, "either shrinks to fit or is flagged");
     for (const o of ops) assert.ok(measure(o.text, o.font) <= innerW + 1e-9, `"${o.text}" is drawn past the edge`);
-    assert.ok(ops.length <= 2);
     if (minSizePt === 6) assert.ok(!overflow && ops.length === 2, "6 pt fits on two lines");
-    else assert.ok(overflow, "12 pt cannot fit 40 characters in two lines");
+    else assert.ok(overflow && ops.length > 2, "12 pt cannot fit 40 characters in two lines; every line is still shown");
   }
+});
+
+test("overflowing text is still laid out at its minimum size, and flagged", () => {
+  const word = "W".repeat(40);
+  const r = run(tpl([text("t", `${word} a b`, { sizePt: 12, minSizePt: 10, maxLines: 1, align: "left" })]));
+  const ops = texts(r.ops);
+  assert.deepEqual(r.issues.map((i) => [i.elementId, i.kind]), [["t", "overflow"]]);
+  assert.deepEqual(ops.map((o) => o.text), [word, "a b"]);
+  for (const o of ops) assert.deepEqual([o.x, o.font.sizePx], [3 * mm, (10 * 300) / 72]);
+  assert.ok(ops[1].y > ops[0].y);
 });
 
 test("stack is vertically centred", () => {
@@ -59,12 +68,13 @@ test("stack is vertically centred", () => {
 });
 
 test("picture-left puts text right of the picture", () => {
-  const r = run(tpl([text("a", "{house}", { align: "left" }), text("b", "{volume}", { align: "left" })], { arrangement: "picture-left", pictureAssetId: "pic" }), SAMPLE_VALUES, { pic: { w: 100, h: 200 } });
+  const r = run(tpl([text("a", "{house}", { align: "left", sizePt: 6, minSizePt: 6 }), text("b", "{volume}", { align: "left", sizePt: 6, minSizePt: 6 })], { arrangement: "picture-left", pictureAssetId: "pic" }), SAMPLE_VALUES, { pic: { w: 100, h: 200 } });
   const pic = r.ops.find((o) => o.op === "image")!;
   assert.ok(pic && pic.op === "image");
   assert.equal(pic.h, r.heightPx - 2 * 3 * mm);
   const ops = texts(r.ops);
   assert.equal(ops.length, 2);
+  assert.deepEqual(r.issues, []);
   for (const o of ops) assert.ok(o.x >= pic.x + pic.w + 2 * mm - 1e-9);
 });
 

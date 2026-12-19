@@ -98,18 +98,15 @@ export function layoutLabel(o: {
         lines = wrap(words, font, areaW, o.measure);
         if (lines.length <= el.maxLines && lines.every((l) => o.measure(l, font) <= areaW)) break;
         if (pt <= minPt) {
+          // Every line is still drawn so the preview shows what doesn't fit; the issue blocks printing.
           issue(el.id, "overflow", `does not fit in ${el.maxLines} line${el.maxLines > 1 ? "s" : ""} at ${minPt} pt`);
-          lines = lines.slice(0, el.maxLines);
           break;
         }
         pt = Math.max(minPt, pt - 0.5);
       }
       const lineH = LINE * font.sizePx;
       const x = el.align === "left" ? areaX : el.align === "right" ? areaX + areaW : areaX + areaW / 2;
-      // A line still too wide is flagged above and left undrawn rather than drawn past the edge.
-      const textOps: DrawOp[] = lines.flatMap((l, i) =>
-        o.measure(l, font) <= areaW ? [{ op: "text" as const, x, y: i * lineH + BASELINE * font.sizePx, text: l, font, align: el.align }] : [],
-      );
+      const textOps: DrawOp[] = lines.map((l, i) => ({ op: "text", x, y: i * lineH + BASELINE * font.sizePx, text: l, font, align: el.align }));
       blocks.push({ id: el.id, gap, h: lines.length * lineH, ops: textOps });
     } else if (el.kind === "image") {
       const img = o.images[el.assetId];
