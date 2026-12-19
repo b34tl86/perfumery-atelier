@@ -3,6 +3,7 @@
 import { useState, useTransition } from "react";
 import {
   Button,
+  DeleteConfirmModal,
   Panel,
   SearchInput,
   TableWrap,
@@ -117,7 +118,9 @@ export function SettingsClient({
     });
   };
 
+  const [assetToDelete, setAssetToDelete] = useState<{ id: string; name: string } | null>(null);
   const handleDeleteAsset = (id: string) => {
+    setAssetToDelete(null);
     startTransition(async () => {
       const res = await deleteBrandAsset(id);
       showToast(res.ok ? "Deleted" : (res.error ?? "Delete failed"));
@@ -394,11 +397,22 @@ export function SettingsClient({
                         <li key={a.id} className="flex items-center justify-between gap-3 px-3 py-2">
                           <span className="text-bright">{a.name}</span>
                           <span className="text-mute">{a.kind} · {Math.max(1, Math.round(a.size / 1024))} KB</span>
-                          <Button type="button" disabled={isPending} onClick={() => handleDeleteAsset(a.id)}>Delete</Button>
+                          <Button type="button" disabled={isPending} onClick={() => setAssetToDelete({ id: a.id, name: a.name })}>Delete</Button>
                         </li>
                       ))}
                     </ul>
                   )}
+
+                  <DeleteConfirmModal
+                    open={Boolean(assetToDelete)}
+                    title={assetToDelete ? `Delete ${assetToDelete.name}?` : undefined}
+                    subtitle="It is refused while a template or a print setting still uses it."
+                    count={1}
+                    itemName="file"
+                    loading={isPending}
+                    onCancel={() => setAssetToDelete(null)}
+                    onConfirm={() => assetToDelete && handleDeleteAsset(assetToDelete.id)}
+                  />
 
                   <form action={handleSave} className="grid grid-cols-1 md:grid-cols-2 gap-4">
                     <Field label="Print font" help="Used on table PDFs, built-in labels and formula and accord print sheets.">

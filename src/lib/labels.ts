@@ -4,6 +4,8 @@
  * so every label can be checked as text.
  */
 
+import { cssUrl, PRINT_AFTER_FONT_SCRIPT } from "./brandAssets";
+
 export type LabelFormat = "a4-21" | "roll-62x29";
 
 export const LABEL_FORMATS: { key: LabelFormat; label: string }[] = [
@@ -125,11 +127,11 @@ export function labelSheetHtml(o: {
   .product { font-size: 11pt; font-weight: 700; }
   .batch { font-size: 5.5pt; }${
     o.fontUrl
-      ? `\n  @font-face { font-family: "Atelier Print"; src: url("${o.fontUrl}"); }\n  body { font-family: "Atelier Print", -apple-system, "Segoe UI", system-ui, sans-serif; }`
+      ? `\n  @font-face { font-family: "Atelier Print"; src: url("${cssUrl(o.fontUrl)}"); }\n  body { font-family: "Atelier Print", -apple-system, "Segoe UI", system-ui, sans-serif; }`
       : ""
   }
 </style></head><body>
 ${body}
-<script>window.addEventListener("load", () => { window.focus(); window.print(); });<\/script>
+${o.fontUrl ? PRINT_AFTER_FONT_SCRIPT : `<script>window.addEventListener("load", () => { window.focus(); window.print(); });<\/script>`}
 </body></html>`;
 }

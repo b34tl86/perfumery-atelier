@@ -57,3 +57,12 @@ export function printBrand(p: { printFontId: string | null; printLogoId: string 
     logoUrl: p.printLogoId ? origin + brandAssetUrl(p.printLogoId) : undefined,
   };
 }
+
+/** A URL made safe inside CSS url("...") in a <style> block. */
+export const cssUrl = (u: string): string => u.replace(/["'\\()<>\s]/g, (c) => "%" + c.charCodeAt(0).toString(16).padStart(2, "0"));
+
+/** A URL made safe inside an HTML attribute. */
+export const attrUrl = (u: string): string => u.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+
+/** Prints once the brand font has loaded, or after 3 s so a failed font never stops the print. */
+export const PRINT_AFTER_FONT_SCRIPT = `<script>window.addEventListener("load", () => { window.focus(); const go = () => window.print(); Promise.race([document.fonts.load('12px "Atelier Print"'), new Promise((r) => setTimeout(r, 3000))]).then(go, go); });<\\/script>`;

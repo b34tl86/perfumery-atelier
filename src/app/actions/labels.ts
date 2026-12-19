@@ -7,7 +7,7 @@ import { getDb } from "@/db";
 import { brandAssets, labelTemplates } from "@/db/schema";
 import { getSettings } from "@/db/queries";
 import { assetUsage, checkBrandAsset } from "@/lib/brandAssets";
-import type { Layout } from "@/lib/labelTemplate";
+import { parseLayout, type Layout } from "@/lib/labelTemplate";
 
 const refresh = () => {
   revalidatePath("/settings");
@@ -45,14 +45,26 @@ export async function uploadBrandAsset(formData: FormData): Promise<{ ok: boolea
 /** Delete an asset, unless a template or a print setting still uses it. */
 export async function deleteBrandAsset(id: string): Promise<{ ok: boolean; error?: string }> {
   await requireSession();
-  const db = getDb();
-  const [templates, settings] = await Promise.all([
-    db.select({ name: labelTemplates.name, layout: labelTemplates.layout }).from(labelTemplates).where(isNull(labelTemplates.deletedAt)),
-    getSettings(),
-  ]);
-  const used = assetUsage(id, templates as { name: string; layout: Layout }[], settings);
-  if (used.length) return { ok: false, error: `Still used by: ${used.join(", ")}. Change those first.` };
-  await db.delete(brandAssets).where(eq(brandAssets.id, id));
-  refresh();
-  return { ok: true };
+  try {
+    const db = getDb();
+    const [rows, settings] = await Promise.all([
+      db.select({ name: labelTemplates.name, layout: labelTemplates.layout }).from(labelTemplates).where(isNull(labelTemplates.deletedAt)),
+      getSettings(),
+    ]);
+    const templates = rows.flatMap((r) => {
+      try {
+        return [{ name: r.name, layout: parseLayout(r.layout) as Layout }];
+      } catch {
+        return []; // a template that cannot be read cannot be using the asset in any way we can see
+      }
+    });
+    const used = assetUsage(id, templates, settings);
+    if (used.length) return { ok: false, error: `Still used by: ${used.join(", ")}. Change those first.` };
+    await db.delete(brandAssets).where(eq(brandAssets.id, id));
+    refresh();
+    return { ok: true };
+  } catch (err) {
+    console.error("deleteBrandAsset failed:", err);
+    return { ok: false, error: "Delete failed. Please try again." };
+  }
 }

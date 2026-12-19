@@ -1,3 +1,4 @@
+import { attrUrl, cssUrl, PRINT_AFTER_FONT_SCRIPT } from "./brandAssets";
 /**
  * One column specification drives every export format, so a table can never
  * disagree with its own CSV.
@@ -123,14 +124,14 @@ export function toPrintableHtml<T>(
   tr { break-inside: avoid; }
   thead { display: table-header-group; }${
     brand?.fontUrl
-      ? `\n  @font-face { font-family: "Atelier Print"; src: url("${brand.fontUrl}"); }\n  body { font-family: "Atelier Print", -apple-system, "Segoe UI", system-ui, sans-serif; }`
+      ? `\n  @font-face { font-family: "Atelier Print"; src: url("${cssUrl(brand.fontUrl)}"); }\n  body { font-family: "Atelier Print", -apple-system, "Segoe UI", system-ui, sans-serif; }`
       : ""
   }
 </style></head><body>
-${brand?.logoUrl ? `<img src="${brand.logoUrl}" alt="" style="height:12mm;margin-bottom:3mm">\n` : ""}<h1>${esc(title)}</h1>
+${brand?.logoUrl ? `<img src="${attrUrl(brand.logoUrl)}" alt="" style="height:12mm;margin-bottom:3mm">\n` : ""}<h1>${esc(title)}</h1>
 <div class="meta">${rows.length} row${rows.length === 1 ? "" : "s"} · ${new Date().toLocaleString("en-GB")}</div>
 <table><thead><tr>${head}</tr></thead><tbody>${body}</tbody></table>
-<script>window.addEventListener("load", () => { window.focus(); window.print(); });<\/script>
+${brand?.fontUrl ? PRINT_AFTER_FONT_SCRIPT : `<script>window.addEventListener("load", () => { window.focus(); window.print(); });<\/script>`}
 </body></html>`;
 }
 

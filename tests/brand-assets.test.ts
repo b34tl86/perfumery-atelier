@@ -94,3 +94,29 @@ test("a backup without files still carries brand asset contents", () => {
   const b = buildBackup({ brandAssets: [row] }, { now: new Date(0), includeFiles: false });
   assert.equal(b.tables.brandAssets[0].dataUrl, row.dataUrl);
 });
+
+test("print waits for the brand font only when there is one", () => {
+  const rows = [{ n: "Rose" }];
+  const cols = [{ key: "n", header: "Name", value: (r: { n: string }) => r.n }];
+  const o = { format: "a4-21", kind: "bench", batch: { code: "B", date: "2026-12-19", volumeMl: 50, concentration: 20, formulaName: "Oud", formulaVersion: 1 }, readyOn: "2027-01-30", houseName: "M", copies: 1 } as const;
+  const plain = 'window.addEventListener("load", () => { window.focus(); window.print(); });';
+  assert.ok(toPrintableHtml(rows, cols, "T").includes(plain));
+  assert.ok(labelSheetHtml(o).includes(plain));
+  for (const html of [toPrintableHtml(rows, cols, "T", { fontUrl: "http://x/f" }), labelSheetHtml({ ...o, fontUrl: "http://x/f" })]) {
+    assert.ok(html.includes("document.fonts.load") && html.includes("setTimeout(r, 3000)") && !html.includes(plain));
+  }
+});
+
+test("urls cannot break out of the print page", () => {
+  const rows = [{ n: "Rose" }];
+  const cols = [{ key: "n", header: "Name", value: (r: { n: string }) => r.n }];
+  const html = toPrintableHtml(rows, cols, "T", { fontUrl: 'http://x/f"); } body { color: red', logoUrl: 'http://x/l"><script>1</script>' });
+  assert.ok(!html.includes('f");') && !html.includes('l"><script>1'));
+  assert.ok(html.includes("%22") && html.includes("&quot;"));
+});
+
+test("deleting an asset is guarded and confirmed", () => {
+  const act = src("src/app/actions/labels.ts");
+  assert.ok(act.includes("parseLayout(") && act.includes("catch (err)"));
+  assert.ok(src("src/components/SettingsClient.tsx").includes("<DeleteConfirmModal"));
+});
