@@ -77,5 +77,6 @@ test("each batch prints labels, asking kind and copies; a deleted formula cannot
   assert.ok(/name="labelKind"/.test(pc) && /value="bench"/.test(pc) && /value="bottle"/.test(pc));
   assert.ok(/type="number"[^>]*min=\{1\}[^>]*max=\{500\}|min=\{1\}[^>]*max=\{500\}[^>]*type="number"/.test(pc), "copies field is bounded");
   assert.ok(pc.includes("The formula for this batch was deleted"), "disabled Label button says why");
+  assert.equal((pc.match(/name="labelKind"[^\n]*w-auto/g) ?? []).length, 2, "radios opt out of the full-width input rule, so each sits beside its text");
   assert.ok(src("src", "lib", "export.ts").includes("export function openPrintWindow("));
 });

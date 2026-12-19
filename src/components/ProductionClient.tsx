@@ -357,14 +357,14 @@ function LabelDialog({
         <fieldset className="space-y-2">
           <legend className="mb-1 text-[12px] text-dim">Label</legend>
           <label className="flex cursor-pointer items-start gap-2">
-            <input type="radio" name="labelKind" value="bench" checked={kind === "bench"} onChange={() => setKind("bench")} className="mt-0.5 accent-jade" />
+            <input type="radio" name="labelKind" value="bench" checked={kind === "bench"} onChange={() => setKind("bench")} className="mt-0.5 w-auto shrink-0 accent-jade" />
             <span>
               <span className="block text-bright">Bench label</span>
               <span className="block text-[11px] text-mute">Formula, batch code, made and ready dates, size and strength</span>
             </span>
           </label>
           <label className="flex cursor-pointer items-start gap-2">
-            <input type="radio" name="labelKind" value="bottle" checked={kind === "bottle"} onChange={() => setKind("bottle")} className="mt-0.5 accent-jade" />
+            <input type="radio" name="labelKind" value="bottle" checked={kind === "bottle"} onChange={() => setKind("bottle")} className="mt-0.5 w-auto shrink-0 accent-jade" />
             <span>
               <span className="block text-bright">Bottle label</span>
               <span className="block text-[11px] text-mute">House name, product, strength, size and batch code</span>
