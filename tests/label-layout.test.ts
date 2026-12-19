@@ -134,3 +134,17 @@ test("picture-left without a picture lays out as a column", () => {
   const els = [text("a", "{house}", { sizePt: 6, minSizePt: 6 })];
   assert.deepEqual(run(tpl(els, { arrangement: "picture-left", pictureAssetId: null })), run(tpl(els)));
 });
+
+test("codes that can't be encoded are flagged and draw nothing, keeping their box", () => {
+  const els: LabelElement[] = [
+    { kind: "barcode", id: "b", content: "Rosé", sizeMm: 20, gapMm: 0 },
+    { kind: "qr", id: "q", content: "x".repeat(5000), sizeMm: 10, gapMm: 0 },
+  ];
+  const r = run(tpl(els));
+  assert.deepEqual(r.issues.filter((i) => i.kind === "bad-code").map((i) => i.elementId), ["b", "q"]);
+  assert.equal(r.ops.length, 0);
+  const ok = run(tpl([{ kind: "barcode", id: "b", content: "ABC-1", sizeMm: 20, gapMm: 0 }]));
+  assert.equal(ok.issues.length, 0);
+  assert.equal(ok.ops.length, 1);
+  assert.equal(run(tpl([{ kind: "barcode", id: "b", content: "", sizeMm: 20, gapMm: 0 }])).issues[0].kind, "bad-code");
+});

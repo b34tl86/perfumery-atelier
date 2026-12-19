@@ -61,6 +61,7 @@ function wave(ctx: CanvasRenderingContext2D, x: number, cy: number, w: number, s
     if (i === 0) ctx.moveTo(x, py);
     else ctx.lineTo(x + i, py);
   }
+  ctx.lineTo(x + w, cy + 2 * s * Math.sin((w / (12 * s)) * 2 * Math.PI));
   ctx.stroke();
 }
 

@@ -3,6 +3,7 @@
  * operations in printer pixels. Pure: text is measured by an injected
  * function, so the same layout drives the preview, the printer and tests.
  */
+import { code128, qrMatrix } from "./labelBitmap";
 import { fillFields, type FieldKey } from "./labelFields";
 import type { LabelTemplate, OrnamentEl } from "./labelTemplate";
 
@@ -14,7 +15,7 @@ export type DrawOp =
   | { op: "image"; assetId: string; x: number; y: number; w: number; h: number; dither: boolean }
   | { op: "ornament"; style: OrnamentEl["style"]; x: number; y: number; w: number; strokePx: number }
   | { op: "qr" | "barcode"; content: string; x: number; y: number; /** width */ size: number };
-export type LayoutIssue = { elementId: string; kind: "overflow" | "missing-image" | "missing-font" | "unknown-field"; detail: string };
+export type LayoutIssue = { elementId: string; kind: "overflow" | "missing-image" | "missing-font" | "unknown-field" | "bad-code"; detail: string };
 
 export const FALLBACK_FAMILY = "Atelier Label Sans";
 const LINE = 1.15;
@@ -34,6 +35,18 @@ function wrap(words: string[], font: FontSpec, maxW: number, measure: Measure): 
   }
   if (line) lines.push(line);
   return lines;
+}
+
+/** Why a QR/barcode can't be drawn, or null. Mirrors what qrMatrix/code128 accept. */
+function codeProblem(kind: "qr" | "barcode", content: string): string | null {
+  if (!content) return "Nothing to encode";
+  if (kind === "barcode") return /^[\x20-\x7e]+$/.test(content) ? null : "Barcodes can only hold plain letters, digits and symbols (no accents)";
+  try {
+    qrMatrix(content);
+    return null;
+  } catch {
+    return "Too much text for a QR code";
+  }
 }
 
 export function layoutLabel(o: {
@@ -136,7 +149,10 @@ export function layoutLabel(o: {
       const size = el.sizeMm * pxPerMm;
       tooWide(el.id, size);
       const h = el.kind === "qr" ? size : 0.35 * size;
-      blocks.push({ id: el.id, gap, h, ops: [{ op: el.kind, content: fill(el.content), x: centred(size), y: 0, size }] });
+      const content = fill(el.content);
+      const bad = codeProblem(el.kind, content);
+      if (bad) issue(el.id, "bad-code", bad);
+      blocks.push({ id: el.id, gap, h, ops: bad ? [] : [{ op: el.kind, content, x: centred(size), y: 0, size }] });
     }
   }
 
