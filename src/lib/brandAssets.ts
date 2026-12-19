@@ -65,4 +65,4 @@ export const cssUrl = (u: string): string => u.replace(/["'\\()<>\s]/g, (c) => "
 export const attrUrl = (u: string): string => u.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
 
 /** Prints once the brand font has loaded, or after 3 s so a failed font never stops the print. */
-export const PRINT_AFTER_FONT_SCRIPT = `<script>window.addEventListener("load", () => { window.focus(); const go = () => window.print(); Promise.race([document.fonts.load('12px "Atelier Print"'), new Promise((r) => setTimeout(r, 3000))]).then(go, go); });<\\/script>`;
+export const PRINT_AFTER_FONT_SCRIPT = `<script>window.addEventListener("load", () => { window.focus(); const go = () => window.print(); Promise.race([document.fonts.load('12px "Atelier Print"'), new Promise((r) => setTimeout(r, 3000))]).then(go, go); });<\/script>`;

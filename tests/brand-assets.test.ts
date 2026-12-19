@@ -120,3 +120,18 @@ test("deleting an asset is guarded and confirmed", () => {
   assert.ok(act.includes("parseLayout(") && act.includes("catch (err)"));
   assert.ok(src("src/components/SettingsClient.tsx").includes("<DeleteConfirmModal"));
 });
+
+test("every print script is closed", () => {
+  const rows = [{ n: "Rose" }];
+  const cols = [{ key: "n", header: "Name", value: (r: { n: string }) => r.n }];
+  const o = { format: "a4-21", kind: "bench", batch: { code: "B", date: "2026-12-19", volumeMl: 50, concentration: 20, formulaName: "Oud", formulaVersion: 1 }, readyOn: "2027-01-30", houseName: "M", copies: 1 } as const;
+  const count = (s: string, n: string) => s.split(n).length - 1;
+  for (const html of [
+    toPrintableHtml(rows, cols, "T"), toPrintableHtml(rows, cols, "T", { fontUrl: "http://x/f" }),
+    labelSheetHtml(o), labelSheetHtml({ ...o, fontUrl: "http://x/f" }),
+  ]) {
+    assert.ok(!html.includes("<\\/script>"));
+    assert.equal(count(html, "<script>"), 1);
+    assert.equal(count(html, "</script>"), 1);
+  }
+});
