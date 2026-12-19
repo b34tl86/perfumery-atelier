@@ -54,7 +54,7 @@ export const BACKUP_TABLES: BackupTable[] = [
 const SECRET_COLUMNS: Record<string, string[]> = { settings: ["googleApiKey", "openaiApiKey"] };
 
 /** Where the contents of a picture or a document are kept. */
-const FILE_COLUMNS: Record<string, string[]> = { formulas: ["imageUrl"], attachments: ["dataUrl"], brandAssets: ["dataUrl"] };
+const FILE_COLUMNS: Record<string, string[]> = { formulas: ["imageUrl"], attachments: ["dataUrl"] };
 
 export interface Backup {
   format: typeof BACKUP_FORMAT;

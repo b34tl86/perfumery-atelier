@@ -3,6 +3,7 @@ import fs from "node:fs";
 import path from "node:path";
 import test from "node:test";
 import { assetUsage, brandHeaders, checkBrandAsset } from "../src/lib/brandAssets";
+import { buildBackup } from "../src/lib/backup";
 import { toPrintableHtml } from "../src/lib/export";
 import { labelSheetHtml } from "../src/lib/labels";
 import type { Layout } from "../src/lib/labelTemplate";
@@ -86,4 +87,10 @@ test("built-in labels take the print font", () => {
 test("the asset route needs a session and sends the safe headers", () => {
   const route = src("src/app/api/brand/[id]/route.ts");
   assert.ok(route.includes("requireSession()") && route.includes("brandHeaders("));
+});
+
+test("a backup without files still carries brand asset contents", () => {
+  const row = { id: "a", kind: "font", name: "F", mime: "font/ttf", dataUrl: "data:font/ttf;base64,AAAA", size: 3 };
+  const b = buildBackup({ brandAssets: [row] }, { now: new Date(0), includeFiles: false });
+  assert.equal(b.tables.brandAssets[0].dataUrl, row.dataUrl);
 });
