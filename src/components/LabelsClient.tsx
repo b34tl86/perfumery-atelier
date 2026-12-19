@@ -1,10 +1,11 @@
 "use client";
 
-import { useEffect, useState, useTransition } from "react";
+import { useEffect, useRef, useState, useTransition } from "react";
 import { deleteLabelTemplate, duplicateLabelTemplate, renameLabelTemplate, saveLabelTemplate } from "@/app/actions/labels";
 import { SAMPLE_VALUES, type FieldKey } from "@/lib/labelFields";
 import type { LayoutIssue } from "@/lib/labelLayout";
 import { starterTemplate, type LabelTemplate } from "@/lib/labelTemplate";
+import { setLeaveGuard } from "@/lib/leaveGuard";
 import { LabelEditor } from "./LabelEditor";
 import { LabelPreview, type AssetInfo } from "./LabelPreview";
 import { Modal } from "./Modal";
@@ -33,22 +34,48 @@ export function LabelsClient({
   const [issues, setIssues] = useState<LayoutIssue[]>([]);
   const [renaming, setRenaming] = useState<{ id: string; name: string } | null>(null);
   const [deleting, setDeleting] = useState<LabelTemplate | null>(null);
-  const [toast, setToast] = useState<string | null>(null);
+  const [toast, setToast] = useState<{ msg: string; error: boolean } | null>(null);
+  const toastTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
   const [pending, startTransition] = useTransition();
 
   const dirty = !!draft && body(draft) !== saved;
   const values = previews.find((p) => p.id === previewId)?.values ?? SAMPLE_VALUES;
 
+  // Unsaved work is asked about before a reload or close, a link off this page, or a palette jump.
   useEffect(() => {
     if (!dirty) return;
-    const warn = (e: BeforeUnloadEvent) => e.preventDefault();
+    const leaving = (href: string) => {
+      const url = new URL(href, location.href);
+      return url.origin === location.origin && url.pathname !== "/labels";
+    };
+    const ask = () => confirm("Leave without saving? Your changes to this label will be lost.");
+    const warn = (e: BeforeUnloadEvent) => {
+      e.preventDefault();
+      e.returnValue = ""; // older Chromium
+    };
+    const onClick = (e: MouseEvent) => {
+      if (e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+      const a = e.target instanceof Element ? e.target.closest("a[href]") : null;
+      if (!(a instanceof HTMLAnchorElement) || (a.target && a.target !== "_self") || a.hasAttribute("download")) return;
+      if (leaving(a.href) && !ask()) {
+        e.preventDefault();
+        e.stopPropagation(); // capture phase: the Link's own handler never runs
+      }
+    };
     window.addEventListener("beforeunload", warn);
-    return () => window.removeEventListener("beforeunload", warn);
+    document.addEventListener("click", onClick, true);
+    setLeaveGuard((href) => !leaving(href) || ask());
+    return () => {
+      window.removeEventListener("beforeunload", warn);
+      document.removeEventListener("click", onClick, true);
+      setLeaveGuard(null);
+    };
   }, [dirty]);
 
-  const showToast = (msg: string) => {
-    setToast(msg);
-    setTimeout(() => setToast(null), 3000);
+  const showToast = (msg: string, error = false) => {
+    clearTimeout(toastTimer.current);
+    setToast({ msg, error });
+    toastTimer.current = setTimeout(() => setToast(null), 3000);
   };
 
   /** Opens a template, asking first if this one has unsaved changes. */
@@ -66,7 +93,7 @@ export function LabelsClient({
       const t = starterTemplate("Untitled label");
       const res = await saveLabelTemplate(t);
       if (res.ok && res.id) open({ id: res.id, ...t }, false);
-      else showToast(res.error ?? "Could not create the template");
+      else showToast(res.error ?? "Could not create the template", true);
     });
 
   const save = () =>
@@ -76,7 +103,7 @@ export function LabelsClient({
       if (res.ok) {
         setSaved(body(draft));
         showToast("Template saved");
-      } else showToast(res.error ?? "Save failed");
+      } else showToast(res.error ?? "Save failed", true);
     });
 
   const duplicate = (t: LabelTemplate) =>
@@ -85,14 +112,14 @@ export function LabelsClient({
       const res = await duplicateLabelTemplate(t.id);
       // The copy is of the saved template, as stored.
       if (res.ok && res.id) open({ ...t, id: res.id, name: `${t.name.slice(0, 75)} copy` }, false);
-      else showToast(res.error ?? "Duplicate failed");
+      else showToast(res.error ?? "Duplicate failed", true);
     });
 
   const rename = () =>
     startTransition(async () => {
       if (!renaming) return;
       const res = await renameLabelTemplate(renaming.id, renaming.name);
-      if (!res.ok) return showToast(res.error ?? "Rename failed");
+      if (!res.ok) return showToast(res.error ?? "Rename failed", true);
       if (draft?.id === renaming.id) setDraft({ ...draft, name: renaming.name.trim() });
       setRenaming(null);
     });
@@ -101,7 +128,7 @@ export function LabelsClient({
     startTransition(async () => {
       if (!deleting) return;
       const res = await deleteLabelTemplate(deleting.id);
-      if (!res.ok) return showToast(res.error ?? "Delete failed");
+      if (!res.ok) return showToast(res.error ?? "Delete failed", true);
       if (draft?.id === deleting.id) open(templates.find((t) => t.id !== deleting.id) ?? null, false);
       setDeleting(null);
       showToast(`Deleted ${deleting.name}`);
@@ -233,8 +260,13 @@ export function LabelsClient({
       />
 
       {toast && (
-        <div role="status" className="fixed bottom-5 right-5 z-50 rounded bg-jade px-4 py-2.5 text-[11px] font-semibold text-ink-950 shadow-xl animate-in fade-in slide-in-from-bottom-3">
-          {toast}
+        <div
+          role={toast.error ? "alert" : "status"}
+          className={`fixed bottom-5 right-5 z-50 rounded px-4 py-2.5 text-[11px] font-semibold shadow-xl animate-in fade-in slide-in-from-bottom-3 ${
+            toast.error ? "border border-danger/40 bg-ink-900 text-danger" : "bg-jade text-ink-950"
+          }`}
+        >
+          {toast.msg}
         </div>
       )}
     </div>

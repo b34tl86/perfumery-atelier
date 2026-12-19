@@ -68,6 +68,8 @@ export function LabelPreview({
   const canvas = useRef<HTMLCanvasElement>(null);
   const [issues, setIssues] = useState<LayoutIssue[]>([]);
   const [error, setError] = useState<string | null>(null);
+  /** Kept through a failed render, so the editor's red outlines don't vanish with it. */
+  const lastIssues = useRef<LayoutIssue[]>([]);
   const report = useRef(onIssues);
   useEffect(() => {
     report.current = onIssues;
@@ -83,6 +85,7 @@ export function LabelPreview({
         canvas.current.width = off.width;
         canvas.current.height = off.height;
         canvas.current.getContext("2d")?.drawImage(off, 0, 0);
+        lastIssues.current = r.issues;
         setIssues(r.issues);
         setError(null);
         report.current?.(r.issues, null);
@@ -90,9 +93,11 @@ export function LabelPreview({
       .catch((err) => {
         if (stale) return;
         const text = renderErrorText(err, assets);
-        setIssues([]);
+        // The last good label would pass for this one: blank the canvas instead.
+        const c = canvas.current;
+        c?.getContext("2d")?.clearRect(0, 0, c.width, c.height);
         setError(text);
-        report.current?.([], text);
+        report.current?.(lastIssues.current, text);
       });
     return () => {
       stale = true;
@@ -106,7 +111,7 @@ export function LabelPreview({
         ref={canvas}
         role="img"
         aria-label={`Preview of ${template.name}, ${widthMm} x ${heightMm} mm`}
-        className={`block border border-ink-600 bg-ink-950 ${rounded ? "rounded-lg" : ""} ${error ? "opacity-40" : ""}`}
+        className={`block border border-ink-600 bg-ink-950 ${rounded ? "rounded-lg" : ""}`}
         style={{ aspectRatio: `${widthMm} / ${heightMm}`, width: "auto", height: "auto", maxWidth: "100%", maxHeight: compact ? 56 : 420 }}
       />
       {!compact && (error || issues.length > 0) && (

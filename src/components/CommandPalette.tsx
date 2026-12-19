@@ -1,6 +1,7 @@
 "use client";
 
 import { useRouter } from "next/navigation";
+import { mayLeave } from "@/lib/leaveGuard";
 import { useCallback, useEffect, useMemo, useState } from "react";
 
 export interface PaletteItem {
@@ -80,7 +81,7 @@ export function CommandPalette({ items }: { items: PaletteItem[] }) {
   const go = useCallback(
     (item: PaletteItem) => {
       close();
-      router.push(item.href);
+      if (mayLeave(item.href)) router.push(item.href);
     },
     [router, close],
   );
