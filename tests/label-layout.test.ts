@@ -1,0 +1,87 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+import { SAMPLE_VALUES } from "../src/lib/labelFields";
+import { layoutLabel, type DrawOp, type Measure } from "../src/lib/labelLayout";
+import { PAPER_PRESETS, starterTemplate, type LabelElement, type LabelTemplate, type TextEl } from "../src/lib/labelTemplate";
+
+const measure: Measure = (t, f) => t.length * (f.sizePx * 0.6 + f.letterSpacingPx);
+const mm = 300 / 25.4;
+const paper = (key: string) => ({ ...PAPER_PRESETS.find((p) => p.key === key)!.paper });
+const text = (id: string, t: string, extra: Partial<TextEl> = {}): TextEl => ({
+  kind: "text", id, text: t, fontId: null, sizePt: 10, minSizePt: 10, letterSpacing: 0, caps: false, align: "center", maxLines: 1, gapMm: 0, ...extra,
+});
+const tpl = (elements: LabelElement[], o: Partial<LabelTemplate["layout"]> = {}, key = "m2-50x50"): LabelTemplate => ({
+  id: "t", name: "T", paper: paper(key), layout: { arrangement: "column", pictureAssetId: null, marginMm: 3, elements, ...o },
+});
+const run = (template: LabelTemplate, values = SAMPLE_VALUES, images: Record<string, { w: number; h: number }> = {}, fonts: Record<string, string> = {}) =>
+  layoutLabel({ template, values, measure, images, fonts });
+const texts = (ops: DrawOp[]) => ops.filter((o): o is Extract<DrawOp, { op: "text" }> => o.op === "text");
+
+test("units: 50 mm at 300 dpi is 591 px wide", () => {
+  const r = run(tpl([]));
+  assert.equal(r.widthPx, Math.round((50 * 300) / 25.4));
+  assert.equal(r.widthPx, 591);
+});
+
+test("caps uppercase accented titles", () => {
+  const r = run(tpl([text("title", "{title}", { caps: true })]));
+  assert.equal(texts(r.ops)[0].text, "ÉCLAT DE FEMME");
+});
+
+test("long title wraps then shrinks, never overflows silently", () => {
+  const title = "The Very Long Midnight Citrus Rose Oud X"; // 40 characters
+  assert.equal(title.length, 40);
+  const innerW = 591 - 2 * 3 * mm;
+  for (const minSizePt of [6, 12]) {
+    const r = run(tpl([text("title", "{title}", { sizePt: 22, minSizePt, maxLines: 2 })], {}, "m2-50x30"), { ...SAMPLE_VALUES, title });
+    const ops = texts(r.ops);
+    const overflow = r.issues.some((i) => i.elementId === "title" && i.kind === "overflow");
+    assert.ok(overflow || ops[0].font.sizePx < (22 * 300) / 72, "either shrinks to fit or is flagged");
+    for (const o of ops) assert.ok(measure(o.text, o.font) <= innerW + 1e-9, `"${o.text}" is drawn past the edge`);
+    assert.ok(ops.length <= 2);
+    if (minSizePt === 6) assert.ok(!overflow && ops.length === 2, "6 pt fits on two lines");
+    else assert.ok(overflow, "12 pt cannot fit 40 characters in two lines");
+  }
+});
+
+test("stack is vertically centred", () => {
+  const s = starterTemplate("Square");
+  const r = run({ id: "t", ...s });
+  const first = s.layout.elements[0] as TextEl;
+  const ops = texts(r.ops);
+  const firstOp = ops[0];
+  const lastOp = ops[ops.length - 1];
+  // Every gap (the first included) is space above its element and is part of the centred stack.
+  const top = firstOp.y - 0.85 * firstOp.font.sizePx - first.gapMm * mm;
+  const bottom = r.heightPx - (lastOp.y - 0.85 * lastOp.font.sizePx + 1.15 * lastOp.font.sizePx);
+  assert.ok(Math.abs(top - bottom) <= 1, `top ${top} vs bottom ${bottom}`);
+  assert.deepEqual(r.issues, []);
+});
+
+test("picture-left puts text right of the picture", () => {
+  const r = run(tpl([text("a", "{house}", { align: "left" }), text("b", "{volume}", { align: "left" })], { arrangement: "picture-left", pictureAssetId: "pic" }), SAMPLE_VALUES, { pic: { w: 100, h: 200 } });
+  const pic = r.ops.find((o) => o.op === "image")!;
+  assert.ok(pic && pic.op === "image");
+  assert.equal(pic.h, r.heightPx - 2 * 3 * mm);
+  const ops = texts(r.ops);
+  assert.equal(ops.length, 2);
+  for (const o of ops) assert.ok(o.x >= pic.x + pic.w + 2 * mm - 1e-9);
+});
+
+test("missing image and font are reported, not thrown", () => {
+  const r = run(tpl([{ kind: "image", id: "logo", assetId: "gone", widthMm: 10, dither: true, gapMm: 0 }, text("t", "Hi", { fontId: "gone-font" })], { arrangement: "picture-left", pictureAssetId: "gone-pic" }));
+  assert.deepEqual(r.issues.map((i) => [i.elementId, i.kind]), [["picture", "missing-image"], ["logo", "missing-image"], ["t", "missing-font"]]);
+  assert.ok(!r.ops.some((o) => o.op === "image"));
+  assert.equal(texts(r.ops)[0].font.family, "Atelier Label Sans");
+});
+
+test("unknown fields are reported", () => {
+  const r = run(tpl([text("t", "{nope} {title} {nope}", { sizePt: 6, minSizePt: 6, maxLines: 3 })]));
+  assert.deepEqual(r.issues, [{ elementId: "t", kind: "unknown-field", detail: "nope" }]);
+});
+
+test("a stack taller than the label is flagged on the element that crosses the bottom", () => {
+  const els = ["a", "b", "c", "d"].map((id) => text(id, "X", { sizePt: 20, minSizePt: 20, gapMm: 1 }));
+  const r = run(tpl(els, {}, "m2-40x30"));
+  assert.deepEqual(r.issues.map((i) => [i.elementId, i.kind]), [["c", "overflow"]]);
+});
