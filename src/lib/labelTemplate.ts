@@ -121,7 +121,7 @@ export function starterTemplate(name: string): Omit<LabelTemplate, "id"> {
       pictureAssetId: null,
       marginMm: 3,
       elements: [
-        text("house", "{house}", 8, 40),
+        text("house", "{house}", 8, 40, { maxLines: 2 }),
         text("title", "{title}", 22, 5, { minSizePt: 12, maxLines: 2 }),
         { kind: "ornament", id: "ornament", style: "double-wave", widthMm: 18, strokeMm: 0.3, gapMm: 2 },
         text("strength", "{strength}", 7, 40),

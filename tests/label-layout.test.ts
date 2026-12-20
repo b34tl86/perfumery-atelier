@@ -67,6 +67,11 @@ test("stack is vertically centred", () => {
   assert.deepEqual(r.issues, []);
 });
 
+test("the starter layout fits a three-word house name", () => {
+  const r = run({ id: "t", ...starterTemplate("Square") }, { ...SAMPLE_VALUES, house: "Maison Rivera Perfumery" });
+  assert.deepEqual(r.issues.filter((i) => i.elementId === "house"), []);
+});
+
 test("picture-left puts text right of the picture", () => {
   const r = run(tpl([text("a", "{house}", { align: "left", sizePt: 6, minSizePt: 6 }), text("b", "{volume}", { align: "left", sizePt: 6, minSizePt: 6 })], { arrangement: "picture-left", pictureAssetId: "pic" }), SAMPLE_VALUES, { pic: { w: 100, h: 200 } });
   const pic = r.ops.find((o) => o.op === "image")!;
