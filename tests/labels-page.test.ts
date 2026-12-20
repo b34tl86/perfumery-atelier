@@ -60,6 +60,8 @@ test("layout issues and render errors read in plain words", () => {
     "'{title}' doesn't fit — shorten it, lower the size or allow more lines",
   );
   assert.match(issueText({ elementId: "volume", kind: "overflow", detail: "the label is too short for everything on it" }, t), /too short/);
+  const orn = t.layout.elements.find((e) => e.kind === "ornament")!.id;
+  assert.match(issueText({ elementId: orn, kind: "overflow", detail: "the label is too short for everything on it" }, t), /from the ornament down/);
   assert.match(issueText({ elementId: "house", kind: "unknown-field", detail: "titel" }, t), /\{titel\}/);
   const assets = [{ id: "f1", kind: "font", name: "Didot Light" }];
   assert.equal(renderErrorText(new Error("Font f1 could not be loaded"), assets), "The font 'Didot Light' could not be loaded");

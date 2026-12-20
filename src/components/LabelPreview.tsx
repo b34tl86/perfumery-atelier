@@ -22,7 +22,7 @@ export function issueText(issue: LayoutIssue, t: LabelTemplate): string {
   const what = elementName(t, issue.elementId);
   switch (issue.kind) {
     case "overflow":
-      if (issue.detail.startsWith("the label is too short")) return `The label is too short for everything from ${what} down — lower sizes, reduce gaps or remove something`;
+      if (issue.detail.startsWith("the label is too short")) return `The label is too short for everything from ${what.replace(/^(The|An) /, (m) => m.toLowerCase())} down — lower sizes, reduce gaps or remove something`;
       if (t.layout.elements.find((e) => e.id === issue.elementId)?.kind === "text") return `${what} doesn't fit — shorten it, lower the size or allow more lines`;
       return `${what} is wider than the label — make it smaller`;
     case "missing-image":

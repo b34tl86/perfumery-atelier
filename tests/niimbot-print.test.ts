@@ -47,6 +47,7 @@ test("a template print is gated: its own render's issues, a preview first, one c
   assert.ok(print.indexOf("if (r.issues.length) throw") < print.indexOf("if (!niimbot)"));
   assert.match(s, /disabled=\{busy \|\| !previewed \|\|/);
   assert.match(s, /usesTitle && !title\.trim\(\)/, "an empty title only blocks a template that shows {title}");
+  assert.ok(!/\{blocker\}<\/span>/.test(s), "issues already listed under the preview are not repeated beside Print");
 });
 
 // A stand-in for the library's client: records what the print sequence did.

@@ -106,9 +106,9 @@ export function LabelTemplatePrint({
   const usesTitle = template.layout.elements.some((e) =>
     (e.kind === "text" ? e.text : e.kind === "qr" || e.kind === "barcode" ? e.content : "").includes("{title}"),
   );
-  const blocker = usesTitle && !title.trim()
-    ? "This label has no title — type one above"
-    : renderError ?? (issues.length ? issueText(issues[0], template) : null);
+  const noTitle = usesTitle && !title.trim() ? "This label has no title — type one above" : null;
+  // Render errors and layout issues are already listed under the preview: they block Print but aren't repeated here.
+  const blocker = noTitle ?? renderError ?? (issues.length ? issueText(issues[0], template) : null);
 
   const print = async () => {
     setBusy(true);
@@ -254,7 +254,7 @@ export function LabelTemplatePrint({
             <Button type="button" onClick={() => abort.current?.abort()}>Cancel</Button>
           </>
         ) : (
-          blocker && <span className="mr-auto text-[11px] text-danger">{blocker}</span>
+          noTitle && <span className="mr-auto text-[11px] text-danger">{noTitle}</span>
         )}
         <Button
           type="button"
