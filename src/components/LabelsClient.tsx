@@ -32,6 +32,8 @@ export function LabelsClient({
   const [saved, setSaved] = useState(draft ? body(draft) : "");
   const [previewId, setPreviewId] = useState(previews[0]?.id ?? "");
   const [issues, setIssues] = useState<LayoutIssue[]>([]);
+  /** The element the toolbar edits; another template's id falls back to its first element. */
+  const [selectedId, setSelectedId] = useState<string | null>(null);
   const [renaming, setRenaming] = useState<{ id: string; name: string } | null>(null);
   const [deleting, setDeleting] = useState<LabelTemplate | null>(null);
   const [toast, setToast] = useState<{ msg: string; error: boolean } | null>(null);
@@ -195,32 +197,40 @@ export function LabelsClient({
         </Panel>
 
         {draft ? (
-          <div className="grid min-w-0 gap-3 xl:grid-cols-[minmax(0,1fr)_minmax(260px,420px)]">
-            <LabelEditor template={draft} onChange={setDraft} assets={assets} issues={issues} />
-            <div className="space-y-3">
-              <Panel
-                title="Preview"
-                right={
-                  <Button variant="primary" size="md" onClick={save} disabled={pending || !dirty}>
-                    {pending ? "Saving..." : "Save"}
-                  </Button>
-                }
-              >
-                <div className="space-y-3 p-4">
-                  <label className="block space-y-1">
-                    <span className="text-[11px] font-medium text-dim">Preview with</span>
-                    <select value={previewId} onChange={(e) => setPreviewId(e.target.value)} disabled={previews.length === 0}>
-                      {previews.length === 0 && <option value="">Sample values</option>}
-                      {previews.map((p) => (
-                        <option key={p.id} value={p.id}>{p.label}</option>
-                      ))}
-                    </select>
-                  </label>
-                  <LabelPreview template={draft} values={values} assets={assets} onIssues={setIssues} />
-                </div>
-              </Panel>
-            </div>
-          </div>
+          <LabelEditor
+            template={draft}
+            onChange={setDraft}
+            assets={assets}
+            issues={issues}
+            selectedId={selectedId}
+            onSelect={setSelectedId}
+            actions={
+              <Button variant="primary" size="md" onClick={save} disabled={pending || !dirty}>
+                {pending ? "Saving..." : "Save"}
+              </Button>
+            }
+            canvas={
+              <div className="space-y-3">
+                <label className="block max-w-md space-y-1">
+                  <span className="text-[11px] font-medium text-dim">Preview with</span>
+                  <select value={previewId} onChange={(e) => setPreviewId(e.target.value)} disabled={previews.length === 0}>
+                    {previews.length === 0 && <option value="">Sample values</option>}
+                    {previews.map((p) => (
+                      <option key={p.id} value={p.id}>{p.label}</option>
+                    ))}
+                  </select>
+                </label>
+                <LabelPreview
+                  template={draft}
+                  values={values}
+                  assets={assets}
+                  onIssues={setIssues}
+                  selectedId={draft.layout.elements.some((e) => e.id === selectedId) ? selectedId : (draft.layout.elements[0]?.id ?? null)}
+                  onSelect={setSelectedId}
+                />
+              </div>
+            }
+          />
         ) : (
           <Panel>
             <Empty>Choose a template, or start a new one.</Empty>

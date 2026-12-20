@@ -17,6 +17,9 @@ export type DrawOp =
   | { op: "qr" | "barcode"; content: string; x: number; y: number; /** width */ size: number };
 export type LayoutIssue = { elementId: string; kind: "overflow" | "missing-image" | "missing-font" | "unknown-field" | "bad-code"; detail: string };
 
+/** The band an element takes, top to bottom, in px: what a click in the preview selects. */
+export type ElementBox = { id: string; y: number; h: number };
+
 export const FALLBACK_FAMILY = "Atelier Label Sans";
 const LINE = 1.15;
 const BASELINE = 0.85;
@@ -66,7 +69,7 @@ export function layoutLabel(o: {
   images: Record<string, { w: number; h: number }>;
   /** assetId → family */
   fonts: Record<string, string>;
-}): { widthPx: number; heightPx: number; ops: DrawOp[]; issues: LayoutIssue[] } {
+}): { widthPx: number; heightPx: number; ops: DrawOp[]; issues: LayoutIssue[]; boxes: ElementBox[] } {
   const { paper, layout } = o.template;
   const pxPerMm = paper.dpi / 25.4;
   const widthPx = Math.round(paper.widthMm * pxPerMm);
@@ -177,8 +180,10 @@ export function layoutLabel(o: {
   const total = blocks.reduce((s, b) => s + b.gap + b.h, 0);
   let y = margin + Math.max(0, (innerH - total) / 2);
   let crossed = false;
+  const boxes: ElementBox[] = [];
   for (const b of blocks) {
     y += b.gap;
+    boxes.push({ id: b.id, y, h: b.h });
     for (const op of b.ops) ops.push({ ...op, y: op.y + y });
     y += b.h;
     if (!crossed && y > heightPx - margin + 1e-6) {
@@ -186,5 +191,5 @@ export function layoutLabel(o: {
       issue(b.id, "overflow", "the label is too short for everything on it");
     }
   }
-  return { widthPx, heightPx, ops, issues };
+  return { widthPx, heightPx, ops, issues, boxes };
 }

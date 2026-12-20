@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import type { FieldKey } from "@/lib/labelFields";
-import type { LayoutIssue } from "@/lib/labelLayout";
+import type { ElementBox, LayoutIssue } from "@/lib/labelLayout";
 import { renderLabel } from "@/lib/labelRender";
 import type { LabelTemplate } from "@/lib/labelTemplate";
 
@@ -56,6 +56,8 @@ export function LabelPreview({
   assets,
   compact = false,
   onIssues,
+  selectedId,
+  onSelect,
 }: {
   template: LabelTemplate;
   values: Record<FieldKey, string>;
@@ -64,10 +66,15 @@ export function LabelPreview({
   compact?: boolean;
   /** Told the issues after every render, so the editor can mark elements. */
   onIssues?: (issues: LayoutIssue[], error: string | null) => void;
+  /** The element outlined in the preview. */
+  selectedId?: string | null;
+  /** Given: a click on the preview selects the element nearest it. */
+  onSelect?: (id: string) => void;
 }) {
   const canvas = useRef<HTMLCanvasElement>(null);
   const [issues, setIssues] = useState<LayoutIssue[]>([]);
   const [error, setError] = useState<string | null>(null);
+  const [bands, setBands] = useState<{ boxes: ElementBox[]; heightPx: number }>({ boxes: [], heightPx: 1 });
   /** Kept through a failed render, so the editor's red outlines don't vanish with it. */
   const lastIssues = useRef<LayoutIssue[]>([]);
   /** The template lastIssues belong to: starter templates share element ids, so another's must not mark this one. */
@@ -93,6 +100,7 @@ export function LabelPreview({
         canvas.current.getContext("2d")?.drawImage(off, 0, 0);
         lastIssues.current = r.issues;
         setIssues(r.issues);
+        setBands({ boxes: r.boxes, heightPx: r.heightPx });
         setError(null);
         report.current?.(r.issues, null);
       })
@@ -111,15 +119,33 @@ export function LabelPreview({
   }, [template, values, assets]);
 
   const { widthMm, heightMm, rounded } = template.paper;
+  const selected = bands.boxes.find((b) => b.id === selectedId);
+  const pick = (e: React.MouseEvent<HTMLCanvasElement>) => {
+    if (!onSelect || !bands.boxes.length) return;
+    const rect = e.currentTarget.getBoundingClientRect();
+    const y = ((e.clientY - rect.top) / rect.height) * bands.heightPx;
+    const dist = (b: ElementBox) => (y < b.y ? b.y - y : y > b.y + b.h ? y - b.y - b.h : 0);
+    onSelect(bands.boxes.reduce((best, b) => (dist(b) < dist(best) ? b : best)).id);
+  };
   return (
     <div className={compact ? "" : "space-y-2"}>
-      <canvas
-        ref={canvas}
-        role="img"
-        aria-label={`Preview of ${template.name}, ${widthMm} x ${heightMm} mm`}
-        className={`block border border-ink-600 bg-ink-950 ${rounded ? "rounded-lg" : ""}`}
-        style={{ aspectRatio: `${widthMm} / ${heightMm}`, width: "auto", height: "auto", maxWidth: "100%", maxHeight: compact ? 56 : 420 }}
-      />
+      <div className="relative mx-auto w-fit max-w-full">
+        <canvas
+          ref={canvas}
+          role="img"
+          aria-label={`Preview of ${template.name}, ${widthMm} x ${heightMm} mm`}
+          onClick={pick}
+          className={`block border border-ink-600 bg-ink-950 ${rounded ? "rounded-lg" : ""} ${onSelect ? "cursor-pointer" : ""}`}
+          style={{ aspectRatio: `${widthMm} / ${heightMm}`, width: "auto", height: "auto", maxWidth: "100%", maxHeight: compact ? 56 : 420 }}
+        />
+        {selected && (
+          <div
+            aria-hidden
+            className="pointer-events-none absolute inset-x-0 rounded-sm border border-dashed border-jade"
+            style={{ top: `${(selected.y / bands.heightPx) * 100}%`, height: `${Math.max(selected.h / bands.heightPx, 0.01) * 100}%` }}
+          />
+        )}
+      </div>
       {!compact && (error || issues.length > 0) && (
         <ul className="space-y-1 text-[11px] leading-snug text-danger" role="alert">
           {error && <li>{error}</li>}

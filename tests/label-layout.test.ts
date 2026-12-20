@@ -67,6 +67,19 @@ test("stack is vertically centred", () => {
   assert.deepEqual(r.issues, []);
 });
 
+test("each element's band is returned in stack order, for picking it in the preview", () => {
+  const s = starterTemplate("Square");
+  const r = run({ id: "t", ...s });
+  assert.deepEqual(r.boxes.map((b) => b.id), s.layout.elements.map((e) => e.id));
+  for (const [i, b] of r.boxes.entries()) {
+    assert.ok(b.h > 0 && b.y >= 0 && b.y + b.h <= r.heightPx, `${b.id} inside the label`);
+    if (i) assert.ok(b.y >= r.boxes[i - 1].y + r.boxes[i - 1].h, `${b.id} below the one before`);
+  }
+  const title = texts(r.ops).find((o) => o.text.startsWith("ÉCLAT"))!;
+  const tb = r.boxes.find((b) => b.id === "title")!;
+  assert.ok(title.y > tb.y && title.y < tb.y + tb.h, "the title is drawn inside its band");
+});
+
 test("the starter layout fits a three-word house name", () => {
   const r = run({ id: "t", ...starterTemplate("Square") }, { ...SAMPLE_VALUES, house: "Maison Rivera Perfumery" });
   assert.deepEqual(r.issues.filter((i) => i.elementId === "house"), []);

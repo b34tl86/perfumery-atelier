@@ -6,7 +6,7 @@
 import { brandAssetUrl } from "./brandAssets";
 import { code128, qrMatrix, toMono } from "./labelBitmap";
 import type { FieldKey } from "./labelFields";
-import { FALLBACK_FAMILY, layoutLabel, type DrawOp, type FontSpec, type LayoutIssue } from "./labelLayout";
+import { FALLBACK_FAMILY, layoutLabel, type DrawOp, type ElementBox, type FontSpec, type LayoutIssue } from "./labelLayout";
 import type { LabelTemplate } from "./labelTemplate";
 
 const familyOf = (id: string) => `brand-${id}`;
@@ -135,7 +135,7 @@ function toBlackWhite(ctx: CanvasRenderingContext2D, w: number, h: number, ops: 
 
 type RenderOpts = { template: LabelTemplate; values: Record<FieldKey, string>; mono: boolean };
 
-export async function renderLabel(canvas: HTMLCanvasElement, o: RenderOpts): Promise<{ issues: LayoutIssue[] }> {
+export async function renderLabel(canvas: HTMLCanvasElement, o: RenderOpts): Promise<{ issues: LayoutIssue[]; boxes: ElementBox[]; heightPx: number }> {
   const { template } = o;
   const fontIds = [...new Set(template.layout.elements.flatMap((e) => (e.kind === "text" && e.fontId ? [e.fontId] : [])))];
   const fonts = await ensureFonts(fontIds); // a font that failed is left out: the layout flags it
@@ -171,5 +171,5 @@ export async function renderLabel(canvas: HTMLCanvasElement, o: RenderOpts): Pro
   ctx.fillRect(0, 0, canvas.width, canvas.height);
   for (const op of layout.ops) drawOp(ctx, op, imgs);
   if (o.mono) toBlackWhite(ctx, canvas.width, canvas.height, layout.ops);
-  return { issues: layout.issues };
+  return { issues: layout.issues, boxes: layout.boxes, heightPx: layout.heightPx };
 }
