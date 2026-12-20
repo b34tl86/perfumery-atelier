@@ -108,6 +108,16 @@ function parse<T>(schema: z.ZodType<T>, v: unknown, what: string): T {
 export const parsePaper = (v: unknown): Paper => parse(paperSchema, v, "paper") as Paper;
 export const parseLayout = (v: unknown): Layout => parse(layoutSchema, v, "layout") as Layout;
 
+/** The alignment every text line shares, or null when they differ or there is no text. */
+export function sharedTextAlign(elements: LabelElement[]): TextEl["align"] | null {
+  const aligns = new Set(elements.flatMap((e) => (e.kind === "text" ? [e.align] : [])));
+  return aligns.size === 1 ? [...aligns][0] : null;
+}
+
+/** Every text line set to one alignment; pictures, ornaments and codes are always centred. */
+export const alignAllText = (elements: LabelElement[], align: TextEl["align"]): LabelElement[] =>
+  elements.map((e) => (e.kind === "text" ? { ...e, align } : e));
+
 export function starterTemplate(name: string): Omit<LabelTemplate, "id"> {
   const text = (n: string, t: string, sizePt: number, spacing: number, extra: Partial<TextEl> = {}): TextEl => ({
     kind: "text", id: n, text: t, fontId: null, sizePt, minSizePt: sizePt, letterSpacing: spacing,

@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
 import test from "node:test";
-import { PAPER_PRESETS, parseLayout, parsePaper, starterTemplate } from "../src/lib/labelTemplate";
+import { alignAllText, PAPER_PRESETS, parseLayout, parsePaper, sharedTextAlign, starterTemplate } from "../src/lib/labelTemplate";
 
 const src = (...p: string[]) => fs.readFileSync(path.join(__dirname, "..", ...p), "utf8").replace(/\r\n/g, "\n");
 
@@ -57,4 +57,15 @@ test("SQL script is idempotent and backups include the new tables", () => {
   assert.match(sql, /ADD COLUMN IF NOT EXISTS "print_font_id"/);
   assert.match(sql, /ADD COLUMN IF NOT EXISTS "print_logo_id"/);
   assert.match(src("src", "lib", "backup.ts"), /name: "labelTemplates"[\s\S]*name: "brandAssets"/);
+});
+
+test("one control aligns every text line and reads back mixed", () => {
+  const { layout } = starterTemplate("x");
+  assert.equal(sharedTextAlign(layout.elements), "center");
+  const left = alignAllText(layout.elements, "left");
+  assert.equal(sharedTextAlign(left), "left");
+  assert.deepEqual(left.filter((e) => e.kind !== "text"), layout.elements.filter((e) => e.kind !== "text"), "other elements are untouched");
+  const mixed = left.map((e, i) => (i === 0 && e.kind === "text" ? { ...e, align: "right" as const } : e));
+  assert.equal(sharedTextAlign(mixed), null);
+  assert.equal(sharedTextAlign(layout.elements.filter((e) => e.kind !== "text")), null);
 });

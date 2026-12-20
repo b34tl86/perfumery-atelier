@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import type { LayoutIssue } from "@/lib/labelLayout";
-import { PAPER_PRESETS, type LabelElement, type LabelTemplate, type Layout, type Paper } from "@/lib/labelTemplate";
+import { alignAllText, PAPER_PRESETS, sharedTextAlign, type LabelElement, type LabelTemplate, type Layout, type Paper } from "@/lib/labelTemplate";
 import { ElementFields, Num, Pick, type Asset } from "./LabelElementFields";
 import { Button, Panel } from "./ui";
 
@@ -109,6 +109,18 @@ export function LabelEditor({
               </Pick>
             )}
             <Num label="Margin" unit="mm" min={0} max={20} value={layout.marginMm} onChange={(marginMm) => setLayout({ marginMm })} />
+            {layout.elements.some((e) => e.kind === "text") && (
+              <Pick
+                label="Align all text"
+                value={sharedTextAlign(layout.elements) ?? ""}
+                onChange={(v) => v && setLayout({ elements: alignAllText(layout.elements, v as "left" | "center" | "right") })}
+              >
+                {!sharedTextAlign(layout.elements) && <option value="">Mixed</option>}
+                <option value="left">Left</option>
+                <option value="center">Centre</option>
+                <option value="right">Right</option>
+              </Pick>
+            )}
           </div>
 
           <ol className="space-y-2">
