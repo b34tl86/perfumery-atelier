@@ -60,7 +60,7 @@ export async function deleteInspiredOil(id: string) {
 
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
-import { eq } from "drizzle-orm";
+import { and, eq, isNull } from "drizzle-orm";
 import { getDb, uid } from "@/db";
 import {
   accords,
@@ -837,7 +837,13 @@ export async function saveBatch(formData: FormData) {
     compoundG,
     materialCost: price,
   });
-  await db.insert(inspiredOils).values(oil.insert).onConflictDoUpdate({ target: inspiredOils.id, set: oil.update });
+  // A name typed with the batch is what its labels print; left blank, an existing one stays.
+  const internalName = str(formData.get("internalName")).slice(0, 120);
+  const named = internalName ? { internalName } : {};
+  await db
+    .insert(inspiredOils)
+    .values({ ...oil.insert, ...named })
+    .onConflictDoUpdate({ target: inspiredOils.id, set: { ...oil.update, ...named } });
 
   if (deductions.length > 0) {
     await applyStockMovements(deductions, -1, {
@@ -848,6 +854,39 @@ export async function saveBatch(formData: FormData) {
     });
   }
   revalidateAll();
+}
+
+/**
+ * Names a recorded batch's perfume: the internal name on the oil the batch
+ * wrote, the first place its labels look. Blank clears it.
+ */
+export async function saveBatchInternalName(batchId: string, internalName: string): Promise<{ ok: true } | { ok: false; error: string }> {
+  await requireSession();
+  const db = getDb();
+  const name = internalName.trim().slice(0, 120) || null;
+  const oilId = `batch-${batchId}`;
+  const updated = await db
+    .update(inspiredOils)
+    .set({ internalName: name, updatedAt: new Date() })
+    .where(and(eq(inspiredOils.id, oilId), isNull(inspiredOils.deletedAt)))
+    .returning({ id: inspiredOils.id });
+  if (!updated.length) {
+    const [oil] = await db.select({ id: inspiredOils.id }).from(inspiredOils).where(eq(inspiredOils.id, oilId));
+    if (oil) return { ok: false, error: "This batch's oil is in Deleted. Restore it there first." };
+    // A batch recorded before batches wrote an oil: write it now.
+    const [b] = await db.select().from(batches).where(eq(batches.id, batchId));
+    if (!b) return { ok: false, error: "This batch no longer exists." };
+    const [f] = await db.select().from(formulas).where(eq(formulas.id, b.formulaId));
+    const rec = batchOilRecord({
+      batch: { id: b.id, code: b.code, date: b.date, volumeMl: b.volumeMl, concentration: b.concentration, units: b.units },
+      formula: { name: f?.name || "Formula", version: f?.version },
+      compoundG: batchCompoundMass({ volumeMl: b.volumeMl, density: b.density, concentration: b.concentration, units: b.units }),
+      materialCost: b.deductions.reduce((sum, d) => sum + (d.cost ?? 0), 0),
+    });
+    await db.insert(inspiredOils).values({ ...rec.insert, internalName: name });
+  }
+  revalidateAll();
+  return { ok: true };
 }
 
 export async function deleteBatch(formData: FormData) {

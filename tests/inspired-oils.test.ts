@@ -129,3 +129,15 @@ test("an oil made by a batch is labelled with that batch's code, date and ready 
   });
   assert.deepEqual([v.code, v.made, v.ready], ["2026-10", "2026-12-19", "2027-01-30"], "as Production would print it");
 });
+
+test("a batch can be given an internal name, when recorded or from its label dialog, and it is saved on the batch's own oil", () => {
+  const read = (...p: string[]) => fs.readFileSync(path.join(__dirname, "..", "src", ...p), "utf8");
+  const production = read("components", "ProductionClient.tsx");
+  assert.ok(production.includes('name="internalName"'), "the new batch form has the field");
+  assert.ok(production.includes("saveBatchInternalName("), "the label dialog saves one for a recorded batch");
+  const actions = read("app", "actions", "index.ts");
+  const save = actions.slice(actions.indexOf("export async function saveBatch("), actions.indexOf("export async function deleteBatch("));
+  assert.ok(/formData\.get\("internalName"\)/.test(save), "saveBatch reads it");
+  assert.ok(/export async function saveBatchInternalName\(/.test(actions));
+  assert.ok(/`batch-\$\{batchId\}`/.test(actions), "it names the batch's own oil, the one labels look at first");
+});
