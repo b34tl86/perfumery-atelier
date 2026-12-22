@@ -357,8 +357,8 @@ function LabelDialog({
 
   const { title, source } = useMemo(() => resolveTitle({ batchId: b.id, formula: f, formulas, oils }), [b.id, f, formulas, oils]);
   const values = useMemo(
-    () => labelValues({ batch: b, formula: f, title, houseName: settings.houseName, maturationDays: settings.maturationDays, macerationDays: settings.macerationDays }),
-    [b, f, title, settings.houseName, settings.maturationDays, settings.macerationDays],
+    () => labelValues({ batch: b, formula: f, title, maturationDays: settings.maturationDays, macerationDays: settings.macerationDays }),
+    [b, f, title, settings.maturationDays, settings.macerationDays],
   );
 
   const print = () => {

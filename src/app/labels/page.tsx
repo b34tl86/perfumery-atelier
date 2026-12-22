@@ -28,7 +28,6 @@ export default async function LabelsPage() {
         batch: b,
         formula,
         title,
-        houseName: settings.houseName,
         maturationDays: settings.maturationDays,
         macerationDays: settings.macerationDays,
       }),

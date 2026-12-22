@@ -98,19 +98,34 @@ test("an oil's label is titled with its internal name", () => {
   const v = oilLabelValues({
     oil: { internalName: "  Obsidian Crown ", name: "Hugo Boss - Bottled Elixir", targetVolume: 50, concentratePercent: 30 },
     formula: { name: "Boss - Bottled Elixir Type Formula", version: 2 },
-    houseName: "Maison Rivera Perfumery",
-    today: "2026-12-20",
+    made: "2026-12-20",
+    batch: null,
+    maturationDays: 14,
+    macerationDays: 28,
   });
   assert.equal(v.title, "Obsidian Crown");
-  assert.equal(v.house, "Maison Rivera Perfumery");
+  assert.equal(v.house, "Obsidian Crown", "{house} is the internal name too");
   assert.equal(v.volume, "50 ml");
   assert.equal(v.floz, "1.7 fl oz");
   assert.equal(v.concentration, "30%");
   assert.equal(v.formula, "Boss - Bottled Elixir Type Formula");
   assert.equal(v.version, "v2");
-  assert.equal(v.made, "2026-12-20");
-  assert.equal(v.code, "", "an oil has no batch code");
-  const bare = oilLabelValues({ oil: { internalName: null, name: "X", targetVolume: 30, concentratePercent: 20 }, formula: null, houseName: "H", today: "2026-12-20" });
+  assert.equal(v.made, "2026-12-20", "the oil's saved date");
+  assert.equal(v.ready, "2026-12-20", "a bought oil is ready when it is bought");
+  assert.equal(v.code, "", "a bought oil has no batch code");
+  const bare = oilLabelValues({ oil: { internalName: null, name: "X", targetVolume: 30, concentratePercent: 20 }, formula: null, made: "2026-12-20", batch: null, maturationDays: 14, macerationDays: 28 });
   assert.equal(bare.title, "", "no internal name: the title is typed at print, not guessed");
   assert.equal(bare.formula, "");
+});
+
+test("an oil made by a batch is labelled with that batch's code, date and ready date", () => {
+  const v = oilLabelValues({
+    oil: { internalName: "Velvet Bloom", name: "Chypre - Batch 2026-10", targetVolume: 50, concentratePercent: 20 },
+    formula: { name: "Chypre", version: 3 },
+    made: "2026-12-22",
+    batch: { code: "2026-10", date: "2026-12-19" },
+    maturationDays: 14,
+    macerationDays: 28,
+  });
+  assert.deepEqual([v.code, v.made, v.ready], ["2026-10", "2026-12-19", "2027-01-30"], "as Production would print it");
 });

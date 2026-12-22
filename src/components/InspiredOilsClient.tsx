@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { saveInspiredOil, bulkDelete, restoreItems } from "@/app/actions";
 import {
   Button,
@@ -18,7 +18,11 @@ import type { Column } from "@/lib/export";
 import { ExportMenu } from "./ExportMenu";
 import { n2 } from "@/lib/format";
 import { calculateTargetSellPrice } from "@/lib/inspired-oil-costing";
-import { oilMatchesSearch, recreationOf } from "@/lib/inspiredOils";
+import { oilLabelValues, oilMatchesSearch, recreationOf, suggestRecreation } from "@/lib/inspiredOils";
+import { clampCopies } from "@/lib/labels";
+import type { LabelTemplate } from "@/lib/labelTemplate";
+import type { AssetInfo } from "./LabelPreview";
+import { LabelTemplatePrint } from "./LabelTemplatePrint";
 import Link from "next/link";
 import { Modal } from "./Modal";
 
@@ -48,6 +52,8 @@ type InspiredOilSettings = {
   defaultOverheadPercent?: number;
   defaultTargetMargin?: number;
   defaultAdditives?: string;
+  maturationDays?: number;
+  macerationDays?: number;
 };
 
 type InspiredOil = {
@@ -58,6 +64,8 @@ type InspiredOil = {
   formulaId?: string | null;
   supplier?: string | null;
   description?: string | null;
+  /** Bought on, or made on for an oil a batch made. */
+  date?: Date | string;
   quantity: number;
   price: number;
   targetVolume?: number;
@@ -70,7 +78,7 @@ type InspiredOil = {
   additives?: Additive[];
 };
 
-type FormulaChoice = { id: string; name: string; deletedAt: Date | null; costPerG: number };
+type FormulaChoice = { id: string; name: string; version: number; deletedAt: Date | null; costPerG: number };
 
 type UndoToast = {
   id: number;
@@ -144,15 +152,24 @@ export function InspiredOilsClient({
   ingredients,
   formulas,
   settings,
+  templates,
+  assets,
+  oilBatches,
 }: {
   oils: InspiredOil[];
   ingredients: IngredientLike[];
   /** Live formulas, sorted by name, with their cost per gram. */
   formulas: FormulaChoice[];
   settings?: InspiredOilSettings;
+  /** Saved label templates: an oil prints only these, the built-in labels need a batch. */
+  templates: LabelTemplate[];
+  assets: AssetInfo[];
+  /** The batch that made an oil, by the oil's id. */
+  oilBatches: Record<string, { code: string; date: string }>;
 }) {
   const [selectedOil, setSelectedOil] = useState<InspiredOil | null>(null);
   const [creating, setCreating] = useState(false);
+  const [labelOil, setLabelOil] = useState<InspiredOil | null>(null);
   const [search, setSearch] = useState("");
   const [page, setPage] = useState(1);
   const [selecting, setSelecting] = useState(false);
@@ -377,6 +394,7 @@ export function InspiredOilsClient({
                 <Th align="right">SUPPLIER</Th>
                 <Th align="right">BATCH SIZE</Th>
                 <Th align="right">COST/ML</Th>
+                <Th align="right"><span className="sr-only">Label</span></Th>
               </tr>
             </thead>
             <tbody>
@@ -441,6 +459,11 @@ export function InspiredOilsClient({
                   <Td align="right"><div className="text-bright">{oil.quantity} ml</div></Td>
                   <Td align="right" mono className="text-bright">
                     {money(oil.quantity > 0 ? oil.price / oil.quantity : 0)}
+                  </Td>
+                  <Td align="right" onClick={(event) => event.stopPropagation()}>
+                    <Button type="button" onClick={() => setLabelOil(oil)} title={`Print a label for ${oil.name}`} aria-label={`Print a label for ${oil.name}`}>
+                      Label
+                    </Button>
                   </Td>
                 </Tr>
               ))}
@@ -591,6 +614,19 @@ export function InspiredOilsClient({
         </Modal>
       )}
 
+      {labelOil && (
+        <OilLabelDialog
+          key={labelOil.id}
+          oil={labelOil}
+          batch={(labelOil.id && oilBatches[labelOil.id]) || null}
+          formulas={formulas}
+          settings={settings}
+          templates={templates}
+          assets={assets}
+          onClose={() => setLabelOil(null)}
+        />
+      )}
+
       {/* Costing Dashboard */}
       {selectedOil && selectedOil.id && (
         <CostingDashboard 
@@ -635,6 +671,16 @@ function CostingDashboard({
   const initialFormulaId = recreationOf({ formulaId: oil.formulaId ?? null }, formulas)?.id ?? "";
   const [formulaId, setFormulaId] = useState(initialFormulaId);
   const savedFormulaId = useRef(initialFormulaId);
+  // Only for an oil never linked: a link to a deleted formula is kept for its restore.
+  const suggested = formulaId || oil.formulaId ? null : suggestRecreation({ name, formulaId: null }, formulas);
+  const suggestion = suggested && (
+    <div className="mt-1 text-[11px] text-mute">
+      Suggested: <span className="text-dim">{suggested.name}</span>{" "}
+      <button type="button" onClick={() => setFormulaId(suggested.id)} className="font-medium text-jade hover:text-bright">
+        Use
+      </button>
+    </div>
+  );
   const [supplier, setSupplier] = useState(oil.supplier || "");
   const [description, setDescription] = useState(oil.description || "");
   const [quantity, setQuantity] = useState(oil.quantity);
@@ -795,6 +841,7 @@ function CostingDashboard({
                   <div>
                     <label className="text-[11px] font-medium text-mute mb-1 block">Recreated by formula</label>
                     <div className="text-bright">{formulas.find((f) => f.id === formulaId)?.name || <span className="text-dim">—</span>}</div>
+                    {suggestion}
                   </div>
                   <div>
                     <label className="text-[11px] font-medium text-mute mb-1 block">Supplier</label>
@@ -831,6 +878,7 @@ function CostingDashboard({
                       <option value="">None</option>
                       {formulas.filter((f) => !f.deletedAt).map((f) => <option key={f.id} value={f.id}>{f.name}</option>)}
                     </select>
+                    {suggestion}
                   </div>
                   <div>
                     <label className="text-[11px] font-medium text-mute mb-1 block">Supplier</label>
@@ -1059,6 +1107,102 @@ function CostingDashboard({
             </div>
           </Panel>
         </div>
+      </div>
+    </Modal>
+  );
+}
+
+/**
+ * A label for one inspired oil, on a saved template. Its {title} is the oil's
+ * internal name, or typed here when it has none.
+ */
+function OilLabelDialog({
+  oil,
+  batch,
+  formulas,
+  settings,
+  templates,
+  assets,
+  onClose,
+}: {
+  oil: InspiredOil;
+  batch: { code: string; date: string } | null;
+  formulas: FormulaChoice[];
+  settings?: InspiredOilSettings;
+  templates: LabelTemplate[];
+  assets: AssetInfo[];
+  onClose: () => void;
+}) {
+  const [templateId, setTemplateId] = useState(templates[0]?.id ?? "");
+  const [copies, setCopies] = useState("1");
+  const template = templates.find((t) => t.id === templateId);
+  const recreation = recreationOf({ formulaId: oil.formulaId ?? null }, formulas);
+  const formula = recreation && formulas.find((f) => f.id === recreation.id);
+  const values = useMemo(
+    () =>
+      oilLabelValues({
+        oil: {
+          internalName: oil.internalName ?? null,
+          name: oil.name,
+          targetVolume: oil.targetVolume ?? settings?.defaultTargetVolume ?? 100,
+          concentratePercent: oil.concentratePercent ?? settings?.defaultConcentratePercent ?? 20,
+        },
+        formula: formula ? { name: formula.name, version: formula.version } : null,
+        made: new Date(oil.date ?? Date.now()).toLocaleDateString("en-CA"),
+        batch,
+        maturationDays: settings?.maturationDays ?? 0,
+        macerationDays: settings?.macerationDays ?? 0,
+      }),
+    [oil, batch, formula, settings],
+  );
+
+  return (
+    <Modal open onClose={onClose} title={`Label for ${oil.name}`} subtitle={oil.internalName || undefined} width={template ? "md" : "sm"} footer={<Button type="button" onClick={onClose}>Close</Button>}>
+      <div className="space-y-4 p-4">
+        {templates.length === 0 ? (
+          <p className="text-[12px] text-mute">
+            An oil prints on a saved label template, and there are none yet.{" "}
+            <Link href="/labels" className="text-dim underline hover:text-jade">Design one in Labels</Link>
+          </p>
+        ) : (
+          <>
+            <label className="block">
+              <span className="mb-1 block text-[12px] text-dim">Template</span>
+              <select
+                value={templateId}
+                onChange={(e) => setTemplateId(e.target.value)}
+                className="w-full border border-ink-700 bg-ink-950 px-3 py-2 text-bright outline-none focus:border-jade"
+              >
+                {templates.map((t) => (
+                  <option key={t.id} value={t.id}>{t.name}</option>
+                ))}
+              </select>
+            </label>
+            <label className="block">
+              <span className="mb-1 block text-[12px] text-dim">Copies</span>
+              <input
+                type="number"
+                min={1}
+                max={500}
+                step={1}
+                value={copies}
+                onChange={(e) => setCopies(e.target.value)}
+                className="num w-28 border border-ink-700 bg-ink-950 px-3 py-2 text-bright outline-none focus:border-jade"
+              />
+            </label>
+            {template && (
+              <LabelTemplatePrint
+                key={template.id}
+                template={template}
+                values={values}
+                titleSource={values.title ? "the internal name" : "nothing: this oil has no internal name"}
+                assets={assets}
+                copies={clampCopies(copies)}
+                onPrinted={onClose}
+              />
+            )}
+          </>
+        )}
       </div>
     </Modal>
   );

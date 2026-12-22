@@ -24,7 +24,8 @@ test("falls back to the formula name; blank internal names are ignored; a cyclic
   assert.equal(resolveTitle({ batchId: "x", formula: { id: "a", name: "A", parentId: "b" }, formulas: loop, oils: [] }).title, "A");
 });
 test("values for a 50 ml extrait", () => {
-  const v = labelValues({ batch: { code: "2026-10", date: "2026-12-19", volumeMl: 50, concentration: 20 }, formula: { name: "Tonka", version: 2 }, title: "Éclat de Femme", houseName: "House of Najris", maturationDays: 14, macerationDays: 28 });
+  const v = labelValues({ batch: { code: "2026-10", date: "2026-12-19", volumeMl: 50, concentration: 20 }, formula: { name: "Tonka", version: 2 }, title: "Éclat de Femme", maturationDays: 14, macerationDays: 28 });
+  assert.equal(v.house, "Éclat de Femme", "{house} is the internal name, like {title}");
   assert.deepEqual([v.volume, v.floz, v.strength, v.version, v.ready, v.concentration], ["50 ml", "1.7 fl oz", "Extrait de parfum", "v2", "2027-01-30", "20%"]);
 });
 test("fillFields replaces known fields and reports unknown ones", () => {

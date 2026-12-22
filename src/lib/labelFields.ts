@@ -8,6 +8,21 @@ export type FieldKey = "title" | "house" | "formula" | "version" | "code" | "mad
 
 export const FIELD_KEYS: FieldKey[] = ["title", "house", "formula", "version", "code", "made", "ready", "volume", "floz", "strength", "concentration"];
 
+/** What each field holds, as the editor's field menu says it. */
+export const FIELD_NAMES: Record<FieldKey, string> = {
+  title: "Internal name",
+  house: "Internal name (same as {title})",
+  formula: "Formula name",
+  version: "Formula version",
+  code: "Batch code",
+  made: "Date made",
+  ready: "Ready date",
+  volume: "Volume (ml)",
+  floz: "Volume (fl oz)",
+  strength: "Strength (Extrait, EDP…)",
+  concentration: "Concentration %",
+};
+
 export type TitleOil = { id: string; name: string; formulaId: string | null; internalName: string | null; deletedAt: Date | null; updatedAt: Date };
 
 /** Batch's own oil, then an oil on this formula or an earlier version (nearest, then newest), then the formula name. */
@@ -41,13 +56,13 @@ export function labelValues(o: {
   batch: { code: string; date: string; volumeMl: number; concentration: number };
   formula: { name: string; version: number };
   title: string;
-  houseName: string;
   maturationDays: number;
   macerationDays: number;
 }): Record<FieldKey, string> {
   return {
     title: o.title,
-    house: o.houseName,
+    // The owner's choice: {house} is the perfume's internal name, not the maison name.
+    house: o.title,
     formula: o.formula.name,
     version: `v${o.formula.version}`,
     code: o.batch.code,
@@ -73,7 +88,7 @@ export function fillFields(text: string, values: Record<FieldKey, string>): { te
 
 export const SAMPLE_VALUES: Record<FieldKey, string> = {
   title: "Éclat de Femme",
-  house: "House of Najris",
+  house: "Éclat de Femme",
   formula: "Tonka Type Formula",
   version: "v2",
   code: "2026-10",

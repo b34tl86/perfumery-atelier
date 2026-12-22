@@ -89,20 +89,27 @@ export function suggestRecreation(
   return hit ? { id: hit.id, name: hit.name } : null;
 }
 
-/** Label {fields} for an inspired oil: titled with its internal name only, never a guess; no batch, so no code. */
+/**
+ * Label {fields} for an inspired oil, from what is saved on it: titled with its
+ * internal name only, never a guess. An oil a batch made carries that batch's
+ * code and dates, as Production prints them; a bought one has no code and is
+ * ready the day it was bought.
+ */
 export function oilLabelValues(o: {
   oil: { internalName: string | null; name: string; targetVolume: number; concentratePercent: number };
   formula: { name: string; version?: number | null } | null;
-  houseName: string;
-  today: string;
+  /** The oil's saved date, YYYY-MM-DD. */
+  made: string;
+  batch: { code: string; date: string } | null;
+  maturationDays: number;
+  macerationDays: number;
 }): Record<FieldKey, string> {
   const v = labelValues({
-    batch: { code: "", date: o.today, volumeMl: o.oil.targetVolume, concentration: o.oil.concentratePercent },
+    batch: { code: o.batch?.code ?? "", date: o.batch?.date ?? o.made, volumeMl: o.oil.targetVolume, concentration: o.oil.concentratePercent },
     formula: { name: o.formula?.name ?? "", version: o.formula?.version ?? 0 },
     title: o.oil.internalName?.trim() ?? "",
-    houseName: o.houseName,
-    maturationDays: 0,
-    macerationDays: 0,
+    maturationDays: o.batch ? o.maturationDays : 0,
+    macerationDays: o.batch ? o.macerationDays : 0,
   });
   return { ...v, version: o.formula?.version != null ? v.version : "" };
 }

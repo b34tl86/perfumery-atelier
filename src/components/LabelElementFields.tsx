@@ -1,7 +1,7 @@
 "use client";
 
 import { useRef, useState } from "react";
-import { FIELD_KEYS } from "@/lib/labelFields";
+import { FIELD_KEYS, FIELD_NAMES } from "@/lib/labelFields";
 import type { LabelElement } from "@/lib/labelTemplate";
 
 export type Asset = { id: string; kind: string; name: string };
@@ -100,7 +100,7 @@ function FieldText({ label, value, onChange }: { label: string; value: string; o
       <select value="" onChange={(e) => e.target.value && insert(e.target.value)} className="w-auto" aria-label="Insert field">
         <option value="">Insert field</option>
         {FIELD_KEYS.map((k) => (
-          <option key={k} value={k}>{`{${k}}`}</option>
+          <option key={k} value={k}>{`{${k}} · ${FIELD_NAMES[k]}`}</option>
         ))}
       </select>
     </div>

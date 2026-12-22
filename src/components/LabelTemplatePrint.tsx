@@ -50,7 +50,7 @@ export function LabelTemplatePrint({
   onPrinted: () => void;
 }) {
   const [title, setTitle] = useState(baseValues.title);
-  const values = useMemo(() => ({ ...baseValues, title }), [baseValues, title]);
+  const values = useMemo(() => ({ ...baseValues, title, house: title }), [baseValues, title]);
   const [issues, setIssues] = useState<LayoutIssue[]>([]);
   const [renderError, setRenderError] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -104,7 +104,7 @@ export function LabelTemplatePrint({
   };
 
   const usesTitle = template.layout.elements.some((e) =>
-    (e.kind === "text" ? e.text : e.kind === "qr" || e.kind === "barcode" ? e.content : "").includes("{title}"),
+    /\{(title|house)\}/.test(e.kind === "text" ? e.text : e.kind === "qr" || e.kind === "barcode" ? e.content : ""),
   );
   const noTitle = usesTitle && !title.trim() ? "This label has no title — type one above" : null;
   // Render errors and layout issues are already listed under the preview: they block Print but aren't repeated here.

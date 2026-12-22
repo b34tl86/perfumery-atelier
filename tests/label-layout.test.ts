@@ -69,7 +69,7 @@ test("stack is vertically centred", () => {
 
 test("each element's band is returned in stack order, for picking it in the preview", () => {
   const s = starterTemplate("Square");
-  const r = run({ id: "t", ...s });
+  const r = run({ id: "t", ...s }, { ...SAMPLE_VALUES, house: "House" }); // so only the title starts ÉCLAT
   assert.deepEqual(r.boxes.map((b) => b.id), s.layout.elements.map((e) => e.id));
   for (const [i, b] of r.boxes.entries()) {
     assert.ok(b.h > 0 && b.y >= 0 && b.y + b.h <= r.heightPx, `${b.id} inside the label`);
