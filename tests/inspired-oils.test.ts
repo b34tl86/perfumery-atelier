@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import fs from "node:fs";
 import path from "node:path";
-import { batchOilRecord, oilMatchesSearch, recreationOf } from "../src/lib/inspiredOils";
+import { batchOilRecord, oilLabelValues, oilMatchesSearch, recreationOf, suggestRecreation } from "../src/lib/inspiredOils";
 
 test("an oil shows its recreation only when the formula is live", () => {
   const formulas = [{ id: "f1", name: "Aventus type", deletedAt: null }, { id: "f2", name: "Old", deletedAt: new Date() }];
@@ -64,4 +64,53 @@ test("the internal name is on the form, in the list and in the search, and editi
   const actions = read("app", "actions", "index.ts");
   assert.ok(/formData\.has\("internalName"\)/.test(actions), "a save that does not mention it leaves it alone");
   assert.ok(read("db", "schema.ts").includes('internalName: text("internal_name")'));
+});
+
+// Names as they are in the atelier's own data.
+const FORMULAS = [
+  "Armani Prive - Bois d'Encen Type Formula", "Boss - Bottled Elixir Type Formula", "Byredo - Blanche Type Formula", "Byredo - Gypsy Water",
+  "Bois Imperial - Ganymede 2", "Maison Francis Kurkdjian - Aqua Media", "Montale - Arabian Tonka", "Montale - Arabian Tonka Type Formula",
+  "Nasomatto - Nudiflorum Type Formula (Leo de Parfum)", "Dior - Bois d’Argent Type Formula", "🌞Amouge - Purpose",
+].map((name, i) => ({ id: `f${i}`, name, deletedAt: null as Date | null }));
+const suggest = (name: string) => suggestRecreation({ name, formulaId: null }, FORMULAS)?.name ?? null;
+
+test("an unlinked oil is offered the formula named after the same perfume", () => {
+  assert.equal(suggest("Hugo Boss - Bottled Elixir"), "Boss - Bottled Elixir Type Formula", "brand spelled differently");
+  assert.equal(suggest("Montale - Arabian Tonka"), "Montale - Arabian Tonka", "an exact name wins over a longer one");
+  assert.equal(suggest("Nasomatto | Nudiflorum"), "Nasomatto - Nudiflorum Type Formula (Leo de Parfum)", "| as the separator, a source in brackets");
+  assert.equal(suggest("Amouge - Purpose"), "🌞Amouge - Purpose", "emoji ignored");
+});
+
+test("a shared brand alone is never a match", () => {
+  assert.equal(suggest("Byredo | Bal D'Afrique"), null);
+  assert.equal(suggest("Maison Francis | Grand Soir"), null);
+  assert.equal(suggest("Giorgio Armani - Si"), null);
+  assert.equal(suggest("Essential Parfum | Bois Imperial"), null, "words of another formula's brand don't count either");
+});
+
+test("a linked oil, or a deleted formula, gets no suggestion", () => {
+  assert.equal(suggestRecreation({ name: "Montale - Arabian Tonka", formulaId: "f6" }, FORMULAS), null);
+  const gone = FORMULAS.map((f) => (f.name.startsWith("Boss") ? { ...f, deletedAt: new Date() } : f));
+  assert.equal(suggestRecreation({ name: "Hugo Boss - Bottled Elixir", formulaId: null }, gone), null);
+});
+
+test("an oil's label is titled with its internal name", () => {
+  const v = oilLabelValues({
+    oil: { internalName: "  Obsidian Crown ", name: "Hugo Boss - Bottled Elixir", targetVolume: 50, concentratePercent: 30 },
+    formula: { name: "Boss - Bottled Elixir Type Formula", version: 2 },
+    houseName: "Maison Rivera Perfumery",
+    today: "2026-12-20",
+  });
+  assert.equal(v.title, "Obsidian Crown");
+  assert.equal(v.house, "Maison Rivera Perfumery");
+  assert.equal(v.volume, "50 ml");
+  assert.equal(v.floz, "1.7 fl oz");
+  assert.equal(v.concentration, "30%");
+  assert.equal(v.formula, "Boss - Bottled Elixir Type Formula");
+  assert.equal(v.version, "v2");
+  assert.equal(v.made, "2026-12-20");
+  assert.equal(v.code, "", "an oil has no batch code");
+  const bare = oilLabelValues({ oil: { internalName: null, name: "X", targetVolume: 30, concentratePercent: 20 }, formula: null, houseName: "H", today: "2026-12-20" });
+  assert.equal(bare.title, "", "no internal name: the title is typed at print, not guessed");
+  assert.equal(bare.formula, "");
 });

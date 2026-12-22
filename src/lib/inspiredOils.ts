@@ -2,6 +2,7 @@
  * Inspired oils: the search the list uses, and the record a production batch
  * leaves behind.
  */
+import { labelValues, type FieldKey } from "./labelFields";
 
 /** Name, supplier, or the internal name the owner gave it. */
 export function oilMatchesSearch(
@@ -53,4 +54,55 @@ export function batchOilRecord(input: {
     date: Number.isNaN(made.getTime()) ? new Date() : made,
   };
   return { insert: { id: `batch-${batch.id}`, supplier: "In-House", ...update }, update };
+}
+
+/** "Brand - Perfume" split into lowercase words, with emoji, accents, "(source)" and a trailing "type formula" dropped. */
+function perfumeParts(name: string): { brand: string[]; perfume: string } {
+  const words = (s: string) =>
+    s.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase().replace(/[^\p{L}\p{N}]+/gu, " ").trim().split(" ").filter(Boolean);
+  const bare = name.replace(/\([^)]*\)/g, " ").replace(/\btype(\s+formula)?\s*$/i, " ");
+  const [a, b] = bare.split(/\s+[-–—]\s+|\s*\|\s*/, 2);
+  return b === undefined ? { brand: [], perfume: words(a).join(" ") } : { brand: words(a), perfume: words(b).join(" ") };
+}
+
+/**
+ * For an oil with no recreation set, the live formula named after the same
+ * perfume: same perfume name and, when both name a brand, at least one brand
+ * word in common ("Hugo Boss" / "Boss"). An exact name wins, then the shorter.
+ */
+export function suggestRecreation(
+  oil: { name: string; formulaId: string | null },
+  formulas: { id: string; name: string; deletedAt: Date | null }[],
+): { id: string; name: string } | null {
+  if (oil.formulaId) return null;
+  const want = perfumeParts(oil.name);
+  if (!want.perfume) return null;
+  const exact = oil.name.trim().toLowerCase();
+  const hit = formulas
+    .filter((f) => {
+      if (f.deletedAt) return false;
+      const got = perfumeParts(f.name);
+      if (got.perfume !== want.perfume) return false;
+      return !want.brand.length || !got.brand.length || got.brand.some((w) => want.brand.includes(w));
+    })
+    .sort((x, y) => Number(y.name.trim().toLowerCase() === exact) - Number(x.name.trim().toLowerCase() === exact) || x.name.length - y.name.length)[0];
+  return hit ? { id: hit.id, name: hit.name } : null;
+}
+
+/** Label {fields} for an inspired oil: titled with its internal name only, never a guess; no batch, so no code. */
+export function oilLabelValues(o: {
+  oil: { internalName: string | null; name: string; targetVolume: number; concentratePercent: number };
+  formula: { name: string; version?: number | null } | null;
+  houseName: string;
+  today: string;
+}): Record<FieldKey, string> {
+  const v = labelValues({
+    batch: { code: "", date: o.today, volumeMl: o.oil.targetVolume, concentration: o.oil.concentratePercent },
+    formula: { name: o.formula?.name ?? "", version: o.formula?.version ?? 0 },
+    title: o.oil.internalName?.trim() ?? "",
+    houseName: o.houseName,
+    maturationDays: 0,
+    macerationDays: 0,
+  });
+  return { ...v, version: o.formula?.version != null ? v.version : "" };
 }
