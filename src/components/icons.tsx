@@ -15,6 +15,7 @@ const base = {
 export type IconName =
   | "bench"
   | "materials"
+  | "oils"
   | "accords"
   | "formulas"
   | "compare"
@@ -47,6 +48,13 @@ export function Icon({ name, ...rest }: { name: IconName } & SVGProps<SVGSVGElem
         <svg {...p}>
           <path d="M9 3h6v4l4 9a4 4 0 0 1-3.6 5H8.6A4 4 0 0 1 5 16l4-9V3z" />
           <path d="M6.5 14h11" />
+        </svg>
+      );
+    case "oils":
+      return (
+        <svg {...p}>
+          <path d="M12 3s6.5 7 6.5 11.5a6.5 6.5 0 0 1-13 0C5.5 10 12 3 12 3z" />
+          <path d="M9 14.5a3 3 0 0 0 3 3" />
         </svg>
       );
     case "accords":

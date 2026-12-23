@@ -39,7 +39,7 @@ const GROUPS: { title: string | null; items: Item[] }[] = [
     items: [
       { href: "/ingredients", label: "Materials", icon: "materials", count: "materials" },
       { href: "/shopping", label: "Shopping", icon: "shopping", badge: "toBuy" },
-      { href: "/inspired-oils", label: "Inspired Oils", icon: "materials", count: "inspiredOils" },
+      { href: "/inspired-oils", label: "Inspired Oils", icon: "oils", count: "inspiredOils" },
     ],
   },
   {
@@ -67,16 +67,6 @@ const GROUPS: { title: string | null; items: Item[] }[] = [
       { href: "/settings", label: "Settings", icon: "settings" },
     ],
   },
-];
-
-const RAIL_ITEMS: Item[] = [
-  { href: "/", label: "Bench", icon: "bench", exact: true },
-  { href: "/formulas", label: "Formulas", icon: "formulas" },
-  { href: "/ingredients", label: "Materials", icon: "materials" },
-  { href: "/shopping", label: "Shopping", icon: "shopping", badge: "toBuy" },
-  { href: "/accords", label: "Accords", icon: "accords" },
-  { href: "/production", label: "Production", icon: "production" },
-  { href: "/settings", label: "Settings", icon: "settings" },
 ];
 
 function isActive(pathname: string, item: Item) {
@@ -246,87 +236,86 @@ export function Sidebar({ counts }: { counts: NavCounts }) {
           aria-label="Minimized navigation rail"
           className="fixed inset-y-3 left-3 z-40 hidden w-[72px] flex-col gap-3 lg:flex"
         >
-          <nav className="m-rail-capsule flex flex-col items-center gap-1 py-3">
+          {/* Every page has to fit: the strip can't scroll without clipping its hover names, so it tightens on short windows. */}
+          <nav className="m-rail-capsule flex flex-col items-center gap-0.5 py-2.5 [@media(max-height:740px)]:py-1.5">
             <button
               type="button"
               onClick={toggleCollapsed}
               title="Expand sidebar"
               aria-label="Expand sidebar"
-              className="group relative mb-2 flex h-11 w-11 items-center justify-center rounded-[14px] text-[#f4f5f6] transition-all hover:bg-white/10 active:scale-95"
+              className="group relative mb-1.5 flex h-9 w-9 [@media(max-height:740px)]:h-7 items-center justify-center rounded-[12px] text-[#f4f5f6] transition-all hover:bg-white/10 active:scale-95"
             >
-              <FlaskMark size={20} />
-              <span className="pointer-events-none absolute left-[calc(100%+16px)] z-50 whitespace-nowrap rounded-[10px] bg-(--m-graphite-mid) px-2.5 py-1 text-[11px] font-medium text-white opacity-0 shadow-lg transition-all duration-150 -translate-x-1 group-hover:translate-x-0 group-hover:opacity-100">
+              <FlaskMark size={18} />
+              <span className="pointer-events-none absolute left-[calc(100%+18px)] z-50 whitespace-nowrap rounded-[10px] bg-(--m-graphite-mid) px-2.5 py-1 text-[11px] font-medium text-white opacity-0 shadow-lg transition-all duration-150 -translate-x-1 group-hover:translate-x-0 group-hover:opacity-100">
                 Expand menu
               </span>
-              <span className="absolute inset-x-2.5 -bottom-1 h-px bg-white/15" aria-hidden />
+              <span className="absolute inset-x-2 -bottom-1 h-px bg-white/15" aria-hidden />
             </button>
 
-            {RAIL_ITEMS.map((it) => {
-              const active = isActive(pathname, it);
-              const hasAlert = it.badge && counts[it.badge] > 0;
-              return (
-                <Link
-                  key={it.href}
-                  href={it.href}
-                  title={it.label}
-                  aria-label={it.label}
-                  aria-current={active ? "page" : undefined}
-                  className={`group relative flex h-11 w-11 items-center justify-center rounded-[14px] transition-all duration-150 active:scale-95 ${
-                    active
-                      ? "m-rail-item-active text-white"
-                      : "text-[#a3a8af] hover:bg-white/10 hover:text-white"
-                  }`}
-                >
-                  {/* Signature glowing #B9C6FF left-edge pip */}
-                  <span
-                    aria-hidden
-                    className={`m-glow-pip absolute -left-[14px] top-3 h-[18px] w-1 rounded-r-[3px] transition-all duration-200 ${
-                      active ? "scale-y-100 opacity-100" : "scale-y-0 opacity-0"
-                    }`}
-                  />
-                  <Icon name={it.icon} width={19} height={19} />
-                  {hasAlert && (
-                    <span
-                      aria-hidden
-                      className="m-glow-pip absolute right-2 top-2 h-1.5 w-1.5 rounded-full"
-                    />
-                  )}
-                  <span className="pointer-events-none absolute left-[calc(100%+16px)] z-50 whitespace-nowrap rounded-[10px] bg-(--m-graphite-mid) px-2.5 py-1 text-[11px] font-medium text-white opacity-0 shadow-lg transition-all duration-150 -translate-x-1 group-hover:translate-x-0 group-hover:opacity-100">
-                    {it.label}
-                  </span>
-                </Link>
-              );
-            })}
+            {GROUPS.map((g, gi) => (
+              <div key={g.title ?? `rg${gi}`} className="flex flex-col items-center gap-0.5">
+                {gi > 0 && <span className="my-1 [@media(max-height:740px)]:my-0.5 block h-px w-6 bg-white/10" aria-hidden />}
+                {g.items.map((it) => {
+                  const active = isActive(pathname, it);
+                  const hasAlert = it.badge && counts[it.badge] > 0;
+                  return (
+                    <Link
+                      key={it.href}
+                      href={it.href}
+                      title={it.label}
+                      aria-label={it.label}
+                      aria-current={active ? "page" : undefined}
+                      className={`group relative flex h-9 w-9 [@media(max-height:740px)]:h-7 items-center justify-center rounded-[11px] transition-all duration-150 active:scale-95 ${
+                        active
+                          ? "m-rail-item-active text-white"
+                          : "text-[#a3a8af] hover:bg-white/10 hover:text-white"
+                      }`}
+                    >
+                      {/* Signature glowing #B9C6FF left-edge pip */}
+                      <span
+                        aria-hidden
+                        className={`m-glow-pip absolute -left-[18px] top-2.5 [@media(max-height:740px)]:top-1.5 h-4 w-1 rounded-r-[3px] transition-all duration-200 ${
+                          active ? "scale-y-100 opacity-100" : "scale-y-0 opacity-0"
+                        }`}
+                      />
+                      <Icon name={it.icon} width={17} height={17} />
+                      {hasAlert && (
+                        <span
+                          aria-hidden
+                          className="m-glow-pip absolute right-1.5 top-1.5 h-1.5 w-1.5 rounded-full"
+                        />
+                      )}
+                      <span className="pointer-events-none absolute left-[calc(100%+18px)] z-50 whitespace-nowrap rounded-[10px] bg-(--m-graphite-mid) px-2.5 py-1 text-[11px] font-medium text-white opacity-0 shadow-lg transition-all duration-150 -translate-x-1 group-hover:translate-x-0 group-hover:opacity-100">
+                        {it.label}
+                      </span>
+                    </Link>
+                  );
+                })}
+              </div>
+            ))}
           </nav>
 
-          {/* Middle shelf health tick gauge */}
+          {/* Compact shelf micro-ruler spacer on tall screens */}
           <div
             aria-hidden
-            className="m-bevel-panel flex min-h-0 flex-1 flex-col items-center justify-between overflow-hidden rounded-[32px] py-4"
+            className="m-bevel-panel hidden min-h-0 flex-1 flex-col items-center justify-between overflow-hidden rounded-[32px] py-3 xl:flex [@media(max-height:820px)]:!hidden"
           >
-            <span className="num text-[11px] text-mute">Shelf</span>
-            <div className="flex flex-col items-center gap-[3px] py-2">
-              {Array.from({ length: 18 }).map((_, i) => (
+            <div className="flex flex-1 flex-col items-center justify-center gap-[3px]">
+              {Array.from({ length: 12 }).map((_, i) => (
                 <span
                   key={i}
                   className={`block h-[2px] rounded-full ${
-                    i === 7 || i === 8
+                    i === 4 || i === 5
                       ? "m-ember-dot w-5"
-                      : i === 13
+                      : i === 8
                         ? "m-glow-pip w-5"
-                        : i % 5 === 0
+                        : i % 4 === 0
                           ? "w-4 bg-dim/70"
                           : "w-2.5 bg-mute/40"
                   }`}
                 />
               ))}
             </div>
-            <span
-              className="num whitespace-nowrap text-[11px] tracking-[0.14em] text-mute"
-              style={{ writingMode: "vertical-rl", transform: "rotate(180deg)" }}
-            >
-              Atelier
-            </span>
           </div>
 
           {/* Bottom quick theme switch capsule (Frost ↔ Graphite) */}
@@ -335,7 +324,7 @@ export function Sidebar({ counts }: { counts: NavCounts }) {
             onClick={toggleFrostGraphite}
             title="Switch Frost / Graphite theme"
             aria-label="Switch Frost or Graphite theme"
-            className="m-rail-capsule flex h-[60px] w-[72px] shrink-0 items-center justify-center text-[#c9cdd2] transition-all hover:text-white active:scale-95"
+            className="m-rail-capsule mt-auto flex h-[54px] w-[72px] shrink-0 items-center justify-center text-[#c9cdd2] transition-all hover:text-white active:scale-95"
           >
             <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.7} strokeLinecap="round" strokeLinejoin="round" aria-hidden>
               <circle cx="12" cy="12" r="4" />
