@@ -330,6 +330,35 @@
   --color-warn:   #8a5700;
   --color-danger: #a1221b;
   --m-well: #e9e2d2;
+  /* The machined surfaces, in paper and sand rather than Frost's greys. */
+  --m-ground-end: #ebe4d4;
+  --m-stage: #f0eadc;
+  --m-stage-end: #e9e2d2;
+  --m-panel: #f7f2e7;
+  --m-panel-end: #f0eadc;
+  --m-card: #fbf8f1;
+  --m-card-end: #f7f2e7;
+  --m-raised: #fdfbf6;
+  --m-raised-end: #f4eee1;
+  --m-rim-top: #fffdf8;
+  --m-rim-mid: #e6dfcf;
+  --m-rim-bot: #c9bfaa;
+  --m-edge-raised: #c9bfaa;
+  --m-well-hi: rgba(255, 253, 248, 0.85);
+  --m-well-in: rgba(74, 60, 30, 0.14);
+  --m-well-edge: rgba(74, 60, 30, 0.1);
+  --m-shadow-soft: rgba(74, 60, 30, 0.35);
+  --m-shadow-hair: rgba(74, 60, 30, 0.1);
+  --m-hatch: rgba(74, 60, 30, 0.08);
+  /* Indigo for the next action, green-black for the icon rail. */
+  --m-btn-p-top: #4551a3;
+  --m-btn-p-mid: #2e3a87;
+  --m-btn-p-bot: #263073;
+  --m-graphite-top: #2b3931;
+  --m-graphite-mid: #1f2a24;
+  --m-graphite-bot: #18211c;
+  --m-graphite-item-top: #4a5c51;
+  --m-graphite-item-bot: #33433a;
 }
 
 /* In the atlas, navigation sits on a deep green-black rail. */
