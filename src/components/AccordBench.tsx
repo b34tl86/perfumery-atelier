@@ -8,7 +8,7 @@ import { BulkEditModal } from "./BulkEditModal";
 import { FormulaVisuals } from "./FormulaVisuals";
 import { Substitutes } from "./Substitutes";
 import { WeighMode, type WeighLine } from "./WeighMode";
-import { costNote, ifraStatus } from "@/lib/formulaHealth";
+import { costNote, ifraStatus, unpricedCount } from "@/lib/formulaHealth";
 import { useBenchPrefs } from "./bench-prefs";
 import { BrandPrintHead } from "./BrandPrintHead";
 import { MaterialHover } from "./MaterialHover";
@@ -41,7 +41,7 @@ import {
   UndoToastBottom,
 } from "./ui";
 import { STATUSES, grams, labelize, n1, n2 } from "@/lib/format";
-import { money } from "@/lib/currency";
+import { costMoney } from "@/lib/currency";
 
 /**
  * The strength a line is dosed at, chosen from the solutions the material is
@@ -634,7 +634,7 @@ export function AccordBench({
         <Stat
           variant="cell"
           label="Compound cost"
-          value={money(analysis.costPerGCompound * costQty, { decimals: 3 })}
+          value={costMoney(analysis.costPerGCompound * costQty, analysis.unpriced, { decimals: 3 })}
           sub={
             <span className="flex flex-col items-start">
               <select
@@ -1065,7 +1065,7 @@ export function AccordBench({
                             <Meter value={pct} max={100} tone="jade" />
                           </Td>
                           <Td dense align="right" mono className="sheet-weigh whitespace-nowrap text-jade font-bold bg-jade/10 border-x border-jade/20">{grams(g)}</Td>
-                          <Td dense align="right" mono className="sheet-cost whitespace-nowrap text-dim">{money(cost)}</Td>
+                          <Td dense align="right" mono className="sheet-cost whitespace-nowrap text-dim">{costMoney(cost, unpricedCount(matched))}</Td>
                           <Td dense className="sheet-comment min-w-[70px] max-w-[130px]">
                             <input
                               aria-label={`Comment on ${nameOf(c)}`}
@@ -1126,7 +1126,7 @@ export function AccordBench({
                                   <Td dense align="right" mono className="sheet-pct text-mute">{n2(subLine.pct * share)}</Td>
                                   <Td dense className="sheet-share" />
                                   <Td dense align="right" mono className="sheet-weigh whitespace-nowrap text-mute bg-jade/5 border-x border-jade/20">{grams(subG)}</Td>
-                                  <Td dense align="right" mono className="sheet-cost whitespace-nowrap text-mute">{money(subLine.cost * share * batchFactor)}</Td>
+                                  <Td dense align="right" mono className="sheet-cost whitespace-nowrap text-mute">{costMoney(subLine.cost * share * batchFactor, unpricedCount([subLine]))}</Td>
                                   <Td dense className="sheet-comment" />
                                   <Td dense className="sheet-actions" />
                                 </Tr>
@@ -1152,7 +1152,7 @@ export function AccordBench({
                     <Td dense className="sheet-share" />
                     <Td dense align="right" mono className="sheet-weigh whitespace-nowrap text-jade font-bold bg-jade/10 border-x border-b border-jade/20 rounded-b">{grams(batchSize)}</Td>
                     <Td dense className="sheet-cost whitespace-nowrap" align="right" mono>
-                      {money(analysis.costPerGCompound * batchSize)}
+                      {costMoney(analysis.costPerGCompound * batchSize, analysis.unpriced)}
                     </Td>
                     <Td dense className="sheet-comment" />
                     <Td dense className="sheet-actions" />
@@ -1226,7 +1226,7 @@ export function AccordBench({
                         <Td align="right" mono>{n2(line.pct)}</Td>
                         <Td align="right" mono className="text-dim">{n2(line.neatPct)}</Td>
                         <Td align="right" mono className="text-jade font-bold bg-jade/10 border-x border-jade/20">{grams(g)}</Td>
-                        <Td align="right" mono className="text-dim">{money(line.cost)}</Td>
+                        <Td align="right" mono className="text-dim">{costMoney(line.cost, unpricedCount([line]))}</Td>
                       </Tr>
                     ))}
                   </tbody>

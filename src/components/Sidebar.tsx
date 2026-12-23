@@ -17,7 +17,7 @@ export interface NavCounts {
   accords: number;
   formulas: number;
   inspiredOils: number;
-  /** Materials with a quantity to order: what the Shopping page lists. */
+  /** Owned materials below their level: the list Shopping opens on. The wishlist is counted there, not here. */
   toBuy: number;
 }
 

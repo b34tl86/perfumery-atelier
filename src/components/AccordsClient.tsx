@@ -20,7 +20,8 @@ import {
   UndoToastBottom,
 } from "./ui";
 import { FAMILIES, labelize, n1, n2 } from "@/lib/format";
-import { SYMBOL, money } from "@/lib/currency";
+import { SYMBOL, costMoney } from "@/lib/currency";
+import { unpricedCount } from "@/lib/formulaHealth";
 
 export function AccordsClient({
   accords,
@@ -234,7 +235,7 @@ export function AccordsClient({
                     <Td className="w-32">
                       <PyramidBar pyramid={an.pyramid} height={6} />
                     </Td>
-                    <Td align="right" mono>{money(an.costPerGCompound, { decimals: 3 })}</Td>
+                    <Td align="right" mono>{costMoney(an.costPerGCompound, an.unpriced, { decimals: 3 })}</Td>
                     <Td className="max-w-[420px] whitespace-normal text-[11px] text-mute">
                       {an.lines
                         .slice(0, 6)
@@ -425,7 +426,7 @@ function AccordEditor({
                       <Meter value={pct} max={100} tone="jade" />
                     </Td>
                     <Td align="right" mono className="text-dim">
-                      {money(line?.cost ?? 0)}
+                      {costMoney(line?.cost ?? 0, line ? unpricedCount([line]) : 0)}
                     </Td>
                     <Td align="right">
                       <Button
@@ -444,7 +445,7 @@ function AccordEditor({
                 <Td align="right" mono>{n2(totalParts)}</Td>
                 <Td align="right" mono>100.00</Td>
                 <Td />
-                <Td align="right" mono>{money(analysis.totalCost)}</Td>
+                <Td align="right" mono>{costMoney(analysis.totalCost, analysis.unpriced)}</Td>
                 <Td />
               </tr>
             </tbody>

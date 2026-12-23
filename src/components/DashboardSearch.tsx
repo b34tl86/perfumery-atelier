@@ -18,8 +18,9 @@ import {
   Th,
 } from "./ui";
 import { grams, labelize, type MaterialView } from "@/lib/format";
-import { SYMBOL, money } from "@/lib/currency";
+import { SYMBOL, costMoney } from "@/lib/currency";
 import { isBelowLevel, live } from "@/lib/benchCounts";
+import { isPriced } from "@/lib/material-costing";
 import { MaterialModal } from "./MaterialModal";
 import { useBenchPrefs } from "./bench-prefs";
 
@@ -276,7 +277,7 @@ export function CompositionsPanel({
                   <PyramidBar pyramid={r.analysis.pyramid} height={6} />
                 </Td>
                 <Td dense align="right" mono className="whitespace-nowrap">
-                  {money(r.analysis.costPerGCompound, { decimals: 2 })}
+                  {costMoney(r.analysis.costPerGCompound, r.analysis.unpriced, { decimals: 2 })}
                 </Td>
               </ClickRow>
             ))}
@@ -469,7 +470,7 @@ export function MaterialsPanel({
                       {usageCount.get(i.id) ?? 0}
                     </Td>
                     <Td dense align="right" mono className="whitespace-nowrap">
-                      {money(i.pricePerG, { decimals: 2 })}
+                      {costMoney(i.pricePerG, isPriced(i) ? 0 : 1, { decimals: 2 })}
                     </Td>
                   </tr>
                 );

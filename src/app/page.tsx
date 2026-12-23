@@ -172,6 +172,7 @@ export default async function Dashboard() {
         formulas={formulas}
         alcoholPricePerG={settings.alcoholPricePerG}
         low={lowStock}
+        lowStockFloorG={lowStockFloorG}
         retestWindowDays={retestWindowDays}
       />
 

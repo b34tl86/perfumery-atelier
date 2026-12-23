@@ -1,5 +1,12 @@
 import type { SupplierOffer } from "@/db/schema";
 
+/** A price of zero is a price nobody entered, never a free material. */
+export const isPriced = (m: { pricePerG?: number | null } | null | undefined) => (m?.pricePerG ?? 0) > 0;
+
+/** The supplier an order goes to unless another is chosen. */
+export const preferredOffer = (m: { suppliers: SupplierOffer[] }): SupplierOffer | undefined =>
+  m.suppliers.find((o) => o.preferred) ?? m.suppliers[0];
+
 /** Grams still needed after targeting formula demand and the reorder level. */
 export function calculateMaterialShortfall({
   requiredG,
@@ -43,7 +50,8 @@ export function calculateMaterialPurchase(
   const packSizeG = offer?.packSizeG;
   const packs = packSizeG && packSizeG > 0 ? Math.ceil(shortfallG / packSizeG) : 0;
   const buyG = packs > 0 && packSizeG ? packs * packSizeG : shortfallG;
-  const pricePerG = offer?.pricePerG ?? fallbackPricePerG;
+  // An offer with no price falls back to the material's own.
+  const pricePerG = offer?.pricePerG || fallbackPricePerG;
 
   return { packs, buyG, cost: buyG * pricePerG };
 }

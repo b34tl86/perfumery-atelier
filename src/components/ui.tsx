@@ -672,12 +672,14 @@ export function Td({
 
 export function Tr({
   children,
+  id,
   onClick,
   title,
   className = "",
   style,
 }: {
   children: ReactNode;
+  id?: string;
   /**
    * Makes the whole row the control. A row is not a button, so it also takes
    * focus and answers Enter and Space — otherwise the table is unreachable
@@ -690,6 +692,7 @@ export function Tr({
 }) {
   return (
     <tr
+      id={id}
       className={`transition-colors hover:bg-ink-850 ${
         onClick ? "cursor-pointer focus:bg-ink-850 focus:outline-none" : ""
       } ${className}`}

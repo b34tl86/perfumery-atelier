@@ -87,6 +87,15 @@ export function money(value: number, opts: { decimals?: number; compact?: boolea
   })}`;
 }
 
+/**
+ * A cost that may leave out materials with no price. Nothing priced: "—".
+ * Some unpriced: "≥", because the true figure can only be higher.
+ */
+export function costMoney(value: number, unpriced: number, opts: { decimals?: number } = {}) {
+  if (unpriced <= 0) return money(value, opts);
+  return value > 0 ? `≥ ${money(value, opts)}` : "—";
+}
+
 /** Used where space is tight and the unit is already implied by a header. */
 export function amount(value: number, decimals = 2) {
   return Number.isFinite(value)

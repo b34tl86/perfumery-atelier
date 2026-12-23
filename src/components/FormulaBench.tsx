@@ -16,7 +16,7 @@ import { PutBackButton } from "./PutBackButton";
 import { AttachmentPanel } from "./AttachmentPanel";
 import { ComponentPicker } from "./ComponentPicker";
 import { SheetControls } from "./SheetControls";
-import { LINE_FLAG_LABEL, costNote, ifraStatus, lineFlags, liveCopyOf } from "@/lib/formulaHealth";
+import { LINE_FLAG_LABEL, costNote, ifraStatus, unpricedCount, lineFlags, liveCopyOf } from "@/lib/formulaHealth";
 import {
   getCostQtyServerSnapshot,
   getCostQtySnapshot,
@@ -49,7 +49,7 @@ import {
   UndoToastBottom,
 } from "./ui";
 import { STATUSES, grams, labelize, n1, n2 } from "@/lib/format";
-import { money } from "@/lib/currency";
+import { costMoney, money } from "@/lib/currency";
 
 /**
  * The strength a line is dosed at, chosen from the solutions the material is
@@ -822,7 +822,7 @@ export function FormulaBench({
           label="Compound cost"
           value={
             <span className="font-mono text-jade">
-              {money(analysis.costPerGCompound * costQty, { decimals: 3 })}
+              {costMoney(analysis.costPerGCompound * costQty, analysis.unpriced, { decimals: 3 })}
             </span>
           }
           sub={
@@ -1439,7 +1439,7 @@ export function FormulaBench({
                             <Meter value={pct} max={100} tone="jade" />
                           </Td>
                           <Td align="right" mono dense className="sheet-weigh text-jade font-bold bg-jade/10 border-x border-jade/20 whitespace-nowrap w-16 sm:w-20 shrink-0">{grams(g)}</Td>
-                          <Td align="right" mono dense className="sheet-cost text-dim whitespace-nowrap w-16 sm:w-20 shrink-0">{money(cost)}</Td>
+                          <Td align="right" mono dense className="sheet-cost text-dim whitespace-nowrap w-16 sm:w-20 shrink-0">{costMoney(cost, unpricedCount(matched))}</Td>
                           <Td dense className="sheet-comment hidden sm:table-cell min-w-[70px] max-w-[130px]">
                             <input
                               aria-label={`Comment on ${nameOf(c)}`}
@@ -1511,7 +1511,7 @@ export function FormulaBench({
                                   <Td align="right" mono dense className="sheet-pct hidden sm:table-cell text-mute whitespace-nowrap w-14 sm:w-16 shrink-0">{n2(subLine.pct * share)}</Td>
                                   <Td dense className="sheet-share hidden lg:table-cell w-16 xl:w-20 2xl:w-24 shrink-0" />
                                   <Td align="right" mono dense className="sheet-weigh text-mute bg-jade/5 border-x border-jade/20 whitespace-nowrap w-16 sm:w-20 shrink-0">{grams(subG)}</Td>
-                                  <Td align="right" mono dense className="sheet-cost text-mute whitespace-nowrap w-16 sm:w-20 shrink-0">{money(subLine.cost * share * batchFactor)}</Td>
+                                  <Td align="right" mono dense className="sheet-cost text-mute whitespace-nowrap w-16 sm:w-20 shrink-0">{costMoney(subLine.cost * share * batchFactor, unpricedCount([subLine]))}</Td>
                                   <Td dense className="sheet-comment hidden sm:table-cell min-w-[70px] max-w-[130px]" />
                                   <Td dense className="sheet-actions w-12 sm:w-14 shrink-0" />
                                 </Tr>
@@ -1537,7 +1537,7 @@ export function FormulaBench({
                     <Td dense className="sheet-share hidden lg:table-cell w-16 xl:w-20 2xl:w-24 shrink-0" />
                     <Td align="right" mono dense className="sheet-weigh text-jade font-bold bg-jade/10 border-x border-b border-jade/20 whitespace-nowrap w-16 sm:w-20 shrink-0 rounded-b">{grams(batchSize)}</Td>
                     <Td align="right" mono dense className="sheet-cost whitespace-nowrap w-16 sm:w-20 shrink-0">
-                      {money(analysis.costPerGCompound * batchSize)}
+                      {costMoney(analysis.costPerGCompound * batchSize, analysis.unpriced)}
                     </Td>
                     <Td dense className="sheet-comment hidden sm:table-cell min-w-[70px] max-w-[130px]" />
                     <Td dense className="sheet-actions w-12 sm:w-14 shrink-0" />
@@ -1691,7 +1691,7 @@ export function FormulaBench({
                         <Td dense align="right" mono className="whitespace-nowrap">{n2(line.pct)}</Td>
                         <Td dense align="right" mono className="text-dim whitespace-nowrap">{n2(line.neatPct)}</Td>
                         <Td dense align="right" mono className="text-jade font-bold bg-jade/10 border-x border-jade/20 whitespace-nowrap">{grams(g)}</Td>
-                        <Td dense align="right" mono className="text-dim whitespace-nowrap">{money(line.cost)}</Td>
+                        <Td dense align="right" mono className="text-dim whitespace-nowrap">{costMoney(line.cost, unpricedCount([line]))}</Td>
                       </Tr>
                     ))}
                   </tbody>

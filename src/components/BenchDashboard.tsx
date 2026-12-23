@@ -2,9 +2,10 @@ import Link from "next/link";
 import type { CSSProperties, ReactNode } from "react";
 import { InspectorTabs, MetricStrip, PyramidBar, Stat } from "@/components/ui";
 import { analyseFormula } from "@/lib/calc";
-import { isRetestDue } from "@/lib/benchCounts";
-import { money } from "@/lib/currency";
+import { isRetestDue, restockCost, toBuyList } from "@/lib/benchCounts";
+import { costMoney, money } from "@/lib/currency";
 import { n1 } from "@/lib/format";
+import { isPriced } from "@/lib/material-costing";
 import type { Accord, FormulaSummary, Ingredient } from "@/db/schema";
 
 /**
@@ -17,8 +18,10 @@ import type { Accord, FormulaSummary, Ingredient } from "@/db/schema";
  * resolve; `low` is the shared reorder list, so "low" means the same here as
  * on Shopping.
  */
-export function BenchDashboard({ ingredients, accords, formulas, alcoholPricePerG, low, retestWindowDays }: {
+export function BenchDashboard({ ingredients, accords, formulas, alcoholPricePerG, low, lowStockFloorG, retestWindowDays }: {
   ingredients: Ingredient[]; accords: Accord[]; formulas: FormulaSummary[]; alcoholPricePerG: number; low: Ingredient[];
+  /** From Settings: the level for a material with none of its own. */
+  lowStockFloorG: number;
   /** From Settings: a retest date this close counts as due. */
   retestWindowDays: number;
 }) {
@@ -32,9 +35,11 @@ export function BenchDashboard({ ingredients, accords, formulas, alcoholPricePer
 
   const lowIds = new Set(low.map((i) => i.id));
   const stateOf = (i: Ingredient): CellState => (!lowIds.has(i.id) ? "ok" : i.stockG <= 0 ? "out" : "low");
-  const orderG = (i: Ingredient) => Math.max(i.reorderG * 2 - i.stockG, 0);
   const shelfValue = shelf.reduce((s, i) => s + i.stockG * i.pricePerG, 0);
-  const restock = low.reduce((s, i) => s + orderG(i) * i.pricePerG, 0);
+  const shelfUnpriced = shelf.filter((i) => i.stockG > 0 && !isPriced(i)).length;
+  // The same list and the same sum Shopping opens on.
+  const toBuy = toBuyList(ingredients, lowStockFloorG).length;
+  const restock = restockCost(ingredients, lowStockFloorG);
   const outCount = low.filter((i) => i.stockG <= 0).length;
 
   const flagged = analysed.filter(({ a }) => a.ifra.some((x) => x.ratio > 1)).length;
@@ -90,7 +95,7 @@ export function BenchDashboard({ ingredients, accords, formulas, alcoholPricePer
       figure: out ? "0 g" : `${n1(i.stockG)} g`,
       figureLabel: out ? "out of stock" : "left",
       tone: out ? "danger" : "warn",
-      href: "/shopping",
+      href: `/shopping?material=${i.id}`,
     });
   }
   // A bottle past or near its retest date: smell it before trusting it in a batch.
@@ -150,7 +155,8 @@ export function BenchDashboard({ ingredients, accords, formulas, alcoholPricePer
 
   // ── Jump back in ─────────────────────────────────────────────────
   const recent = [...analysed].sort((x, y) => +new Date(y.f.updatedAt) - +new Date(x.f.updatedAt)).slice(0, 5);
-  const costs = analysed.map(({ a }) => a.costPerGCompound).filter((v) => v > 0);
+  // Only formulas priced in full: one with unpriced materials would pull the average down.
+  const costs = analysed.filter(({ a }) => !a.unpriced).map(({ a }) => a.costPerGCompound).filter((v) => v > 0);
   const avgCost = costs.length ? costs.reduce((s, v) => s + v, 0) / costs.length : 0;
 
   const tab = (label: string, list: Alert[]) => ({
@@ -165,8 +171,8 @@ export function BenchDashboard({ ingredients, accords, formulas, alcoholPricePer
 
       <MetricStrip label="How the bench stands">
         <Stat variant="cell" label="Above reorder" value={`${shelf.length - low.length} / ${shelf.length}`} sub={`${low.length} below · ${outCount} out`} />
-        <Stat variant="cell" label="Restock estimate" value={money(restock, { decimals: 0 })} sub={`${low.length} ${plural(low.length, "material")}`} />
-        <Stat variant="cell" label="Shelf value" value={money(shelfValue, { decimals: 0 })} sub="at purchase price" />
+        <Stat variant="cell" label="Restock estimate" value={costMoney(restock.cost, restock.unpriced, { decimals: 0 })} sub={`${toBuy} to buy${restock.unpriced ? ` · ${restock.unpriced} unpriced` : ""}`} />
+        <Stat variant="cell" label="Shelf value" value={costMoney(shelfValue, shelfUnpriced, { decimals: 0 })} sub={shelfUnpriced ? `at purchase price · ${shelfUnpriced} unpriced` : "at purchase price"} />
         <Stat
           variant="cell"
           label="Live formulas within IFRA"
@@ -228,7 +234,9 @@ export function BenchDashboard({ ingredients, accords, formulas, alcoholPricePer
               right={<Link href="/formulas" className="hover:text-jade">All formulas</Link>}
             />
             <p className="mb-1 mt-1 text-dim">
-              Recently changed. The average live formula costs <span className="num text-bright">{money(avgCost, { decimals: 2 })}</span> a gram.
+              Recently changed. {costs.length
+                ? <>The average fully priced formula costs <span className="num text-bright">{money(avgCost, { decimals: 2 })}</span> a gram.</>
+                : "No live formula has a price for every material yet."}
             </p>
             <ul>
               {recent.map(({ f, a }) => (
@@ -236,7 +244,7 @@ export function BenchDashboard({ ingredients, accords, formulas, alcoholPricePer
                   <Link href={`/formulas/${f.id}`} className="group grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-1 py-2 sm:grid-cols-[minmax(0,1fr)_160px_64px]">
                     <span className="truncate font-display text-[14px] italic text-bright group-hover:text-jade">{f.name}</span>
                     <span className="order-3 col-span-2 sm:order-none sm:col-span-1"><PyramidBar pyramid={a.perceivedPyramid} height={7} /></span>
-                    <span className="num text-right text-dim">{money(a.costPerGCompound, { decimals: 2 })}</span>
+                    <span className="num text-right text-dim">{costMoney(a.costPerGCompound, a.unpriced, { decimals: 2 })}</span>
                   </Link>
                 </li>
               ))}

@@ -13,10 +13,11 @@ import {
   Td,
   PageHeader,
 } from "./ui";
-import { SYMBOL, amount, money } from "@/lib/currency";
+import { SYMBOL, amount, costMoney, money } from "@/lib/currency";
 import type { Column } from "@/lib/export";
 import { ExportMenu } from "./ExportMenu";
 import { n2 } from "@/lib/format";
+import { isPriced } from "@/lib/material-costing";
 import { calculateTargetSellPrice } from "@/lib/inspired-oil-costing";
 import { oilLabelValues, oilMatchesSearch, recreationOf, suggestRecreation } from "@/lib/inspiredOils";
 import { clampCopies } from "@/lib/labels";
@@ -79,7 +80,7 @@ type InspiredOil = {
   additives?: Additive[];
 };
 
-type FormulaChoice = { id: string; name: string; version: number; deletedAt: Date | null; costPerG: number };
+type FormulaChoice = { id: string; name: string; version: number; deletedAt: Date | null; costPerG: number; unpriced: number };
 
 type UndoToast = {
   id: number;
@@ -440,10 +441,10 @@ export function InspiredOilsClient({
                       )}
                       {(() => {
                         const r = recreationOf({ formulaId: oil.formulaId ?? null }, formulas);
-                        const cost = r && formulas.find((f) => f.id === r.id)?.costPerG;
+                        const made = r && formulas.find((f) => f.id === r.id);
                         return r ? (
                           <Link href={`/formulas/${r.id}`} onClick={(e) => e.stopPropagation()} className="mt-0.5 truncate text-[11px] text-dim hover:text-jade">
-                            Recreated by {r.name} · {money(cost ?? 0, { decimals: 2 })}/g
+                            Recreated by {r.name} · {costMoney(made?.costPerG ?? 0, made?.unpriced ?? 0, { decimals: 2 })}/g
                           </Link>
                         ) : null;
                       })()}
@@ -764,7 +765,7 @@ function CostingDashboard({
     const weight = targetVolume * (pct / 100);
     const costPerG = ing?.pricePerG || 0;
     const lineCost = weight * costPerG;
-    return { ...a, percentage: pct, ing, weight, costPerG, lineCost, index: i };
+    return { ...a, percentage: pct, ing, weight, costPerG, lineCost, unpriced: pct > 0 && !isPriced(ing), index: i };
   });
 
   const totalAdditivePercent = additiveRows.reduce((sum, row) => sum + (Number(row.percentage) || 0), 0);
@@ -780,20 +781,24 @@ function CostingDashboard({
   const totalBottleCostRaw = coreMaterialCost + packagingCost;
   const overheadCost = totalBottleCostRaw * (overheadPercent / 100);
   const totalBottleCost = totalBottleCostRaw + overheadCost;
-  const targetSellPrice = calculateTargetSellPrice(totalBottleCost, targetMargin);
+  // Anything used without a price is missing from the cost, so a sell price
+  // worked from it would be too low: it is withheld until every price is in.
+  const oilUnpriced = oilWeight > 0 && !(oilCostPerMl > 0);
+  const unpriced = additiveRows.filter((r) => r.unpriced).length + (oilUnpriced ? 1 : 0);
+  const targetSellPrice = unpriced > 0 ? null : calculateTargetSellPrice(totalBottleCost, targetMargin);
 
   // The costing sheet as one table: material lines, then the bottle's totals.
-  type SheetRow = { item: string; category: string; pct?: number; weight?: number; costPerMl?: number; lineCost: number | null };
+  type SheetRow = { item: string; category: string; pct?: number; weight?: number; costPerMl?: number; lineCost: number | null; unpriced?: boolean };
   const sheetRows: SheetRow[] = [
-    { item: `Concentrated Oil (${name})`, category: "Oil (Core)", pct: concentratePercent, weight: oilWeight, costPerMl: oilCostPerMl, lineCost: oilLineCost },
-    ...additiveRows.map((r) => ({ item: r.ing?.name || "Unknown Material", category: r.ing?.family || "Additive", pct: r.percentage, weight: r.weight, costPerMl: r.costPerG, lineCost: r.lineCost })),
+    { item: `Concentrated Oil (${name})`, category: "Oil (Core)", pct: concentratePercent, weight: oilWeight, costPerMl: oilCostPerMl, lineCost: oilLineCost, unpriced: oilUnpriced },
+    ...additiveRows.map((r) => ({ item: r.ing?.name || "Unknown Material", category: r.ing?.family || "Additive", pct: r.percentage, weight: r.weight, costPerMl: r.costPerG, lineCost: r.lineCost, unpriced: r.unpriced })),
     { item: "Perfumers Alcohol", category: "Solvent", pct: alcoholPercent, weight: alcoholWeight, costPerMl: safeAlcoholPrice, lineCost: alcoholLineCost },
-    { item: "Material cost", category: "Total", lineCost: coreMaterialCost },
+    { item: unpriced ? `Material cost (${unpriced} unpriced, left out)` : "Material cost", category: "Total", lineCost: coreMaterialCost },
     { item: "Bottle + Cap", category: "Packaging", lineCost: bottleCost },
     { item: "Box + Label", category: "Packaging", lineCost: boxCost },
     { item: "Labor", category: "Packaging", lineCost: laborCost },
     { item: `Overhead (${n2(overheadPercent)}%)`, category: "Overhead", lineCost: overheadCost },
-    { item: `Total bottle cost (${n2(targetVolume)} ml)`, category: "Total", lineCost: totalBottleCost },
+    { item: `Total bottle cost (${n2(targetVolume)} ml)${unpriced ? `, ${unpriced} unpriced left out` : ""}`, category: "Total", lineCost: totalBottleCost },
     { item: `Target sell price (${n2(targetMargin)}% margin)`, category: "Price", lineCost: targetSellPrice },
   ];
   const sheetColumns: Column<SheetRow>[] = [
@@ -801,8 +806,8 @@ function CostingDashboard({
     { key: "category", header: "Category", value: (r) => r.category },
     { key: "pct", header: "%", value: (r) => (r.pct == null ? "" : n2(r.pct)), align: "right" },
     { key: "weight", header: "Weight ml", value: (r) => (r.weight == null ? "" : n2(r.weight)), align: "right" },
-    { key: "costPerMl", header: `Cost/ml ${SYMBOL}`, value: (r) => (r.costPerMl == null ? "" : amount(r.costPerMl)), align: "right" },
-    { key: "lineCost", header: `Line cost ${SYMBOL}`, value: (r) => (r.lineCost == null ? "—" : amount(r.lineCost)), align: "right" },
+    { key: "costPerMl", header: `Cost/ml ${SYMBOL}`, value: (r) => (r.costPerMl == null ? "" : r.unpriced ? "—" : amount(r.costPerMl)), align: "right" },
+    { key: "lineCost", header: `Line cost ${SYMBOL}`, value: (r) => (r.lineCost == null || r.unpriced ? "—" : amount(r.lineCost)), align: "right" },
   ];
 
   return (
@@ -993,7 +998,7 @@ function CostingDashboard({
                             className="p-2 hover:bg-ink-800 cursor-pointer text-sm flex justify-between"
                           >
                             <span className="text-bright">{i.name}</span>
-                            <span className="text-mute">{money(i.pricePerG ?? 0)}/g</span>
+                            <span className="text-mute">{isPriced(i) ? `${money(i.pricePerG ?? 0)}/g` : "unpriced"}</span>
                           </div>
                         ))}
                         {ingredients.filter((i) => i.name.toLowerCase().includes(additiveSearch.toLowerCase())).length === 0 && (
@@ -1042,15 +1047,15 @@ function CostingDashboard({
               <div className="grid grid-cols-4 gap-4">
                 <div className="bg-ink-900 border border-ink-700 rounded p-4">
                   <div className="text-[11px] font-medium text-mute font-semibold mb-1">MATERIAL COST</div>
-                  <div className="text-xl text-bright font-medium">{money(coreMaterialCost)}</div>
+                  <div className="text-xl text-bright font-medium">{costMoney(coreMaterialCost, unpriced)}</div>
                 </div>
                 <div className="bg-ink-900 border border-ink-700 rounded p-4">
                   <div className="text-[11px] font-medium text-mute font-semibold mb-1">OVERHEAD</div>
-                  <div className="text-xl text-bright font-medium">{money(overheadCost)}</div>
+                  <div className="text-xl text-bright font-medium">{costMoney(overheadCost, overheadPercent > 0 ? unpriced : 0)}</div>
                 </div>
                 <div className="bg-ink-900 border border-ink-700 rounded p-4">
                   <div className="text-[11px] font-medium text-mute font-semibold mb-1">TOTAL BOTTLE COST</div>
-                  <div className="text-xl text-bright font-medium">{money(totalBottleCost)}</div>
+                  <div className="text-xl text-bright font-medium">{costMoney(totalBottleCost, unpriced)}</div>
                 </div>
                 <div className="bg-ink-900 border border-jade/30 rounded p-4">
                   <div className="text-[11px] font-medium text-jade mb-1">TARGET SELL PRICE</div>
@@ -1061,7 +1066,7 @@ function CostingDashboard({
               </div>
 
               <div className="text-[11px] font-medium text-mute">
-                Fixed additives: {n2(totalAdditivePercent)}% • Alcohol: {n2(alcoholPercent)}% • Ingredients shown: {2 + additives.length} • {targetSellPrice === null ? "Enter a valid gross margin to calculate sell price." : `Estimated gross profit at target price: ${money(targetSellPrice - totalBottleCost)}`}
+                Fixed additives: {n2(totalAdditivePercent)}% • Alcohol: {n2(alcoholPercent)}% • Ingredients shown: {2 + additives.length} • {unpriced > 0 ? `${unpriced} unpriced: add the missing ${unpriced === 1 ? "price" : "prices"} to get a sell price.` : targetSellPrice === null ? "Enter a valid gross margin to calculate sell price." : `Estimated gross profit at target price: ${money(targetSellPrice - totalBottleCost)}`}
               </div>
 
               {/* Table */}
@@ -1084,8 +1089,8 @@ function CostingDashboard({
                     <Td>Oil (Core)</Td>
                     <Td align="right">{n2(concentratePercent)}</Td>
                     <Td align="right" className="text-jade font-semibold bg-jade/5">{n2(oilWeight)}</Td>
-                    <Td align="right" className="bg-ink-900">{money(oilCostPerMl)}</Td>
-                    <Td align="right" className="text-bright">{money(oilLineCost)}</Td>
+                    <Td align="right" className="bg-ink-900">{costMoney(oilCostPerMl, oilUnpriced ? 1 : 0)}</Td>
+                    <Td align="right" className="text-bright">{costMoney(oilLineCost, oilUnpriced ? 1 : 0)}</Td>
                   </Tr>
                   
                   {additiveRows.map((r) => (
@@ -1097,8 +1102,8 @@ function CostingDashboard({
                       <Td>{r.ing?.family || "Additive"}</Td>
                       <Td align="right">{n2(r.percentage)}</Td>
                       <Td align="right" className="text-jade font-semibold bg-jade/5">{n2(r.weight)}</Td>
-                      <Td align="right" className="bg-ink-900">{money(r.costPerG)}</Td>
-                      <Td align="right" className="text-bright">{money(r.lineCost)}</Td>
+                      <Td align="right" className="bg-ink-900">{costMoney(r.costPerG, r.unpriced ? 1 : 0)}</Td>
+                      <Td align="right" className="text-bright">{costMoney(r.lineCost, r.unpriced ? 1 : 0)}</Td>
                     </Tr>
                   ))}
 

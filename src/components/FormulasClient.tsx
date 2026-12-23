@@ -31,7 +31,7 @@ import { STATUSES, CLASSIFICATIONS, labelize, n1 } from "@/lib/format";
 import { ExportMenu } from "./ExportMenu";
 import { amount } from "@/lib/currency";
 import type { Column } from "@/lib/export";
-import { SYMBOL, money } from "@/lib/currency";
+import { SYMBOL, costMoney } from "@/lib/currency";
 
 /**
  * Deleting from the list, behind a confirmation in the row itself.
@@ -188,6 +188,7 @@ export function FormulasClient({
     { key: "heart", header: "Heart %", value: (r) => n1(r.analysis.pyramid.heart), align: "right" },
     { key: "base", header: "Base %", value: (r) => n1(r.analysis.pyramid.base), align: "right" },
     { key: "cost", header: "AED/g", value: (r) => amount(r.analysis.costPerGCompound, 3), align: "right" },
+    { key: "unpriced", header: "Unpriced materials", value: (r) => r.analysis.unpriced, align: "right" },
     {
       key: "ifra",
       header: "IFRA over limit",
@@ -396,7 +397,7 @@ export function FormulasClient({
                         {n1(a.pyramid.top)} / {n1(a.pyramid.heart)} / {n1(a.pyramid.base)}
                       </div>
                     </Td>
-                    <Td align="right" mono>{money(a.costPerGCompound, { decimals: 3 })}</Td>
+                    <Td align="right" mono>{costMoney(a.costPerGCompound, a.unpriced, { decimals: 3 })}</Td>
                     <Td
                       align="right"
                       mono

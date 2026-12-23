@@ -20,12 +20,14 @@ export default async function InspiredOilsPage() {
   const oilBatches = Object.fromEntries(batches.map((b) => [`batch-${b.id}`, { code: b.code, date: b.date }]));
   const recreations = formulas
     .filter((f) => !f.deletedAt)
-    .map((f) => ({
+    .map((f) => ({ f, a: analyseFormula(f.components, ingredients, accords, { concentration: f.concentration, alcoholPricePerG: settings.alcoholPricePerG }) }))
+    .map(({ f, a }) => ({
       id: f.id,
       name: f.name,
       version: f.version,
       deletedAt: f.deletedAt,
-      costPerG: analyseFormula(f.components, ingredients, accords, { concentration: f.concentration, alcoholPricePerG: settings.alcoholPricePerG }).costPerGCompound,
+      costPerG: a.costPerGCompound,
+      unpriced: a.unpriced,
     }))
     .sort((a, b) => a.name.localeCompare(b.name));
 

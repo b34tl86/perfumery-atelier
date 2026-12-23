@@ -8,7 +8,8 @@
  * listed — that is what live() is for.
  */
 
-import { calculateMaterialShortfall } from "./material-costing";
+import type { SupplierOffer } from "@/db/schema";
+import { calculateMaterialPurchase, calculateMaterialShortfall, preferredOffer } from "./material-costing";
 
 type Deletable = { deletedAt?: Date | null };
 type Stocked = Deletable & { owned: boolean; stockG: number; reorderG: number };
@@ -45,17 +46,35 @@ export const isRetestDue = (i: { expiryDate?: string | null }, windowDays: numbe
 export const isLowStock = (i: Stocked, floorG = 0) => i.owned && isBelowLevel(i, floorG);
 
 /**
- * There is a quantity to order: never bought, or under its level.
+ * To buy: owned, and under its level, so there is a quantity to order.
  *
- * This is the Shopping page's own rule (a shortfall above zero), so the badge
- * that leads there counts the lines it lists.
+ * The one meaning of "to buy". The sidebar badge, the Bench's restock figure
+ * and the list Shopping opens on all use it. A wishlist material was never on
+ * the shelf, so it is not a restock: Shopping lists and counts it apart.
  */
-export const needsBuying = (i: Stocked, floorG = 0) =>
-  calculateMaterialShortfall({ requiredG: 0, stockG: i.stockG, reorderG: levelOf(i, floorG), owned: i.owned }) > 0;
+export const needsBuying = (i: Stocked, floorG = 0) => i.owned && restockG(i, floorG) > 0;
 
-/** What Shopping lists before any batch is planned. Deleted materials are never bought. */
+/** Grams that bring an owned material back up to its level. */
+const restockG = (i: Stocked, floorG = 0) =>
+  calculateMaterialShortfall({ requiredG: 0, stockG: i.stockG, reorderG: levelOf(i, floorG), owned: i.owned });
+
+/** What Shopping opens on, before any batch is planned. Deleted materials are never bought. */
 export const toBuyList = <T extends Stocked>(ingredients: T[], floorG = 0): T[] =>
   live(ingredients).filter((i) => needsBuying(i, floorG));
+
+/**
+ * What buying that list costs, in full packs from each preferred supplier: the
+ * same sum Shopping shows. `unpriced` lines have no price and add nothing.
+ */
+export function restockCost(
+  ingredients: (Stocked & { pricePerG: number; suppliers: SupplierOffer[] })[],
+  floorG = 0,
+): { cost: number; unpriced: number } {
+  const costs = toBuyList(ingredients, floorG).map(
+    (i) => calculateMaterialPurchase(restockG(i, floorG), preferredOffer(i), i.pricePerG).cost,
+  );
+  return { cost: costs.reduce((s, c) => s + c, 0), unpriced: costs.filter((c) => c <= 0).length };
+}
 
 export function benchCounts(
   ingredients: (Stocked & { pricePerG: number; note: string })[],

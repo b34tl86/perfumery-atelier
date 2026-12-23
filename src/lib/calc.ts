@@ -1,4 +1,5 @@
 import type { Accord, Component, Ingredient } from "@/db/schema";
+import { unpricedCount } from "./formulaHealth";
 
 /**
  * A formula line after accords have been expanded and every quantity
@@ -53,6 +54,8 @@ export interface FormulaAnalysis {
   costPerGCompound: number;
   /** Material cost of the whole compound as written. */
   totalCost: number;
+  /** Materials with no price: the costs leave them out, so show them with costMoney. */
+  unpriced: number;
   /** Mass share by note position, percent of neat material. */
   pyramid: Pyramid;
   /** Impact-weighted share by note position — closer to what the nose reads. */
@@ -236,6 +239,7 @@ export function analyseFormula(
     totalSolventParts,
     costPerGCompound,
     totalCost,
+    unpriced: unpricedCount(lines),
     pyramid: toPct(pyramid, totalNeatParts),
     perceivedPyramid: toPct(perceived, impactTotal),
     families,

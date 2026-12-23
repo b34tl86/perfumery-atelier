@@ -30,8 +30,9 @@ import {
 } from "./ui";
 import { FAMILIES, NOTES, TYPES, grams, labelize, n1, type MaterialView } from "@/lib/format";
 import { isBelowLevel, isLowStock, isRetestDue } from "@/lib/benchCounts";
+import { isPriced } from "@/lib/material-costing";
 import { userTags } from "@/lib/materialSpec";
-import { amount, money } from "@/lib/currency";
+import { amount, costMoney } from "@/lib/currency";
 import type { Column } from "@/lib/export";
 
 type SortKey =
@@ -341,7 +342,7 @@ export function IngredientsClient({
     { key: "tenacity", header: "Tenacity (h)", value: (i) => i.tenacity, align: "right" },
     { key: "dilution", header: "Dilution %", value: (i) => n1(i.dilution), align: "right" },
     { key: "ifra", header: "IFRA %", value: (i) => (i.ifraLimit == null ? "" : n1(i.ifraLimit)), align: "right" },
-    { key: "price", header: "AED/g", value: (i) => amount(i.pricePerG, 2), align: "right" },
+    { key: "price", header: "AED/g", value: (i) => (isPriced(i) ? amount(i.pricePerG, 2) : ""), align: "right" },
     { key: "stock", header: "Stock (g)", value: (i) => amount(i.stockG), align: "right" },
     { key: "reorder", header: "Reorder at (g)", value: (i) => amount(i.reorderG), align: "right" },
     { key: "status", header: "Status", value: (i) => (i.owned ? "Owned" : "Wishlist") },
@@ -386,7 +387,7 @@ export function IngredientsClient({
     <div className="space-y-3">
       <PageHeader
         title="Materials"
-        meta={`${rows.length} of ${ingredients.length}`}
+        meta={`${rows.length} shown · ${ingredients.filter((i) => i.owned).length} owned · ${ingredients.filter((i) => !i.owned).length} wishlist`}
         actions={
           <>
             {selecting && (
@@ -608,7 +609,7 @@ export function IngredientsClient({
                     <Td align="right" mono className={i.ifraLimit ? "" : "text-mute"}>
                       {i.ifraLimit ? n1(i.ifraLimit) : "—"}
                     </Td>
-                    <Td align="right" mono>{amount(i.pricePerG, 2)}</Td>
+                    <Td align="right" mono>{isPriced(i) ? amount(i.pricePerG, 2) : <span className="text-mute">— <span className="font-sans text-[11px]">unpriced</span></span>}</Td>
                     {/* The buttons swallow their clicks; the cell still opens the row. */}
                     <Td align="right" onClick={(e) => e.stopPropagation()}>
                       <StockCell material={i} />
@@ -654,7 +655,7 @@ export function IngredientsClient({
           <span>
             Inventory value{" "}
             <span className="num text-dim">
-              {money(rows.reduce((s, i) => s + i.stockG * i.pricePerG, 0))}
+              {costMoney(rows.reduce((s, i) => s + i.stockG * i.pricePerG, 0), rows.filter((i) => i.stockG > 0 && !isPriced(i)).length)}
             </span>{" "}
             across the {rows.length} shown
           </span>

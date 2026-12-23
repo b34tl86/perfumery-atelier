@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { benchCounts, isBelowLevel, isLowStock, live, needsBuying, reorderList, toBuyList } from "../src/lib/benchCounts";
+import { benchCounts, isBelowLevel, isLowStock, live, needsBuying, reorderList, restockCost, toBuyList } from "../src/lib/benchCounts";
 import { calculateMaterialShortfall } from "../src/lib/material-costing";
 
 const gone = new Date("2026-10-01T00:00:00Z");
@@ -39,8 +39,8 @@ test("counts never include deleted records", () => {
   assert.equal(c.onHand, 2);
   assert.equal(c.wishlist, 1);
   assert.equal(c.low, 3);
-  // low, out, wish. Not out-no-threshold: there is no quantity to order for it.
-  assert.equal(c.toBuy, 3);
+  // low, out. Not out-no-threshold: there is no quantity to order for it. Not wish: counted apart.
+  assert.equal(c.toBuy, 2);
   assert.equal(c.formulas, 2);
   assert.equal(c.accords, 1);
   assert.deepEqual(c.notes, { top: 1, heart: 2, base: 1 });
@@ -48,22 +48,36 @@ test("counts never include deleted records", () => {
   assert.equal(c.stockValue, 106);
 });
 
-test("to buy means there is a quantity to order: never bought, or under its reorder level", () => {
+test("to buy means owned and under its reorder level, so there is a quantity to order", () => {
   assert.equal(needsBuying(mat("a", { stockG: 6, reorderG: 5 })), false);
   // Exactly at the level: topping up to it would order nothing, so Shopping
   // has no line for it and the badge must not count it.
   assert.equal(needsBuying(mat("b", { stockG: 5, reorderG: 5 })), false);
   assert.equal(needsBuying(mat("b2", { stockG: 4.5, reorderG: 5 })), true);
-  assert.equal(needsBuying(mat("c", { owned: false, stockG: 100, reorderG: 0 })), true);
+  assert.equal(needsBuying(mat("c", { owned: false, stockG: 0, reorderG: 5 })), false, "a wishlist material is not a restock");
 });
 
 test("the Shopping badge counts exactly the lines Shopping lists", () => {
-  // The page lists a material when its shortfall is above zero and it is not deleted.
+  // The page opens on owned, undeleted materials with a shortfall above zero.
   const listed = (rows: typeof materials) =>
-    live(rows).filter((i) => calculateMaterialShortfall({ requiredG: 0, stockG: i.stockG, reorderG: i.reorderG, owned: i.owned }) > 0);
+    live(rows).filter((i) => i.owned && calculateMaterialShortfall({ requiredG: 0, stockG: i.stockG, reorderG: i.reorderG, owned: i.owned }) > 0);
   const more = [...materials, mat("at-level", { stockG: 10, reorderG: 10 }), mat("deleted-low", { stockG: 1, reorderG: 5, deletedAt: gone })];
   assert.equal(benchCounts(more, [], []).toBuy, listed(more).length);
   assert.deepEqual(toBuyList(more).map((m) => m.id), listed(more).map((m) => m.id));
+});
+
+test("the restock cost is full packs from the preferred supplier, and says how many lines have no price", () => {
+  const offer = (over: object) => ({ name: "S", pricePerG: 1, packSizeG: 10, preferred: false, ...over });
+  const rows = [
+    // 2 g short: one 10 g pack at the preferred 3/g, not the first offer.
+    { ...mat("packed", { stockG: 3, reorderG: 5 }), suppliers: [offer({}), offer({ name: "P", pricePerG: 3, preferred: true })] },
+    // No supplier: exactly 4 g at the material's own 2/g.
+    { ...mat("loose", { stockG: 1, reorderG: 5 }), suppliers: [] },
+    { ...mat("no-price", { stockG: 0, reorderG: 5, pricePerG: 0 }), suppliers: [] },
+    { ...mat("wish", { owned: false, stockG: 0, reorderG: 5 }), suppliers: [offer({})] },
+    { ...mat("plenty", { stockG: 50, reorderG: 5 }), suppliers: [] },
+  ];
+  assert.deepEqual(restockCost(rows), { cost: 38, unpriced: 1 });
 });
 
 test("low means below the reorder level, not at it; out of stock is always low", () => {

@@ -3,6 +3,7 @@ import test from "node:test";
 import fs from "node:fs";
 import path from "node:path";
 import { costNote, ifraStatus, lineFlags } from "../src/lib/formulaHealth";
+import { costMoney } from "../src/lib/currency";
 
 const line = (id: string, over: Partial<{ ifraLimit: number | null; pricePerG: number }> = {}) => ({
   ingredient: { id, ifraLimit: 0 as number | null, pricePerG: 1, ...over },
@@ -68,4 +69,11 @@ test("the formula page uses them, and its sheet follows the rest of the app", ()
   const addRow = bench.slice(bench.indexOf("<ComponentPicker"), bench.indexOf("<ComponentPicker") + 1400);
   assert.ok(!addRow.includes("Concentration %"), "concentration is not part of adding a line");
   assert.ok(bench.includes("Concentration %"), "and is still on the page");
+});
+
+test("a cost never passes off a missing price as zero", () => {
+  assert.equal(costMoney(12.5, 0), "AED 12.50");
+  assert.equal(costMoney(0, 0), "AED 0.00", "priced in full, and nothing used");
+  assert.equal(costMoney(12.5, 2), "≥ AED 12.50", "the true cost can only be higher");
+  assert.equal(costMoney(0, 1), "—", "nothing is known");
 });

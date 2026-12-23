@@ -18,7 +18,7 @@ import {
   PageHeader,
 } from "./ui";
 import { labelize, n1, n2 } from "@/lib/format";
-import { money } from "@/lib/currency";
+import { costMoney } from "@/lib/currency";
 
 const STATUS: Record<DiffStatus, { label: string; cls: string }> = {
   added: { label: "added", cls: "text-ok" },
@@ -188,7 +188,7 @@ export function CompareClient({
             <Stat
               label="Cost per kg"
               value={<Delta v={diff.costPerG} />}
-              sub={`${money(A.costPerGCompound, { decimals: 3 })} → ${money(B.costPerGCompound, { decimals: 3 })}`}
+              sub={`${costMoney(A.costPerGCompound, A.unpriced, { decimals: 3 })} → ${costMoney(B.costPerGCompound, B.unpriced, { decimals: 3 })}`}
             />
             <Stat
               label="IFRA over limit"

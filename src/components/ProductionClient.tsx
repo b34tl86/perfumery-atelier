@@ -32,7 +32,7 @@ import { Modal } from "./Modal";
 import type { AssetInfo } from "./LabelPreview";
 import { LabelTemplatePrint } from "./LabelTemplatePrint";
 import { InternalNameField } from "./InternalNameField";
-import { money } from "@/lib/currency";
+import { costMoney, money } from "@/lib/currency";
 
 export function ProductionClient({
   batches,
@@ -118,7 +118,7 @@ export function ProductionClient({
       units: b.units,
       alcoholPricePerG: settings.alcoholPricePerG,
     });
-    return { batch: b, formula: f, costing };
+    return { batch: b, formula: f, costing, unpriced: analysis.unpriced };
   });
 
   const totalUnits = rows.reduce((s, r) => s + r.batch.units, 0);
@@ -138,6 +138,7 @@ export function ProductionClient({
     { key: "pack", header: "Packaging AED", value: (r) => amount(r.costing.packagingCost), align: "right" },
     { key: "unit", header: "Unit cost AED", value: (r) => amount(r.costing.unitCost), align: "right" },
     { key: "total", header: "Batch cost AED", value: (r) => amount(r.costing.totalCost), align: "right" },
+    { key: "unpriced", header: "Unpriced materials", value: (r) => r.unpriced, align: "right" },
   ];
 
   return (
@@ -157,7 +158,7 @@ export function ProductionClient({
         <Stat label="Batches" value={rows.length} />
         <Stat label="Units produced" value={totalUnits} />
         <Stat label="Compound used" value={grams(totalCompound)} />
-        <Stat label="Total cost" value={money(totalCost)} sub="materials + alcohol + packaging" />
+        <Stat label="Total cost" value={costMoney(totalCost, rows.filter((r) => r.unpriced).length)} sub="materials + alcohol + packaging" />
       </div>
 
       <Panel title="Batches">
@@ -196,7 +197,7 @@ export function ProductionClient({
               </tr>
             </thead>
             <tbody>
-              {rows.map(({ batch: b, formula: f, costing: c }) => {
+              {rows.map(({ batch: b, formula: f, costing: c, unpriced }) => {
                 // The concentrate rests, then the diluted batch macerates: both from Settings.
                 const readyStr = readyOn(b.date, settings.maturationDays, settings.macerationDays);
                 const matured = readyStr <= new Date().toISOString().slice(0, 10);
@@ -217,11 +218,11 @@ export function ProductionClient({
                     <Td align="right" mono>{n1(b.concentration)}%</Td>
                     <Td align="right" mono>{b.units}</Td>
                     <Td align="right" mono className="text-jade">{grams(c.batchCompoundG)}</Td>
-                    <Td align="right" mono>{money(c.compoundCost)}</Td>
+                    <Td align="right" mono>{costMoney(c.compoundCost, unpriced)}</Td>
                     <Td align="right" mono className="text-dim">{money(c.alcoholCost)}</Td>
                     <Td align="right" mono className="text-dim">{money(c.packagingCost)}</Td>
-                    <Td align="right" mono className="text-bright">{money(c.unitCost)}</Td>
-                    <Td align="right" mono>{money(c.totalCost)}</Td>
+                    <Td align="right" mono className="text-bright">{costMoney(c.unitCost, unpriced)}</Td>
+                    <Td align="right" mono>{costMoney(c.totalCost, unpriced)}</Td>
                     <Td align="right" mono className={b.deductions.length ? "text-dim" : "text-mute"}>
                       {b.deductions.length
                         ? grams(b.deductions.reduce((s, d) => s + d.grams, 0))

@@ -30,7 +30,7 @@ import {
   PageHeader,
 } from "./ui";
 import { CLASSIFICATIONS, FAMILIES, STATUSES, labelize, n1 } from "@/lib/format";
-import { amount } from "@/lib/currency";
+import { costMoney } from "@/lib/currency";
 
 type Tab = "all" | "formulas" | "accords" | "inspired";
 type ItemType = "formula" | "accord" | "inspired";
@@ -81,6 +81,7 @@ const EXPORT_COLUMNS = [
   { key: "Family", header: "Family", value: (r: LibraryItem) => r.family },
   { key: "Lines", header: "Lines", value: (r: LibraryItem) => r.analysis.lines.length },
   { key: "Cost (AED)", header: "Cost (AED)", value: (r: LibraryItem) => r.analysis.costPerGCompound },
+  { key: "Unpriced", header: "Unpriced", value: (r: LibraryItem) => r.analysis.unpriced },
   { key: "Top %", header: "Top %", value: (r: LibraryItem) => r.analysis.pyramid.top },
   { key: "Heart %", header: "Heart %", value: (r: LibraryItem) => r.analysis.pyramid.heart },
   { key: "Base %", header: "Base %", value: (r: LibraryItem) => r.analysis.pyramid.base },
@@ -167,7 +168,7 @@ export function LibraryClient({
   const allItems = [
     ...formulas.map(f => ({...f, type: "formula" as ItemType})), 
     ...accords.map(a => ({...a, type: "accord" as ItemType})),
-    ...(inspiredOils || []).map(o => ({...o, type: "inspired" as ItemType, analysis: { lines: [], pyramid: { top: 0, heart: 0, base: 0 }, costPerGCompound: o.price / (o.quantity || 1) } }))
+    ...(inspiredOils || []).map(o => ({...o, type: "inspired" as ItemType, analysis: { lines: [], pyramid: { top: 0, heart: 0, base: 0 }, costPerGCompound: o.price / (o.quantity || 1), unpriced: o.price > 0 ? 0 : 1 } }))
   ];
 
   const handleBulkDelete = () => {
@@ -659,8 +660,7 @@ export function LibraryClient({
                       </div>
                     </Td>
                     <Td align="right" mono>
-                      <span className="text-[11px] text-mute mr-1">AED</span>
-                      <span className="text-bright">{amount(r.analysis.costPerGCompound, 3)}</span>
+                      <span className="text-bright">{costMoney(r.analysis.costPerGCompound, r.analysis.unpriced, { decimals: 3 })}</span>
                     </Td>
                     <Td align="right">
                       {breaches > 0 ? (
@@ -872,8 +872,7 @@ export function LibraryClient({
                 <div>
                   <span className="block text-[11px] font-medium text-mute tracking-wider mb-1">Cost / g</span>
                   <div className="font-mono text-lg text-bright">
-                    <span className="text-[11px] text-mute mr-1">AED</span>
-                    {amount(previewItem.analysis.costPerGCompound, 3)}
+                    {costMoney(previewItem.analysis.costPerGCompound, previewItem.analysis.unpriced, { decimals: 3 })}
                   </div>
                 </div>
               </div>

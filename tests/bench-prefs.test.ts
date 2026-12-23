@@ -60,7 +60,7 @@ test("the low-stock floor is the level for a material that has none of its own",
   assert.equal(isLowStock(mat("own-high-level", 20, 30), 15), true);
   // Exactly at the floor is not below it, as with a material's own level.
   assert.equal(isLowStock(mat("at-floor", 15, 0), 15), false);
-  assert.equal(needsBuying(mat("wish", 0, 0, false), 15), true);
+  assert.equal(needsBuying(mat("wish", 0, 0, false), 15), false);
 });
 
 test("counts and lists agree with each other at any floor", () => {
@@ -72,8 +72,8 @@ test("counts and lists agree with each other at any floor", () => {
   }
   assert.deepEqual(reorderList(rows, 0).map((m) => m.id), ["out", "own"]);
   assert.deepEqual(reorderList(rows, 15).map((m) => m.id), ["out", "own", "bare"]);
-  assert.equal(benchCounts(rows, [], [], 0).toBuy, 2, "own and wish; nothing to order for 'out' without a level");
-  assert.equal(benchCounts(rows, [], [], 15).toBuy, 4, "with a floor, out and bare can be topped up to it");
+  assert.equal(benchCounts(rows, [], [], 0).toBuy, 1, "own; nothing to order for 'out' without a level");
+  assert.equal(benchCounts(rows, [], [], 15).toBuy, 3, "with a floor, out and bare can be topped up to it");
 });
 
 test("every preference is read by a component, not just stored", () => {

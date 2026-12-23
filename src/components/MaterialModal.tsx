@@ -9,7 +9,7 @@ import { MaterialEditor, ThemeToggle, useMaterialEditor } from "./MaterialEditor
 import { UsedIn } from "./UsedIn";
 import { Button, DeleteConfirmModal, NoteTag, Tag } from "./ui";
 import { grams, labelize, n1 } from "@/lib/format";
-import { auditNote, money } from "@/lib/currency";
+import { auditNote, costMoney } from "@/lib/currency";
 import { type SectionKey, toFormData, trim } from "@/lib/materialDraft";
 import { EU_ALLERGENS, readSpec } from "@/lib/materialSpec";
 import { AttachmentPanel } from "./AttachmentPanel";
@@ -53,7 +53,7 @@ function MaterialView({
     };
   })() : undefined;
 
-  const costPerG = preferred?.pricePerG ?? i.pricePerG;
+  const costPerG = preferred?.pricePerG || i.pricePerG;
   const [receivingDelivery, setReceivingDelivery] = useState(false);
   const [deliveryG, setDeliveryG] = useState(
     preferred?.packSizeG && preferred.packSizeG > 0
@@ -220,7 +220,7 @@ function MaterialView({
           </div>
           <div className="mt-1 flex items-baseline gap-1">
             <span className="num text-xl font-semibold tracking-tight text-bright">
-              {money(costPerG, { decimals: 2 })}
+              {costMoney(costPerG, costPerG > 0 ? 0 : 1, { decimals: 2 })}
             </span>
             <span className="text-[11px] text-mute">/ g</span>
           </div>
@@ -635,7 +635,7 @@ function MaterialView({
         <div className="rounded border border-ink-700 bg-ink-900/60 p-2.5">
           <span className="text-[11px] text-mute font-medium block">Unit price basis</span>
           <span className="num mt-1 text-lg font-semibold text-bright block">
-            {money(costPerG)}/g
+            {costPerG > 0 ? `${costMoney(costPerG, 0)}/g` : "—"}
           </span>
           <span className="text-[11px] text-mute block truncate" title={preferred?.name || i.supplier || "—"}>
             {preferred?.name || i.supplier || "—"}

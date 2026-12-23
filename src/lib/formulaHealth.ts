@@ -5,6 +5,8 @@
  * the cost.
  */
 
+import { isPriced } from "./material-costing";
+
 type Line = { ingredient: { id: string; ifraLimit: number | null; pricePerG: number; type?: string } };
 
 /** A material reached twice, directly and through an accord, is one material. */
@@ -39,9 +41,12 @@ export function ifraStatus(
   return { headline: "Clear", tone: "ok", detail };
 }
 
+/** How many different materials have no price, so a cost leaves them out. */
+export const unpricedCount = (lines: Line[]) => materials(lines).filter((m) => !isPriced(m)).length;
+
 /** Null when every material has a price; otherwise how many the cost leaves out. */
 export function costNote(lines: Line[]): string | null {
-  const unpriced = materials(lines).filter((m) => !(m.pricePerG > 0)).length;
+  const unpriced = unpricedCount(lines);
   if (unpriced === 0) return null;
   return `${unpriced} ${unpriced === 1 ? "material" : "materials"} unpriced`;
 }

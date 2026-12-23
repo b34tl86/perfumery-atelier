@@ -21,9 +21,9 @@ import {
 } from "./ui";
 import { grams } from "@/lib/format";
 import { ExportMenu } from "./ExportMenu";
-import { amount, money } from "@/lib/currency";
-import { calculateMaterialPurchase, calculatePlannedShortfall } from "@/lib/material-costing";
-import { isBelowLevel, levelOf, live } from "@/lib/benchCounts";
+import { amount, costMoney, money } from "@/lib/currency";
+import { calculateMaterialPurchase, calculatePlannedShortfall, preferredOffer } from "@/lib/material-costing";
+import { levelOf, live, needsBuying, toBuyList } from "@/lib/benchCounts";
 import { useBenchPrefs } from "./bench-prefs";
 import { TONE_COLOUR, shoppingTone } from "@/lib/tone";
 import type { Column } from "@/lib/export";
@@ -40,6 +40,8 @@ interface Need {
 }
 
 type SupplierFilter = "all" | "with" | "without" | "ordered" | "skipped";
+/** What the list holds besides the plan. It opens on what the sidebar and the Bench call "to buy". */
+type Source = "restock" | "wishlist" | "both" | "plan";
 type ExportFormat = "text" | "csv" | "markdown";
 
 /**
@@ -49,6 +51,12 @@ type ExportFormat = "text" | "csv" | "markdown";
  */
 let actionSeq = 0;
 const REMOVED_KEY = "perfumery_removed_materials";
+const SOURCE_LABEL: Record<Source, string> = {
+  restock: "Restock",
+  wishlist: "Wishlist",
+  both: "Restock and wishlist",
+  plan: "Plan only",
+};
 const nextActionId = () => `action-${++actionSeq}`;
 
 // ─── Order list popup ──────────────────────────────────────────────────────────
@@ -65,6 +73,7 @@ function OrderListModal({
 }) {
   const [format, setFormat] = useState<ExportFormat>("text");
   const textRef = useRef<HTMLPreElement>(null);
+  const unpriced = needs.filter((l) => l.cost <= 0).length;
 
   const plainText = useMemo(() => {
     const lines: string[] = [];
@@ -77,9 +86,9 @@ function OrderListModal({
       }
       lines.push("");
     }
-    if (total > 0) lines.push(`Total: ${money(total)}`);
+    if (total > 0) lines.push(`Total: ${costMoney(total, unpriced)}`);
     return lines.join("\n");
-  }, [bySupplier, total]);
+  }, [bySupplier, total, unpriced]);
 
   const csvText = useMemo(() => {
     const header = "Supplier,Material,Shortfall (g),Order (g),Packs,Cost,Reasons";
@@ -91,7 +100,7 @@ function OrderListModal({
           amount(l.shortfall),
           amount(l.buyG),
           l.packs || "",
-          amount(l.cost),
+          l.cost > 0 ? amount(l.cost) : "",
           `"${l.reasons.join("; ")}"`,
         ].join(",")
       )
@@ -109,14 +118,14 @@ function OrderListModal({
       lines.push("|---|---:|---:|---:|---:|");
       for (const l of g.lines) {
         lines.push(
-          `| ${l.ingredient.name} | ${grams(l.shortfall)} | ${grams(l.buyG)} | ${l.packs || "—"} | ${money(l.cost)} |`
+          `| ${l.ingredient.name} | ${grams(l.shortfall)} | ${grams(l.buyG)} | ${l.packs || "—"} | ${costMoney(l.cost, l.cost > 0 ? 0 : 1)} |`
         );
       }
       lines.push("");
     }
-    lines.push(`**Total: ${money(total)}**`);
+    lines.push(`**Total: ${costMoney(total, unpriced)}**`);
     return lines.join("\n");
-  }, [bySupplier, total]);
+  }, [bySupplier, total, unpriced]);
 
   const text = format === "csv" ? csvText : format === "markdown" ? markdownText : plainText;
   const filename = format === "csv" ? "purchase-order.csv" : format === "markdown" ? "purchase-order.md" : "purchase-order.txt";
@@ -219,6 +228,7 @@ export function ShoppingClient({
   alcoholPricePerG,
   tableRowsPerPage = 25,
   rates,
+  focusId,
 }: {
   formulas: FormulaSummary[];
   accords: Accord[];
@@ -226,11 +236,19 @@ export function ShoppingClient({
   alcoholPricePerG: number;
   tableRowsPerPage?: number;
   rates?: Record<string, number>;
+  /** A material another page sent here to be ordered: first in the list, and marked. */
+  focusId?: string;
 }) {
-  // Batch plan state — maps id → {mass, type}. A material's mass is grams to buy.
-  const [plan, setPlan] = useState<Record<string, { mass: number; type: "formula" | "accord" | "material" }>>({});
   const { lowStockFloorG } = useBenchPrefs();
-  const [includeLow, setIncludeLow] = useState(true);
+  const focus = focusId ? live(ingredients).find((i) => i.id === focusId) : undefined;
+  // Batch plan state — maps id → {mass, type}. A material's mass is grams to buy.
+  const [plan, setPlan] = useState<Record<string, { mass: number; type: "formula" | "accord" | "material" }>>(() =>
+    // Owned but with no shortfall (out of stock, no level set): picked, so the link still finds it.
+    focus && focus.owned && !needsBuying(focus, lowStockFloorG)
+      ? { [focus.id]: { mass: preferredOffer(focus)?.packSizeG || 100, type: "material" } }
+      : {},
+  );
+  const [source, setSource] = useState<Source>(focus && !focus.owned ? "wishlist" : "restock");
   const [editingMaterial, setEditingMaterial] = useState<Ingredient | null>(null);
   const [selectedSuppliers, setSelectedSuppliers] = useState<Record<string, string>>({});
   const [skippedIds, setSkippedIds] = useState<Set<string>>(new Set());
@@ -280,6 +298,10 @@ export function ShoppingClient({
       if (stored) setRemovedIdsState(new Set(JSON.parse(stored)));
     } catch {}
   }, []);
+
+  useEffect(() => {
+    if (focusId) document.getElementById("shopping-focus")?.scrollIntoView({ block: "center" });
+  }, [focusId]);
 
   useEffect(() => {
     try {
@@ -506,20 +528,12 @@ export function ShoppingClient({
       acc.get(ing.id) ??
       acc.set(ing.id, { ingredient: ing, required: 0, picked: 0, shortfall: 0, reasons: [] }).get(ing.id)!;
 
-    if (includeLow) {
-      // A deleted material stays loaded so a formula can still resolve it, but
-      // it is not something to restock or to buy for the first time.
-      for (const i of live(ingredients)) {
-        if (!i.owned) {
-          const n = touch(i);
-          if (!n.reasons.includes("Wishlist")) n.reasons.push("Wishlist");
-          continue;
-        }
-        if (!isBelowLevel(i, lowStockFloorG)) continue;
-        const n = touch(i);
-        if (!n.reasons.includes("Low stock")) n.reasons.push("Low stock");
-      }
-    }
+    // A deleted material stays loaded so a formula can still resolve it, but
+    // it is not something to restock or to buy for the first time.
+    if (source === "restock" || source === "both")
+      for (const i of toBuyList(ingredients, lowStockFloorG)) touch(i).reasons.push("Low stock");
+    if (source === "wishlist" || source === "both")
+      for (const i of live(ingredients)) if (!i.owned) touch(i).reasons.push("Wishlist");
 
     for (const [id, { mass, type }] of Object.entries(plan)) {
       if (!mass) continue;
@@ -572,8 +586,8 @@ export function ShoppingClient({
       });
     }
 
-    return [...acc.values()].filter((n) => n.shortfall > 0 && !removedIds.has(n.ingredient.id));
-  }, [plan, includeLow, formulas, accords, ingredients, alcoholPricePerG, lowStockFloorG, removedIds]);
+    return [...acc.values()].filter((n) => n.shortfall > 0 && (n.ingredient.id === focusId || !removedIds.has(n.ingredient.id)));
+  }, [plan, source, focusId, formulas, accords, ingredients, alcoholPricePerG, lowStockFloorG, removedIds]);
 
   const bySupplier = useMemo(() => {
     const groups = new Map<
@@ -597,6 +611,9 @@ export function ShoppingClient({
   }, [needs, selectedSuppliers, skippedIds]);
 
   const total = bySupplier.reduce((s, g) => s + g.lines.reduce((t, l) => t + l.cost, 0), 0);
+  const unpriced = bySupplier.reduce((s, g) => s + g.lines.filter((l) => l.cost <= 0).length, 0);
+  const restockCount = toBuyList(ingredients, lowStockFloorG).length;
+  const wishlistCount = live(ingredients).filter((i) => !i.owned).length;
 
   // Supplier filter counts
   const unskippedNeeds = needs.filter((n) => !skippedIds.has(n.ingredient.id));
@@ -658,6 +675,8 @@ export function ShoppingClient({
 
     // Sort
     list.sort((a, b) => {
+      if (a.ingredient.id === focusId) return -1;
+      if (b.ingredient.id === focusId) return 1;
       let cmp = 0;
       if (sortField === "name") {
         cmp = a.ingredient.name.localeCompare(b.ingredient.name);
@@ -686,7 +705,7 @@ export function ShoppingClient({
     });
 
     return list;
-  }, [needs, supplierFilter, materialSearch, reasonFilter, familyFilter, sortField, sortDir, selectedSuppliers, skippedIds, orderedIds]);
+  }, [needs, supplierFilter, materialSearch, reasonFilter, familyFilter, sortField, sortDir, selectedSuppliers, skippedIds, orderedIds, focusId]);
 
   const PAGE_SIZE = tableRowsPerPage;
   const totalPages = Math.ceil(filteredNeeds.length / PAGE_SIZE);
@@ -908,7 +927,7 @@ export function ShoppingClient({
     { key: "short", header: "Short (g)", value: (l) => amount(l.shortfall), align: "right" },
     { key: "order", header: "Order (g)", value: (l) => amount(l.buyG), align: "right" },
     { key: "packs", header: "Packs", value: (l) => l.packs || "", align: "right" },
-    { key: "cost", header: "Cost", value: (l) => amount(l.cost), align: "right" },
+    { key: "cost", header: "Cost", value: (l) => (l.cost > 0 ? amount(l.cost) : ""), align: "right" },
     { key: "why", header: "Reason", value: (l) => l.reasons.join("; ") },
   ];
 
@@ -973,7 +992,7 @@ export function ShoppingClient({
         <Stat
           label="Materials needed"
           value={unskippedNeeds.length}
-          sub={skippedCount > 0 ? `${skippedCount} skipped (session)` : undefined}
+          sub={skippedCount > 0 ? `${skippedCount} skipped (session)` : SOURCE_LABEL[source].toLowerCase()}
           tone={unskippedNeeds.length ? "warn" : "ok"}
         />
         <Stat
@@ -981,7 +1000,7 @@ export function ShoppingClient({
           value={withoutSupplier}
           tone={withoutSupplier ? "warn" : "ok"}
         />
-        <Stat label="Est. cost" value={money(total)} sub="at recorded prices" />
+        <Stat label="Est. cost" value={costMoney(total, unpriced)} sub={unpriced ? `${unpriced} unpriced, left out` : "at recorded prices"} />
       </div>
 
       {/* ── Batch plan panel ── */}
@@ -990,34 +1009,28 @@ export function ShoppingClient({
         <div className="flex items-center justify-between px-3 py-2 border-b border-ink-800">
           <div className="flex items-center gap-2">
             <span className="text-[11px] font-medium text-bright">Batch plan</span>
-            {!includeLow && (
+            {source === "plan" && (
               <span className="rounded bg-jade-muted px-1.5 py-0.5 text-[11px] font-semibold text-jade">
                 Custom plan only
               </span>
             )}
           </div>
           <div className="flex items-center gap-2">
-            {/* Low stock toggle button */}
-            <button
-              type="button"
-              onClick={() => setIncludeLow((v) => !v)}
-              className={`flex items-center gap-1.5 rounded border px-2.5 py-1 text-[11px] font-medium transition-colors ${
-                includeLow
-                  ? "border-jade/40 bg-jade-muted/20 text-jade"
-                  : "border-ink-700 bg-ink-900 text-mute hover:text-dim hover:border-ink-600"
-              }`}
-              aria-pressed={includeLow}
-              title="Include low stock and wishlist materials in the order. Off: order only what is in the plan."
+            <select
+              value={source}
+              onChange={(e) => {
+                setSource(e.target.value as Source);
+                setReasonFilter("all"); // the reasons offered change with the list
+                setPage(1);
+              }}
+              aria-label="What to list besides the plan"
+              className="w-auto"
             >
-              <svg
-                width="10" height="10" viewBox="0 0 12 12" fill="none"
-                stroke="currentColor" strokeWidth="2" strokeLinecap="round"
-                className={includeLow ? "text-jade" : "text-mute"}
-              >
-                <path d="M2 6l3 3 5-5" />
-              </svg>
-              Low stock + wishlist
-            </button>
+              <option value="restock">Restock ({restockCount})</option>
+              <option value="wishlist">Wishlist ({wishlistCount})</option>
+              <option value="both">Restock and wishlist ({restockCount + wishlistCount})</option>
+              <option value="plan">Plan only</option>
+            </select>
 
             {/* Add to plan button */}
             <button
@@ -1089,9 +1102,9 @@ export function ShoppingClient({
               ))}
             </div>
           )}
-          {!includeLow && (
+          {source === "plan" && (
             <p className="mt-2 text-[11px] text-mute">
-              Only what&apos;s in this plan is ordered. Low-stock and wishlist materials are left out while the switch is off.
+              Only what&apos;s in this plan is ordered. Low-stock and wishlist materials are left out.
             </p>
           )}
         </div>
@@ -1443,7 +1456,9 @@ export function ShoppingClient({
                 return (
                   <Tr
                     key={n.ingredient.id}
+                    id={n.ingredient.id === focusId ? "shopping-focus" : undefined}
                     className={`
+                      ${n.ingredient.id === focusId ? "bg-jade-muted outline outline-2 -outline-offset-2 outline-jade" : ""}
                       ${selecting ? "select-none" : ""}
                       ${isSkipped ? "opacity-40 bg-ink-950/50" : ""}
                     `}
@@ -1632,7 +1647,7 @@ export function ShoppingClient({
               {unskippedNeeds.length} active materials
               {skippedCount > 0 && ` · ${skippedCount} skipped`}
             </span>
-            <span className="num text-[12px] font-semibold text-bright">{money(total)}</span>
+            <span className="num text-[12px] font-semibold text-bright">{costMoney(total, unpriced)}</span>
           </div>
         )}
 
