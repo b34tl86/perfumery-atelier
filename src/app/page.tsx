@@ -9,11 +9,9 @@ import {
   Th,
   Tr,
 } from "@/components/ui";
-import { CompositionsPanel, MaterialsPanel } from "@/components/DashboardSearch";
 import { BenchDashboard } from "@/components/BenchDashboard";
-import { FeedPanel } from "@/components/FeedPanel";
-import { getBenchData, listBatches, listEvaluations, listFeedItems } from "@/db/queries";
-import { materialView, n1 } from "@/lib/format";
+import { getBenchData, listBatches, listEvaluations } from "@/db/queries";
+import { n1 } from "@/lib/format";
 import { live, reorderList } from "@/lib/benchCounts";
 import { toBenchPrefs } from "@/lib/benchPrefs";
 
@@ -21,13 +19,11 @@ export const dynamic = "force-dynamic";
 
 export default async function Dashboard() {
   await requireSession();
-  const [{ ingredients, accords, formulas, settings }, evaluations, batches, feedItems] =
+  const [{ ingredients, accords, formulas, settings }, evaluations, batches] =
     await Promise.all([
       getBenchData(),
       listEvaluations(),
       listBatches(),
-      // A slow or empty feed must never take the bench down with it.
-      listFeedItems(6).catch(() => []),
     ]);
 
   // Deleted records are loaded so a formula still resolves a material or accord
@@ -43,11 +39,6 @@ export default async function Dashboard() {
   const { lowStockFloorG, houseName, retestWindowDays } = toBenchPrefs(settings);
   const lowStock = reorderList(ingredients, lowStockFloorG);
 
-  // Palette coverage: which note positions and families the library can reach.
-  const familyCount = new Map<string, number>();
-  for (const i of liveIngredients) {
-    familyCount.set(i.family, (familyCount.get(i.family) ?? 0) + 1);
-  }
   const recentEvals = evaluations.slice(0, 8);
 
   const empty =
@@ -72,14 +63,11 @@ export default async function Dashboard() {
     );
   }
 
-  const assessmentsPanel = (
+  const assessmentsPanel = recentEvals.length > 0 && (
         <Panel
           title="Recent assessments"
           right={<LinkButton href="/evaluations">All evaluations</LinkButton>}
         >
-          {recentEvals.length === 0 ? (
-            <p className="px-4 py-3 text-xs text-mute">Nothing assessed yet.</p>
-          ) : (
             <TableWrap fit>
               <thead>
                 <tr>
@@ -120,15 +108,11 @@ export default async function Dashboard() {
                 })}
               </tbody>
             </TableWrap>
-          )}
         </Panel>
   );
 
-  const productionPanel = (
+  const productionPanel = batches.length > 0 && (
         <Panel title="Production" right={<LinkButton href="/production">Batches</LinkButton>}>
-          {batches.length === 0 ? (
-            <p className="px-4 py-3 text-xs text-mute">No batches recorded.</p>
-          ) : (
             <TableWrap fit>
               <thead>
                 <tr>
@@ -149,7 +133,6 @@ export default async function Dashboard() {
                 ))}
               </tbody>
             </TableWrap>
-          )}
         </Panel>
   );
 
@@ -176,34 +159,13 @@ export default async function Dashboard() {
         retestWindowDays={retestWindowDays}
       />
 
-      {/* Row 2 — the two libraries, side by side. */}
-      <div className="grid grid-cols-1 gap-4 xl:grid-cols-2">
-        <div className="min-w-0 space-y-4">
-          <MaterialsPanel
-            formulas={formulas}
-            accords={accords}
-            ingredients={ingredients}
-            benchRowsPerPage={settings.benchMaterialRows}
-            defaultView={materialView(settings.materialsDefaultView)}
-          />
+      {/* The record of work, once there is some. The lists themselves are on their own pages. */}
+      {(assessmentsPanel || productionPanel) && (
+        <div className={`grid grid-cols-1 gap-4 ${assessmentsPanel && productionPanel ? "lg:grid-cols-2" : ""}`}>
+          {assessmentsPanel && <div className="min-w-0">{assessmentsPanel}</div>}
+          {productionPanel && <div className="min-w-0">{productionPanel}</div>}
         </div>
-        <div className="min-w-0">
-          <CompositionsPanel
-            formulas={formulas}
-            accords={accords}
-            ingredients={ingredients}
-            alcoholPricePerG={settings.alcoholPricePerG}
-            benchRowsPerPage={settings.benchCompositionRows}
-          />
-        </div>
-      </div>
-
-      {/* Row 3 — the record of work, then reading for later. */}
-      <div className="grid grid-cols-1 gap-4 lg:grid-cols-2 xl:grid-cols-3">
-        <div className="min-w-0">{assessmentsPanel}</div>
-        <div className="min-w-0">{productionPanel}</div>
-        <FeedPanel items={feedItems} />
-      </div>
+      )}
     </div>
   );
 }

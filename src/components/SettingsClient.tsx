@@ -50,7 +50,6 @@ function Field({
   );
 }
 
-const BENCH_ROW_CHOICES = [5, 10, 15, 20, 25, 50, 100];
 
 type SettingsRecord = Record<string, string | number | boolean | null | undefined>;
 type RateEntry = { code: string; label: string; rate: number; manual?: boolean };
@@ -588,41 +587,7 @@ export function SettingsClient({
                       </select>
                     </Field>
 
-                    <Field label="Bench Materials Rows" help="How many materials the dashboard Materials table lists before the show-all link.">
-                      <select
-                        name="benchMaterialRows"
-                        defaultValue={String(settings.benchMaterialRows ?? 25)}
-                        className="w-full bg-ink-950 border border-ink-700 rounded px-3 py-2 text-[11px] text-bright focus:border-jade outline-none"
-                      >
-                        {BENCH_ROW_CHOICES.map((n) => (
-                          <option key={n} value={n}>
-                            {n} rows{n === 25 ? " (default)" : ""}
-                          </option>
-                        ))}
-                        {!BENCH_ROW_CHOICES.includes(Number(settings.benchMaterialRows ?? 25)) && (
-                          <option value={String(settings.benchMaterialRows)}>{settings.benchMaterialRows} rows (custom)</option>
-                        )}
-                      </select>
-                    </Field>
-
-                    <Field label="Bench Compositions Rows" help="How many formulas and accords the dashboard Compositions table lists before the show-all link.">
-                      <select
-                        name="benchCompositionRows"
-                        defaultValue={String(settings.benchCompositionRows ?? 25)}
-                        className="w-full bg-ink-950 border border-ink-700 rounded px-3 py-2 text-[11px] text-bright focus:border-jade outline-none"
-                      >
-                        {BENCH_ROW_CHOICES.map((n) => (
-                          <option key={n} value={n}>
-                            {n} rows{n === 25 ? " (default)" : ""}
-                          </option>
-                        ))}
-                        {!BENCH_ROW_CHOICES.includes(Number(settings.benchCompositionRows ?? 25)) && (
-                          <option value={String(settings.benchCompositionRows)}>{settings.benchCompositionRows} rows (custom)</option>
-                        )}
-                      </select>
-                    </Field>
-
-                    <Field label="Material Lists Open On" help="The stock view the dashboard Materials table and the Materials page start with. You can still switch view on either list.">
+                    <Field label="Material Lists Open On" help="The stock view the Materials page starts with. You can still switch view there.">
                       <select
                         name="materialsDefaultView"
                         defaultValue={valueText(settings.materialsDefaultView, "all")}

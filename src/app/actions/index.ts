@@ -1135,10 +1135,6 @@ export async function saveSettings(formData: FormData) {
   const db = getDb();
   const current = await db.select().from(settings).limit(1).then(r => r[0] || {});
 
-  // A table has to show something and must not be asked for a fraction of a row.
-  const rowCount = (v: FormDataEntryValue | null, fallback: number) =>
-    Math.min(500, Math.max(1, Math.round(num(v, fallback))));
-
   // The browser is never sent a saved provider key, so the field arrives blank
   // unless a new one was typed. Blank keeps what is stored; the checkbox clears.
   const providerKey = (field: "googleApiKey" | "openaiApiKey", clearField: string) => {
@@ -1159,8 +1155,6 @@ export async function saveSettings(formData: FormData) {
     printLogoId: formData.has("printLogoId") ? formData.get("printLogoId")?.toString() || null : current.printLogoId,
     tableRowsPerPage: formData.has("tableRowsPerPage") ? num(formData.get("tableRowsPerPage"), 25) : current.tableRowsPerPage,
     benchRowsPerPage: formData.has("benchRowsPerPage") ? num(formData.get("benchRowsPerPage"), 25) : current.benchRowsPerPage,
-    benchMaterialRows: formData.has("benchMaterialRows") ? rowCount(formData.get("benchMaterialRows"), 25) : current.benchMaterialRows,
-    benchCompositionRows: formData.has("benchCompositionRows") ? rowCount(formData.get("benchCompositionRows"), 25) : current.benchCompositionRows,
     materialsDefaultView: formData.has("materialsDefaultView") ? materialView(formData.get("materialsDefaultView")) : current.materialsDefaultView,
     
     // Atelier & Bench Defaults

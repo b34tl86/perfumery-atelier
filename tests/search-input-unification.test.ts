@@ -66,7 +66,6 @@ describe("SearchInput Component & Styling Unification", () => {
       "src/components/LibraryClient.tsx",
       "src/components/IngredientsClient.tsx",
       "src/components/FormulasClient.tsx",
-      "src/components/DashboardSearch.tsx",
       "src/components/ShoppingClient.tsx",
       "src/components/ComponentPicker.tsx",
       "src/components/SettingsClient.tsx",
@@ -82,7 +81,7 @@ describe("SearchInput Component & Styling Unification", () => {
     assert.deepEqual(
       missing,
       [],
-      `All 8 consumer components must use SearchInput. Missing: ${missing.join(", ")}`,
+      `All consumer components must use SearchInput. Missing: ${missing.join(", ")}`,
     );
   });
 
