@@ -52,14 +52,14 @@ export function SheetControls({
   /** What only one sheet has, such as a formula's concentration. */
   extra?: ReactNode;
 }) {
-  const select = "shrink-0 rounded border border-ink-700 bg-ink-900 px-2 py-1 text-xs outline-none focus:border-jade";
+  const select = "shrink-0 rounded-[10px] border border-ink-700/70 bg-ink-900 px-2.5 py-1 text-xs outline-none transition-colors hover:border-ink-600 focus:border-jade-dim";
   const segment = (on: boolean) =>
-    `rounded px-2 py-1 text-[11px] font-medium transition-colors ${
-      on ? "border border-jade/40 bg-jade-muted text-jade" : "border border-transparent text-mute hover:text-bright"
+    `rounded-[8px] px-2.5 py-1 text-[11px] font-medium transition-all ${
+      on ? "m-bevel-raised text-bright" : "border border-transparent text-mute hover:text-bright"
     }`;
 
   return (
-    <div className="flex flex-wrap items-center gap-x-1.5 gap-y-2 border-b border-ink-800 bg-ink-850/50 px-3 py-2 text-xs sm:px-4">
+    <div className="flex flex-wrap items-center gap-x-2 gap-y-2 border-b border-ink-700/70 bg-ink-850/60 px-3 py-2.5 text-xs sm:px-4">
       {/* Find and order the lines. */}
       <SearchInput
         id={`${noun}-search`}
@@ -106,7 +106,7 @@ export function SheetControls({
       {/* How the batch is made: kept together, so a wrap never splits it. */}
       <div className="flex items-center gap-2">
         <span className="hidden h-5 w-px bg-ink-700 sm:block" aria-hidden="true" />
-        <div className="flex items-center rounded border border-ink-700 bg-ink-900/90 p-0.5" role="group" aria-label="When a dilution changes, keep">
+        <div className="m-well flex items-center rounded-[11px] p-0.5" role="group" aria-label="When a dilution changes, keep">
           <button
             type="button"
             aria-pressed={holdNeat}

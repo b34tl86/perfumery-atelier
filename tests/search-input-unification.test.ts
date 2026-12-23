@@ -17,7 +17,7 @@ describe("SearchInput Component & Styling Unification", () => {
     );
 
     // Container tokens
-    assert.ok(html.includes("border-ink-700"), "Container must have border-ink-700");
+    assert.ok(html.includes("m-well"), "Container must sit in the recessed well");
     assert.ok(html.includes("bg-ink-900"), "Container must have bg-ink-900");
     assert.ok(html.includes("focus-within:border-jade"), "Container must highlight with focus-within:border-jade");
     assert.ok(html.includes("hover:border-ink-600"), "Container must have hover:border-ink-600");

@@ -182,9 +182,20 @@ export function BenchDashboard({ ingredients, accords, formulas, alcoholPricePer
         />
       </MetricStrip>
 
-      <div className="grid grid-cols-1 gap-4 xl:grid-cols-[minmax(0,1fr)_480px]">
-        <section className="ov-card min-w-0 px-4 pb-2 pt-4 sm:px-5" aria-labelledby="needs-you">
-          <Head id="needs-you" title="Needs you" right={`${alerts.length} · worst first`} />
+      <div className="grid grid-cols-1 gap-4 xl:grid-cols-[minmax(0,1fr)_520px]">
+        <section className="ov-card min-w-0 px-5 pb-4 pt-5 sm:px-6 sm:pt-6" aria-labelledby="needs-you">
+          <Head
+            id="needs-you"
+            title={
+              <span className="inline-flex items-center gap-2.5">
+                <span>Needs you</span>
+                <span className="m-glow-badge num inline-flex h-[22px] min-w-[22px] items-center justify-center rounded-full px-1.5 text-[11px] font-medium">
+                  {alerts.length}
+                </span>
+              </span>
+            }
+            right="worst first"
+          />
           {alerts.length === 0 ? (
             <p className="py-10 text-center text-dim">Everything in live use is in stock and within IFRA limits.</p>
           ) : (
@@ -199,13 +210,13 @@ export function BenchDashboard({ ingredients, accords, formulas, alcoholPricePer
         </section>
 
         <div className="grid min-w-0 content-start gap-4">
-          <section className="ov-card min-w-0 p-4 sm:p-5" aria-labelledby="shelf-map">
+          <section className="ov-card min-w-0 p-5 sm:p-6" aria-labelledby="shelf-map">
             <Head id="shelf-map" title="The shelf, by family" right={`${shelf.length} materials · one cell each`} />
             <p className="mb-3 mt-1 text-dim">{shelfLine}</p>
             <ul className="space-y-[3px]">
               {rows.map((r, k) => (
-                <li key={r.family} className="grid grid-cols-[76px_minmax(0,1fr)_28px] items-center gap-2">
-                  <span className="truncate font-display text-[13px] italic text-bright">{cap(r.family)}</span>
+                <li key={r.family} className="grid grid-cols-[80px_minmax(0,1fr)_28px] items-center gap-2">
+                  <span className="truncate text-[13px] font-medium text-bright">{cap(r.family)}</span>
                   <span
                     className="atlas-in flex flex-wrap gap-px"
                     style={{ "--c": famColor(r.family), animationDelay: `${120 + k * 45}ms` } as CSSProperties}
@@ -227,7 +238,7 @@ export function BenchDashboard({ ingredients, accords, formulas, alcoholPricePer
             </div>
           </section>
 
-          <section className="ov-card min-w-0 p-4 sm:p-5" aria-labelledby="jump-back">
+          <section className="ov-card min-w-0 p-5 sm:p-6" aria-labelledby="jump-back">
             <Head
               id="jump-back"
               title="Jump back in"
@@ -241,10 +252,10 @@ export function BenchDashboard({ ingredients, accords, formulas, alcoholPricePer
             <ul>
               {recent.map(({ f, a }) => (
                 <li key={f.id} className="border-b border-ink-700 last:border-0">
-                  <Link href={`/formulas/${f.id}`} className="group grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-1 py-2 sm:grid-cols-[minmax(0,1fr)_160px_64px]">
-                    <span className="truncate font-display text-[14px] italic text-bright group-hover:text-jade">{f.name}</span>
+                  <Link href={`/formulas/${f.id}`} className="group grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-1 py-2.5 sm:grid-cols-[minmax(0,1fr)_120px_auto]">
+                    <span className="truncate text-[14px] font-medium text-bright transition-colors group-hover:text-jade-dim">{f.name}</span>
                     <span className="order-3 col-span-2 sm:order-none sm:col-span-1"><PyramidBar pyramid={a.perceivedPyramid} height={7} /></span>
-                    <span className="num text-right text-dim">{costMoney(a.costPerGCompound, a.unpriced, { decimals: 2 })}</span>
+                    <span className="num whitespace-nowrap text-right text-[12.5px] text-dim">{costMoney(a.costPerGCompound, a.unpriced, { decimals: 2 })}</span>
                   </Link>
                 </li>
               ))}
@@ -282,11 +293,11 @@ const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 const plural = (n: number, word: string) => (n === 1 ? word : `${word}s`);
 const famColor = (family?: string) => (family ? `var(--color-fam-${family}, var(--color-mute))` : "var(--color-danger)");
 
-function Head({ id, title, right }: { id: string; title: string; right: ReactNode }) {
+function Head({ id, title, right }: { id: string; title: ReactNode; right: ReactNode }) {
   return (
     <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
-      <h2 id={id} className="font-display text-[18px] font-semibold text-bright">{title}</h2>
-      <span className="text-[12px] text-mute">{right}</span>
+      <h2 id={id} className="font-display text-[18px] font-medium tracking-[-0.01em] text-bright">{title}</h2>
+      <span className="num text-[11px] text-mute">{right}</span>
     </div>
   );
 }
@@ -315,16 +326,16 @@ function QueueRows({ alerts, primeFirst = false }: { alerts: Alert[]; primeFirst
       {alerts.map((al, k) => {
         const primed = primeFirst && k === 0;
         return (
-          <li key={`${al.kind}-${al.name}-${al.sub}`} className={primed ? "" : "border-b border-ink-700 last:border-0"}>
+          <li key={`${al.kind}-${al.name}-${al.sub}`} className={primed ? "my-1.5" : "border-b border-ink-700/70 last:border-0"}>
             <Link
               href={al.href}
-              className={`group grid grid-cols-[14px_minmax(0,1fr)_auto] items-center gap-x-3 py-2.5 sm:grid-cols-[14px_minmax(0,1fr)_112px_76px] ${
-                primed ? "-mx-2 my-1 border border-jade/30 bg-jade-muted px-2" : ""
+              className={`group grid grid-cols-[14px_minmax(0,1fr)_auto] items-center gap-x-3 transition-all sm:grid-cols-[14px_minmax(0,1fr)_112px_80px] ${
+                primed ? "m-bevel-raised rounded-[18px] px-3.5 py-3" : "py-2.5"
               }`}
             >
-              <span className="atlas-swatch" data-s={al.state} style={{ "--c": famColor(al.family) } as CSSProperties} aria-hidden />
+              <span className="atlas-swatch rounded-[3px]" data-s={al.state} style={{ "--c": famColor(al.family) } as CSSProperties} aria-hidden />
               <span className="min-w-0">
-                <span className="block truncate font-display text-[15px] italic leading-snug text-bright group-hover:text-jade">{al.name}</span>
+                <span className="block truncate text-[14px] font-medium leading-snug text-bright group-hover:text-jade-dim">{al.name}</span>
                 <span className="block truncate text-[12px] text-mute">{al.sub}</span>
               </span>
               <span className="hidden text-right sm:block">
@@ -332,10 +343,10 @@ function QueueRows({ alerts, primeFirst = false }: { alerts: Alert[]; primeFirst
                 <span className="num block text-bright">{al.figure}</span>
               </span>
               <span
-                className={`justify-self-end border px-3 py-1 text-[12px] font-semibold transition-colors ${
+                className={`justify-self-end rounded-full border px-3.5 py-1 text-[12px] font-medium transition-all active:scale-[0.98] ${
                   primed
-                    ? "border-jade bg-jade text-ink-900 group-hover:brightness-125"
-                    : "border-jade/50 text-jade group-hover:border-jade group-hover:bg-jade-muted"
+                    ? "m-btn-pill-primary border-transparent"
+                    : "m-bevel-raised border-transparent text-bright group-hover:brightness-105"
                 }`}
               >
                 {ACTION[al.kind]}

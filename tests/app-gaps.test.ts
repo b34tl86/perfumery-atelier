@@ -29,7 +29,7 @@ test("unknown routes and records have a not-found page, and pages show progress 
 test("the figures strip wraps into two columns on a phone instead of scrolling", () => {
   const ui = read("components", "ui.tsx");
   const strip = ui.slice(ui.indexOf("export function MetricStrip"), ui.indexOf("export function InspectorTabs"));
-  assert.ok(strip.includes("grid-cols-2") && strip.includes("lg:flex") && !strip.includes("sm:flex"), "two columns up to tablet width, one row from lg");
+  assert.ok(strip.includes("grid-cols-2") && strip.includes("lg:grid-cols-4") && !/sm:(flex|grid-cols)/.test(strip), "two columns up to tablet width, one row from lg");
   assert.ok(!strip.includes("overflow-x-auto"), "nothing is cut off at the edge");
 });
 

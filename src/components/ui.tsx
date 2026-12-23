@@ -56,7 +56,7 @@ export function SearchInput({
 
   return (
     <div
-      className={`relative flex items-center gap-2 rounded border border-ink-700 bg-ink-900 px-2.5 py-1.5 transition-colors hover:border-ink-600 focus-within:border-jade ${widthClass} ${containerClassName}`}
+      className={`m-well relative flex items-center gap-2 rounded-[12px] border border-transparent px-3 py-1.5 transition-all hover:border-ink-600 focus-within:border-jade-dim focus-within:bg-ink-900 ${widthClass} ${containerClassName}`}
     >
       {showIcon && (
         <svg
@@ -114,10 +114,10 @@ export function PageHeader({
   actions?: ReactNode;
 }) {
   return (
-    <header className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
-      <div className="flex min-w-0 flex-wrap items-baseline gap-x-2.5 gap-y-0.5">
-        <h1 className="font-display text-[28px] font-medium leading-tight text-bright">{title}</h1>
-        {meta != null && <span className="text-[12px] text-dim">{meta}</span>}
+    <header className="flex flex-wrap items-end justify-between gap-x-4 gap-y-3 pb-1">
+      <div className="flex min-w-0 flex-wrap items-baseline gap-x-3 gap-y-1">
+        <h1 className="font-display text-[36px] font-normal leading-none tracking-[-0.025em] text-bright sm:text-[44px]">{title}</h1>
+        {meta != null && <span className="num text-[12px] text-mute">{meta}</span>}
       </div>
       {actions != null && <div className="flex flex-wrap items-center gap-2">{actions}</div>}
     </header>
@@ -180,13 +180,13 @@ export function Panel({
       className={`ov-card min-w-0 ${className}`}
     >
       {title && (
-        <header className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 border-b border-ink-700 px-5 py-4">
+        <header className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 border-b border-ink-700/70 px-5 py-4">
           {typeof title === "string" ? (
-            <h2 className="min-w-0 text-[14px] font-semibold tracking-[-0.01em] text-bright">
+            <h2 className="min-w-0 text-[16px] font-medium tracking-[-0.01em] text-bright">
               {title}
             </h2>
           ) : (
-            <div className="min-w-0 text-[14px] font-semibold tracking-[-0.01em] text-bright">
+            <div className="min-w-0 text-[16px] font-medium tracking-[-0.01em] text-bright">
               {title}
             </div>
           )}
@@ -223,33 +223,31 @@ export function Stat({
     <div
       className={
         cell
-          ? "min-w-0 flex-1 bg-ink-900 px-4 py-2.5"
-          : "ov-card min-w-0 px-4 py-3.5"
+          ? "ov-card min-w-0 flex-1 rounded-[24px] px-5 py-5"
+          : "ov-card min-w-0 px-5 py-4"
       }
     >
-      <div className="text-[11px] font-medium text-dim">{label}</div>
-      {/* Figures line up in the figures face; a verdict such as "Sufficient" is a word and reads as one. */}
+      <div className="num text-[11px] font-medium tracking-[0.04em] text-mute">{label}</div>
+      {/* Figures line up in Outfit light for Mullion poise; words stay medium weight. */}
       <div
-        className={`${cell ? "mt-1 text-[17px]" : "mt-1.5 text-[22px]"} leading-none ${
-          typeof value === "string" && !/\d/.test(value) ? "font-medium" : "num"
+        className={`${cell ? "mt-2.5 text-[34px] font-light tracking-[-0.04em]" : "mt-2 text-[32px] font-light tracking-[-0.035em]"} leading-none ${
+          typeof value === "string" && !/\d/.test(value) ? "text-[22px] font-medium tracking-[-0.01em]" : "tabular-nums"
         } ${toneClass}`}
       >
         {value}
       </div>
-      {sub && <div className="mt-1 text-[11px] text-mute">{sub}</div>}
+      {sub && <div className="mt-2 text-[12px] text-dim">{sub}</div>}
     </div>
   );
 }
 
 /**
- * A row of figures read together, as one panel. On a phone it folds into two
- * columns so every figure is whole on screen; the 1px gaps over the rule colour
- * draw the lines between cells however they wrap.
+ * A row of figures read together, floating as individual Mullion bevel cards.
  */
 export function MetricStrip({ label, children }: { label: string; children: ReactNode }) {
   return (
-    <section aria-label={label} className="ov-card overflow-hidden">
-      <div className="grid grid-cols-2 gap-px bg-ink-700 lg:flex">{children}</div>
+    <section aria-label={label} className="grid grid-cols-2 gap-3.5 lg:grid-cols-4">
+      {children}
     </section>
   );
 }
@@ -365,7 +363,7 @@ const NOTE_CLASS: Record<string, string> = {
 export function NoteTag({ note }: { note: string }) {
   return (
     <span
-      className={`inline-block rounded border px-2 py-0.5 text-[11px] capitalize font-medium ${
+      className={`inline-flex items-center rounded-full border px-2.5 py-0.5 text-[11px] font-medium capitalize ${
         NOTE_CLASS[note] ?? "border-ink-600 bg-ink-800 text-dim"
       }`}
     >
@@ -385,7 +383,7 @@ const STATUS_CLASS: Record<string, string> = {
 export function StatusTag({ status }: { status: string }) {
   return (
     <span
-      className={`inline-block rounded border px-2 py-0.5 text-[11px] capitalize font-medium ${
+      className={`inline-flex items-center rounded-full border px-2.5 py-0.5 text-[11px] font-medium capitalize ${
         STATUS_CLASS[status] ?? STATUS_CLASS.concept
       }`}
     >
@@ -396,7 +394,7 @@ export function StatusTag({ status }: { status: string }) {
 
 export function Tag({ children }: { children: ReactNode }) {
   return (
-    <span className="inline-block rounded border border-ink-600 bg-ink-800 px-1.5 py-px text-[11px] text-dim">
+    <span className="inline-flex items-center rounded-full border border-ink-600 bg-ink-800/80 px-2 py-0.5 text-[11px] text-dim">
       {children}
     </span>
   );
@@ -412,7 +410,7 @@ export function PyramidBar({
 }) {
   return (
     <div
-      className="flex w-full overflow-hidden bg-ink-800"
+      className="flex w-full gap-px overflow-hidden rounded-full bg-ink-800"
       style={{ height }}
       title={`top ${pyramid.top.toFixed(1)}% · heart ${pyramid.heart.toFixed(
         1,
@@ -514,8 +512,8 @@ export function Meter({
     danger: "var(--color-danger)",
   }[tone];
   return (
-    <div className="h-1.5 w-full overflow-hidden bg-ink-800">
-      <div style={{ width: `${pct}%`, background: color }} className="h-full" />
+    <div className="h-1.5 w-full overflow-hidden rounded-full bg-ink-800">
+      <div style={{ width: `${pct}%`, background: color }} className="h-full rounded-full transition-[width] duration-300" />
     </div>
   );
 }
@@ -534,17 +532,12 @@ export function Button({
   ...props
 }: React.ButtonHTMLAttributes<HTMLButtonElement> & {
   variant?: "default" | "primary" | "danger";
-  /**
-   * Pages built on the shared blocks pass a size. Without one the button keeps
-   * its older sizing, where a primary is larger than its neighbours.
-   */
   size?: keyof typeof BUTTON_SIZE;
-  /** So a caller can put focus back on the button that opened a mode. */
   ref?: React.Ref<HTMLButtonElement>;
 }) {
   const v = {
-    default: "border-ink-600 bg-ink-900 text-bright hover:bg-ink-800 hover:border-ink-500",
-    primary: "border-jade bg-jade text-ink-900 font-semibold hover:brightness-125",
+    default: "m-bevel-raised border-transparent text-bright hover:brightness-105",
+    primary: "m-btn-pill-primary bg-jade border-transparent font-medium",
     danger:  "border-danger/30 bg-danger/10 text-danger hover:bg-danger/20",
   }[variant];
   const sizeCls = size
@@ -557,7 +550,7 @@ export function Button({
     <button
       ref={ref}
       {...props}
-      className={`rounded-md border transition-colors disabled:opacity-40 ${sizeCls} ${v} ${
+      className={`rounded-full border transition-all duration-150 active:translate-y-px active:scale-[0.985] disabled:opacity-40 ${sizeCls} ${v} ${
         props.className ?? ""
       }`}
     >
@@ -579,10 +572,10 @@ export function LinkButton({
   return (
     <Link
       href={href}
-      className={`tap rounded-md border px-2.5 py-1 text-[11px] font-medium transition-colors ${
+      className={`tap inline-flex items-center rounded-full border px-3.5 py-1.5 text-[12px] font-medium transition-all duration-150 active:translate-y-px active:scale-[0.985] ${
         variant === "primary"
-          ? "border-jade bg-jade text-ink-900 hover:brightness-125"
-          : "border-ink-600 bg-ink-900 text-bright hover:border-ink-500 hover:bg-ink-800"
+          ? "m-btn-pill-primary border-transparent"
+          : "m-bevel-raised border-transparent text-bright hover:brightness-105"
       }`}
     >
       {children}

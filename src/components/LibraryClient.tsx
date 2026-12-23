@@ -455,7 +455,7 @@ export function LibraryClient({
         }
       />
       <Panel>
-        <div className="flex flex-wrap items-end gap-2 border-b border-ink-700 px-3 py-2">
+        <div className="m-toolbar-well m-3 flex flex-wrap items-end gap-2.5 p-3">
           <div className="min-w-[180px] flex-1">
             <label>Search</label>
             <SearchInput

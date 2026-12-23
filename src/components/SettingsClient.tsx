@@ -62,7 +62,7 @@ export function SettingsClient({
   hasOpenaiKey = false,
   account,
   ingredients = [],
-  scheme = "light",
+  scheme = "dark",
   brandAssets = [],
 }: {
   /** The colour scheme in use, read from its cookie on the server. */

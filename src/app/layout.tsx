@@ -2,7 +2,7 @@ export const maxDuration = 60;
 import type { Metadata, Viewport } from "next";
 import { cookies } from "next/headers";
 import { schemeOf, THEME_COOKIE } from "@/lib/theme";
-import { Public_Sans, Red_Hat_Mono, Source_Serif_4 } from "next/font/google";
+import { Geist_Mono, Outfit } from "next/font/google";
 import { Sidebar, type NavCounts } from "@/components/Sidebar";
 import { getNavCounts, getSettings } from "@/db/queries";
 import { DEFAULT_BENCH_PREFS, toBenchPrefs } from "@/lib/benchPrefs";
@@ -14,25 +14,24 @@ import { PWARegister } from "@/components/PWARegister";
 import { PrivacyProvider } from "@/components/PrivacyProvider";
 import "./globals.css";
 
-/** The working face: labels, controls, prose. */
-const publicSans = Public_Sans({
+/** The Mullion working & display face: thin hero figures, crisp titles, clean UI. */
+const outfit = Outfit({
   subsets: ["latin"],
-  weight: ["400", "500", "600"],
+  weight: ["200", "300", "400", "500", "600"],
   variable: "--font-sans",
   display: "swap",
 });
 
-/** The atlas's engraved voice: page titles, and material names in italic. */
-const sourceSerif = Source_Serif_4({
+/** Shared display token pointing to Outfit so every heading matches Mullion. */
+const outfitDisplay = Outfit({
   subsets: ["latin"],
-  style: ["normal", "italic"],
-  weight: ["400", "500", "600"],
+  weight: ["200", "300", "400", "500", "600"],
   variable: "--font-display",
   display: "swap",
 });
 
-/** Every figure: weights, prices, counts. */
-const redHatMono = Red_Hat_Mono({
+/** Every figure, badge, count, timestamp, and eyebrow label. */
+const geistMono = Geist_Mono({
   subsets: ["latin"],
   weight: ["400", "500"],
   variable: "--font-mono",
@@ -49,7 +48,7 @@ export const metadata: Metadata = {
 };
 
 export const viewport: Viewport = {
-  themeColor: "#f4f5f7",
+  themeColor: "#0e0f11",
   viewportFit: "cover",
   width: "device-width",
   initialScale: 1,
@@ -76,7 +75,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
   const scheme = schemeOf((await cookies()).get(THEME_COOKIE)?.value);
 
   return (
-    <html lang="en" data-scheme={scheme} className={`${publicSans.variable} ${redHatMono.variable} ${sourceSerif.variable}`} suppressHydrationWarning>
+    <html lang="en" data-scheme={scheme} className={`${outfit.variable} ${outfitDisplay.variable} ${geistMono.variable}`} suppressHydrationWarning>
       <body className="min-h-dvh" suppressHydrationWarning>
         {/* First stop for the keyboard: past the navigation, straight to the page. */}
         <a

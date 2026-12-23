@@ -5,30 +5,29 @@
 @source "../lib";
 
 @theme {
-  /* ── Colour tokens ────────────────────────────────────────────── *
-   * The app ships three schemes, picked in Settings and stored in the
-   * "theme" cookie: light (these defaults), dark and atlas, which
-   * override the same tokens through data-scheme on <html>. The names
-   * are old ones kept so every component follows: 950 is the page
-   * ground, 900 a panel, 850 a nested surface, 800 hover, 700 a rule.
-   * "jade" is the action colour: primary buttons, the primed row, focus. */
-  --color-ink-950: #f4f5f7;
-  --color-ink-900: #ffffff;
-  --color-ink-850: #f7f8fa;
-  --color-ink-800: #eef0f3;
-  --color-ink-700: #e1e4e8;
-  --color-ink-600: #cdd2d8;
-  --color-ink-500: #a3abb5;
+  /* ── Mullion colour tokens (Frost light default) ──────────────── *
+   * The app ships three schemes, picked in Settings (or the rail
+   * toggle) and stored in the "theme" cookie: light (Frost), dark
+   * (Graphite) and atlas. Every existing token name is preserved so
+   * every Atelier page and control adopts the theme automatically. */
+  --color-ink-950: #dadde1;
+  --color-ink-900: #f8f9fa;
+  --color-ink-850: #eef0f2;
+  --color-ink-800: #dee1e5;
+  --color-ink-700: #d1d5dc;
+  --color-ink-600: #c3c8cd;
+  --color-ink-500: #a3a8af;
 
-  --color-bright: #1d2127;
-  --color-dim:    #4a525c;
-  --color-mute:   #626b76;
+  --color-bright: #131416;
+  --color-dim:    #4a4f57;
+  --color-mute:   #5e646c;
 
-  --color-jade:        #3347b0;
-  --color-jade-dim:    #9aa6dc;
-  --color-jade-muted:  #e8ebf8;
-  /* Dimming behind drawers and modals, the same in every scheme. */
-  --color-scrim: #1f2a24;
+  /* Action ink (high-contrast pill buttons) + periwinkle accent glow */
+  --color-jade:        #131416;
+  --color-jade-dim:    #7c8de6;
+  --color-jade-muted:  #e3e8ff;
+  --color-accent:      #b9c6ff;
+  --color-scrim:       #131416;
 
   /* Note positions: one volatility scale, top → base. */
   --color-top:   #0a7391;
@@ -41,32 +40,73 @@
 
   --color-ok:     #1a7f37;
   --color-warn:   #8a5700;
-  --color-danger: #c0271d;
+  --color-danger: #e5482a;
 
-  /* Square corners: an atlas plate is cut, not moulded. */
-  --radius-xs: 1px;
-  --radius-sm: 2px;
-  --radius-md: 2px;
-  --radius-lg: 2px;
-  --radius-xl: 3px;
-  --radius-2xl: 3px;
+  /* Mullion machined radius ladder */
+  --radius-xs: 6px;
+  --radius-sm: 8px;
+  --radius-md: 12px;
+  --radius-lg: 14px;
+  --radius-xl: 20px;
+  --radius-2xl: 28px;
 
   /* ── Typography ───────────────────────────────────────────────── */
-  --font-sans: var(--font-sans, ui-sans-serif, system-ui, sans-serif);
-  --font-mono: var(--font-mono, ui-monospace, "SF Mono", "JetBrains Mono", Menlo, monospace);
-  --font-display: var(--font-display, Georgia, serif);
+  --font-sans: var(--font-sans, "Outfit", ui-sans-serif, system-ui, sans-serif);
+  --font-mono: var(--font-mono, "Geist Mono", ui-monospace, "SF Mono", Menlo, monospace);
+  --font-display: var(--font-display, "Outfit", ui-sans-serif, system-ui, sans-serif);
 
-  /* Compact text: xs 11.5px, sm 13px, body 12px. */
-  --text-xs: 0.71875rem;
-  --text-xs--line-height: 1.5;
-  --text-sm: 0.8125rem;
-  --text-sm--line-height: 1.5;
+  /* Crisp Mullion scale */
+  --text-xs: 0.75rem;
+  --text-xs--line-height: 1.45;
+  --text-sm: 0.84375rem;
+  --text-sm--line-height: 1.45;
 }
 
 /* Height of the top bar shown below the lg width. Anything that sticks
  * beneath that bar offsets itself by this. */
 :root {
-  --app-bar: 47px;
+  --app-bar: 52px;
+
+  /* ── Mullion machined surface tokens (Frost default) ──────────── */
+  --m-ground-end: #cdd1d5;
+  --m-stage: #e3e6e9;
+  --m-stage-end: #dcdfe3;
+  --m-panel: #eef0f2;
+  --m-panel-end: #e5e8eb;
+  --m-card: #f8f9fa;
+  --m-card-end: #eef0f2;
+  --m-raised: #ffffff;
+  --m-raised-end: #f1f2f4;
+  --m-well: #dee1e5;
+  --m-rim-top: #ffffff;
+  --m-rim-mid: rgba(255, 255, 255, 0.35);
+  --m-rim-bot: rgba(19, 20, 22, 0.105);
+  --m-edge-raised: rgba(19, 20, 22, 0.095);
+  --m-well-hi: rgba(255, 255, 255, 0.85);
+  --m-well-in: rgba(19, 20, 22, 0.12);
+  --m-well-edge: rgba(19, 20, 22, 0.045);
+  --m-shadow-soft: rgba(19, 20, 22, 0.45);
+  --m-shadow-hair: rgba(19, 20, 22, 0.1);
+  --m-hatch: rgba(19, 20, 22, 0.055);
+  --m-btn-p-top: #3b3d42;
+  --m-btn-p-mid: #1a1b1e;
+  --m-btn-p-bot: #111214;
+  --m-btn-p-text: #ffffff;
+  --m-btn-p-hi: rgba(255, 255, 255, 0.22);
+  --m-graphite-top: #34363b;
+  --m-graphite-mid: #1c1d20;
+  --m-graphite-bot: #141517;
+  --m-graphite-item-top: #50535a;
+  --m-graphite-item-bot: #35373b;
+  --m-accent: #b9c6ff;
+  --m-on-accent: #131416;
+  --m-ember: #e5482a;
+  --m-ember-halo: rgba(229, 72, 42, 0.14);
+  --m-ease: cubic-bezier(0.2, 0, 0, 1);
+  --m-ease-spring: cubic-bezier(0.16, 1, 0.3, 1);
+  --m-dur-fast: 120ms;
+  --m-dur: 200ms;
+  --m-dur-slow: 420ms;
 
   /* Read through var() only, so they live outside @theme, which
    * emits only the variables a utility class uses. */
@@ -127,11 +167,11 @@
   :focus-visible { outline: 2px solid var(--color-jade); outline-offset: 2px; }
 
   body {
-    background: var(--color-ink-950);
+    background: linear-gradient(180deg, var(--color-ink-950) 0%, var(--m-ground-end) 100%) fixed;
     color: var(--color-bright);
-    font-size: 12px;
+    font-size: 13px;
     font-weight: 400;
-    line-height: 1.55;
+    line-height: 1.5;
     -webkit-font-smoothing: antialiased;
     /* Home-screen installs sit under the status bar without this. */
     padding: env(safe-area-inset-top) env(safe-area-inset-right)
@@ -145,66 +185,105 @@
   }
 
   ::-webkit-scrollbar        { width: 8px; height: 8px; }
-  ::-webkit-scrollbar-track  { background: var(--color-ink-900); }
-  ::-webkit-scrollbar-thumb  { background: var(--color-ink-600); border-radius: 0; }
-  ::-webkit-scrollbar-thumb:hover { background: var(--color-ink-500); }
+  ::-webkit-scrollbar-track  { background: transparent; }
+  ::-webkit-scrollbar-thumb  { background: var(--color-ink-600); border-radius: 999px; border: 2px solid transparent; background-clip: content-box; }
+  ::-webkit-scrollbar-thumb:hover { background: var(--color-ink-500); border: 2px solid transparent; background-clip: content-box; }
 
   input,
   select,
   textarea {
-    background: var(--color-ink-900);
-    border: 1px solid var(--color-ink-600);
-    border-radius: 2px;
-    padding: 5px 8px;
+    background: var(--m-well);
+    border: 1px solid rgba(19, 20, 22, 0.08);
+    border-radius: 10px;
+    padding: 6px 10px;
     color: var(--color-bright);
     width: 100%;
-    font-size: 12px;
+    font-size: 12.5px;
     font-family: var(--font-sans);
+    transition: border-color var(--m-dur-fast) var(--m-ease), background-color var(--m-dur-fast) var(--m-ease), box-shadow var(--m-dur-fast) var(--m-ease);
+  }
+  [data-scheme="dark"] :is(input, select, textarea) {
+    border-color: rgba(255, 255, 255, 0.08);
   }
   input:focus,
   select:focus,
   textarea:focus {
     outline: none;
     border-color: var(--color-jade-dim);
+    background: var(--m-raised);
   }
 
-  /* Labels: sentence-case, medium weight, no uppercase transform */
+  /* Labels: sentence-case, medium weight, crisp ink */
   label {
     display: block;
     font-size: 11px;
     font-weight: 500;
     color: var(--color-dim);
-    margin-bottom: 3px;
+    margin-bottom: 4px;
   }
 }
 
-/* ── Dark scheme ──────────────────────────────────────────────────── *
- * Neutral charcoal, never pure black, and text a step off white so
- * long sessions do not glare. Colours lift to stay legible on it. */
+/* ── Graphite scheme (dark) ───────────────────────────────────────── *
+ * Mullion Graphite: deep matte slate ground, machined rim bevels,
+ * pure white primary pills, periwinkle #B9C6FF glow signals. */
 [data-scheme="dark"] {
   color-scheme: dark;
-  --color-ink-950: #141517;
-  --color-ink-900: #1b1d20;
-  --color-ink-850: #212327;
-  --color-ink-800: #272a2e;
-  --color-ink-700: #33373c;
-  --color-ink-600: #43484e;
-  --color-ink-500: #5b6168;
-  --color-bright: #e4e6e9;
-  --color-dim:    #b3b8be;
+  --color-ink-950: #0e0f11;
+  --color-ink-900: #1a1c1f;
+  --color-ink-850: #202226;
+  --color-ink-800: #2c2f34;
+  --color-ink-700: #33363d;
+  --color-ink-600: #454952;
+  --color-ink-500: #5e646d;
+  --color-bright: #f2f3f5;
+  --color-dim:    #b9bec6;
   --color-mute:   #8c929a;
-  --color-jade:       #9aabff;
-  --color-jade-dim:   #5a669e;
-  --color-jade-muted: #262c4a;
+  --color-jade:       #f2f3f5;
+  --color-jade-dim:   #8494e8;
+  --color-jade-muted: #24293d;
+  --color-accent:     #b9c6ff;
   --color-top:   #4cc9e8;
   --color-heart: #e8749b;
   --color-base:  #e0a458;
   --color-mark-top:   #2b9ab8;
   --color-mark-heart: #cf4f7b;
   --color-mark-base:  #bb8639;
-  --color-ok:     #3fb950;
-  --color-warn:   #d29922;
-  --color-danger: #f85149;
+  --color-ok:     #5fd38d;
+  --color-warn:   #f0b452;
+  --color-danger: #ff5b3d;
+
+  --m-ground-end: #0a0b0c;
+  --m-stage: #141518;
+  --m-stage-end: #111214;
+  --m-panel: #1a1c1f;
+  --m-panel-end: #16171a;
+  --m-card: #202226;
+  --m-card-end: #1b1d20;
+  --m-raised: #2c2f34;
+  --m-raised-end: #24262b;
+  --m-well: #101113;
+  --m-rim-top: rgba(255, 255, 255, 0.14);
+  --m-rim-mid: rgba(255, 255, 255, 0.02);
+  --m-rim-bot: rgba(0, 0, 0, 0.45);
+  --m-edge-raised: rgba(0, 0, 0, 0.36);
+  --m-well-hi: rgba(255, 255, 255, 0.055);
+  --m-well-in: rgba(0, 0, 0, 0.28);
+  --m-well-edge: rgba(0, 0, 0, 0.12);
+  --m-shadow-soft: rgba(0, 0, 0, 0.62);
+  --m-shadow-hair: rgba(0, 0, 0, 0.42);
+  --m-hatch: rgba(242, 243, 245, 0.055);
+  --m-btn-p-top: #f4f5f6;
+  --m-btn-p-mid: #e6e8eb;
+  --m-btn-p-bot: #d5d8dc;
+  --m-btn-p-text: #131416;
+  --m-btn-p-hi: rgba(255, 255, 255, 0.72);
+  --m-graphite-top: #3a3d43;
+  --m-graphite-mid: #26282c;
+  --m-graphite-bot: #1f2124;
+  --m-graphite-item-top: #55585f;
+  --m-graphite-item-bot: #3c3f45;
+  --m-ember: #ff5b3d;
+  --m-ember-halo: rgba(255, 91, 61, 0.16);
 }
 /* Family colours are earth tones made for paper; lift them on charcoal. */
 [data-scheme="dark"] :is(.atlas-cell, .atlas-swatch) { filter: brightness(1.55) saturate(0.9); }
@@ -242,6 +321,18 @@
 [data-scheme="atlas"] [data-theme="rail"] {
   color-scheme: dark;
   color: var(--color-bright);
+  --m-panel: #1f2a24;
+  --m-panel-end: #18211c;
+  --m-raised: #3c4a42;
+  --m-raised-end: #2b3931;
+  --m-well: #18211c;
+  --m-rim-top: rgba(255, 255, 255, 0.14);
+  --m-rim-mid: rgba(255, 255, 255, 0.02);
+  --m-rim-bot: rgba(0, 0, 0, 0.45);
+  --m-edge-raised: rgba(0, 0, 0, 0.36);
+  --m-well-hi: rgba(255, 255, 255, 0.055);
+  --m-well-in: rgba(0, 0, 0, 0.28);
+  --m-well-edge: rgba(0, 0, 0, 0.12);
   --color-ink-950: #18211c;
   --color-ink-900: #1f2a24;
   --color-ink-850: #26332c;
@@ -587,13 +678,126 @@ body.privacy-mode .obfuscated {
 
 }
 
-/* ── Atlas plates ─────────────────────────────────────────────────── *
- * A panel is a paper plate ruled in tan on the sand ground: one rule,
- * square corners, no shadow, no blur. The class keeps its old name. */
+/* ── Machined glass plates & Mullion chrome ───────────────────────── *
+ * Double-layered padding-box / border-box specular rim gradients on
+ * every panel, card, floating sidebar, and raised control. */
 .ov-card {
+  border: 1px solid transparent;
+  border-radius: 28px;
+  background:
+    linear-gradient(180deg, var(--m-card) 0%, var(--m-panel) 100%) padding-box,
+    linear-gradient(180deg, var(--m-rim-top) 0%, var(--m-rim-mid) 40%, var(--m-rim-bot) 100%) border-box;
+  box-shadow: 0 2px 4px rgba(0, 0, 0, 0.03), 0 36px 60px -44px var(--m-shadow-soft);
+}
+[data-scheme="atlas"] .ov-card {
   background: var(--color-ink-900);
   border: 1px solid var(--color-ink-700);
   border-radius: 2px;
+  box-shadow: none;
+}
+
+.m-stage-pane {
+  border-radius: 32px;
+  background: linear-gradient(180deg, var(--m-stage) 0%, var(--m-stage-end) 100%);
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.04), inset 0 1px 0 var(--m-rim-top);
+}
+[data-scheme="atlas"] .m-stage-pane {
+  background: transparent;
+  box-shadow: none;
+  border-radius: 0;
+}
+
+.m-bevel-panel {
+  border: 1px solid transparent;
+  background:
+    linear-gradient(180deg, var(--m-panel) 0%, var(--m-panel-end) 100%) padding-box,
+    linear-gradient(180deg, var(--m-rim-top) 0%, var(--m-rim-mid) 35%, var(--m-rim-bot) 100%) border-box;
+  box-shadow: 0 34px 56px -40px var(--m-shadow-soft);
+}
+
+.m-bevel-raised {
+  border: 1px solid transparent;
+  background:
+    linear-gradient(180deg, var(--m-raised) 0%, var(--m-raised-end) 100%) padding-box,
+    linear-gradient(180deg, var(--m-rim-top) 0%, var(--m-rim-mid) 45%, var(--m-edge-raised) 100%) border-box;
+  box-shadow: 0 1px 2px var(--m-shadow-hair), 0 14px 22px -14px var(--m-shadow-soft);
+}
+
+.m-well {
+  background: var(--m-well);
+  box-shadow: 0 1px 0 var(--m-well-hi), inset 0 0 0 1px var(--m-well-edge), inset 0 1px 2px var(--m-well-in);
+}
+
+.m-rail-capsule {
+  border-radius: 32px;
+  background: linear-gradient(180deg, var(--m-graphite-top) 0%, var(--m-graphite-mid) 28%, var(--m-graphite-bot) 100%);
+  box-shadow:
+    inset 0 1px 0 0 rgba(255, 255, 255, 0.2),
+    inset 0 0 0 1px rgba(255, 255, 255, 0.05),
+    inset 0 -1px 0 0 rgba(0, 0, 0, 0.6),
+    0 40px 50px -30px rgba(10, 11, 13, 0.62),
+    0 2px 6px 0 rgba(10, 11, 13, 0.22);
+}
+
+.m-rail-item-active {
+  background: linear-gradient(180deg, var(--m-graphite-item-top) 0%, var(--m-graphite-item-bot) 100%);
+  box-shadow:
+    inset 0 1px 0 0 rgba(255, 255, 255, 0.24),
+    inset 0 -1px 0 0 rgba(0, 0, 0, 0.35),
+    0 10px 16px -6px rgba(0, 0, 0, 0.65);
+}
+
+.m-glow-pip {
+  background: var(--m-accent);
+  box-shadow: 0 0 14px 0 var(--m-accent), 0 0 4px 0 var(--m-accent);
+}
+
+  /* Subtle Mullion recessed toolbar wrapper for table filters/sorts */
+  .m-toolbar-well {
+    border-radius: 18px;
+    background: var(--m-panel);
+    box-shadow: inset 0 0 0 1px rgba(19, 20, 22, 0.06);
+  }
+  [data-scheme="dark"] .m-toolbar-well {
+    background: #17191c;
+    box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.065);
+  }
+  [data-scheme="atlas"] .m-toolbar-well {
+    border-radius: 0;
+    background: transparent;
+    box-shadow: none;
+  }
+
+  /* Glow badge for counts */
+  .m-glow-badge {
+  background: var(--m-accent);
+  color: var(--m-on-accent);
+  box-shadow: inset 0 0 0 1px rgba(19, 20, 22, 0.18), 0 0 14px 0 var(--m-accent);
+}
+
+.m-ember-dot {
+  background: var(--m-ember);
+  box-shadow: 0 0 0 3px var(--m-ember-halo);
+}
+
+.m-btn-pill-primary {
+  color: var(--m-btn-p-text);
+  background: linear-gradient(180deg, var(--m-btn-p-top) 0%, var(--m-btn-p-mid) 50%, var(--m-btn-p-bot) 100%);
+  box-shadow: inset 0 1px 0 0 var(--m-btn-p-hi), inset 0 -1px 0 0 rgba(0, 0, 0, 0.28), 0 12px 20px -12px var(--m-shadow-soft);
+}
+.m-btn-pill-primary:hover { filter: brightness(1.06); }
+
+.m-hatch {
+  background-image: repeating-linear-gradient(135deg, var(--m-hatch) 0 1px, transparent 1px 7px);
+}
+
+.m-kbd {
+  background: linear-gradient(180deg, var(--m-raised) 0%, var(--m-raised-end) 100%);
+  box-shadow: inset 0 1px 0 var(--m-rim-top), inset 0 0 0 1px var(--m-edge-raised), 0 1px 0 rgba(0, 0, 0, 0.18);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root { --m-dur-fast: 0ms; --m-dur: 0ms; --m-dur-slow: 0ms; }
 }
 
 /* The shelf map: one cell per material in its family's colour. Its state
