@@ -212,7 +212,7 @@ export function TagInput({
                 setEditing(k);
                 setEditText(tag);
               }}
-              className="rounded-l-full py-0.5 pl-2 pr-1 hover:text-bright focus-visible:text-bright focus-visible:outline-none"
+              className="rounded-l-full py-0.5 pl-2 pr-1 hover:text-bright focus-visible:text-bright"
               title="Click to edit"
             >
               {tag}
@@ -221,7 +221,7 @@ export function TagInput({
               type="button"
               onClick={() => onChange(value.filter((_, j) => j !== k))}
               aria-label={`Remove ${tag}`}
-              className="rounded-r-full py-0.5 pl-0.5 pr-1.5 text-mute transition-colors hover:text-danger focus-visible:text-danger focus-visible:outline-none"
+              className="rounded-r-full py-0.5 pl-0.5 pr-1.5 text-mute transition-colors hover:text-danger focus-visible:text-danger"
             >
               ×
             </button>
@@ -311,7 +311,7 @@ export function ScaleInput({
         e.preventDefault();
         onChange(next);
       }}
-      className="flex h-[30px] items-stretch gap-px rounded border border-ink-700 bg-ink-900 p-0.5 focus-visible:border-jade focus-visible:outline-none"
+      className="flex h-[30px] items-stretch gap-px rounded border border-ink-700 bg-ink-900 p-0.5 focus-visible:border-jade"
     >
       {cells.map((n) => (
         <button

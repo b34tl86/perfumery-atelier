@@ -56,7 +56,7 @@ export function SearchInput({
 
   return (
     <div
-      className={`m-well relative flex items-center gap-2 rounded-[12px] border border-transparent px-3 py-1.5 transition-all hover:border-ink-600 focus-within:border-jade-dim focus-within:bg-ink-900 ${widthClass} ${containerClassName}`}
+      className={`field-box m-well relative flex items-center gap-2 rounded-[12px] border border-transparent px-3 py-1.5 transition-all hover:border-ink-600 focus-within:border-jade-dim focus-within:bg-ink-900 ${widthClass} ${containerClassName}`}
     >
       {showIcon && (
         <svg
@@ -308,7 +308,7 @@ export function InspectorTabs({
 
 /** The look of one entry in a MoreMenu, for links, buttons and form buttons alike. */
 export const menuItem =
-  "block w-full rounded px-2.5 py-1.5 text-left text-xs text-dim transition-colors hover:bg-ink-800 hover:text-bright focus-visible:bg-ink-800 focus-visible:text-bright focus-visible:outline-none";
+  "block w-full rounded px-2.5 py-1.5 text-left text-xs text-dim transition-colors hover:bg-ink-800 hover:text-bright focus-visible:bg-ink-800 focus-visible:text-bright focus-visible:-outline-offset-2";
 
 /** Secondary page actions folded behind one button. Closes on choice, outside click or Escape. */
 export function MoreMenu({ label = "More", children }: { label?: string; children: ReactNode }) {
@@ -538,7 +538,7 @@ export function Button({
   const v = {
     default: "m-bevel-raised border-transparent text-bright hover:brightness-105",
     primary: "m-btn-pill-primary bg-jade border-transparent font-medium",
-    danger:  "border-danger/30 bg-danger/10 text-danger hover:bg-danger/20",
+    danger:  "border-danger/30 bg-danger/10 text-danger hover:bg-danger/15",
   }[variant];
   const sizeCls = size
     ? `${BUTTON_SIZE[size]} ${variant === "primary" ? "" : "font-medium"}`
@@ -687,7 +687,7 @@ export function Tr({
     <tr
       id={id}
       className={`transition-colors hover:bg-ink-850 ${
-        onClick ? "cursor-pointer focus:bg-ink-850 focus:outline-none" : ""
+        onClick ? "cursor-pointer focus:bg-ink-850 focus-visible:-outline-offset-2" : ""
       } ${className}`}
       onClick={onClick}
       title={title}

@@ -40,7 +40,8 @@
 
   --color-ok:     #1a7f37;
   --color-warn:   #8a5700;
-  --color-danger: #e5482a;
+  /* Danger is text on its own tint, so it is deeper than the ember glow: 4.5:1. */
+  --color-danger: #992813;
 
   /* Mullion machined radius ladder */
   --radius-xs: 6px;
@@ -205,10 +206,10 @@
   [data-scheme="dark"] :is(input, select, textarea) {
     border-color: rgba(255, 255, 255, 0.08);
   }
+  ::placeholder { color: var(--color-mute); opacity: 1; }
   input:focus,
   select:focus,
   textarea:focus {
-    outline: none;
     border-color: var(--color-jade-dim);
     background: var(--m-raised);
   }
@@ -222,6 +223,19 @@
     margin-bottom: 4px;
   }
 }
+
+/* The field being typed in, always ringed. Outside the layers so that a
+ * component's own outline-none cannot take the ring away. A search box draws
+ * it round the whole box, icon included, instead of round the bare input. */
+:is(input, select, textarea):focus-visible,
+.field-box:has(> input:focus-visible) {
+  outline: 2px solid var(--color-jade);
+  outline-offset: -1px;
+}
+:is(input[type="checkbox"], input[type="radio"]):focus-visible { outline-offset: 2px; }
+.field-box > input:focus-visible { outline: none; }
+/* The icon rail is dark in every scheme. */
+.m-rail-capsule :focus-visible { outline-color: #f4f5f6; }
 
 /* ── Graphite scheme (dark) ───────────────────────────────────────── *
  * Mullion Graphite: deep matte slate ground, machined rim bevels,
@@ -250,7 +264,7 @@
   --color-mark-base:  #bb8639;
   --color-ok:     #5fd38d;
   --color-warn:   #f0b452;
-  --color-danger: #ff5b3d;
+  --color-danger: #ff8d78;
 
   --m-ground-end: #0a0b0c;
   --m-stage: #141518;
@@ -314,7 +328,8 @@
   --color-mark-base:  #9a6a1a;
   --color-ok:     #2f6b34;
   --color-warn:   #8a5700;
-  --color-danger: #b3261e;
+  --color-danger: #a1221b;
+  --m-well: #e9e2d2;
 }
 
 /* In the atlas, navigation sits on a deep green-black rail. */
@@ -349,33 +364,6 @@
   --color-warn:   #e3b35c;
 }
 [data-scheme="atlas"] [data-theme="rail"] :focus-visible { outline-color: #f4efe4; }
-
-/* ── Spec sheet (scoped) ──────────────────────────────────────────── *
- * The material dialog can be read as a white spec sheet whatever the
- * scheme: dark figures on white under bright bench light. */
-[data-theme="light"] {
-  color-scheme: light;
-  color: var(--color-bright);
-  --color-ink-950: #f4f5f7;
-  --color-ink-900: #ffffff;
-  --color-ink-850: #f7f8fa;
-  --color-ink-800: #eef0f3;
-  --color-ink-700: #e1e4e8;
-  --color-ink-600: #cdd2d8;
-  --color-ink-500: #a3abb5;
-  --color-bright: #1d2127;
-  --color-dim:    #4a525c;
-  --color-mute:   #626b76;
-  --color-jade:       #3347b0;
-  --color-jade-dim:   #9aa6dc;
-  --color-jade-muted: #e8ebf8;
-  --color-top:   #0a7391;
-  --color-heart: #b02c5f;
-  --color-base:  #8a5a0c;
-  --color-ok:     #1a7f37;
-  --color-warn:   #8a5700;
-  --color-danger: #c0271d;
-}
 
 /* ── Bench form ───────────────────────────────────────────────────── *
  * On a tablet at the organ, fingers are gloved or oily and the screen

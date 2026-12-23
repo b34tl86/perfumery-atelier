@@ -150,7 +150,7 @@ export function AuthShell({
 }
 
 const inputClass =
-  "w-full rounded-md border border-[#5a6b7a] bg-ink-900 px-3 py-2.5 text-[13px] text-bright outline-none transition-colors placeholder:text-mute focus:border-jade focus-visible:ring-2 focus-visible:ring-jade/30";
+  "w-full rounded-md border border-[#5a6b7a] bg-ink-900 px-3 py-2.5 text-[13px] text-bright outline-none transition-colors placeholder:text-mute";
 
 export function AuthField({
   label,

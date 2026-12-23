@@ -111,7 +111,7 @@ export function MaterialHover({
             setShown(false);
             setModalOpen(true);
           }}
-          className="cursor-pointer outline-none hover:text-jade focus-visible:text-jade text-left"
+          className="cursor-pointer hover:text-jade focus-visible:text-jade text-left"
           title={`Open ${material.name} details`}
         >
           {children}
