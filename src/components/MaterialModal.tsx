@@ -5,7 +5,7 @@ import type { Ingredient, StockTransaction } from "@/db/schema";
 import type { WhereUsed } from "@/db/queries";
 import { deleteIngredient, lookupWhereUsed, saveIngredient, receiveOrder, adjustStock, lookupStockTransactions } from "@/app/actions";
 import { Modal } from "./Modal";
-import { MaterialEditor, ThemeToggle, useMaterialEditor } from "./MaterialEditor";
+import { MaterialEditor, useMaterialEditor } from "./MaterialEditor";
 import { UsedIn } from "./UsedIn";
 import { Button, DeleteConfirmModal, NoteTag, Tag } from "./ui";
 import { grams, labelize, n1 } from "@/lib/format";
@@ -794,18 +794,6 @@ function MaterialView({
  */
 type Mode = "view" | "edit";
 
-type Theme = "dark" | "light";
-const THEME_KEY = "atelier-material-theme";
-
-/** The theme last chosen for this dialog. Storage can be blocked, so it may not answer. */
-function storedTheme(): Theme {
-  try {
-    return typeof window !== "undefined" && window.localStorage.getItem(THEME_KEY) === "light" ? "light" : "dark";
-  } catch {
-    return "dark";
-  }
-}
-
 export function MaterialModal({
   material,
   library,
@@ -829,12 +817,6 @@ export function MaterialModal({
   // A new material has nothing to view, so it opens ready to fill in.
   const [mode, setMode] = useState<Mode>(shoppingMode ? "edit" : (material ? "view" : "edit"));
   const editor = useMaterialEditor(material, defaultTab === "purchasing" ? "inventory" : "identity");
-  const [theme, setTheme] = useState<Theme>("dark");
-  
-  useEffect(() => {
-    // eslint-disable-next-line react-hooks/set-state-in-effect
-    setTheme(storedTheme());
-  }, []);
   const nameRef = useRef<HTMLInputElement>(null);
   const editRef = useRef<HTMLButtonElement>(null);
   /** True once this material has been edited, so focus knows where to return. */
@@ -891,15 +873,6 @@ export function MaterialModal({
     window.addEventListener("beforeunload", warn);
     return () => window.removeEventListener("beforeunload", warn);
   }, [open, hasUnsaved]);
-
-  function chooseTheme(next: Theme) {
-    setTheme(next);
-    try {
-      window.localStorage.setItem(THEME_KEY, next);
-    } catch {
-      // The choice still holds for this session.
-    }
-  }
 
   /**
    * Deleting asks the server first. It refuses while anything doses the
@@ -982,7 +955,6 @@ export function MaterialModal({
       open={open}
       onClose={() => leave("close")}
       width="xl"
-      theme={theme}
       title={i ? i.name : "New material"}
       subtitle={
         i
@@ -1083,9 +1055,6 @@ export function MaterialModal({
       )}
       {!editing && i ? (
         <>
-          <div className="flex items-center justify-end border-b border-ink-700 px-4 py-1.5">
-            <ThemeToggle theme={theme} onTheme={chooseTheme} />
-          </div>
           <MaterialView
             i={i}
             library={library}
@@ -1156,8 +1125,6 @@ export function MaterialModal({
             usedLoading={usedLoading}
             rates={rates}
             nameRef={nameRef}
-            theme={theme}
-            onTheme={chooseTheme}
           />
         </form>
       )}

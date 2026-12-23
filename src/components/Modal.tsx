@@ -23,11 +23,8 @@ export function Modal({
   footer,
   width = "lg",
   maxHeight = "max-h-[85vh]",
-  theme,
   requireExplicitClose = false,
 }: {
-  /** Re-values the colour tokens for this dialog only; the page behind keeps its own. */
-  theme?: "dark" | "light";
   open: boolean;
   onClose: () => void;
   title: React.ReactNode;
@@ -129,7 +126,6 @@ export function Modal({
         aria-modal="true"
         aria-labelledby={titleId}
         tabIndex={-1}
-        data-theme={theme}
         className={`relative my-auto w-full ${max} overflow-hidden rounded-xl border border-ink-600 bg-ink-900 shadow-2xl outline-none motion-safe:animate-[pop_140ms_ease-out]`}
       >
         <header className="flex items-start gap-3 border-b border-ink-700 px-4 py-3">

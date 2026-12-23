@@ -223,32 +223,6 @@ function span(hours: number): string {
   return `about ${Math.round(hours / (24 * 7))} weeks`;
 }
 
-/** Dark for a dim studio, light for reading a spec sheet under bench lamps. */
-export function ThemeToggle({ theme, onTheme }: { theme: "dark" | "light"; onTheme: (t: "dark" | "light") => void }) {
-  return (
-    <div
-      role="radiogroup"
-      aria-label="Colour theme"
-      className="inline-flex shrink-0 rounded border border-ink-700 bg-ink-850 p-0.5 text-[11px]"
-    >
-      {(["dark", "light"] as const).map((t) => (
-        <button
-          key={t}
-          type="button"
-          role="radio"
-          aria-checked={theme === t}
-          onClick={() => onTheme(t)}
-          className={`rounded-sm px-2 py-0.5 capitalize transition-colors ${
-            theme === t ? "bg-ink-700 font-medium text-bright" : "text-mute hover:text-dim"
-          }`}
-        >
-          {t}
-        </button>
-      ))}
-    </div>
-  );
-}
-
 export function MaterialEditor({
   editor,
   material,
@@ -257,8 +231,6 @@ export function MaterialEditor({
   usedLoading,
   rates,
   nameRef,
-  theme,
-  onTheme,
 }: {
   editor: MaterialEditorState;
   material: Ingredient | null;
@@ -267,8 +239,6 @@ export function MaterialEditor({
   usedLoading: boolean;
   rates?: Record<string, number>;
   nameRef: React.Ref<HTMLInputElement>;
-  theme: "dark" | "light";
-  onTheme: (t: "dark" | "light") => void;
 }) {
   /** The house's usual carrier, from Settings: offered first, never filled in unasked. */
   const { defaultSolvent } = useBenchPrefs();
@@ -413,7 +383,6 @@ export function MaterialEditor({
               );
             })}
           </div>
-          <div className="shrink-0 px-2 md:border-t md:border-ink-700 md:px-3 md:py-2.5"><ThemeToggle theme={theme} onTheme={onTheme} /></div>
         </div>
       </aside>
 
