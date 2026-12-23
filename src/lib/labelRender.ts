@@ -6,7 +6,7 @@
 import { brandAssetUrl } from "./brandAssets";
 import { code128, qrMatrix, toMono } from "./labelBitmap";
 import type { FieldKey } from "./labelFields";
-import { FALLBACK_FAMILY, layoutLabel, type DrawOp, type ElementBox, type FontSpec, type LayoutIssue } from "./labelLayout";
+import { cssFont, layoutLabel, type DrawOp, type ElementBox, type FontSpec, type LayoutIssue } from "./labelLayout";
 import type { LabelTemplate } from "./labelTemplate";
 
 const familyOf = (id: string) => `brand-${id}`;
@@ -37,7 +37,6 @@ export async function ensureFonts(fontIds: string[]): Promise<Record<string, str
   return Object.fromEntries(ids.filter((_, i) => loaded[i]).map((id) => [id, familyOf(id)]));
 }
 
-const cssFont = (f: FontSpec) => `${f.sizePx}px ${f.family === FALLBACK_FAMILY ? "ui-sans-serif, system-ui, sans-serif" : `"${f.family}"`}`;
 const setFont = (ctx: CanvasRenderingContext2D, f: FontSpec) => {
   ctx.font = cssFont(f);
   ctx.letterSpacing = `${f.letterSpacingPx}px`;

@@ -856,6 +856,19 @@ export async function saveBatch(formData: FormData) {
   revalidateAll();
 }
 
+/** An oil's internal name alone, from its label dialog. Blank clears it. */
+export async function saveOilInternalName(oilId: string, internalName: string): Promise<{ ok: true } | { ok: false; error: string }> {
+  await requireSession();
+  const updated = await getDb()
+    .update(inspiredOils)
+    .set({ internalName: internalName.trim().slice(0, 120) || null, updatedAt: new Date() })
+    .where(and(eq(inspiredOils.id, oilId), isNull(inspiredOils.deletedAt)))
+    .returning({ id: inspiredOils.id });
+  if (!updated.length) return { ok: false, error: "This oil is in Deleted or no longer exists." };
+  revalidateAll();
+  return { ok: true };
+}
+
 /**
  * Names a recorded batch's perfume: the internal name on the oil the batch
  * wrote, the first place its labels look. Blank clears it.

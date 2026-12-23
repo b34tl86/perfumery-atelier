@@ -3,6 +3,8 @@
 import { useRef, useState } from "react";
 import { FIELD_KEYS, FIELD_NAMES } from "@/lib/labelFields";
 import type { LabelElement } from "@/lib/labelTemplate";
+import { uploadBrandAsset } from "@/app/actions/labels";
+import { Button } from "./ui";
 
 export type Asset = { id: string; kind: string; name: string };
 
@@ -69,6 +71,45 @@ export function Pick({ label, value, onChange, children, className = "", flagged
   );
 }
 
+const FONT_FILE = /\.(ttf|otf|woff2?)$/i;
+
+/** Adds a font to the brand library (the same one as Settings → Brand) and hands back its id. */
+function FontUpload({ onUploaded }: { onUploaded: (id: string) => void }) {
+  const input = useRef<HTMLInputElement>(null);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const upload = async (file: File) => {
+    if (!FONT_FILE.test(file.name)) return setError("Choose a font file: TTF, OTF, WOFF or WOFF2.");
+    setBusy(true);
+    setError(null);
+    const fd = new FormData();
+    fd.set("file", file);
+    const res = await uploadBrandAsset(fd).catch(() => ({ ok: false, error: "Upload failed. Please try again.", id: undefined }));
+    setBusy(false);
+    if (res.ok && res.id) onUploaded(res.id);
+    else setError(res.error ?? "Upload failed. Please try again.");
+  };
+  return (
+    <div className="flex min-w-0 flex-col justify-end gap-1">
+      <input
+        ref={input}
+        type="file"
+        accept=".ttf,.otf,.woff,.woff2"
+        className="hidden"
+        onChange={(e) => {
+          const file = e.target.files?.[0];
+          e.target.value = "";
+          if (file) void upload(file);
+        }}
+      />
+      <Button type="button" size="sm" onClick={() => input.current?.click()} disabled={busy}>
+        {busy ? "Uploading…" : "Upload font"}
+      </Button>
+      {error && <span role="alert" className="text-[11px] text-danger">{error}</span>}
+    </div>
+  );
+}
+
 function Check({ label, checked, onChange }: { label: string; checked: boolean; onChange: (v: boolean) => void }) {
   return (
     <label className="flex items-center gap-2 self-end pb-1.5 text-[12px] text-bright">
@@ -125,6 +166,7 @@ export function ElementFields({ el, assets, onChange }: { el: LabelElement; asse
             <option key={f.id} value={f.id}>{f.name}</option>
           ))}
         </Pick>
+        <FontUpload onUploaded={(fontId) => set({ fontId })} />
         <Num label="Size" unit="pt" min={2} max={96} value={el.sizePt} onChange={(sizePt) => set({ sizePt })} />
         <Num label="Shrink to" unit="pt" min={2} max={96} value={el.minSizePt} onChange={(minSizePt) => set({ minSizePt })} />
         <Num label="Letter spacing" unit="% of size" min={-20} max={200} value={el.letterSpacing} onChange={(letterSpacing) => set({ letterSpacing })} />
@@ -140,6 +182,8 @@ export function ElementFields({ el, assets, onChange }: { el: LabelElement; asse
         </Pick>
         {gap}
         <Check label="All caps" checked={el.caps} onChange={(caps) => set({ caps })} />
+        <Check label="Bold" checked={!!el.bold} onChange={(bold) => set({ bold })} />
+        <Check label="Italic" checked={!!el.italic} onChange={(italic) => set({ italic })} />
       </div>
     );
   }

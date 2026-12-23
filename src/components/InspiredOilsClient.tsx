@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
-import { saveInspiredOil, bulkDelete, restoreItems } from "@/app/actions";
+import { saveInspiredOil, saveOilInternalName, bulkDelete, restoreItems } from "@/app/actions";
 import {
   Button,
   DeleteConfirmModal,
@@ -23,6 +23,7 @@ import { clampCopies } from "@/lib/labels";
 import type { LabelTemplate } from "@/lib/labelTemplate";
 import type { AssetInfo } from "./LabelPreview";
 import { LabelTemplatePrint } from "./LabelTemplatePrint";
+import { InternalNameField } from "./InternalNameField";
 import Link from "next/link";
 import { Modal } from "./Modal";
 
@@ -636,6 +637,11 @@ export function InspiredOilsClient({
           alcoholPrice={alcoholPrice}
           settings={settings}
           onClose={() => setSelectedOil(null)}
+          // Swaps panels rather than stacking dialogs, so one Escape never closes both.
+          onPrintLabel={() => {
+            setLabelOil(selectedOil);
+            setSelectedOil(null);
+          }}
           onDelete={async (id: string) => {
             setSelectedOil(null);
             setDeleteIds([id]);
@@ -653,11 +659,13 @@ function CostingDashboard({
   alcoholPrice,
   onClose,
   onDelete,
+  onPrintLabel,
   settings,
 }: {
   oil: InspiredOil;
   formulas: FormulaChoice[];
   onDelete: (id: string) => Promise<void>;
+  onPrintLabel: () => void;
   ingredients: IngredientLike[];
   alcoholPrice?: number;
   onClose: () => void;
@@ -812,6 +820,7 @@ function CostingDashboard({
           }}>Delete Oil</Button>
           <div className="flex gap-2">
             <ExportMenu rows={sheetRows} columns={sheetColumns} title={`${name} costing`} up />
+            <Button variant="default" onClick={onPrintLabel} title="Prints what is saved on this oil: save changes first">Print label</Button>
             <Button variant="default" onClick={onClose}>Close</Button>
             <Button variant="primary" onClick={saveConfiguration}>Save Configuration</Button>
           </div>
@@ -1135,6 +1144,7 @@ function OilLabelDialog({
 }) {
   const [templateId, setTemplateId] = useState(templates[0]?.id ?? "");
   const [copies, setCopies] = useState("1");
+  const [internalName, setInternalName] = useState(oil.internalName ?? "");
   const template = templates.find((t) => t.id === templateId);
   const recreation = recreationOf({ formulaId: oil.formulaId ?? null }, formulas);
   const formula = recreation && formulas.find((f) => f.id === recreation.id);
@@ -1142,7 +1152,7 @@ function OilLabelDialog({
     () =>
       oilLabelValues({
         oil: {
-          internalName: oil.internalName ?? null,
+          internalName: internalName || null,
           name: oil.name,
           targetVolume: oil.targetVolume ?? settings?.defaultTargetVolume ?? 100,
           concentratePercent: oil.concentratePercent ?? settings?.defaultConcentratePercent ?? 20,
@@ -1153,12 +1163,20 @@ function OilLabelDialog({
         maturationDays: settings?.maturationDays ?? 0,
         macerationDays: settings?.macerationDays ?? 0,
       }),
-    [oil, batch, formula, settings],
+    [oil, internalName, batch, formula, settings],
   );
 
   return (
-    <Modal open onClose={onClose} title={`Label for ${oil.name}`} subtitle={oil.internalName || undefined} width={template ? "md" : "sm"} footer={<Button type="button" onClick={onClose}>Close</Button>}>
+    <Modal open onClose={onClose} title={`Label for ${oil.name}`} subtitle={internalName || undefined} width={template ? "md" : "sm"} footer={<Button type="button" onClick={onClose}>Close</Button>}>
       <div className="space-y-4 p-4">
+        {oil.id && (
+          <InternalNameField
+            saved={internalName}
+            save={(name) => saveOilInternalName(oil.id!, name)}
+            onSaved={setInternalName}
+            hint="Saved on this oil, for every label printed from it."
+          />
+        )}
         {templates.length === 0 ? (
           <p className="text-[12px] text-mute">
             An oil prints on a saved label template, and there are none yet.{" "}
@@ -1192,7 +1210,7 @@ function OilLabelDialog({
             </label>
             {template && (
               <LabelTemplatePrint
-                key={template.id}
+                key={`${template.id}:${internalName}`}
                 template={template}
                 values={values}
                 titleSource={values.title ? "the internal name" : "nothing: this oil has no internal name"}

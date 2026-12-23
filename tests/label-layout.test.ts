@@ -1,8 +1,8 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { SAMPLE_VALUES } from "../src/lib/labelFields";
-import { layoutLabel, type DrawOp, type Measure } from "../src/lib/labelLayout";
-import { PAPER_PRESETS, starterTemplate, type LabelElement, type LabelTemplate, type TextEl } from "../src/lib/labelTemplate";
+import { cssFont, layoutLabel, type DrawOp, type Measure } from "../src/lib/labelLayout";
+import { PAPER_PRESETS, parseLayout, starterTemplate, type LabelElement, type LabelTemplate, type TextEl } from "../src/lib/labelTemplate";
 
 const measure: Measure = (t, f) => t.length * (f.sizePx * 0.6 + f.letterSpacingPx);
 const mm = 300 / 25.4;
@@ -199,4 +199,17 @@ test("a QR code or barcode too dense for its box is flagged", () => {
   assert.deepEqual(r.issues.map((i) => [i.elementId, i.kind]), [["q", "bad-code"], ["b", "bad-code"]]);
   assert.match(r.issues[1].detail, /^Too much in this barcode for its size — make it wider or shorten the content$/);
   assert.match(r.issues[0].detail, /^Too much in this QR code for its size/);
+});
+
+test("a text line can be bold and italic, and the canvas font says so", () => {
+  const [plain, styled] = texts(run(tpl([text("a", "Rose"), text("b", "Oud", { bold: true, italic: true })], {}, "a4-21")).ops);
+  assert.equal(cssFont(plain.font), `${plain.font.sizePx}px ui-sans-serif, system-ui, sans-serif`);
+  assert.equal(cssFont(styled.font), `italic bold ${styled.font.sizePx}px ui-sans-serif, system-ui, sans-serif`);
+  assert.equal(cssFont({ ...styled.font, family: "brand-x" }), `italic bold ${styled.font.sizePx}px "brand-x"`, "an uploaded font gets the style too");
+});
+
+test("a template saved before bold and italic still opens, plain", () => {
+  const old = { arrangement: "column", pictureAssetId: null, marginMm: 3, elements: [{ kind: "text", id: "a", text: "x", fontId: null, sizePt: 10, minSizePt: 10, letterSpacing: 0, caps: false, align: "center", maxLines: 1, gapMm: 0 }] };
+  const el = parseLayout(old).elements[0] as TextEl;
+  assert.ok(!el.bold && !el.italic);
 });

@@ -20,6 +20,9 @@ export type TextEl = {
   /** % of size */
   letterSpacing: number;
   caps: boolean;
+  /** Absent on templates saved before these existed: plain. */
+  bold?: boolean;
+  italic?: boolean;
   align: "left" | "center" | "right";
   maxLines: number;
   gapMm: number;
@@ -80,7 +83,7 @@ const paperSchema = z.object({
 const element = z.discriminatedUnion("kind", [
   z.object({
     kind: z.literal("text"), id, text: z.string(), fontId: z.string().nullable(), sizePt: pt, minSizePt: pt,
-    letterSpacing: z.number(), caps: z.boolean(), align: z.enum(["left", "center", "right"]),
+    letterSpacing: z.number(), caps: z.boolean(), bold: z.boolean().optional(), italic: z.boolean().optional(), align: z.enum(["left", "center", "right"]),
     maxLines: z.number().int().min(1).max(4), gapMm: gap,
   }),
   z.object({ kind: z.literal("image"), id, assetId: z.string(), widthMm: pos, dither: z.boolean(), gapMm: gap }),

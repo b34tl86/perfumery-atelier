@@ -7,7 +7,11 @@ import { code128, qrMatrix } from "./labelBitmap";
 import { fillFields, type FieldKey } from "./labelFields";
 import type { LabelTemplate, OrnamentEl } from "./labelTemplate";
 
-export type FontSpec = { family: string; sizePx: number; letterSpacingPx: number };
+export type FontSpec = { family: string; sizePx: number; letterSpacingPx: number; bold?: boolean; italic?: boolean };
+
+/** The canvas font string, shared by measuring and drawing so both see the same glyphs. */
+export const cssFont = (f: FontSpec) =>
+  `${f.italic ? "italic " : ""}${f.bold ? "bold " : ""}${f.sizePx}px ${f.family === FALLBACK_FAMILY ? "ui-sans-serif, system-ui, sans-serif" : `"${f.family}"`}`;
 /** Width in px, letter spacing included. */
 export type Measure = (text: string, font: FontSpec) => number;
 export type DrawOp =
@@ -133,7 +137,7 @@ export function layoutLabel(o: {
       let lines: string[];
       for (;;) {
         const sizePx = (pt * paper.dpi) / 72;
-        font = { family, sizePx, letterSpacingPx: (el.letterSpacing / 100) * sizePx };
+        font = { family, sizePx, letterSpacingPx: (el.letterSpacing / 100) * sizePx, bold: el.bold, italic: el.italic };
         lines = wrap(words, font, areaW, textWidth);
         if (lines.length <= el.maxLines && lines.every((l) => textWidth(l, font) <= areaW)) break;
         if (pt <= minPt) {

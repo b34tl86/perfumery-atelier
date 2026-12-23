@@ -31,6 +31,7 @@ import type { LabelTemplate } from "@/lib/labelTemplate";
 import { Modal } from "./Modal";
 import type { AssetInfo } from "./LabelPreview";
 import { LabelTemplatePrint } from "./LabelTemplatePrint";
+import { InternalNameField } from "./InternalNameField";
 import { money } from "@/lib/currency";
 
 export function ProductionClient({
@@ -357,16 +358,6 @@ function LabelDialog({
 
   const { title, source } = useMemo(() => resolveTitle({ batchId: b.id, formula: f, formulas, oils }), [b.id, f, formulas, oils]);
   const savedName = oils.find((o) => o.id === `batch-${b.id}` && !o.deletedAt)?.internalName ?? "";
-  const [internalName, setInternalName] = useState(savedName);
-  const [naming, setNaming] = useState<"saving" | "saved" | null>(null);
-  const [nameError, setNameError] = useState<string | null>(null);
-  const saveName = async () => {
-    setNaming("saving");
-    setNameError(null);
-    const res = await saveBatchInternalName(b.id, internalName).catch((e: unknown) => ({ ok: false as const, error: e instanceof Error ? e.message : String(e) }));
-    setNaming(res.ok ? "saved" : null);
-    if (!res.ok) setNameError(res.error);
-  };
   const values = useMemo(
     () => labelValues({ batch: b, formula: f, title, maturationDays: settings.maturationDays, macerationDays: settings.macerationDays }),
     [b, f, title, settings.maturationDays, settings.macerationDays],
@@ -407,28 +398,11 @@ function LabelDialog({
       }
     >
       <div className="space-y-4 p-4">
-        <div>
-          <span className="mb-1 block text-[12px] text-dim">Internal name</span>
-          <div className="flex gap-2">
-            <input
-              aria-label="Internal name"
-              value={internalName}
-              maxLength={120}
-              onChange={(e) => {
-                setInternalName(e.target.value);
-                setNaming(null);
-              }}
-              placeholder="Your name for this perfume"
-              className="min-w-0 flex-1 border border-ink-700 bg-ink-950 px-3 py-2 text-bright outline-none focus:border-jade"
-            />
-            <Button type="button" onClick={saveName} disabled={naming === "saving" || internalName.trim() === savedName.trim()}>
-              {naming === "saving" ? "Saving…" : "Save"}
-            </Button>
-          </div>
-          <span className="mt-1 block text-[11px] text-mute" role="status">
-            {nameError ? <span className="text-danger">{nameError}</span> : naming === "saved" ? "Saved: every label from this batch prints it." : "Saved on this batch, for every label printed from it."}
-          </span>
-        </div>
+        <InternalNameField
+          saved={savedName}
+          save={(name) => saveBatchInternalName(b.id, name)}
+          hint="Saved on this batch, for every label printed from it."
+        />
         <label className="block">
           <span className="mb-1 block text-[12px] text-dim">Label</span>
           <select
