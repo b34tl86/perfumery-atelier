@@ -14,15 +14,21 @@ test("M2 presets are 300 dpi, top-fed and NIIMBOT-targeted", () => {
 });
 
 test("starter template reproduces reference label 1", () => {
-  const t = starterTemplate("Square");
+  const t = starterTemplate("Square", "Maison Rivera Perfumery");
   assert.equal(t.paper.preset, "m2-50x50");
-  assert.deepEqual(t.layout.elements.map((e) => (e.kind === "text" ? e.text : e.kind)), ["{house}", "{title}", "ornament", "{strength}", "{volume} | {floz}"]);
+  assert.deepEqual(t.layout.elements.map((e) => (e.kind === "text" ? e.text : e.kind)), ["Maison Rivera Perfumery", "{title}", "ornament", "{strength}", "{volume} | {floz}"]);
+});
+
+test("the starter prints the perfume's name once: the maison name as typed, or no line without one", () => {
+  const printed = (t: ReturnType<typeof starterTemplate>) => t.layout.elements.flatMap((e) => (e.kind === "text" ? [e.text] : []));
+  assert.equal(printed(starterTemplate("x", "Maison")).filter((t) => /\{(house|title)\}/.test(t)).length, 1);
+  assert.equal(printed(starterTemplate("x", " "))[0], "{title}");
 });
 
 test("parseLayout rejects junk and over-long element lists", () => {
   assert.throws(() => parseLayout({ arrangement: "grid" }));
-  assert.throws(() => parseLayout({ ...starterTemplate("x").layout, elements: Array(31).fill(starterTemplate("x").layout.elements[0]) }));
-  assert.deepEqual(parseLayout(starterTemplate("x").layout), starterTemplate("x").layout);
+  assert.throws(() => parseLayout({ ...starterTemplate("x", "Maison Rivera Perfumery").layout, elements: Array(31).fill(starterTemplate("x", "Maison Rivera Perfumery").layout.elements[0]) }));
+  assert.deepEqual(parseLayout(starterTemplate("x", "Maison Rivera Perfumery").layout), starterTemplate("x", "Maison Rivera Perfumery").layout);
 });
 
 test("parsePaper keeps sizes within 5 to 200 mm", () => {
@@ -30,7 +36,7 @@ test("parsePaper keeps sizes within 5 to 200 mm", () => {
 });
 
 test("sizes are bounded, so a crafted value can't make the shrink loop spin", () => {
-  const layout = starterTemplate("x").layout;
+  const layout = starterTemplate("x", "Maison Rivera Perfumery").layout;
   const text = layout.elements[0];
   const ornament = layout.elements[2];
   for (const over of [{ sizePt: 1e9 }, { minSizePt: 1e9 }, { gapMm: 1e9 }]) {
@@ -60,7 +66,7 @@ test("SQL script is idempotent and backups include the new tables", () => {
 });
 
 test("one control aligns every text line and reads back mixed", () => {
-  const { layout } = starterTemplate("x");
+  const { layout } = starterTemplate("x", "Maison Rivera Perfumery");
   assert.equal(sharedTextAlign(layout.elements), "center");
   const left = alignAllText(layout.elements, "left");
   assert.equal(sharedTextAlign(left), "left");

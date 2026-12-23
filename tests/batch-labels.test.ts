@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
 import test from "node:test";
-import { clampCopies, labelFormat, labelSheetHtml, readyOn, strengthName, type LabelBatch } from "../src/lib/labels";
+import { clampCopies, clampStart, imageSheetHtml, labelFormat, labelSheetHtml, readyOn, strengthName, type LabelBatch } from "../src/lib/labels";
 
 const src = (...p: string[]) => fs.readFileSync(path.join(__dirname, "..", ...p), "utf8").replace(/\r\n/g, "\n");
 
@@ -55,6 +55,21 @@ test("A4 holds 21 labels a sheet; the 22nd starts a new sheet", () => {
   assert.ok(h.includes("size: A4") && h.includes("63.5mm") && h.includes("38.1mm"));
 });
 
+test("a part-used A4 sheet starts at the chosen label; a roll and a preview ignore it", () => {
+  assert.deepEqual(["", 0, 5, "21", 40].map(clampStart), [1, 1, 5, 21, 21]);
+  const blank = '<div class="label used"></div>';
+  const h = html({ copies: 18, startAt: 5 });
+  assert.equal(count(h, blank), 4);
+  assert.equal(count(h, 'class="label"'), 18, "every copy still prints");
+  assert.equal(count(h, 'class="sheet"'), 2, "4 used + 18 is one more than a sheet");
+  assert.ok(h.indexOf("1 of 18") > h.lastIndexOf(blank));
+  assert.equal(count(imageSheetHtml({ format: "a4-21", png: "blob:x", copies: 2, startAt: 3 }), blank), 2);
+  assert.equal(count(html({ format: "roll-62x29", copies: 2, startAt: 5 }), blank), 0);
+  const p = html({ copies: 3, preview: true });
+  assert.equal(count(p, 'class="label"'), 1);
+  assert.ok(!p.includes("<script"), "a preview never prints itself");
+});
+
 test("a roll prints one 62 × 29 mm label a page, and long names are cut, not wrapped", () => {
   const h = html({ format: "roll-62x29", copies: 2 });
   assert.ok(h.includes("size: 62mm 29mm"));
@@ -71,12 +86,14 @@ test("the label format is a saved setting, validated on save", () => {
 });
 
 test("each batch prints labels, asking which label and copies; a deleted formula cannot be labelled", () => {
-  const pc = src("src", "components", "ProductionClient.tsx");
+  const dialog = src("src", "components", "LabelPrintDialog.tsx");
+  const pc = src("src", "components", "ProductionClient.tsx") + dialog;
   assert.ok(pc.includes("labelSheetHtml(") && pc.includes("openPrintWindow("));
   assert.ok(pc.includes("readyOn("), "the table and the label share one ready-on rule");
-  assert.ok(/name="labelKind"/.test(pc) && /value="bench"/.test(pc) && /value="bottle"/.test(pc));
+  assert.ok(/name="labelKind"/.test(pc));
   assert.ok(/type="number"[^>]*min=\{1\}[^>]*max=\{500\}|min=\{1\}[^>]*max=\{500\}[^>]*type="number"/.test(pc), "copies field is bounded");
   assert.ok(pc.includes("The formula for this batch was deleted"), "disabled Label button says why");
-  assert.match(pc, /<option value="bench">Bench \(built-in\)<\/option>\s*<option value="bottle">Bottle \(built-in\)<\/option>/, "built-in labels come first in the label select");
+  assert.ok(pc.indexOf('key: "bench"') < pc.indexOf('key: "bottle"') && dialog.indexOf("builtIn.map(") < dialog.indexOf("templates.map("), "built-in labels come first in the label select");
+  assert.ok(src("src", "components", "InspiredOilsClient.tsx").includes("<LabelPrintDialog"), "oils and batches share one dialog");
   assert.ok(src("src", "lib", "export.ts").includes("export function openPrintWindow("));
 });

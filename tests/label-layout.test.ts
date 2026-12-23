@@ -54,7 +54,7 @@ test("overflowing text is still laid out at its minimum size, and flagged", () =
 });
 
 test("stack is vertically centred", () => {
-  const s = starterTemplate("Square");
+  const s = starterTemplate("Square", "Maison Rivera Perfumery");
   const r = run({ id: "t", ...s });
   const first = s.layout.elements[0] as TextEl;
   const ops = texts(r.ops);
@@ -68,7 +68,7 @@ test("stack is vertically centred", () => {
 });
 
 test("each element's band is returned in stack order, for picking it in the preview", () => {
-  const s = starterTemplate("Square");
+  const s = starterTemplate("Square", "Maison Rivera Perfumery");
   const r = run({ id: "t", ...s }, { ...SAMPLE_VALUES, house: "House" }); // so only the title starts ÉCLAT
   assert.deepEqual(r.boxes.map((b) => b.id), s.layout.elements.map((e) => e.id));
   for (const [i, b] of r.boxes.entries()) {
@@ -81,7 +81,7 @@ test("each element's band is returned in stack order, for picking it in the prev
 });
 
 test("the starter layout fits a three-word house name", () => {
-  const r = run({ id: "t", ...starterTemplate("Square") }, { ...SAMPLE_VALUES, house: "Maison Rivera Perfumery" });
+  const r = run({ id: "t", ...starterTemplate("Square", "Maison Rivera Perfumery") }, { ...SAMPLE_VALUES, house: "Maison Rivera Perfumery" });
   assert.deepEqual(r.issues.filter((i) => i.elementId === "house"), []);
 });
 

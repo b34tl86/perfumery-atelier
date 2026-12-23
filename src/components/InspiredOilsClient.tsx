@@ -20,10 +20,9 @@ import { n2 } from "@/lib/format";
 import { isPriced } from "@/lib/material-costing";
 import { calculateTargetSellPrice } from "@/lib/inspired-oil-costing";
 import { oilLabelValues, oilMatchesSearch, recreationOf, suggestRecreation } from "@/lib/inspiredOils";
-import { clampCopies } from "@/lib/labels";
 import type { LabelTemplate } from "@/lib/labelTemplate";
 import type { AssetInfo } from "./LabelPreview";
-import { LabelTemplatePrint } from "./LabelTemplatePrint";
+import { LabelPrintDialog } from "./LabelPrintDialog";
 import { InternalNameField } from "./InternalNameField";
 import Link from "next/link";
 import { Modal } from "./Modal";
@@ -1147,10 +1146,8 @@ function OilLabelDialog({
   assets: AssetInfo[];
   onClose: () => void;
 }) {
-  const [templateId, setTemplateId] = useState(templates[0]?.id ?? "");
-  const [copies, setCopies] = useState("1");
   const [internalName, setInternalName] = useState(oil.internalName ?? "");
-  const template = templates.find((t) => t.id === templateId);
+  const [today] = useState(() => new Date());
   const recreation = recreationOf({ formulaId: oil.formulaId ?? null }, formulas);
   const formula = recreation && formulas.find((f) => f.id === recreation.id);
   const values = useMemo(
@@ -1163,70 +1160,33 @@ function OilLabelDialog({
           concentratePercent: oil.concentratePercent ?? settings?.defaultConcentratePercent ?? 20,
         },
         formula: formula ? { name: formula.name, version: formula.version } : null,
-        made: new Date(oil.date ?? Date.now()).toLocaleDateString("en-CA"),
+        made: new Date(oil.date ?? today).toLocaleDateString("en-CA"),
         batch,
         maturationDays: settings?.maturationDays ?? 0,
         macerationDays: settings?.macerationDays ?? 0,
       }),
-    [oil, internalName, batch, formula, settings],
+    [oil, internalName, batch, formula, settings, today],
   );
 
   return (
-    <Modal open onClose={onClose} title={`Label for ${oil.name}`} subtitle={internalName || undefined} width={template ? "md" : "sm"} footer={<Button type="button" onClick={onClose}>Close</Button>}>
-      <div className="space-y-4 p-4">
-        {oil.id && (
+    <LabelPrintDialog
+      title={`Labels for ${oil.name}`}
+      subtitle={internalName || undefined}
+      nameField={
+        oil.id && (
           <InternalNameField
             saved={internalName}
             save={(name) => saveOilInternalName(oil.id!, name)}
             onSaved={setInternalName}
             hint="Saved on this oil, for every label printed from it."
           />
-        )}
-        {templates.length === 0 ? (
-          <p className="text-[12px] text-mute">
-            An oil prints on a saved label template, and there are none yet.{" "}
-            <Link href="/labels" className="text-dim underline hover:text-jade">Design one in Labels</Link>
-          </p>
-        ) : (
-          <>
-            <label className="block">
-              <span className="mb-1 block text-[12px] text-dim">Template</span>
-              <select
-                value={templateId}
-                onChange={(e) => setTemplateId(e.target.value)}
-                className="w-full border border-ink-700 bg-ink-950 px-3 py-2 text-bright outline-none focus:border-jade"
-              >
-                {templates.map((t) => (
-                  <option key={t.id} value={t.id}>{t.name}</option>
-                ))}
-              </select>
-            </label>
-            <label className="block">
-              <span className="mb-1 block text-[12px] text-dim">Copies</span>
-              <input
-                type="number"
-                min={1}
-                max={500}
-                step={1}
-                value={copies}
-                onChange={(e) => setCopies(e.target.value)}
-                className="num w-28 border border-ink-700 bg-ink-950 px-3 py-2 text-bright outline-none focus:border-jade"
-              />
-            </label>
-            {template && (
-              <LabelTemplatePrint
-                key={`${template.id}:${internalName}`}
-                template={template}
-                values={values}
-                titleSource={values.title ? "the internal name" : "nothing: this oil has no internal name"}
-                assets={assets}
-                copies={clampCopies(copies)}
-                onPrinted={onClose}
-              />
-            )}
-          </>
-        )}
-      </div>
-    </Modal>
+        )
+      }
+      templates={templates}
+      values={values}
+      titleSource={values.title ? "the internal name" : "nothing: this oil has no internal name"}
+      assets={assets}
+      onClose={onClose}
+    />
   );
 }

@@ -24,13 +24,12 @@ import {
 import { grams, n1 } from "@/lib/format";
 import { ExportMenu } from "./ExportMenu";
 import { amount } from "@/lib/currency";
-import { openPrintWindow, type Column } from "@/lib/export";
-import { LABEL_FORMATS, clampCopies, labelFormat, labelSheetHtml, readyOn, type LabelKind } from "@/lib/labels";
+import { type Column } from "@/lib/export";
+import { labelFormat, labelSheetHtml, readyOn, type LabelKind } from "@/lib/labels";
 import { labelValues, resolveTitle, type TitleOil } from "@/lib/labelFields";
 import type { LabelTemplate } from "@/lib/labelTemplate";
-import { Modal } from "./Modal";
 import type { AssetInfo } from "./LabelPreview";
-import { LabelTemplatePrint } from "./LabelTemplatePrint";
+import { LabelPrintDialog, type BuiltInLabel } from "./LabelPrintDialog";
 import { InternalNameField } from "./InternalNameField";
 import { costMoney, money } from "@/lib/currency";
 
@@ -348,12 +347,6 @@ function LabelDialog({
   oils: TitleOil[];
   onClose: () => void;
 }) {
-  /** "bench", "bottle" or a template's id. */
-  const [choice, setChoice] = useState<string>("bench");
-  const template = templates.find((t) => t.id === choice);
-  const kind: LabelKind = choice === "bottle" ? "bottle" : "bench";
-  const [copies, setCopies] = useState(String(b.units));
-  const [error, setError] = useState<string | null>(null);
   const format = labelFormat(settings.labelFormat);
   const prefs = useBenchPrefs();
 
@@ -364,105 +357,39 @@ function LabelDialog({
     [b, f, title, settings.maturationDays, settings.macerationDays],
   );
 
-  const print = () => {
-    const res = openPrintWindow(
-      labelSheetHtml({
-        format,
-        kind,
-        batch: { code: b.code, date: b.date, volumeMl: b.volumeMl, concentration: b.concentration, formulaName: f.name, formulaVersion: f.version },
-        readyOn: readyOn(b.date, settings.maturationDays, settings.macerationDays),
-        houseName: settings.houseName,
-        copies: clampCopies(copies),
-        fontUrl: printBrand(prefs, location.origin).fontUrl,
-      }),
-    );
-    if (res.ok) onClose();
-    else setError(res.message ?? "The labels could not be printed.");
-  };
+  const html = (kind: LabelKind): BuiltInLabel["html"] => (o) =>
+    labelSheetHtml({
+      ...o,
+      format,
+      kind,
+      batch: { code: b.code, date: b.date, volumeMl: b.volumeMl, concentration: b.concentration, formulaName: f.name, formulaVersion: f.version },
+      readyOn: readyOn(b.date, settings.maturationDays, settings.macerationDays),
+      houseName: settings.houseName,
+      fontUrl: printBrand(prefs, location.origin).fontUrl,
+    });
 
   return (
-    <Modal
-      open
-      onClose={onClose}
+    <LabelPrintDialog
       title={`Labels for ${b.code}`}
       subtitle={`${f.name} v${f.version}`}
-      width={template ? "md" : "sm"}
-      footer={
-        template ? (
-          <Button type="button" onClick={onClose}>Close</Button>
-        ) : (
-          <>
-            <Button type="button" onClick={onClose}>Cancel</Button>
-            <Button type="button" variant="primary" onClick={print}>Print</Button>
-          </>
-        )
-      }
-    >
-      <div className="space-y-4 p-4">
+      nameField={
         <InternalNameField
           saved={savedName}
           save={(name) => saveBatchInternalName(b.id, name)}
           hint="Saved on this batch, for every label printed from it."
         />
-        <label className="block">
-          <span className="mb-1 block text-[12px] text-dim">Label</span>
-          <select
-            name="labelKind"
-            value={choice}
-            onChange={(e) => setChoice(e.target.value)}
-            className="w-full border border-ink-700 bg-ink-950 px-3 py-2 text-bright outline-none focus:border-jade"
-          >
-            <option value="bench">Bench (built-in)</option>
-            <option value="bottle">Bottle (built-in)</option>
-            {templates.length > 0 && (
-              <optgroup label="Saved templates">
-                {templates.map((t) => (
-                  <option key={t.id} value={t.id}>{t.name}</option>
-                ))}
-              </optgroup>
-            )}
-          </select>
-          {!template && (
-            <span className="mt-1 block text-[11px] text-mute">
-              {kind === "bench"
-                ? "Formula, batch code, made and ready dates, size and strength"
-                : "House name, product, strength, size and batch code"}
-            </span>
-          )}
-        </label>
-        <label className="block">
-          <span className="mb-1 block text-[12px] text-dim">Copies</span>
-          <input
-            type="number"
-            min={1}
-            max={500}
-            step={1}
-            value={copies}
-            onChange={(e) => setCopies(e.target.value)}
-            className="num w-28 border border-ink-700 bg-ink-950 px-3 py-2 text-bright outline-none focus:border-jade"
-          />
-        </label>
-        {template ? (
-          <LabelTemplatePrint
-            key={`${template.id}:${title}`}
-            template={template}
-            values={values}
-            titleSource={source}
-            assets={assets}
-            copies={clampCopies(copies)}
-            onPrinted={onClose}
-          />
-        ) : (
-          <>
-            <p className="text-[12px] text-mute">
-              Printing on {LABEL_FORMATS.find((x) => x.key === format)?.label}.{" "}
-              <Link href="/settings" className="text-dim underline hover:text-jade">Change in Settings</Link>
-            </p>
-            {error && <p className="text-[12px] text-danger" role="alert">{error}</p>}
-          </>
-        )}
-      </div>
-    </Modal>
+      }
+      builtIn={[
+        { key: "bench", name: "Bench (built-in)", hint: "Formula, batch code, made and ready dates, size and strength", format, html: html("bench") },
+        { key: "bottle", name: "Bottle (built-in)", hint: "House name, product, strength, size and batch code", format, html: html("bottle") },
+      ]}
+      templates={templates}
+      values={values}
+      titleSource={source}
+      assets={assets}
+      defaultCopies={b.units}
+      onClose={onClose}
+    />
   );
 }
 

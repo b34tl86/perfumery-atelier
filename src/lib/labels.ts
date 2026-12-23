@@ -43,6 +43,9 @@ export function strengthName(concentration: number): string {
   return "Eau de cologne";
 }
 
+/** Labels on one A4 sheet: 3 across, 7 down. */
+export const PER_SHEET = 21;
+
 /** Whole copies from 1 to 500; blank or not a number is 1. */
 export function clampCopies(value: unknown): number {
   const n = typeof value === "number" ? value : value === "" || value == null ? NaN : Number(value);
@@ -50,21 +53,28 @@ export function clampCopies(value: unknown): number {
   return Math.min(500, Math.max(1, Math.round(n)));
 }
 
+/** Where on a part-used A4 sheet the first label goes, 1 to 21; anything else is 1. */
+export const clampStart = (value: unknown): number => Math.min(PER_SHEET, clampCopies(value));
+
+/** One label's size on each format, millimetres. */
+export const LABEL_SIZE_MM: Record<LabelFormat, [number, number]> = { "a4-21": [63.5, 38.1], "roll-62x29": [62, 29] };
+
+/** How much larger than life the on-screen preview is. */
+export const PREVIEW_ZOOM = 1.3;
+
 const esc = (v: string) =>
   v.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
 
 const num = (n: number) => String(Math.round(n * 10) / 10);
 
-/** Labels on one A4 sheet: 3 across, 7 down. */
-const PER_SHEET = 21;
-
-/** A4 labels grouped into sheets of 21; roll labels one after another. */
-const sheets = (format: LabelFormat, labels: string[]) =>
-  format === "a4-21"
-    ? Array.from({ length: Math.ceil(labels.length / PER_SHEET) }, (_, s) =>
-        `<section class="sheet">${labels.slice(s * PER_SHEET, (s + 1) * PER_SHEET).join("")}</section>`,
-      ).join("")
-    : labels.join("");
+/** A4 labels grouped into sheets of 21, after the positions already used; roll labels one after another. */
+const sheets = (format: LabelFormat, printed: string[], startAt = 1) => {
+  if (format !== "a4-21") return printed.join("");
+  const labels = [...Array(clampStart(startAt) - 1).fill('<div class="label used"></div>'), ...printed];
+  return Array.from({ length: Math.ceil(labels.length / PER_SHEET) }, (_, s) =>
+    `<section class="sheet">${labels.slice(s * PER_SHEET, (s + 1) * PER_SHEET).join("")}</section>`,
+  ).join("");
+};
 
 // Avery L7160 geometry: 15.15 mm top, 7.21 mm sides, 2.54 mm between columns.
 const pageCss = (format: LabelFormat) =>
@@ -88,6 +98,10 @@ export function labelSheetHtml(o: {
   readyOn: string;
   houseName: string;
   copies: number;
+  /** First label's place on the A4 sheet. */
+  startAt?: number;
+  /** One label for the screen: larger, and it never prints itself. */
+  preview?: boolean;
   /** The brand font, as a URL the print window can load. Absent keeps the system font. */
   fontUrl?: string;
 }): string {
@@ -112,7 +126,7 @@ export function labelSheetHtml(o: {
   <div class="l batch">Batch ${esc(b.code)}</div>
 </div>`;
 
-  const body = sheets(o.format, Array.from({ length: copies }, (_, k) => label(k + 1)));
+  const body = o.preview ? label(1) : sheets(o.format, Array.from({ length: copies }, (_, k) => label(k + 1)), o.startAt);
 
   return `<!doctype html><html><head><meta charset="utf-8"><title>Labels ${esc(b.code)}</title>
 <style>
@@ -128,14 +142,14 @@ export function labelSheetHtml(o: {
   [data-kind="bottle"] .l { max-width: 100%; }
   .house { font-size: 6pt; font-variant: small-caps; letter-spacing: 0.08em; }
   .product { font-size: 11pt; font-weight: 700; }
-  .batch { font-size: 5.5pt; }${
+  .batch { font-size: 5.5pt; }${o.preview ? `\n  body { zoom: ${PREVIEW_ZOOM}; overflow: hidden; }` : ""}${
     o.fontUrl
       ? `\n  @font-face { font-family: "Atelier Print"; src: url("${cssUrl(o.fontUrl)}"); }\n  body { font-family: "Atelier Print", -apple-system, "Segoe UI", system-ui, sans-serif; }`
       : ""
   }
 </style></head><body>
 ${body}
-${o.fontUrl ? PRINT_AFTER_FONT_SCRIPT : PRINT_ON_LOAD}
+${o.preview ? "" : o.fontUrl ? PRINT_AFTER_FONT_SCRIPT : PRINT_ON_LOAD}
 </body></html>`;
 }
 
@@ -144,7 +158,7 @@ ${o.fontUrl ? PRINT_AFTER_FONT_SCRIPT : PRINT_ON_LOAD}
  * roll geometry as the built-in labels. `png` is the picture's URL: a blob URL
  * keeps 500 copies from repeating the image's bytes 500 times.
  */
-export function imageSheetHtml(o: { format: LabelFormat; png: string; copies: number }): string {
+export function imageSheetHtml(o: { format: LabelFormat; png: string; copies: number; startAt?: number }): string {
   const copies = clampCopies(o.copies);
   const label = `<div class="label"><img src="${attrUrl(o.png)}" alt=""></div>`;
   return `<!doctype html><html><head><meta charset="utf-8"><title>Labels</title>
@@ -155,7 +169,7 @@ export function imageSheetHtml(o: { format: LabelFormat; png: string; copies: nu
   .label { box-sizing: border-box; overflow: hidden; padding: 0; }
   .label img { display: block; width: 100%; height: 100%; object-fit: contain; }
 </style></head><body>
-${sheets(o.format, Array(copies).fill(label))}
+${sheets(o.format, Array(copies).fill(label), o.startAt)}
 ${PRINT_ON_LOAD}
 </body></html>`;
 }

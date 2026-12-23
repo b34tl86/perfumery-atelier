@@ -121,7 +121,8 @@ export function sharedTextAlign(elements: LabelElement[]): TextEl["align"] | nul
 export const alignAllText = (elements: LabelElement[], align: TextEl["align"]): LabelElement[] =>
   elements.map((e) => (e.kind === "text" ? { ...e, align } : e));
 
-export function starterTemplate(name: string): Omit<LabelTemplate, "id"> {
+/** `houseName` is printed as typed: {house} is the perfume's internal name, which {title} already prints. */
+export function starterTemplate(name: string, houseName: string): Omit<LabelTemplate, "id"> {
   const text = (n: string, t: string, sizePt: number, spacing: number, extra: Partial<TextEl> = {}): TextEl => ({
     kind: "text", id: n, text: t, fontId: null, sizePt, minSizePt: sizePt, letterSpacing: spacing,
     caps: true, align: "center", maxLines: 1, gapMm: 2, ...extra,
@@ -134,7 +135,7 @@ export function starterTemplate(name: string): Omit<LabelTemplate, "id"> {
       pictureAssetId: null,
       marginMm: 3,
       elements: [
-        text("house", "{house}", 8, 40, { maxLines: 2 }),
+        ...(houseName.trim() ? [text("house", houseName.trim(), 8, 40, { maxLines: 2 })] : []),
         text("title", "{title}", 22, 5, { minSizePt: 12, maxLines: 2 }),
         { kind: "ornament", id: "ornament", style: "double-wave", widthMm: 18, strokeMm: 0.3, gapMm: 2 },
         text("strength", "{strength}", 7, 40),

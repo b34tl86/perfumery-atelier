@@ -54,7 +54,7 @@ test("the page is signed-in only and unsaved work is guarded", () => {
 });
 
 test("layout issues and render errors read in plain words", () => {
-  const t = { id: "t", ...starterTemplate("T") } as LabelTemplate;
+  const t = { id: "t", ...starterTemplate("T", "Maison Rivera Perfumery") } as LabelTemplate;
   assert.equal(
     issueText({ elementId: "title", kind: "overflow", detail: "does not fit in 2 lines at 12 pt" }, t),
     "'{title}' doesn't fit — shorten it, lower the size or allow more lines",

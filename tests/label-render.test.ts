@@ -34,12 +34,12 @@ test("a font that fails to load is left out, flagged as missing (which blocks pr
   assert.deepEqual(fonts, { didot: "brand-didot" }, "one lost font does not blank the label");
   assert.deepEqual(await ensureFonts(["gone", "didot"]), { didot: "brand-didot" });
   assert.deepEqual(fetched, ["url(/api/brand/didot)", "url(/api/brand/gone)"], "each font is fetched once a session, failed or not");
-  const template = { id: "t", ...starterTemplate("T") } as LabelTemplate;
+  const template = { id: "t", ...starterTemplate("T", "Maison Rivera Perfumery") } as LabelTemplate;
   template.layout.elements = [{ ...(template.layout.elements[1] as TextEl), fontId: "gone" }];
   const issues = layoutLabel({ template, values: SAMPLE_VALUES, measure: () => 1, images: {}, fonts }).issues;
   assert.deepEqual(issues.map((i) => [i.elementId, i.kind]), [["title", "missing-font"]], "flagged, never silently drawn in the fallback");
   assert.match(r, /const fonts = await ensureFonts\(fontIds\);[\s\S]*layoutLabel\(\{[\s\S]*fonts,/);
-  assert.match(src("src", "components", "LabelTemplatePrint.tsx"), /if \(r\.issues\.length\) throw/);
+  assert.match(src("src", "components", "LabelPrintDialog.tsx"), /if \(r\.issues\.length\) throw/);
   assert.doesNotMatch(r, /catch\s*(\([^)]*\))?\s*\{\s*\}/);
 });
 test("letter spacing is applied on the canvas", () => assert.match(r, /\.letterSpacing\s*=/));

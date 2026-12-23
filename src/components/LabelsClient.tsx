@@ -6,6 +6,7 @@ import { SAMPLE_VALUES, type FieldKey } from "@/lib/labelFields";
 import type { LayoutIssue } from "@/lib/labelLayout";
 import { starterTemplate, type LabelTemplate } from "@/lib/labelTemplate";
 import { setLeaveGuard } from "@/lib/leaveGuard";
+import { useBenchPrefs } from "./bench-prefs";
 import { LabelEditor } from "./LabelEditor";
 import { LabelPreview, type AssetInfo } from "./LabelPreview";
 import { Modal } from "./Modal";
@@ -27,6 +28,7 @@ export function LabelsClient({
   /** Batches, newest first. */
   previews: PreviewChoice[];
 }) {
+  const { houseName } = useBenchPrefs();
   const [draft, setDraft] = useState<LabelTemplate | null>(templates[0] ?? null);
   /** Paper and layout as last saved; the name is saved on its own by Rename. */
   const [saved, setSaved] = useState(draft ? body(draft) : "");
@@ -92,7 +94,7 @@ export function LabelsClient({
   const create = () =>
     startTransition(async () => {
       if (dirty && !confirm(`Discard the unsaved changes to "${draft!.name}"?`)) return;
-      const t = starterTemplate("Untitled label");
+      const t = starterTemplate("Untitled label", houseName);
       const res = await saveLabelTemplate(t);
       if (res.ok && res.id) open({ id: res.id, ...t }, false);
       else showToast(res.error ?? "Could not create the template", true);

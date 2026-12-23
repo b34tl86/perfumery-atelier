@@ -32,7 +32,7 @@ test("the printer library is only loaded in the browser, the head is cropped and
 });
 
 test("the Production label dialog offers templates, the title rule and the NIIMBOT printer bar", () => {
-  const s = src("src/components/ProductionClient.tsx") + src("src/components/LabelTemplatePrint.tsx");
+  const s = src("src/components/ProductionClient.tsx") + src("src/components/LabelPrintDialog.tsx");
   for (const needle of ['"Direct printing needs Chrome or Edge"', '"Print anyway"', "resolveTitle(", "paperMismatch(", "atelier.niimbot", "Bench (built-in)", "Bottle (built-in)", "imageSheetHtml(", "printCanvas(", "dpiMismatch("]) {
     assert.ok(s.includes(needle), `missing ${needle}`);
   }
@@ -40,7 +40,7 @@ test("the Production label dialog offers templates, the title rule and the NIIMB
 });
 
 test("a template print is gated: its own render's issues, a preview first, one click at a time", () => {
-  const s = src("src/components/LabelTemplatePrint.tsx");
+  const s = src("src/components/LabelPrintDialog.tsx");
   const print = s.slice(s.indexOf("const print = async () => {"), s.indexOf("return (\n"));
   assert.match(print, /^const print = async \(\) => \{\s*setBusy\(true\);/, "busy is set before anything is awaited");
   // A4/roll and NIIMBOT share one render, and its issues stop the print before either branch.
