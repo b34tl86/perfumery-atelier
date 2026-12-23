@@ -78,6 +78,7 @@ import { getSettings, listStockTransactions, whereUsed as whereUsedQuery } from 
 import type { ImportRow } from "@/lib/importMaterials";
 import {
   applyStockMovements,
+  drawBatch,
   batchCompoundMass,
   computeBatchDraw,
 } from "@/lib/stock";
@@ -850,14 +851,7 @@ export async function saveBatch(formData: FormData) {
     .values({ ...oil.insert, ...named })
     .onConflictDoUpdate({ target: inspiredOils.id, set: { ...oil.update, ...named } });
 
-  if (deductions.length > 0) {
-    await applyStockMovements(deductions, -1, {
-      type: "batch_draw",
-      refType: "batch",
-      refId: id,
-      note: `Production draw for batch ${row.code}`,
-    });
-  }
+  await drawBatch(id, deductions, `Production draw for batch ${row.code}`);
   revalidateAll();
 }
 
@@ -959,14 +953,7 @@ export async function restoreBatch(input: unknown) {
     deductions: batchData.deductions ?? [],
     notes: batchData.notes,
   });
-  if (batchData.deductions && batchData.deductions.length > 0) {
-    await applyStockMovements(batchData.deductions, -1, {
-      type: "batch_draw",
-      refType: "batch",
-      refId: batchData.id,
-      note: `Production draw for restored batch ${batchData.code}`,
-    });
-  }
+  await drawBatch(batchData.id, batchData.deductions ?? [], `Production draw for restored batch ${batchData.code}`);
   revalidateAll();
   return { ok: true };
 }
@@ -1116,14 +1103,7 @@ export async function recordWeighBatch(data: WeighRecordInput) {
   });
   await db.insert(inspiredOils).values(oil.insert).onConflictDoUpdate({ target: inspiredOils.id, set: oil.update });
 
-  if (!data.skipStock && deductions.length > 0) {
-    await applyStockMovements(deductions, -1, {
-      type: "batch_draw",
-      refType: "batch",
-      refId: id,
-      note: `Weigh bench batch ${code}`,
-    });
-  }
+  await drawBatch(id, deductions, `Weigh bench batch ${code}`);
 
   revalidateAll();
   return { ok: true, batchId: id, batchCode: code, deductionsCount: deductions.length };

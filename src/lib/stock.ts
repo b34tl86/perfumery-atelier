@@ -1,6 +1,6 @@
 import { eq, sql } from "drizzle-orm";
 import { getDb, uid } from "@/db";
-import { accords, formulas, ingredients, stockTransactions } from "@/db/schema";
+import { accords, batches, formulas, ingredients, stockTransactions } from "@/db/schema";
 import { analyseFormula, scaleToMass } from "./calc";
 
 /**
@@ -9,7 +9,8 @@ import { analyseFormula, scaleToMass } from "./calc";
  * converted back through each line's dilution before it is drawn down.
  */
 
-export type Movement = { ingredientId: string; grams: number; cost?: number };
+/** `grams` is what the batch used; `takenG` is what stock had to give, less when it ran out. */
+export type Movement = { ingredientId: string; grams: number; takenG?: number; cost?: number };
 
 /** Neat grams of each material a compound of `compoundG` consumes. */
 export async function computeBatchDraw(
@@ -45,6 +46,8 @@ export async function computeBatchDraw(
 
 /**
  * Applies movements to stock. `sign` is -1 to consume, +1 to give back.
+ * Stock stops at zero, so each move comes back with the grams that really moved
+ * as `takenG`, and giving back returns those rather than the grams asked for.
  *
  * Done as one statement: a formula of 18 materials would otherwise be 36
  * sequential round-trips, which took four seconds against a remote database.
@@ -53,24 +56,27 @@ export async function applyStockMovements(
   moves: Movement[],
   sign: 1 | -1,
   meta?: { type?: string; refType?: string; refId?: string; note?: string },
-) {
-  if (moves.length === 0) return;
+): Promise<Movement[]> {
+  if (moves.length === 0) return [];
   const db = getDb();
 
   const values = sql.join(
-    moves.map((m) => sql`(${m.ingredientId}, ${sign * m.grams}::double precision)`),
+    moves.map((m) => sql`(${m.ingredientId}, ${sign * (sign === 1 ? (m.takenG ?? m.grams) : m.grams)}::double precision)`),
     sql`, `,
   );
 
-  const res = await db.execute<{ id: string; stock_g: number; delta: number }>(sql`
+  const res = await db.execute<{ id: string; stock_g: number; moved: number }>(sql`
     UPDATE ${ingredients} AS i
-       SET stock_g   = GREATEST(0, i.stock_g + v.delta),
+       SET stock_g   = GREATEST(0, b.stock_g + b.delta),
            -- A draw is a use; a reversal gives stock back but the use still happened.
-           last_used_at = CASE WHEN v.delta < 0 THEN now() ELSE i.last_used_at END,
+           last_used_at = CASE WHEN b.delta < 0 THEN now() ELSE i.last_used_at END,
            updated_at = now()
-      FROM (VALUES ${values}) AS v(id, delta)
-     WHERE i.id = v.id
-    RETURNING i.id, i.stock_g, v.delta
+      FROM (SELECT o.id, o.stock_g, v.delta
+              FROM ${ingredients} AS o
+              JOIN (VALUES ${values}) AS v(id, delta) ON o.id = v.id
+               FOR UPDATE OF o) AS b
+     WHERE i.id = b.id
+    RETURNING i.id, i.stock_g, i.stock_g - b.stock_g AS moved
   `);
 
   if (res.rows && res.rows.length > 0) {
@@ -78,7 +84,7 @@ export async function applyStockMovements(
       id: uid(),
       ingredientId: r.id,
       type: meta?.type ?? (sign === -1 ? "batch_draw" : "reversal"),
-      deltaG: Number(r.delta),
+      deltaG: Number(r.moved),
       balanceAfterG: Number(r.stock_g),
       refType: meta?.refType ?? "batch",
       refId: meta?.refId ?? null,
@@ -86,6 +92,16 @@ export async function applyStockMovements(
     }));
     await db.insert(stockTransactions).values(txs);
   }
+
+  const moved = new Map(res.rows.map((r) => [r.id, Math.abs(Number(r.moved))]));
+  return moves.map((m) => ({ ...m, takenG: moved.get(m.ingredientId) ?? 0 }));
+}
+
+/** Takes a recorded batch's materials from stock and keeps on the batch what each really gave. */
+export async function drawBatch(batchId: string, deductions: Movement[], note: string) {
+  if (deductions.length === 0) return;
+  const taken = await applyStockMovements(deductions, -1, { type: "batch_draw", refType: "batch", refId: batchId, note });
+  await getDb().update(batches).set({ deductions: taken }).where(eq(batches.id, batchId));
 }
 
 /** Compound mass a batch of finished product requires, grams. */

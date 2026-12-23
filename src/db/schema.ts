@@ -256,9 +256,9 @@ export const batches = pgTable(
     /** Bottle, cap, label and carton, per unit, in AED. */
     packagingCost: doublePrecision("packaging_cost").notNull().default(0),
     units: integer("units").notNull().default(1),
-    /** Neat grams taken from stock per material when this batch was recorded. */
+    /** Neat grams used per material; `takenG` is what stock gave, less when it ran out. Older batches lack it. */
     deductions: jsonb("deductions")
-      .$type<{ ingredientId: string; grams: number; cost?: number }[]>()
+      .$type<{ ingredientId: string; grams: number; takenG?: number; cost?: number }[]>()
       .notNull()
       .default(sql`'[]'::jsonb`),
     notes: text("notes"),
