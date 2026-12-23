@@ -832,13 +832,14 @@ export function UndoToastBottom({
       >
         <div className="flex items-center justify-between gap-3">
           <div className="flex items-center gap-2.5 min-w-0">
-            <div className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-danger/10 text-danger border border-danger/25">
+            {/* The bin is for things sent to Deleted; anything else says what it is in the submessage. */}
+            {!submessage && <div className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-danger/10 text-danger border border-danger/25">
               <svg xmlns="http://www.w3.org/2000/svg" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
                 <path d="M3 6h18"/>
                 <path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"/>
                 <path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"/>
               </svg>
-            </div>
+            </div>}
             <div className="min-w-0">
               <div className="text-xs font-semibold text-bright truncate">{message}</div>
               <div className="text-[11px] text-mute font-mono">

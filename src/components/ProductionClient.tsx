@@ -5,7 +5,7 @@ import { printBrand } from "@/lib/brandAssets";
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import type { Accord, Batch, Ingredient, Settings, FormulaSummary } from "@/db/schema";
-import { analyseFormula, costBatch, scaleToMass } from "@/lib/calc";
+import { analyseFormula, costBatch, stockDraw } from "@/lib/calc";
 import { deleteBatch, deleteBatchDirect, restoreBatch, saveBatch, saveBatchInternalName } from "@/app/actions";
 import {
   Button,
@@ -503,20 +503,11 @@ function BatchForm({
       concentration,
       alcoholPricePerG: settings.alcoholPricePerG,
     });
-    return scaleToMass(analysis, compoundG)
-      .map(({ line, grams: g }) => {
-        const needed = (g * line.dilution) / 100;
-        return {
-          ingredient: line.ingredient,
-          needed,
-          after: line.ingredient.stockG - needed,
-          short: needed > line.ingredient.stockG,
-        };
-      })
-      .sort((a, b) => Number(b.short) - Number(a.short) || b.needed - a.needed);
+    return stockDraw(analysis, compoundG);
   }, [formula, ingredients, accords, concentration, compoundG, settings.alcoholPricePerG]);
 
   const shortages = draw.filter((d) => d.short);
+  const short = skipStock ? 0 : shortages.length;
 
   return (
     <form
@@ -633,11 +624,10 @@ function BatchForm({
             </label>
           </div>
 
-          {shortages.length > 0 && !skipStock && (
-            <p className="mb-1.5 text-[11px] text-warn">
-              {shortages.length} material{shortages.length === 1 ? "" : "s"} short of what
-              this batch needs. Stock will floor at zero rather than go negative — fix the
-              inventory or tick the box above.
+          {short > 0 && (
+            <p className="mb-1.5 text-[12px] text-warn">
+              You have too little of {short} {short === 1 ? "material" : "materials"} for this batch. Correct the stock
+              first, record without touching stock, or accept below that {short === 1 ? "it goes" : "they go"} to zero.
             </p>
           )}
 
@@ -684,9 +674,17 @@ function BatchForm({
         </div>
       )}
 
+      {short > 0 && (
+        // Required, so neither the button nor Enter in a field records it unread. A new size asks again.
+        <label key={`${formulaId}-${compoundG}`} className="flex cursor-pointer items-center gap-2 border-t border-warn/30 bg-warn/10 px-3 py-2.5 text-[12px] text-bright">
+          <input type="checkbox" required className="h-4 w-4 shrink-0" />
+          Set {short === 1 ? "the short material" : `the ${short} short materials`} to 0 g in stock
+        </label>
+      )}
+
       <div className="flex items-center gap-2 border-t border-ink-700 px-3 py-2">
-        <Button type="submit" variant="primary">
-          Record batch
+        <Button type="submit" variant={short > 0 ? "default" : "primary"}>
+          {short > 0 ? `Record and set ${short} to zero` : "Record batch"}
         </Button>
         <Button type="button" onClick={onDone}>
           Cancel

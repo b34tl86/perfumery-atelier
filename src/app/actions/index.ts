@@ -302,11 +302,16 @@ export async function adjustStock(formData: FormData) {
   const rows = await db.select().from(ingredients).where(eq(ingredients.id, id));
   if (!rows[0]) return;
   const newStock = Math.max(0, rows[0].stockG + delta);
+  // Stock stops at zero, so what moved can be less than what was asked. The
+  // ledger and an undo both need the grams that really moved.
+  const movedG = newStock - rows[0].stockG;
+  // Undoing the first grams of a wishlist material puts it back on the wishlist.
+  const unown = str(formData.get("unown")) === "1";
   await db
     .update(ingredients)
     .set({
       stockG: newStock,
-      owned: newStock > 0 ? true : rows[0].owned,
+      owned: newStock > 0 ? true : unown ? false : rows[0].owned,
       updatedAt: new Date(),
     })
     .where(eq(ingredients.id, id));
@@ -315,7 +320,7 @@ export async function adjustStock(formData: FormData) {
     id: uid(),
     ingredientId: id,
     type,
-    deltaG: delta,
+    deltaG: movedG,
     balanceAfterG: newStock,
     refType: "manual",
     refId: null,
@@ -323,7 +328,7 @@ export async function adjustStock(formData: FormData) {
   });
 
   revalidateAll();
-  return { ok: true, stockG: newStock };
+  return { ok: true, stockG: newStock, movedG, wasOwned: rows[0].owned };
 }
 
 /** Receives an order delivery for a material, adding the ordered grams to stock. */

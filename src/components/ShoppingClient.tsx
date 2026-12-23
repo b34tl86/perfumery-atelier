@@ -1676,6 +1676,7 @@ export function ShoppingClient({
       {lastToast && (
         <UndoToastBottom
           message={lastToast.message}
+          submessage="Order list and stock only; your library is unchanged"
           secondsLeft={Math.max(0, Math.ceil((lastToast.expiresAt - undoNow) / 1000))}
           onUndo={() => {
             lastToast.undo();

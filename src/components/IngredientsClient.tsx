@@ -45,6 +45,9 @@ type SortKey =
   | "impact"
   | "dilution";
 
+/** Grams that moved, enough to put them back. */
+type StockMove = { id: string; name: string; movedG: number; unown: boolean };
+
 /**
  * Stock as it changes at the bench: a decant out, a delivery in. Routine
  * movements are a button, not a trip through the editor.
@@ -53,8 +56,9 @@ type SortKey =
  * because ±5 on a 12 g bottle of absolute is not an adjustment, it is a typo
  * waiting to happen. The editor remains the place for an exact figure.
  */
-function StockCell({ material }: { material: Ingredient }) {
+function StockCell({ material, onMoved }: { material: Ingredient; onMoved: (m: StockMove) => void }) {
   const [pending, startTransition] = useTransition();
+  const [failed, setFailed] = useState(false);
   const step = material.stockG >= 50 ? 5 : 1;
 
   const move = (delta: number) =>
@@ -62,13 +66,16 @@ function StockCell({ material }: { material: Ingredient }) {
       const fd = new FormData();
       fd.set("id", material.id);
       fd.set("delta", String(delta));
-      await adjustStock(fd);
+      const res = await adjustStock(fd).catch(() => undefined);
+      setFailed(!res?.ok);
+      if (res?.ok) onMoved({ id: material.id, name: material.name, movedG: res.movedG, unown: !res.wasOwned });
     });
 
   const { lowStockFloorG } = useBenchPrefs();
   const low = isBelowLevel(material, lowStockFloorG);
 
   return (
+    <>
     <div className="flex items-center justify-end gap-1">
       <button
         type="button"
@@ -78,10 +85,10 @@ function StockCell({ material }: { material: Ingredient }) {
           move(-step);
         }}
         aria-label={`Take ${step} g of ${material.name} off the shelf`}
-        title={`−${step} g`}
-        className="tap rounded border border-ink-600 bg-ink-800 px-1.5 leading-4 text-mute transition-colors hover:border-ink-500 hover:text-bright disabled:opacity-30"
+        title={`Take ${step} g off the shelf`}
+        className="tap rounded border border-ink-600 bg-ink-800 num px-1.5 leading-4 text-dim transition-colors hover:border-ink-500 hover:text-bright disabled:opacity-30"
       >
-        −
+        −{step}
       </button>
       <span className={`num w-16 text-right ${pending ? "opacity-50" : ""} ${low ? "text-warn" : ""}`}>
         {grams(material.stockG)}
@@ -93,13 +100,15 @@ function StockCell({ material }: { material: Ingredient }) {
           e.stopPropagation();
           move(step);
         }}
-        aria-label={`Put ${step} g of ${material.name} back on the shelf`}
-        title={`+${step} g`}
-        className="tap rounded border border-ink-600 bg-ink-800 px-1.5 leading-4 text-mute transition-colors hover:border-ink-500 hover:text-bright disabled:opacity-30"
+        aria-label={`Put ${step} g of ${material.name} on the shelf`}
+        title={`Put ${step} g on the shelf`}
+        className="tap rounded border border-ink-600 bg-ink-800 num px-1.5 leading-4 text-dim transition-colors hover:border-ink-500 hover:text-bright disabled:opacity-30"
       >
-        +
+        +{step}
       </button>
     </div>
+    {failed && <div role="alert" className="mt-1 text-[11px] text-danger">Not saved. Try again.</div>}
+    </>
   );
 }
 
@@ -175,7 +184,7 @@ export function IngredientsClient({
   const [diluting, setDiluting] = useState(false);
   const [sort, setSort] = useState<SortKey>("name");
   const [desc, setDesc] = useState(false);
-  const [undoToast, setUndoToast] = useState<{ ids: string[]; message: string; expiresAt: number; count: number } | null>(null);
+  const [undoToast, setUndoToast] = useState<{ ids: string[]; message: string; expiresAt: number; count: number; stock?: StockMove } | null>(null);
   const [undoNow, setUndoNow] = useState(0);
   const [cascadingSelection, setCascadingSelection] = useState(false);
   const [deleteModalOpen, setDeleteModalOpen] = useState(false);
@@ -246,8 +255,34 @@ export function IngredientsClient({
 
   const handleUndo = async () => {
     if (!undoToast) return;
-    await restoreItems("ingredients", undoToast.ids);
+    const { stock } = undoToast;
+    if (stock) {
+      const fd = new FormData();
+      fd.set("id", stock.id);
+      fd.set("delta", String(-stock.movedG));
+      fd.set("note", "Undo of a stock change");
+      if (stock.unown) fd.set("unown", "1");
+      const res = await adjustStock(fd).catch(() => undefined);
+      if (!res?.ok) return setUndoToast({ ...undoToast, message: `Could not undo ${stock.name}. Try again.` });
+    } else await restoreItems("ingredients", undoToast.ids);
     setUndoToast(null);
+  };
+
+  /** Taps on one material add up, so a single undo takes back the whole run. */
+  const handleStockMoved = (m: StockMove) => {
+    setUndoNow(Date.now());
+    setUndoToast((prev) => {
+      const run = prev?.stock?.id === m.id ? prev.stock : null;
+      const stock = { ...m, movedG: m.movedG + (run?.movedG ?? 0), unown: m.unown || !!run?.unown };
+      if (Math.abs(stock.movedG) < 0.0005) return null;
+      return {
+        ids: [m.id],
+        count: 1,
+        expiresAt: Date.now() + 10000,
+        message: `${m.name}: ${stock.movedG > 0 ? "+" : "−"}${grams(Math.abs(stock.movedG))}`,
+        stock,
+      };
+    });
   };
 
   const [editing, setEditing] = useState<Ingredient | null>(
@@ -612,7 +647,7 @@ export function IngredientsClient({
                     <Td align="right" mono>{isPriced(i) ? amount(i.pricePerG, 2) : <span className="text-mute">— <span className="font-sans text-[11px]">unpriced</span></span>}</Td>
                     {/* The buttons swallow their clicks; the cell still opens the row. */}
                     <Td align="right" onClick={(e) => e.stopPropagation()}>
-                      <StockCell material={i} />
+                      <StockCell material={i} onMoved={handleStockMoved} />
                     </Td>
                     <Td className="w-24">
                       <Meter
@@ -697,6 +732,7 @@ export function IngredientsClient({
       {undoToast && (
         <UndoToastBottom
           message={undoToast.message}
+          submessage={undoToast.stock ? "Stock changed" : undefined}
           secondsLeft={Math.max(0, Math.ceil((undoToast.expiresAt - undoNow) / 1000))}
           onUndo={handleUndo}
           onDismiss={() => setUndoToast(null)}
