@@ -1,12 +1,13 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { Modal } from "./Modal";
 import { Button, Empty, NoteTag } from "./ui";
 import { grams, n1, n2 } from "@/lib/format";
 import { useBenchPrefs } from "./bench-prefs";
 import { recordWeighBatch } from "@/app/actions";
+import { gramsIn, loadProgress, makeProgress, restoreProgress, sameGrams, scaleUp, storeProgress, type WeighProgress } from "@/lib/weighProgress";
 
 /** One thing to weigh, in the order it will be weighed. */
 export interface WeighLine {
@@ -21,7 +22,63 @@ export interface WeighLine {
   kind?: "ingredient" | "accord";
 }
 
+/** "today at 14:05", or the date for anything older. */
+const savedWhen = (at: number) => {
+  const d = new Date(at);
+  const time = d.toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" });
+  return d.toDateString() === new Date().toDateString() ? `today at ${time}` : `${d.toLocaleDateString("en-GB", { day: "numeric", month: "short" })} at ${time}`;
+};
+
 const NOTE_ORDER: Record<string, number> = { base: 0, heart: 1, top: 2 };
+
+interface WeighModeProps {
+  open: boolean;
+  onClose: () => void;
+  lines: WeighLine[];
+  batchSize: number;
+  formulaName: string;
+  formulaId?: string;
+  /** What the progress is saved under in this browser: one weigh per formula or accord. */
+  saveId: string;
+  recordHref: string;
+  /** Grows the whole batch so an overdosed line becomes correct in ratio. */
+  onRescale: (nextBatchSize: number) => void;
+}
+
+/** Mounted only while open, so each opening starts from what was saved. */
+export function WeighMode(props: WeighModeProps) {
+  return props.open ? <WeighSession {...props} /> : null;
+}
+
+/** Keeps the screen on while mounted. True while the browser is holding it. */
+function useScreenAwake() {
+  const [awake, setAwake] = useState(false);
+  useEffect(() => {
+    let lock: WakeLockSentinel | null = null;
+    let gone = false;
+    const hold = async () => {
+      if (document.visibilityState !== "visible" || (lock && !lock.released)) return;
+      try {
+        const next = await navigator.wakeLock.request("screen");
+        if (gone) return void next.release();
+        lock = next;
+        next.addEventListener("release", () => !gone && setAwake(false));
+        setAwake(true);
+      } catch {
+        /* Unsupported, not https, or refused on low battery: the screen sleeps as usual. */
+      }
+    };
+    void hold();
+    // The browser lets go whenever the tab is hidden, so ask again on return.
+    document.addEventListener("visibilitychange", hold);
+    return () => {
+      gone = true;
+      document.removeEventListener("visibilitychange", hold);
+      void lock?.release();
+    };
+  }, []);
+  return awake;
+}
 
 /**
  * Compounding at the scale.
@@ -32,33 +89,57 @@ const NOTE_ORDER: Record<string, number> = { base: 0, heart: 1, top: 2 };
  * what was *actually* weighed rather than what was asked for — an overdose
  * two lines back has to move every target after it.
  */
-export function WeighMode({
+function WeighSession({
   open,
   onClose,
   lines,
   batchSize,
   formulaName,
   formulaId,
+  saveId,
   recordHref,
   onRescale,
-}: {
-  open: boolean;
-  onClose: () => void;
-  lines: WeighLine[];
-  batchSize: number;
-  formulaName: string;
-  formulaId?: string;
-  recordHref: string;
-  /** Grows the whole batch so an overdosed line becomes correct in ratio. */
-  onRescale: (nextBatchSize: number) => void;
-}) {
+}: WeighModeProps) {
   // The balance's precision, from Settings. Stock is still kept to the milligram.
   const { weighDecimals } = useBenchPrefs();
   const g = (v: number) => grams(v, weighDecimals);
   const [order, setOrder] = useState<"note" | "weight">("note");
-  const [doneKeys, setDoneKeys] = useState<Set<string>>(new Set());
-  /** Actual balance readings, keyed by line; absent means "as asked". */
-  const [actual, setActual] = useState<Record<string, number>>({});
+  const awake = useScreenAwake();
+
+  const [saved] = useState(() => loadProgress(saveId));
+  /** A saved weigh at another batch size: resumed or discarded before anything else, never mixed. */
+  const [pending, setPending] = useState(saved && !sameGrams(saved.batchSize, batchSize) ? saved : null);
+  const [start] = useState(() => (saved && !pending ? restoreProgress(saved, lines) : null));
+  const [doneKeys, setDoneKeys] = useState<Set<string>>(start?.doneKeys ?? new Set());
+  /** Grams that actually went in, keyed by line; absent means "as asked". */
+  const [actual, setActual] = useState<Record<string, number>>(start?.actual ?? {});
+  /** Grams already in for a line the batch has since outgrown: it needs topping up. */
+  const [partial, setPartial] = useState<Record<string, number>>(start?.partial ?? {});
+  /** What was picked up from last time, until the weigh is started over. */
+  const [resumed, setResumed] = useState<{ savedAt: number; lost: number } | null>(
+    saved && start ? { savedAt: saved.savedAt, lost: start.lost } : null,
+  );
+  const [saveFailed, setSaveFailed] = useState(false);
+
+  /** Every change goes through here, so what is on screen is what is saved. */
+  function update(done: Set<string>, grams: Record<string, number>, topUp = partial, at = { batchSize, lines }) {
+    setDoneKeys(done);
+    setActual(grams);
+    setPartial(topUp);
+    setSaveFailed(!storeProgress(saveId, makeProgress(at.lines, at.batchSize, done, grams, topUp)));
+  }
+
+  function resume(p: WeighProgress) {
+    // The lines are still at this page's size; bring them to the saved one before comparing.
+    const factor = p.batchSize / (batchSize || 1);
+    const r = restoreProgress(p, lines.map((l) => ({ ...l, targetG: l.targetG * factor })));
+    onRescale(p.batchSize);
+    setDoneKeys(r.doneKeys);
+    setActual(r.actual);
+    setPartial(r.partial);
+    setResumed({ savedAt: p.savedAt, lost: r.lost });
+    setPending(null);
+  }
 
   const ordered = useMemo(() => {
     const copy = [...lines];
@@ -72,44 +153,44 @@ export function WeighMode({
     return copy;
   }, [lines, order]);
 
-  /* The cumulative column is what the balance should read, so it accumulates
-     actual weights where they were entered and targets everywhere else. */
-  const rows = useMemo(() => {
-    let before = 0;
-    return ordered.map((l) => {
-      const weighed = actual[l.key] ?? l.targetG;
-      const row = { ...l, before, after: before + weighed, weighed };
-      before += weighed;
-      return row;
-    });
-  }, [ordered, actual]);
+  const weighedOf = (l: WeighLine) => actual[l.key] ?? l.targetG;
+  const totalWeighed = ordered.reduce((s, l) => s + (doneKeys.has(l.key) ? weighedOf(l) : (partial[l.key] ?? 0)), 0);
 
-  const totalWeighed = rows.reduce((s, r) => s + (doneKeys.has(r.key) ? r.weighed : 0), 0);
+  /* The reading is what the balance should show, so it counts actual weights
+     where they were entered. Lines still to weigh build on what is already
+     ticked, so ticking out of order never puts a reading wrong. */
+  let inVessel = 0;
+  let ahead = totalWeighed;
+  const rows = ordered.map((l) => {
+    const weighed = weighedOf(l);
+    const before = doneKeys.has(l.key) ? inVessel : ahead;
+    const already = doneKeys.has(l.key) ? 0 : (partial[l.key] ?? 0);
+    const adding = weighed - already;
+    if (doneKeys.has(l.key)) inVessel += adding;
+    else ahead += adding;
+    return { ...l, before, after: before + adding, weighed, already, adding };
+  });
+  const next = rows.find((r) => !doneKeys.has(r.key));
+
   const done = doneKeys.size;
   const complete = done === rows.length && rows.length > 0;
 
   /** The worst overdose, and what the batch would have to become to match it. */
-  const slip = useMemo(() => {
-    let worst: { name: string; factor: number; key: string } | null = null;
-    for (const r of rows) {
-      if (!r.targetG || r.weighed <= r.targetG + 1e-9) continue;
-      const factor = r.weighed / r.targetG;
-      if (!worst || factor > worst.factor) worst = { name: r.name, factor, key: r.key };
-    }
-    return worst;
-  }, [rows]);
+  const slip = rows
+    .filter((r) => r.targetG > 0 && r.weighed > r.targetG + 1e-9)
+    .map((r) => ({ name: r.name, key: r.key, factor: r.weighed / r.targetG }))
+    .reduce<{ name: string; key: string; factor: number } | null>((a, b) => (a && a.factor >= b.factor ? a : b), null);
 
-  const toggle = (key: string) =>
-    setDoneKeys((prev) => {
-      const next = new Set(prev);
-      if (next.has(key)) next.delete(key);
-      else next.add(key);
-      return next;
-    });
+  function toggle(key: string) {
+    const nextDone = new Set(doneKeys);
+    if (!nextDone.delete(key)) nextDone.add(key);
+    update(nextDone, actual);
+  }
 
   function reset() {
-    setDoneKeys(new Set());
-    setActual({});
+    if (totalWeighed > 0 && !confirm(`Clear this weigh? ${g(totalWeighed)} is marked as in the vessel.`)) return;
+    update(new Set(), {}, {});
+    setResumed(null);
   }
 
   const [recordingOpen, setRecordingOpen] = useState(false);
@@ -158,6 +239,7 @@ export function WeighMode({
       });
 
       if (res.ok && res.batchId) {
+        storeProgress(saveId, null); // Recorded: the next weigh starts clean.
         setRecordSuccess({ batchId: res.batchId, batchCode: res.batchCode ?? batchCode });
       } else {
         setRecordError(res.error || "Failed to record production batch.");
@@ -175,6 +257,7 @@ export function WeighMode({
         open={open}
         onClose={onClose}
         width="md"
+        maxHeight="max-h-[calc(100dvh-170px)]"
         title={`Weighing — ${formulaName}`}
         subtitle={`${n1(batchSize)} g batch · ${done} of ${rows.length} lines · ${g(totalWeighed)} in the vessel`}
         footer={
@@ -195,7 +278,7 @@ export function WeighMode({
                 </Button>
               </Link>
             )}
-            <Button type="button" onClick={reset} disabled={done === 0 && Object.keys(actual).length === 0}>
+            <Button type="button" onClick={reset} disabled={!!pending || (done === 0 && Object.keys(actual).length === 0 && Object.keys(partial).length === 0)}>
               Start over
             </Button>
             <span className="ml-auto">
@@ -206,6 +289,31 @@ export function WeighMode({
           </div>
         }
       >
+      {pending ? (
+        <div className="space-y-4 px-4 py-6">
+          <p className="text-[14px] text-bright">
+            You have a {n1(pending.batchSize)} g batch part weighed, with {g(gramsIn(pending))} in the vessel,
+            saved {savedWhen(pending.savedAt)}. The page is set to {n1(batchSize)} g.
+          </p>
+          <div className="flex flex-wrap gap-2">
+            <Button type="button" size="md" variant="primary" className="min-h-14" onClick={() => resume(pending)}>
+              Resume the {n1(pending.batchSize)} g batch
+            </Button>
+            <Button
+              type="button"
+              size="md"
+              className="min-h-14"
+              onClick={() => {
+                storeProgress(saveId, null);
+                setPending(null);
+              }}
+            >
+              Discard it and weigh {n1(batchSize)} g
+            </Button>
+          </div>
+        </div>
+      ) : (
+      <>
       {/* Sort controls — buttons are self-labelling, no uppercase eyebrow needed */}
       <div className="flex flex-wrap items-center gap-2 border-b border-ink-700 px-4 py-2.5">
         <span className="text-[11px] font-medium text-mute">Sort:</span>
@@ -218,25 +326,45 @@ export function WeighMode({
         >
           Heaviest first
         </Button>
-        <span className="ml-auto max-w-[200px] text-right text-[11px] text-mute">
-          Tick each line as it goes in. Type the balance reading if it overshot.
+        <span className="ml-auto max-w-[260px] text-right text-[11px] text-mute">
+          Tap each line as it goes in. If one overshoots, type the grams that went in.
+          {awake && " The screen stays on."}
         </span>
       </div>
+
+      {resumed && (
+        <p role="status" className="border-b border-ink-700 px-4 py-2.5 text-[12px] text-dim">
+          Picked up where you left off, saved {savedWhen(resumed.savedAt)}.
+          {resumed.lost > 0 && (
+            <span className="text-warn">
+              {" "}The formula has changed since: {resumed.lost} weighed {resumed.lost === 1 ? "line no longer matches and is" : "lines no longer match and are"} not
+              counted, though still in the vessel.
+            </span>
+          )}
+        </p>
+      )}
+      {saveFailed && (
+        <p role="alert" className="border-b border-warn/30 bg-warn/10 px-4 py-2.5 text-[12px] text-warn">
+          This browser is not saving your progress. Keep this page open until the batch is recorded.
+        </p>
+      )}
 
       {slip && (
         <div className="border-b border-warn/30 bg-warn/10 px-4 py-2.5">
           <p className="text-[11px] text-warn">
             {slip.name} went in at {(slip.factor * 100 - 100).toFixed(0)}% over. The batch can
-            grow to match it instead of being thrown away — every other line scales with it.
+            grow to match it instead of being thrown away — every other line scales with it, and
+            lines already in come back to be topped up.
           </p>
           <div className="mt-1.5">
             <Button
               onClick={() => {
-                onRescale(Number((batchSize * slip.factor).toFixed(3)));
-                setActual((a) => {
-                  const next = { ...a };
-                  delete next[slip.key];
-                  return next;
+                const size = Number((batchSize * slip.factor).toFixed(3));
+                const s = scaleUp(slip.key, doneKeys, actual, partial, lines);
+                onRescale(size);
+                update(s.doneKeys, s.actual, s.partial, {
+                  batchSize: size,
+                  lines: lines.map((l) => ({ ...l, targetG: (l.targetG * size) / batchSize })),
                 });
               }}
             >
@@ -250,20 +378,47 @@ export function WeighMode({
         <Empty>Nothing to weigh.</Empty>
       ) : (
         <div className="flex flex-col">
+          <div className="sticky top-0 z-10 border-b border-ink-700 bg-ink-900 shadow-sm">
+          {/* ── The next line, readable from the scale ── */}
+          <div className="flex items-center gap-3 px-4 py-3">
+            <div className="min-w-0 flex-1" aria-live="polite">
+              <div className="truncate text-[14px] text-dim">
+                {next ? (
+                  <>
+                    {next.already > 0 ? "Top up" : "Add"} <span className="num font-medium text-bright">{g(next.adding)}</span> of{" "}
+                    <span className="font-display italic text-bright">{next.name}</span>
+                  </>
+                ) : (
+                  "Everything is in"
+                )}
+              </div>
+              <div className="num mt-1 whitespace-nowrap text-[32px] font-medium leading-none text-bright">
+                {g(next ? next.after : totalWeighed)}
+              </div>
+              <div className="mt-1 text-[12px] text-mute">{next ? "balance should read" : "in the vessel"}</div>
+            </div>
+            {next && (
+              <Button type="button" size="md" variant="primary" className="min-h-14 shrink-0 px-5" onClick={() => toggle(next.key)}>
+                It&apos;s in
+              </Button>
+            )}
+          </div>
+
           {/* ── Column header ── */}
-          <div className="sticky top-0 z-10 flex items-center border-b border-ink-800 bg-ink-950/95 px-4 py-2 backdrop-blur-sm shadow-sm">
+          <div className="flex items-center border-t border-ink-800 px-4 py-2">
             {/* checkbox spacer */}
-            <div className="w-5 shrink-0" />
+            <div className="w-7 shrink-0" />
             {/* material name */}
             <div className="min-w-0 flex-1 pl-3 text-[11px] font-medium text-mute">Material</div>
             {/* target — fixed width that fits "Target (g)" on one line */}
-            <div className="w-20 shrink-0 text-right text-[11px] font-medium text-mute whitespace-nowrap">
+            <div className="hidden w-24 shrink-0 text-right text-[11px] font-medium text-mute whitespace-nowrap sm:block">
               Target (g)
             </div>
             {/* actual — fixed width */}
-            <div className="w-20 shrink-0 text-right text-[11px] font-medium text-mute whitespace-nowrap">
-              Actual (g)
+            <div className="ml-3 w-24 shrink-0 text-right text-[11px] font-medium text-mute whitespace-nowrap">
+              Went in (g)
             </div>
+          </div>
           </div>
 
           {/* ── Rows ── */}
@@ -273,23 +428,27 @@ export function WeighMode({
               return (
                 <li
                   key={r.key}
-                  className={`flex items-center gap-3 px-4 py-3 ${
-                    ticked ? "bg-ink-850/60" : ""
+                  className={`flex items-center gap-3 px-4 ${
+                    ticked ? "bg-ink-850/60" : r.key === next?.key ? "bg-jade-muted" : ""
                   }`}
                 >
+                  {/* The whole line is the control; only the typed weight sits outside it. */}
+                  <label className="flex min-h-14 min-w-0 flex-1 cursor-pointer items-center gap-3 py-2">
                   <input
                     type="checkbox"
                     checked={ticked}
                     onChange={() => toggle(r.key)}
                     aria-label={`Weighed ${r.name}`}
-                    className="h-5 w-5 shrink-0 cursor-pointer accent-jade"
+                    className="h-7 w-7 shrink-0 cursor-pointer accent-jade"
                   />
 
+                  {/* On a phone the target sits under the name, so the name keeps its width. */}
+                  <div className="flex min-w-0 flex-1 flex-col gap-1 sm:flex-row sm:items-center sm:gap-3">
                   {/* Material info */}
                   <div className="min-w-0 flex-1">
                     <div className="flex flex-wrap items-center gap-1.5">
                       <span
-                        className={`text-[12px] font-medium ${
+                        className={`font-display text-[16px] italic leading-tight ${
                           ticked ? "text-mute line-through" : "text-bright"
                         }`}
                       >
@@ -305,40 +464,46 @@ export function WeighMode({
                         <span className="num text-[11px] text-mute">{n1(r.dilution)}%</span>
                       )}
                     </div>
-                    <div className="num mt-0.5 text-[11px] text-mute">
-                      balance {n2(r.before)} g →{" "}
-                      <span className="text-dim">{n2(r.after)} g</span>
+                    <div className="num mt-0.5 text-[13px] text-mute">
+                      <span className="hidden sm:inline">{g(r.before)} → </span>
+                      <span className="sm:hidden">balance reads </span>
+                      <span className="text-bright">{g(r.after)}</span>
+                      {r.already > 0 && <span className="text-warn"> · {g(r.already)} in, top up {g(r.adding)}</span>}
                     </div>
                   </div>
 
                   {/* Target weight — primary action number, jade accent */}
-                  <div className="w-20 shrink-0 text-right">
+                  <div className="shrink-0 sm:w-24 sm:text-right">
                     <div
-                      className={`num text-[14px] font-medium leading-none ${
+                      className={`num text-[16px] font-medium leading-none ${
                         ticked ? "text-mute" : "text-jade"
                       }`}
                     >
+                      <span className="font-sans text-[12px] sm:hidden">target </span>
                       {g(r.targetG)}
                     </div>
                   </div>
+                  </div>
+
+                  </label>
 
                   {/* Actual weight input */}
-                  <div className="w-20 shrink-0">
+                  <div className="w-24 shrink-0">
                     <input
                       type="number"
+                      inputMode="decimal"
+                      min="0"
                       step="0.001"
                       value={actual[r.key] ?? ""}
                       placeholder="—"
-                      onChange={(e) =>
-                        setActual((a) => {
-                          const next = { ...a };
-                          if (e.target.value === "") delete next[r.key];
-                          else next[r.key] = Number(e.target.value);
-                          return next;
-                        })
-                      }
-                      aria-label={`Actual grams weighed for ${r.name}`}
-                      className="num w-full bg-transparent text-right text-[14px] font-medium text-bright outline-none placeholder:text-mute/30 focus:text-jade [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none"
+                      onChange={(e) => {
+                        const typed = { ...actual };
+                        if (e.target.value === "") delete typed[r.key];
+                        else typed[r.key] = Math.max(0, Number(e.target.value));
+                        update(doneKeys, typed);
+                      }}
+                      aria-label={`Grams of ${r.name} that went in`}
+                      className="num h-11 w-full border border-ink-500 bg-ink-900 text-right text-[16px] font-medium text-bright placeholder:text-mute focus:border-jade focus:outline-2 focus:outline-offset-0 focus:outline-jade [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none"
                     />
                   </div>
                 </li>
@@ -346,6 +511,8 @@ export function WeighMode({
             })}
           </ul>
         </div>
+      )}
+      </>
       )}
       </Modal>
 

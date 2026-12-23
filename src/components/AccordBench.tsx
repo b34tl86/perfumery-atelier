@@ -773,6 +773,7 @@ export function AccordBench({
         lines={weighLines}
         batchSize={batchSize}
         formulaName={accord.name}
+        saveId={`accord-${accord.id}`}
         recordHref={`/production?accord=${accord.id}`}
         onRescale={setBatchSize}
       />

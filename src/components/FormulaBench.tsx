@@ -965,6 +965,7 @@ export function FormulaBench({
         batchSize={batchSize}
         formulaName={formula.name}
         formulaId={formula.id}
+        saveId={`formula-${formula.id}`}
         recordHref={`/production?formula=${formula.id}`}
         onRescale={setBatchSize}
       />
