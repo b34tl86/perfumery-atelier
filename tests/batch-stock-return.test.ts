@@ -1,4 +1,6 @@
 import assert from "node:assert/strict";
+import fs from "node:fs";
+import path from "node:path";
 import test from "node:test";
 import { neonConfig } from "@neondatabase/serverless";
 import type { Movement } from "../src/lib/stock";
@@ -46,4 +48,11 @@ test("a batch that ran stock out gives back only what it took", async () => {
   // Batches recorded before takenG existed still give back their grams.
   await applyStockMovements([{ ingredientId: "musk", grams: 3 }], 1);
   assert.equal(stock.musk, 13);
+});
+
+test("deleting a formula leaves stock alone, so restoring it or deleting its batch cannot count twice", () => {
+  const actions = fs.readFileSync(path.join(__dirname, "..", "src", "app", "actions", "index.ts"), "utf8");
+  const body = actions.split("export async function deleteFormula(")[1].split("export async function")[0];
+  assert.ok(body.includes("deletedAt: new Date()"));
+  assert.ok(!body.includes("applyStockMovements"));
 });

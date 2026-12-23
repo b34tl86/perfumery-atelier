@@ -36,9 +36,8 @@ import { SYMBOL, costMoney } from "@/lib/currency";
 /**
  * Deleting from the list, behind a confirmation in the row itself.
  *
- * A formula takes its evaluations and its batch records with it, and the
- * batches are the reason this asks twice: deleting credits their materials
- * back to stock, which is right, but it also erases what was made and when.
+ * The formula goes to Deleted and can be restored. Its batches stay, and stock
+ * does not change.
  */
 function DeleteFormula({ formula, onDelete }: { formula: FormulaSummary; onDelete: () => void }) {
   return (

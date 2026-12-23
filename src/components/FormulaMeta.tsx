@@ -387,7 +387,7 @@ export function FormulaMeta({
       <DeleteConfirmModal
         open={deleteModalOpen}
         title={`Delete formula "${formula.name}"?`}
-        subtitle="This will delete the formula and return its consumed ingredients back to stock."
+        subtitle="You can restore it from Deleted. Its production batches stay, and stock does not change."
         count={1}
         itemName="formula"
         loading={isDeleting}

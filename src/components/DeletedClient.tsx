@@ -140,8 +140,8 @@ export function DeletedClient({ rows }: { rows: DeletedRow[] }) {
       </Panel>
 
       <p className="max-w-[72ch] text-[11px] leading-relaxed text-mute">
-        Restoring a formula that had production batches does not take their materials out of stock again: deleting it
-        returned them to the shelf.
+        Deleting or restoring a formula does not change stock. Its production batches stay in Production; deleting a
+        batch there returns its materials to the shelf.
       </p>
     </div>
   );

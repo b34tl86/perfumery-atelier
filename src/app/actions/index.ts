@@ -611,24 +611,9 @@ export async function branchFormula(formData: FormData) {
 export async function deleteFormula(formData: FormData) {
   await requireSession();
   const id = str(formData.get("id"));
-  const db = getDb();
-
-  /*
-   * Batches cascade at the database level, so their rows disappear with the
-   * formula and deleteBatch never runs. Credit what they drew back to stock
-   * first, or the materials they consumed are lost from inventory for good.
-   */
-  const produced = await db.select().from(batches).where(eq(batches.formulaId, id));
-  for (const b of produced) {
-    await applyStockMovements(b.deductions, 1, {
-      type: "reversal",
-      refType: "batch",
-      refId: b.id,
-      note: `Formula deletion reversal for batch ${b.code}`,
-    });
-  }
-
-  await db.update(formulas).set({ deletedAt: new Date() }).where(eq(formulas.id, id));
+  // Stock stays as it is: the batches keep their records and really used their
+  // materials. Only deleting a batch gives its materials back.
+  await getDb().update(formulas).set({ deletedAt: new Date() }).where(eq(formulas.id, id));
   revalidateAll();
   redirect("/formulas");
 }
