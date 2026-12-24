@@ -288,6 +288,12 @@ export function MaterialEditor({
         return p ? [{ ...s, change: p, value: enrich.suggestion![s.key] }] : [];
       })
     : [];
+  /** What the material holds now, so a suggestion never replaces it unseen. A new material's defaults count as blank. */
+  const current = (key: string, change: Partial<MaterialDraft>) => {
+    const k = (key in change ? key : Object.keys(change)[0]) as DraftField;
+    return !material && !dirty.has(k) ? "" : Array.isArray(d[k]) ? d[k].join(", ") : String(d[k] ?? "");
+  };
+  const blanks = offered.filter((o) => o.key !== "ifraLimit" && !current(o.key, o.change).trim());
   const isAccepted = (change: Partial<MaterialDraft>) =>
     (Object.keys(change) as DraftField[]).every((k) => same(d[k], change[k]));
 
@@ -536,9 +542,10 @@ export function MaterialEditor({
                   {offered.length > 0 && (
                     <Button
                       type="button"
-                      onClick={() => patch(Object.assign({}, ...offered.map((o) => o.change)) as Partial<MaterialDraft>)}
+                      disabled={blanks.length === 0}
+                      onClick={() => patch(Object.assign({}, ...blanks.map((o) => o.change)) as Partial<MaterialDraft>)}
                     >
-                      Accept all
+                      Fill empty boxes
                     </Button>
                   )}
                 </div>
@@ -550,11 +557,13 @@ export function MaterialEditor({
                 <ul className="divide-y divide-ink-800">
                   {offered.map((o) => {
                     const done = isAccepted(o.change);
+                    const now = current(o.key, o.change);
                     return (
                       <li key={o.key} className="flex items-start gap-2 px-3 py-1.5">
                         <span className="w-24 shrink-0 text-[11px] font-medium text-mute">{o.label}</span>
                         <span className="min-w-0 flex-1 break-words text-[11px] text-dim">
                           {Array.isArray(o.value) ? o.value.join(", ") : String(o.value)}
+                          {!done && now && <span className="block text-mute">Replaces: {now}</span>}
                         </span>
                         <Button type="button" variant={done ? "primary" : "default"} disabled={done} onClick={() => patch(o.change)}>
                           {done ? "Accepted" : "Use"}

@@ -1264,6 +1264,7 @@ export async function saveSettings(formData: FormData) {
 
 
 import { enrichMaterial } from "./enrich";
+import { fillsFor } from "@/lib/materialFill";
 
 export async function bulkEditIngredients(ids: string[], updates: Partial<typeof ingredients.$inferInsert>) {
   await requireSession();
@@ -1282,38 +1283,21 @@ export async function bulkEditIngredients(ids: string[], updates: Partial<typeof
   revalidateAll();
 }
 
-export async function bulkEnrichIngredient(id: string) {
+/** Looks a material up and says what could change. Saves nothing: the owner ticks what to keep. */
+export async function suggestForIngredient(id: string) {
   await requireSession();
-  const db = getDb();
-  const [ing] = await db.select().from(ingredients).where(eq(ingredients.id, id));
-  if (!ing) return { ok: false };
-  
-  const res = await enrichMaterial(ing.name);
-  if (!res.ok || !res.suggestion) return { ok: false, error: res.error };
-  
-  const s = res.suggestion;
-  const updates: Partial<typeof ingredients.$inferInsert> = {};
-
-  if (s.synonym) updates.synonym = s.synonym;
-  if (s.maker) updates.maker = s.maker;
-  if (s.cas) updates.cas = s.cas;
-  if (s.type) updates.type = s.type;
-  if (s.family) updates.family = s.family;
-  if (s.note) updates.note = s.note;
-  if (s.origin) updates.origin = s.origin;
-  if (s.colour) updates.colour = s.colour;
-  if (s.solubility) updates.solubility = s.solubility;
-  if (s.description) updates.description = s.description;
-  if (s.usageNotes) updates.usageNotes = s.usageNotes;
-  if (s.safetyNotes) updates.safetyNotes = s.safetyNotes;
-  if (s.ifraLimit) updates.ifraLimit = s.ifraLimit;
-  if (s.tenacity) updates.tenacity = s.tenacity;
-  if (s.impact) updates.impact = s.impact;
-  if (s.descriptors && s.descriptors.length > 0) updates.descriptors = s.descriptors;
-  
-  await db.update(ingredients).set(updates).where(eq(ingredients.id, id));
-  revalidateAll();
-  return { ok: true };
+  const [ing] = await getDb().select().from(ingredients).where(eq(ingredients.id, id));
+  if (!ing) return { ok: false as const, name: "One material", error: "It is no longer in the library." };
+  const res = await enrichMaterial(ing.name, ing.synonym ?? undefined);
+  if (!res.ok || !res.suggestion) return { ok: false as const, name: ing.name, error: res.error ?? "Lookup failed." };
+  return {
+    ok: true as const,
+    name: ing.name,
+    source: res.model ?? "the lookup",
+    confidence: res.suggestion.confidence,
+    warning: res.suggestion.notesForUser,
+    fills: fillsFor(ing, res.suggestion),
+  };
 }
 
 export async function bulkDelete(type: "ingredients" | "formulas" | "accords" | "inspiredOils", ids: string[]) {

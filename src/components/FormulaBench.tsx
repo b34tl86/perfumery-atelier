@@ -4,7 +4,8 @@ import { Fragment, useEffect, useMemo, useRef, useState, useSyncExternalStore } 
 import Link from "next/link";
 import type { Accord, Component, Formula, Ingredient, FormulaSummary } from "@/db/schema";
 import { analyseFormula, scaleToMass } from "@/lib/calc";
-import { addMaterialDilution, branchFormula, saveFormula, bulkEnrichIngredient, createQuickIngredient, convertFormulaToAccord } from "@/app/actions";
+import { addMaterialDilution, branchFormula, saveFormula, createQuickIngredient, convertFormulaToAccord } from "@/app/actions";
+import { AutoFillReview } from "./AutoFillReview";
 import { FormulaVisuals, OdourProfile } from "./FormulaVisuals";
 import { calculateMaterialPurchase, calculateMaterialShortfall } from "@/lib/material-costing";
 import { WeighMode, type WeighLine } from "./WeighMode";
@@ -274,7 +275,7 @@ export function FormulaBench({
   const [sortDirection, setSortDirection] = useState<"asc" | "desc">("asc");
   const [normOption, setNormOption] = useState<string>("");
   const [fullWidthSheet, setFullWidthSheet] = useState(false);
-  const [enrichingProgress, setEnrichingProgress] = useState<{ current: number; total: number } | null>(null);
+  const [autoFillIds, setAutoFillIds] = useState<string[] | null>(null);
   const [deleteModalOpen, setDeleteModalOpen] = useState(false);
   const [deleteTargetIdx, setDeleteTargetIdx] = useState<number | null>(null);
   const [undoToast, setUndoToast] = useState<{
@@ -409,24 +410,13 @@ export function FormulaBench({
     return Array.from(new Set(ids));
   }, [selected, components]);
 
-  const handleBulkEnrich = async () => {
+  const handleBulkEnrich = () => {
     if (selectedIngredientIds.length === 0) {
       alert("Auto-fill AI applies to raw materials. No raw materials selected.");
       return;
     }
-    if (!confirm(`Auto-fill ${selectedIngredientIds.length} items from the web? This may take a moment.`)) return;
-
-    setEnrichingProgress({ current: 0, total: selectedIngredientIds.length });
-    for (let i = 0; i < selectedIngredientIds.length; i++) {
-      await bulkEnrichIngredient(selectedIngredientIds[i]);
-      setEnrichingProgress({ current: i + 1, total: selectedIngredientIds.length });
-    }
-
-    setTimeout(() => {
-      setEnrichingProgress(null);
-      setSelected(new Set());
-      setSelecting(false);
-    }, 1500);
+    if (!confirm(`Auto-fill ${selectedIngredientIds.length} items from the web? You choose what is saved.`)) return;
+    setAutoFillIds(selectedIngredientIds);
   };
 
   const toggleSelectAll = () => {
@@ -1977,22 +1967,15 @@ export function FormulaBench({
           }
         }}
       />
-
-      {enrichingProgress && (
-        <div className="fixed inset-0 bg-ink-950/80 backdrop-blur-sm z-50 flex items-center justify-center p-4">
-          <div className="bg-ink-900 border border-ink-700 rounded-lg p-6 max-w-sm w-full space-y-4 shadow-2xl">
-            <h3 className="font-semibold text-bright">Enriching Materials</h3>
-            <p className="text-xs text-mute">
-              Calling AI API... ({enrichingProgress.current} / {enrichingProgress.total})
-            </p>
-            <div className="w-full bg-ink-800 h-1.5 rounded-full overflow-hidden">
-              <div 
-                className="bg-jade h-full transition-all duration-300"
-                style={{ width: `${(enrichingProgress.current / enrichingProgress.total) * 100}%` }}
-              />
-            </div>
-          </div>
-        </div>
+      {autoFillIds && (
+        <AutoFillReview
+          ids={autoFillIds}
+          onClose={() => {
+            setAutoFillIds(null);
+            setSelected(new Set());
+            setSelecting(false);
+          }}
+        />
       )}
 
       {bulkEditOpen && (

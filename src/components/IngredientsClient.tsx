@@ -8,7 +8,8 @@ import type { Ingredient } from "@/db/schema";
 import { MaterialModal } from "./MaterialModal";
 import { MaterialImport } from "./MaterialImport";
 import { DilutionCalculator } from "./DilutionCalculator";
-import { adjustStock, bulkDelete, restoreItems, bulkEnrichIngredient } from "@/app/actions";
+import { adjustStock, bulkDelete, restoreItems } from "@/app/actions";
+import { AutoFillReview } from "./AutoFillReview";
 import { BulkEditModal } from "./BulkEditModal";
 import { ExportMenu } from "./ExportMenu";
 import {
@@ -196,7 +197,7 @@ export function IngredientsClient({
   const [deleteModalOpen, setDeleteModalOpen] = useState(false);
   const [isDeleting, setIsDeleting] = useState(false);
   const cascadeTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const [enrichingProgress, setEnrichingProgress] = useState<{ current: number; total: number } | null>(null);
+  const [autoFillIds, setAutoFillIds] = useState<string[] | null>(null);
   const [bulkEditOpen, setBulkEditOpen] = useState(false);
 
   useEffect(() => {
@@ -215,23 +216,10 @@ export function IngredientsClient({
     if (cascadeTimer.current) clearTimeout(cascadeTimer.current);
   }, []);
   
-  const handleBulkEnrich = async () => {
+  const handleBulkEnrich = () => {
     if (selected.size === 0) return;
-    if (!confirm(`Auto-fill ${selected.size} items from the web? This may take a moment.`)) return;
-    
-    const ids = Array.from(selected);
-    setEnrichingProgress({ current: 0, total: ids.length });
-    
-    for (let i = 0; i < ids.length; i++) {
-      await bulkEnrichIngredient(ids[i]);
-      setEnrichingProgress({ current: i + 1, total: ids.length });
-    }
-    
-    setTimeout(() => {
-      setEnrichingProgress(null);
-      setSelected(new Set());
-      setSelecting(false);
-    }, 1500);
+    if (!confirm(`Auto-fill ${selected.size} items from the web? You choose what is saved.`)) return;
+    setAutoFillIds(Array.from(selected));
   };
 
   const handleBulkDelete = () => {
@@ -721,22 +709,15 @@ export function IngredientsClient({
         </div>
       </section>
 
-      
-      {enrichingProgress && (
-        <div className="fixed inset-0 bg-ink-950/80 z-50 flex items-center justify-center">
-          <div className="bg-ink-900 border border-ink-700 p-6 rounded-lg shadow-xl text-center flex flex-col gap-3 min-w-[280px]">
-            <h3 className="font-semibold text-bright">Enriching Materials</h3>
-            <p className="text-xs text-mute">
-              Calling AI API... ({enrichingProgress.current} / {enrichingProgress.total})
-            </p>
-            <div className="w-full bg-ink-800 h-1.5 rounded-full overflow-hidden">
-              <div 
-                className="bg-jade h-full transition-all duration-300"
-                style={{ width: `${(enrichingProgress.current / enrichingProgress.total) * 100}%` }}
-              />
-            </div>
-          </div>
-        </div>
+      {autoFillIds && (
+        <AutoFillReview
+          ids={autoFillIds}
+          onClose={() => {
+            setAutoFillIds(null);
+            setSelected(new Set());
+            setSelecting(false);
+          }}
+        />
       )}
 
       {bulkEditOpen && (

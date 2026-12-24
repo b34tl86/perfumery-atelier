@@ -34,18 +34,37 @@ const WIKI = "https://en.wikipedia.org";
 const TIMEOUT_MS = 12_000;
 const CAS = /^\d{2,7}-\d{2}-\d$/;
 
+const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
+
+// ponytail: shared by every lookup on this server, so two at once may both report a miss.
+let nextSlot = 0;
+let missed = 0;
+let retryMs = 1000;
+
+/** PubChem refuses more than five requests a second, so they leave 200 ms apart and a refusal is retried. */
 async function getJson(url: string): Promise<unknown | null> {
-  try {
-    const res = await fetch(url, {
-      signal: AbortSignal.timeout(TIMEOUT_MS),
-      headers: { Accept: "application/json", "User-Agent": "perfumery-atelier/1.0" },
-      cache: "no-store",
-    });
-    if (!res.ok) return null;
-    return await res.json();
-  } catch {
-    return null;
+  const pubchem = url.startsWith("https://pubchem.");
+  for (let attempt = 0; attempt < 3; attempt++) {
+    if (attempt) await sleep(attempt * retryMs);
+    if (pubchem) {
+      const at = Math.max(Date.now(), nextSlot);
+      nextSlot = at + 200;
+      await sleep(at - Date.now());
+    }
+    try {
+      const res = await fetch(url, {
+        signal: AbortSignal.timeout(TIMEOUT_MS),
+        headers: { Accept: "application/json", "User-Agent": "perfumery-atelier/1.0" },
+        cache: "no-store",
+      });
+      if (res.ok) return await res.json();
+      if (res.status !== 503 && res.status !== 429) return null;
+    } catch {
+      break;
+    }
   }
+  if (pubchem) missed++;
+  return null;
 }
 
 /** A CAS number is only trusted when its check digit is right. */
@@ -246,9 +265,11 @@ function pickSolubility(lines: string[]): string | null {
   );
 }
 
-export async function lookupOnline(name: string): Promise<OnlineSuggestion | null> {
+export async function lookupOnline(name: string, retryAfterMs = 1000): Promise<OnlineSuggestion | null> {
   const subject = name.trim();
   if (!subject) return null;
+  retryMs = retryAfterMs;
+  const missedBefore = missed;
 
   const [cid, wiki] = await Promise.all([pubchemCid(subject), wikipediaSummary(subject)]);
 
@@ -326,6 +347,7 @@ export async function lookupOnline(name: string): Promise<OnlineSuggestion | nul
     confidence: cid && cas ? "medium" : "low",
     notesForUser:
       `Looked up online from ${sources}, not by AI. Family and note are guessed from odour words — check them. ` +
-      "IFRA limits, tenacity and impact are not available from these sources.",
+      "IFRA limits, tenacity and impact are not available from these sources." +
+      (missed > missedBefore ? " PubChem was busy, so some details may be missing. Search again later." : ""),
   };
 }

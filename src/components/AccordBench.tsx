@@ -3,7 +3,8 @@
 import { Fragment, useEffect, useMemo, useRef, useState } from "react";
 import type { Accord, Component, Ingredient } from "@/db/schema";
 import { analyseFormula, scaleToMass } from "@/lib/calc";
-import { addMaterialDilution, saveAccord, branchAccord, bulkEnrichIngredient, convertAccordToFormula } from "@/app/actions";
+import { addMaterialDilution, saveAccord, branchAccord, convertAccordToFormula } from "@/app/actions";
+import { AutoFillReview } from "./AutoFillReview";
 import { BulkEditModal } from "./BulkEditModal";
 import { FormulaVisuals } from "./FormulaVisuals";
 import { Substitutes } from "./Substitutes";
@@ -208,7 +209,7 @@ export function AccordBench({
   const [selecting, setSelecting] = useState(false);
   const [selected, setSelected] = useState<Set<number>>(new Set());
   const [bulkEditOpen, setBulkEditOpen] = useState(false);
-  const [enrichingProgress, setEnrichingProgress] = useState<{ current: number; total: number } | null>(null);
+  const [autoFillIds, setAutoFillIds] = useState<string[] | null>(null);
   const [deleteModalOpen, setDeleteModalOpen] = useState(false);
   const [deleteTargetIdx, setDeleteTargetIdx] = useState<number | null>(null);
   const [undoToast, setUndoToast] = useState<{
@@ -257,22 +258,13 @@ export function AccordBench({
     cascadeTimer.current = setTimeout(() => setCascadingSelection(false), 700);
   };
 
-  const handleBulkEnrich = async () => {
+  const handleBulkEnrich = () => {
     if (selectedIngredientIds.length === 0) {
       alert("Auto-fill AI applies to raw materials. No raw materials selected.");
       return;
     }
-    if (!confirm(`Auto-fill ${selectedIngredientIds.length} items from the web? This may take a moment.`)) return;
-
-    setEnrichingProgress({ current: 0, total: selectedIngredientIds.length });
-    for (let i = 0; i < selectedIngredientIds.length; i++) {
-      await bulkEnrichIngredient(selectedIngredientIds[i]);
-      setEnrichingProgress({ current: i + 1, total: selectedIngredientIds.length });
-    }
-    
-    setEnrichingProgress(null);
-    setSelected(new Set());
-    setSelecting(false);
+    if (!confirm(`Auto-fill ${selectedIngredientIds.length} items from the web? You choose what is saved.`)) return;
+    setAutoFillIds(selectedIngredientIds);
   };
 
   const handleBulkDelete = () => {
@@ -1491,22 +1483,15 @@ export function AccordBench({
           }
         }}
       />
-
-      {enrichingProgress && (
-        <div className="fixed inset-0 bg-ink-950/80 backdrop-blur-sm z-50 flex items-center justify-center p-4">
-          <div className="bg-ink-900 border border-ink-700 rounded-lg p-6 max-w-sm w-full space-y-4 shadow-2xl">
-            <h3 className="text-lg font-bold text-bright">Analysing materials</h3>
-            <p className="text-sm text-mute">
-              Calling AI API... ({enrichingProgress.current} / {enrichingProgress.total})
-            </p>
-            <div className="h-1 w-full bg-ink-800 rounded-full overflow-hidden">
-              <div 
-                className="h-full bg-jade transition-all duration-300 ease-out" 
-                style={{ width: `${(enrichingProgress.current / enrichingProgress.total) * 100}%` }}
-              />
-            </div>
-          </div>
-        </div>
+      {autoFillIds && (
+        <AutoFillReview
+          ids={autoFillIds}
+          onClose={() => {
+            setAutoFillIds(null);
+            setSelected(new Set());
+            setSelecting(false);
+          }}
+        />
       )}
 
       {bulkEditOpen && (
