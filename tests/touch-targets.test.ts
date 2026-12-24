@@ -23,7 +23,7 @@ describe("Touch targets", () => {
       ["IngredientsClient.tsx", 3, "stock − and +, select rows"],
       ["LibraryClient.tsx", 2, "row delete, select rows"],
       ["ShoppingClient.tsx", 6, "add supplier, order, received, restore, skip, select rows"],
-      ["InspiredOilsClient.tsx", 2, "select rows, row action"],
+      ["InspiredOilsClient.tsx", 5, "select rows, row action, remove additive, quick select, edit identity"],
       ["FormulaBench.tsx", 4, "select rows, swap line, remove line, use the live copy"],
       ["AccordBench.tsx", 2, "select rows, remove line"],
       ["Substitutes.tsx", 1, "alternatives"],

@@ -95,10 +95,14 @@ export function OilBottling({
     );
 
   return (
-    <section aria-label="Record bottling" className="m-box mt-2 space-y-3 p-3.5">
-      <div className="flex flex-wrap items-start justify-between gap-2">
+    <details className="m-fold" role="group" aria-label="Record bottling">
+      <summary>
+        <span>Record bottling</span>
+        <span className={`m-fold-note ${draw.oilAvailableMl <= 0 ? "!text-danger" : ""}`}>{n2(draw.oilAvailableMl)} ml left{runs.length > 0 ? `, ${runs.length} ${runs.length === 1 ? "run" : "runs"}` : ""}</span>
+      </summary>
+      <div className="space-y-3 pb-4">
+      <div className="flex flex-wrap items-start justify-between gap-2 sm:max-w-[560px]">
         <div>
-          <h4 className="text-[13px] font-medium text-bright">Record bottling</h4>
           <div className="flex flex-wrap items-center gap-x-2 text-[12px] text-mute">
             <span>
               <span className={`num font-medium ${draw.oilAvailableMl <= 0 ? "text-danger" : "text-bright"}`}>{n2(draw.oilAvailableMl)} ml</span> left of{" "}
@@ -134,7 +138,7 @@ export function OilBottling({
         </div>
       )}
 
-      <div className="flex flex-wrap items-end gap-2">
+      <div className="flex max-w-[560px] flex-wrap items-end gap-2">
         <div className="w-20">
           <label htmlFor="run-units">Bottles</label>
           <input id="run-units" type="number" min="1" step="1" value={units} onChange={(e) => setUnits(e.target.value)} className="num text-right" />
@@ -152,7 +156,7 @@ export function OilBottling({
       {problem ? (
         <p role="alert" className="text-[12px] text-danger">{problem}</p>
       ) : (
-        <div className="grid gap-1 text-[12px]">
+        <div className="grid max-w-[560px] gap-1 text-[12px]">
           <div className="text-mute">
             {skipStock ? "Would use" : "Takes"} for {units} × {n2(volumeMl)} ml
           </div>
@@ -194,8 +198,8 @@ export function OilBottling({
 
       {runs.length > 0 && (
         <div className="border-t border-ink-700/70 pt-2.5">
-          <div className="m-cap mb-1.5 text-[11px] text-mute">Bottling runs</div>
-          <ul className="max-h-60 space-y-1.5 overflow-y-auto">
+          <h4 className="mb-1.5 text-[12.5px] font-medium text-bright">Bottling runs</h4>
+          <ul className="max-h-60 max-w-[560px] space-y-1.5 overflow-y-auto">
             {runs.map((r) => (
               <li key={r.id} className="flex flex-wrap items-center justify-between gap-2 text-[12px]">
                 <span className="min-w-0">
@@ -219,6 +223,7 @@ export function OilBottling({
           </ul>
         </div>
       )}
-    </section>
+      </div>
+    </details>
   );
 }

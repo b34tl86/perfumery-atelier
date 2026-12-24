@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { saveInspiredOil, saveOilInternalName, bulkDelete, restoreItems } from "@/app/actions";
 import { canBottle, remainingOilMl } from "@/lib/inspiredOilStock";
 import { OilBottling, type OilRun } from "./OilBottling";
@@ -9,7 +9,6 @@ import {
   DeleteConfirmModal,
   IdTag,
   PageHeader,
-  Panel,
   SearchInput,
   SortField,
   SortTh,
@@ -908,6 +907,14 @@ function CostingDashboard({
   const unpriced = additiveRows.filter((r) => r.unpriced).length + (oilUnpriced ? 1 : 0);
   const targetSellPrice = unpriced > 0 ? null : calculateTargetSellPrice(totalBottleCost, targetMargin);
 
+  const additiveMatches = ingredients.filter((i) => i.name.toLowerCase().includes(additiveSearch.toLowerCase()));
+
+  const materialRows: { key: string; name: string; category: string; pct: number; weight: number; costPerMl: string; lineCost: string; remove?: () => void }[] = [
+    { key: "oil", name: `Concentrated Oil (${oil.name})`, category: "Oil (Core)", pct: concentratePercent, weight: oilWeight, costPerMl: costMoney(oilCostPerMl, oilUnpriced ? 1 : 0), lineCost: costMoney(oilLineCost, oilUnpriced ? 1 : 0) },
+    ...additiveRows.map((r) => ({ key: `additive-${r.index}`, name: r.ing?.name || "Unknown Material", category: r.ing?.family || "Additive", pct: r.percentage, weight: r.weight, costPerMl: costMoney(r.costPerG, r.unpriced ? 1 : 0), lineCost: costMoney(r.lineCost, r.unpriced ? 1 : 0), remove: () => handleRemoveAdditive(r.index) })),
+    { key: "alcohol", name: "Perfumers Alcohol", category: "Solvent", pct: alcoholPercent, weight: alcoholWeight, costPerMl: money(safeAlcoholPrice), lineCost: money(alcoholLineCost) },
+  ];
+
   // The costing sheet as one table: material lines, then the bottle's totals.
   type SheetRow = { item: string; category: string; pct?: number; weight?: number; costPerMl?: number; lineCost: number | null; unpriced?: boolean };
   const sheetRows: SheetRow[] = [
@@ -935,11 +942,10 @@ function CostingDashboard({
     <Modal
       open={true}
       onClose={onClose}
-      eyebrow={["Costing", supplier].filter(Boolean).join(" · ")}
       title={name}
-      subtitle={`Batch cost ${money(price)} for ${quantity} ml${quantity > 0 ? ` · ${money(price / quantity)}/ml` : ""}`}
+      subtitle={`${["Costing", supplier].filter(Boolean).join(" · ")} · Batch cost ${money(price)} for ${quantity} ml${quantity > 0 ? ` · ${money(price / quantity)}/ml` : ""}`}
       width="wide"
-      maxHeight="max-h-[92vh]"
+      maxHeight="max-h-[max(320px,calc(100dvh-270px))] sm:max-h-[max(320px,calc(100dvh-196px))]"
       footer={
         <div className="flex w-full flex-wrap justify-between gap-2">
           <Button variant="danger" onClick={() => {
@@ -954,16 +960,182 @@ function CostingDashboard({
         </div>
       }
     >
-      <div className="grid w-full grid-cols-1 gap-3.5 px-4 pb-4 pt-2 sm:px-6 md:grid-cols-[280px_minmax(0,1fr)]">
-        
+      <div className="px-4 pb-4 sm:px-6">
+        {/* The answer: first in the window, and still in view while the numbers below change. */}
+        <section aria-label="Result" className="sticky top-0 z-30 border-b border-ink-700 bg-ink-900 pb-4 pt-2">
+          <dl className="flex items-end gap-x-4 sm:gap-x-8">
+            <div className="mr-auto">
+              <dt className="text-[12.5px] text-dim">Target sell price</dt>
+              <dd className="text-[23px] leading-tight tracking-[-0.02em] sm:text-[30px] tabular-nums text-bright">{targetSellPrice === null ? "—" : money(targetSellPrice)}</dd>
+            </div>
+            <div className="text-right">
+              <dt className="text-[12.5px] text-dim">Total bottle</dt>
+              <dd className="text-[15px] tabular-nums sm:text-[18px] text-bright">{costMoney(totalBottleCost, unpriced)}</dd>
+            </div>
+            <div className="text-right">
+              <dt className="text-[12.5px] text-dim">Gross profit</dt>
+              <dd className="text-[15px] tabular-nums sm:text-[18px] text-bright">{targetSellPrice === null ? "—" : money(targetSellPrice - totalBottleCost)}</dd>
+            </div>
+          </dl>
+          {targetSellPrice === null && (
+            <p role="status" className="mt-1.5 text-[12px] text-warn">
+              {unpriced > 0 ? `${unpriced} unpriced: add the missing ${unpriced === 1 ? "price" : "prices"} to get a sell price.` : "Enter a valid gross margin to calculate sell price."}
+            </p>
+          )}
+        </section>
 
-        {/* LEFT PANEL */}
-        <div className="min-w-0 space-y-3.5">
-          <Panel 
-            title="Base Oil Identity" 
-            right={<button onClick={() => setIsEditingBase(!isEditingBase)} className="text-[11px] font-medium text-jade hover:text-bright transition-colors">{isEditingBase ? "Done" : "Edit"}</button>}
-          >
-            <div className="space-y-3 px-3.5 pb-3.5">
+        <div className="grid grid-cols-1 gap-x-9 gap-y-7 py-5 md:grid-cols-[232px_minmax(0,1fr)]">
+          <section aria-labelledby="costing-inputs" className="min-w-0">
+            <h3 id="costing-inputs" className="mb-3 text-[14px] font-medium text-bright">Bottling Production Formula</h3>
+            <div className="grid grid-cols-2 gap-x-2.5 gap-y-3">
+              <CostField label="Volume (ml)" value={targetVolume} onValue={setTargetVolume} />
+              <CostField label="Concentrate (%)" value={concentratePercent} onValue={setConcentratePercent} />
+              <div className="col-span-2">
+                <CostField label="Target gross margin (%)" value={targetMargin} onValue={setTargetMargin} min="0" max="99.9" step="0.1" aria-describedby="margin-help" />
+                <p id="margin-help" className="mt-1.5 text-[11px] text-mute">Profit as a percentage of sell price. Must be at least 0% and below 100%.</p>
+              </div>
+            </div>
+            <div className="mt-6 grid grid-cols-2 gap-x-2.5 gap-y-3">
+              <CostField label="Bottle + cap" value={bottleCost} onValue={setBottleCost} step="0.01" />
+              <CostField label="Box + label" value={boxCost} onValue={setBoxCost} step="0.01" />
+              <CostField label={`Labor (${SYMBOL})`} value={laborCost} onValue={setLaborCost} step="0.01" />
+              <CostField label="Overhead (%)" value={overheadPercent} onValue={setOverheadPercent} />
+            </div>
+          </section>
+
+          <section aria-labelledby="costing-materials" className="min-w-0">
+            <h3 id="costing-materials" className="mb-1 text-[14px] font-medium text-bright">Material Cost Table</h3>
+            <TableWrap fit tableClassName="[&_td:nth-child(2)]:!whitespace-normal">
+              <thead>
+                <tr>
+                  <Th className="w-6"><span className="sr-only">Remove</span></Th>
+                  <Th>Ingredient</Th>
+                  <Th className="max-sm:hidden">Category</Th>
+                  <Th align="right">%</Th>
+                  <Th align="right" className="max-sm:hidden">Weight (ml)</Th>
+                  <Th align="right" className="max-sm:hidden">Cost/ml</Th>
+                  <Th align="right">Line cost</Th>
+                </tr>
+              </thead>
+              <tbody>
+                {materialRows.map((r) => (
+                  <Tr key={r.key}>
+                    <Td>
+                      {r.remove && (
+                        <button type="button" onClick={r.remove} aria-label={`Remove ${r.name}`} title={`Remove ${r.name}`} className="tap relative grid h-6 w-6 place-items-center rounded text-[15px] text-mute hover:text-danger">×</button>
+                      )}
+                    </Td>
+                    <Td className="font-medium text-bright">
+                      {r.name}
+                      <span className="block text-[11px] font-normal text-mute sm:hidden">{r.category}, {n2(r.weight)} ml at {r.costPerMl}/ml</span>
+                    </Td>
+                    <Td className="max-sm:hidden">{r.category}</Td>
+                    <Td align="right" mono>{n2(r.pct)}</Td>
+                    <Td align="right" mono className="max-sm:hidden">{n2(r.weight)}</Td>
+                    <Td align="right" mono className="max-sm:hidden">{r.costPerMl}</Td>
+                    <Td align="right" mono className="text-bright">{r.lineCost}</Td>
+                  </Tr>
+                ))}
+              </tbody>
+            </TableWrap>
+
+            {/* How the lines above become the bottle's cost. */}
+            <dl className="mt-2 space-y-1.5 px-[5px] text-[12.5px] [&>div]:flex [&>div]:items-baseline [&>div]:justify-between [&>div]:gap-4 [&_dd]:shrink-0 [&_dd]:tabular-nums [&_dd]:text-bright [&_dt]:text-dim">
+              <div>
+                <dt>Material cost <span className="text-[11.5px] text-mute">Fixed additives {n2(totalAdditivePercent)}%, alcohol {n2(alcoholPercent)}%, {2 + additives.length} ingredients</span></dt>
+                <dd>{costMoney(coreMaterialCost, unpriced)}</dd>
+              </div>
+              <div><dt>Bottle, box and labor</dt><dd>{money(packagingCost)}</dd></div>
+              <div><dt>Overhead</dt><dd>{costMoney(overheadCost, overheadPercent > 0 ? unpriced : 0)}</dd></div>
+              <div className="border-t border-ink-700 pt-2 font-medium"><dt className="!text-bright">Total bottle</dt><dd>{costMoney(totalBottleCost, unpriced)}</dd></div>
+            </dl>
+
+            <div className="mt-6 flex items-end gap-2">
+              <div className="relative min-w-0 flex-1">
+                <label htmlFor="additive-search">Search additive</label>
+                <SearchInput
+                  id="additive-search"
+                  value={selectedAdditiveId ? (ingredients.find((i) => i.id === selectedAdditiveId)?.name || "") : additiveSearch}
+                  onChange={e => {
+                    setSelectedAdditiveId("");
+                    setAdditiveSearch(e.target.value);
+                  }}
+                  onClear={() => {
+                    setSelectedAdditiveId("");
+                    setAdditiveSearch("");
+                  }}
+                  placeholder="Type material name…"
+                  showIcon={false}
+                />
+                {!selectedAdditiveId && additiveSearch && (
+                  <div className="absolute bottom-full left-0 right-0 z-20 mb-1 max-h-48 overflow-y-auto rounded-[10px] border border-ink-700 bg-ink-900 shadow-xl">
+                    {additiveMatches.slice(0, 10).map((i) => (
+                      <button
+                        type="button"
+                        key={i.id}
+                        onClick={() => { setSelectedAdditiveId(i.id); setAdditiveSearch(""); }}
+                        className="flex w-full justify-between gap-3 p-2 text-left text-sm hover:bg-ink-800"
+                      >
+                        <span className="text-bright">{i.name}</span>
+                        <span className="shrink-0 text-mute">{isPriced(i) ? `${money(i.pricePerG ?? 0)}/g` : "unpriced"}</span>
+                      </button>
+                    ))}
+                    {additiveMatches.length === 0 && (
+                      <div className="p-2 text-sm text-dim">No materials found. Add to Library first.</div>
+                    )}
+                  </div>
+                )}
+              </div>
+              <div className="w-20">
+                <label htmlFor="additive-dose">Dose (%)</label>
+                <input id="additive-dose" type="number" step="0.01" value={additiveDose} onChange={e => setAdditiveDose(e.target.value)} placeholder="1.50" />
+              </div>
+              <Button onClick={handleAddAdditive}>Add</Button>
+            </div>
+            <div className="mt-2.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-[12px]">
+              <span className="text-mute">Quick select fixatives</span>
+              {(settings?.customFixatives || "Iso E Super, Ambroxan, Ambrocenide, Javanol, Galaxolide, Ethylene Brassylate, Fixateur 505").split(",").map((f: string) => f.trim()).filter(Boolean).map((f: string) => {
+                // Check if it exists in their library
+                const ing = ingredients.find((i) => i.name.toLowerCase() === f.toLowerCase() || i.name.toLowerCase().includes(f.toLowerCase()));
+                if (!ing) return null;
+                return (
+                  <button
+                    type="button"
+                    key={f}
+                    onClick={() => {
+                      setSelectedAdditiveId(ing.id);
+                      setAdditiveSearch("");
+                    }}
+                    className="tap relative py-1 text-dim underline decoration-ink-600 underline-offset-4 hover:text-bright"
+                  >
+                    {ing.name}
+                  </button>
+                );
+              })}
+            </div>
+          </section>
+        </div>
+
+        {oil.id && canBottle({ id: oil.id, concentrateOnly: oil.concentrateOnly }) ? (
+          <OilBottling
+            oil={{ id: oil.id, name: oil.name, quantity: oil.quantity, usedQuantity: oil.usedQuantity }}
+            runs={runs}
+            ingredients={ingredients.map((i) => ({ ...i, stockG: i.stockG ?? 0, pricePerG: i.pricePerG ?? 0 }))}
+            volumeMl={targetVolume}
+            concentratePercent={concentratePercent}
+            additives={additives}
+          />
+        ) : (
+          <p className="border-t border-ink-700 py-3.5 text-[12px] text-mute">The batch that made this oil already took its materials from stock.</p>
+        )}
+
+        <details className="m-fold">
+          <summary>
+            <span>Base Oil Identity</span>
+            <span className="m-fold-note">{[internalName, supplier].filter(Boolean).join(", ") || "Name, supplier, description, batch"}</span>
+          </summary>
+          <div className="pb-4">
+              <button type="button" onClick={() => setIsEditingBase(!isEditingBase)} className="tap relative mb-2 text-[12px] font-medium text-jade hover:text-bright">{isEditingBase ? "Done" : "Edit"}</button>
               {!isEditingBase ? (
                 <div className="m-ledger">
                   <div>
@@ -985,7 +1157,7 @@ function CostingDashboard({
                   </div>
                   <div>
                     <span className="text-mute">Description</span>
-                    <div className="text-bright">{description || <span className="text-dim">—</span>}</div>
+                    <div className="max-w-[65ch] leading-relaxed text-bright">{description || <span className="text-dim">—</span>}</div>
                   </div>
                   <div>
                     <span className="text-mute">Batch vol</span>
@@ -1005,266 +1177,58 @@ function CostingDashboard({
                   </div>
                 </div>
               ) : (
-                <>
+                <div className="grid gap-3 sm:grid-cols-2">
                   <div>
-                    <label className="m-cap num mb-1 block text-[11px] text-mute">Name</label>
-                    <input value={name} onChange={e => setName(e.target.value)} className="w-full bg-ink-900 border border-ink-700 rounded p-2 text-bright text-sm" />
+                    <label htmlFor="oil-name">Name</label>
+                    <input id="oil-name" value={name} onChange={e => setName(e.target.value)} />
                   </div>
                   <div>
-                    <label className="m-cap num mb-1 block text-[11px] text-mute">Internal name</label>
-                    <input value={internalName} onChange={e => setInternalName(e.target.value)} maxLength={120} placeholder="Your own label for this oil" className="w-full bg-ink-900 border border-ink-700 rounded p-2 text-bright text-sm" />
+                    <label htmlFor="oil-internal">Internal name</label>
+                    <input id="oil-internal" value={internalName} onChange={e => setInternalName(e.target.value)} maxLength={120} placeholder="Your own label for this oil" />
                   </div>
                   <div>
-                    <label htmlFor="oil-formula" className="m-cap num mb-1 block text-[11px] text-mute">Recreated by formula</label>
-                    <select id="oil-formula" name="formulaId" value={formulaId} onChange={e => setFormulaId(e.target.value)} className="w-full bg-ink-900 border border-ink-700 rounded p-2 text-bright text-sm">
+                    <label htmlFor="oil-formula">Recreated by formula</label>
+                    <select id="oil-formula" name="formulaId" value={formulaId} onChange={e => setFormulaId(e.target.value)}>
                       <option value="">None</option>
                       {formulas.filter((f) => !f.deletedAt).map((f) => <option key={f.id} value={f.id}>{f.name}</option>)}
                     </select>
                     {suggestion}
                   </div>
                   <div>
-                    <label className="m-cap num mb-1 block text-[11px] text-mute">Supplier</label>
-                    <input value={supplier} onChange={e => setSupplier(e.target.value)} className="w-full bg-ink-900 border border-ink-700 rounded p-2 text-bright text-sm" />
+                    <label htmlFor="oil-supplier">Supplier</label>
+                    <input id="oil-supplier" value={supplier} onChange={e => setSupplier(e.target.value)} />
                   </div>
                   <div>
-                    <label className="m-cap num mb-1 block text-[11px] text-mute">Description</label>
-                    <input value={description} onChange={e => setDescription(e.target.value)} className="w-full bg-ink-900 border border-ink-700 rounded p-2 text-bright text-sm" />
+                    <label htmlFor="oil-description">Description</label>
+                    <input id="oil-description" value={description} onChange={e => setDescription(e.target.value)} />
                   </div>
                   <div className="grid grid-cols-2 gap-2.5">
                     <div>
-                      <label className="m-cap num mb-1 block text-[11px] text-mute">Batch Vol (ML)</label>
-                      <input type="number" step="0.01" value={quantity} onChange={e => setQuantity(Number(e.target.value))} className="w-full bg-ink-900 border border-ink-700 rounded p-2 text-bright text-sm" />
+                      <label htmlFor="oil-quantity">Batch vol (ml)</label>
+                      <input id="oil-quantity" type="number" step="0.01" value={quantity} onChange={e => setQuantity(Number(e.target.value))} />
                     </div>
                     <div>
-                      <label className="m-cap num mb-1 block text-[11px] text-mute">Batch Cost ({SYMBOL})</label>
-                      <input type="number" step="0.01" value={price} onChange={e => setPrice(Number(e.target.value))} className="w-full bg-ink-900 border border-ink-700 rounded p-2 text-bright text-sm" />
+                      <label htmlFor="oil-price">Batch cost ({SYMBOL})</label>
+                      <input id="oil-price" type="number" step="0.01" value={price} onChange={e => setPrice(Number(e.target.value))} />
                     </div>
                   </div>
-                </>
+                </div>
               )}
-            </div>
-          </Panel>
-
-          <Panel title="Bottling Production Formula">
-
-            <div className="space-y-3 px-3.5 pb-3.5">
-              <div className="text-xs text-mute leading-relaxed">
-                Costing dashboard for perfumers: batch size, concentrate load, ingredient costs, packaging, overhead, and target margin.
-              </div>
-              
-              <div className="grid grid-cols-2 gap-2.5">
-                <div>
-                  <label className="m-cap num mb-1 block text-[11px] text-mute">Volume (ml)</label>
-                  <input type="number" value={targetVolume} onChange={e => setTargetVolume(Number(e.target.value))} className="w-full bg-ink-900 border border-ink-700 rounded p-2 text-bright text-sm" />
-                </div>
-                <div>
-                  <label className="m-cap num mb-1 block text-[11px] text-mute">Concentrate (%)</label>
-                  <input type="number" value={concentratePercent} onChange={e => setConcentratePercent(Number(e.target.value))} className="w-full bg-ink-900 border border-ink-700 rounded p-2 text-bright text-sm" />
-                </div>
-                
-                <div>
-                  <label className="m-cap num mb-1 block text-[11px] text-mute">Bottle + cap</label>
-                  <input type="number" step="0.01" value={bottleCost} onChange={e => setBottleCost(Number(e.target.value))} className="w-full bg-ink-900 border border-ink-700 rounded p-2 text-bright text-sm" />
-                </div>
-                <div>
-                  <label className="m-cap num mb-1 block text-[11px] text-mute">Box + label</label>
-                  <input type="number" step="0.01" value={boxCost} onChange={e => setBoxCost(Number(e.target.value))} className="w-full bg-ink-900 border border-ink-700 rounded p-2 text-bright text-sm" />
-                </div>
-                
-                <div>
-                  <label className="m-cap num mb-1 block text-[11px] text-mute">Labor ({SYMBOL})</label>
-                  <input type="number" step="0.01" value={laborCost} onChange={e => setLaborCost(Number(e.target.value))} className="w-full bg-ink-900 border border-ink-700 rounded p-2 text-bright text-sm" />
-                </div>
-                <div>
-                  <label className="m-cap num mb-1 block text-[11px] text-mute">Overhead (%)</label>
-                  <input type="number" value={overheadPercent} onChange={e => setOverheadPercent(Number(e.target.value))} className="w-full bg-ink-900 border border-ink-700 rounded p-2 text-bright text-sm" />
-                </div>
-                
-                <div className="col-span-2">
-                  <label className="m-cap num mb-1 block text-[11px] text-mute text-jade">Target Gross Margin (%)</label>
-                  <input type="number" min="0" max="99.9" step="0.1" value={targetMargin} onChange={e => setTargetMargin(Number(e.target.value))} className="w-full bg-ink-900 border border-jade/30 rounded p-2 text-jade text-sm" />
-                  <p className="mt-1 text-[11px] text-mute">Profit as a percentage of sell price. Must be at least 0% and below 100%.</p>
-                </div>
-              </div>
-            </div>
-          </Panel>
-        </div>
-
-        {/* RIGHT PANEL */}
-        <div className="min-w-0 space-y-3.5">
-          <Panel title="Material Cost Table">
-            <div className="space-y-3.5 px-3.5 pb-3.5">
-              <div className="text-sm text-mute">
-                Edit cost per ml for each neat material, dilution, or working stock used in production.
-              </div>
-
-              
-              {/* Additive Selector */}
-              <div className="space-y-3">
-                <div className="flex gap-2 items-start">
-                  <div className="flex-1 relative">
-                    <label className="m-cap num mb-1 block text-[11px] text-mute">Search additive</label>
-                    <SearchInput
-                      value={selectedAdditiveId ? (ingredients.find((i) => i.id === selectedAdditiveId)?.name || "") : additiveSearch}
-                      onChange={e => {
-                        setSelectedAdditiveId("");
-                        setAdditiveSearch(e.target.value);
-                      }}
-                      onClear={() => {
-                        setSelectedAdditiveId("");
-                        setAdditiveSearch("");
-                      }}
-                      placeholder="Type material name…"
-                      showIcon={false}
-                    />
-                    
-                    {!selectedAdditiveId && additiveSearch && (
-                      <div className="absolute top-full left-0 right-0 mt-1 bg-ink-900 border border-ink-700 rounded shadow-xl z-20 max-h-48 overflow-y-auto">
-                        {ingredients.filter((i) => i.name.toLowerCase().includes(additiveSearch.toLowerCase())).slice(0, 10).map((i) => (
-                          <div 
-                            key={i.id} 
-                            onClick={() => { setSelectedAdditiveId(i.id); setAdditiveSearch(""); }}
-                            className="p-2 hover:bg-ink-800 cursor-pointer text-sm flex justify-between"
-                          >
-                            <span className="text-bright">{i.name}</span>
-                            <span className="text-mute">{isPriced(i) ? `${money(i.pricePerG ?? 0)}/g` : "unpriced"}</span>
-                          </div>
-                        ))}
-                        {ingredients.filter((i) => i.name.toLowerCase().includes(additiveSearch.toLowerCase())).length === 0 && (
-                          <div className="p-2 text-sm text-dim">No materials found. Add to Library first.</div>
-                        )}
-                      </div>
-                    )}
-                  </div>
-                  
-                  <div className="w-24">
-                    <label className="m-cap num mb-1 block text-[11px] text-mute">Dose (%)</label>
-                    <input type="number" step="0.01" value={additiveDose} onChange={e => setAdditiveDose(e.target.value)} className="w-full bg-ink-900 border border-ink-700 rounded p-2 text-bright text-sm" placeholder="1.50" />
-                  </div>
-                  <div className="pt-5">
-                    <Button onClick={handleAddAdditive}>Add</Button>
-                  </div>
-                </div>
-                
-                {/* Quick Add Fixatives */}
-                <div>
-                  <div className="m-cap num mb-1.5 text-[11px] text-mute">Quick select fixatives</div>
-                  <div className="flex flex-wrap gap-2">
-                    {(settings?.customFixatives || "Iso E Super, Ambroxan, Ambrocenide, Javanol, Galaxolide, Ethylene Brassylate, Fixateur 505").split(",").map((f: string) => f.trim()).filter(Boolean).map((f: string) => {
-                      // Check if it exists in their library
-                      const ing = ingredients.find((i) => i.name.toLowerCase() === f.toLowerCase() || i.name.toLowerCase().includes(f.toLowerCase()));
-                      if (!ing) return null;
-                      return (
-                        <button 
-                          key={f}
-                          onClick={() => {
-                            setSelectedAdditiveId(ing.id);
-                            setAdditiveSearch("");
-                          }}
-                          className="m-bevel-raised rounded-full px-2.5 py-1 text-[11.5px] text-bright transition-colors"
-                        >
-                          + {ing.name}
-                        </button>
-                      );
-                    })}
-                  </div>
-                </div>
-              </div>
-
-
-              {/* Summary Cards */}
-              <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
-                <div className="m-box p-2.5">
-                  <div className="m-cap num mb-1 text-[11px] text-mute">Material cost</div>
-                  <div className="text-[18px] tabular-nums text-bright">{costMoney(coreMaterialCost, unpriced)}</div>
-                </div>
-                <div className="m-box p-2.5">
-                  <div className="m-cap num mb-1 text-[11px] text-mute">Overhead</div>
-                  <div className="text-[18px] tabular-nums text-bright">{costMoney(overheadCost, overheadPercent > 0 ? unpriced : 0)}</div>
-                </div>
-                <div className="m-box p-2.5">
-                  <div className="m-cap num mb-1 text-[11px] text-mute">Total bottle</div>
-                  <div className="text-[18px] tabular-nums text-bright">{costMoney(totalBottleCost, unpriced)}</div>
-                </div>
-                <div className="m-box p-2.5">
-                  <div className="m-cap num mb-1 text-[11px] text-mute">Target sell</div>
-                  <div className="text-[18px] tabular-nums m-accent-text">
-                    {targetSellPrice === null ? "—" : money(targetSellPrice)}
-                  </div>
-                </div>
-              </div>
-
-              <div className="text-[11px] font-medium text-mute">
-                Fixed additives: {n2(totalAdditivePercent)}% • Alcohol: {n2(alcoholPercent)}% • Ingredients shown: {2 + additives.length} • {unpriced > 0 ? `${unpriced} unpriced: add the missing ${unpriced === 1 ? "price" : "prices"} to get a sell price.` : targetSellPrice === null ? "Enter a valid gross margin to calculate sell price." : `Estimated gross profit at target price: ${money(targetSellPrice - totalBottleCost)}`}
-              </div>
-
-              {/* Table */}
-              <TableWrap fit tableClassName="!min-w-[540px] [&_td:nth-child(2)]:!whitespace-normal">
-                <thead>
-                  <tr>
-                    <Th className="w-6"></Th>
-                    <Th>Ingredient</Th>
-                    <Th>Category</Th>
-                    <Th align="right">%</Th>
-                    <Th align="right">Weight (ml)</Th>
-                    <Th align="right">Cost/ml</Th>
-                    <Th align="right">Line cost</Th>
-                  </tr>
-                </thead>
-                <tbody>
-                  <Tr>
-                    <Td><span className="text-mute">—</span></Td>
-                    <Td className="font-medium text-bright">Concentrated Oil ({oil.name})</Td>
-                    <Td>Oil (Core)</Td>
-                    <Td align="right" mono>{n2(concentratePercent)}</Td>
-                    <Td align="right" className="num text-bright">{n2(oilWeight)}</Td>
-                    <Td align="right" mono>{costMoney(oilCostPerMl, oilUnpriced ? 1 : 0)}</Td>
-                    <Td align="right" mono className="text-bright">{costMoney(oilLineCost, oilUnpriced ? 1 : 0)}</Td>
-                  </Tr>
-                  
-                  {additiveRows.map((r) => (
-                    <Tr key={r.index}>
-                      <Td>
-                        <button onClick={() => handleRemoveAdditive(r.index)} className="text-danger hover:text-danger font-bold">×</button>
-                      </Td>
-                      <Td className="font-medium text-bright">{r.ing?.name || "Unknown Material"}</Td>
-                      <Td>{r.ing?.family || "Additive"}</Td>
-                      <Td align="right" mono>{n2(r.percentage)}</Td>
-                      <Td align="right" className="num text-bright">{n2(r.weight)}</Td>
-                      <Td align="right" mono>{costMoney(r.costPerG, r.unpriced ? 1 : 0)}</Td>
-                      <Td align="right" mono className="text-bright">{costMoney(r.lineCost, r.unpriced ? 1 : 0)}</Td>
-                    </Tr>
-                  ))}
-
-                  <Tr>
-                    <Td><span className="text-mute">—</span></Td>
-                    <Td className="font-medium text-bright">Perfumers Alcohol</Td>
-                    <Td>Solvent</Td>
-                    <Td align="right" mono>{n2(alcoholPercent)}</Td>
-                    <Td align="right" className="num text-bright">{n2(alcoholWeight)}</Td>
-                    <Td align="right" mono>{money(safeAlcoholPrice)}</Td>
-                    <Td align="right" mono className="text-bright">{money(alcoholLineCost)}</Td>
-                  </Tr>
-                </tbody>
-              </TableWrap>
-
-              {oil.id && canBottle({ id: oil.id, concentrateOnly: oil.concentrateOnly }) ? (
-                <OilBottling
-                  oil={{ id: oil.id, name: oil.name, quantity: oil.quantity, usedQuantity: oil.usedQuantity }}
-                  runs={runs}
-                  ingredients={ingredients.map((i) => ({ ...i, stockG: i.stockG ?? 0, pricePerG: i.pricePerG ?? 0 }))}
-                  volumeMl={targetVolume}
-                  concentratePercent={concentratePercent}
-                  additives={additives}
-                />
-              ) : (
-                <p className="text-[12px] text-mute">The batch that made this oil already took its materials from stock.</p>
-              )}
-            </div>
-          </Panel>
-        </div>
+          </div>
+        </details>
       </div>
     </Modal>
+  );
+}
+
+/** One number the costing is worked from. */
+function CostField({ label, value, onValue, ...rest }: { label: string; value: number; onValue: (n: number) => void } & Omit<React.InputHTMLAttributes<HTMLInputElement>, "value" | "onChange" | "type">) {
+  const id = useId();
+  return (
+    <div className="min-w-0">
+      <label htmlFor={id}>{label}</label>
+      <input id={id} type="number" value={value} onChange={(e) => onValue(Number(e.target.value))} {...rest} />
+    </div>
   );
 }
 

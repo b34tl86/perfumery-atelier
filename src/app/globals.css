@@ -940,11 +940,22 @@ body.privacy-mode .obfuscated {
 .m-seg.is-mini button { min-height: 24px; padding: 0 9px; border-radius: 9px; font-size: 11px; }
 /* A card inside a window, and its rows of label and value. */
 .m-box { border: 1px solid var(--m-line); border-radius: 16px; background: var(--m-panel); }
+/* A section of a window that waits to be opened: its name, then what you would open it to check. */
+.m-fold { border-top: 1px solid var(--m-line); }
+.m-fold > summary { display: flex; align-items: baseline; gap: 10px; min-height: 44px; padding: 12px 0; cursor: pointer; list-style: none; font-size: 14px; font-weight: 500; color: var(--color-bright); }
+.m-fold > summary::-webkit-details-marker { display: none; }
+.m-fold > summary::before { content: ""; flex: none; align-self: center; width: 6px; height: 6px; margin: 0 4px 0 2px; border: solid var(--color-dim); border-width: 0 1.5px 1.5px 0; transform: rotate(-45deg); }
+.m-fold[open] > summary::before { transform: rotate(45deg); }
+.m-fold > summary > span:first-child { flex: none; }
+.m-fold-note { min-width: 0; margin-left: auto; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 12.5px; font-weight: 400; color: var(--color-dim); }
 .m-accent-text { color: var(--m-accent); }
 :root:not([data-scheme="dark"]) .m-accent-text { color: var(--color-bright); }
 .m-ledger { display: flex; flex-direction: column; font-size: 12.5px; }
 .m-ledger > div { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 2px 12px; padding: 6px 0; border-top: 1px solid var(--m-line); }
 .m-ledger > div > :last-child:not(:first-child) { text-align: right; }
+/* Across a whole window, a value sits beside its label, not at the far edge. */
+.m-fold .m-ledger > div { display: grid; grid-template-columns: 110px minmax(0, 1fr); }
+.m-fold .m-ledger > div > :not(:first-child) { grid-column: 2; margin-top: 0; text-align: left; }
 /* A window ends: what deletes or clears on the left, then Cancel and the main button on the right. */
 .m-window > footer .m-btn { height: 34px; padding-block: 0; font-size: 12.5px; }
 @media (width < 40rem) {
