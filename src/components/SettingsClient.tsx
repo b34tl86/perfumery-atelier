@@ -829,10 +829,32 @@ export function SettingsClient({
                 </form>
               </Panel>
 
+              <BackupPanel />
+
+              <Panel title="System Status & Infrastructure">
+                <dl className="grid gap-x-6 gap-y-3 p-4 text-[11px] sm:grid-cols-3">
+                  {[
+                    [
+                      "AI Gateway Connectivity",
+                      <span key="ai" className="flex items-center gap-2 font-medium">
+                        <span aria-hidden className={`h-2 w-2 rounded-full ${aiGatewayConnected ? "bg-ok" : "bg-danger"}`} />
+                        {aiGatewayConnected ? "Online" : "Disconnected"}
+                      </span>,
+                    ],
+                    ["Database Engine", "Neon Serverless PostgreSQL"],
+                    ["Atelier Release", "v0.2.0 (Atelier Edition)"],
+                  ].map(([name, value]) => (
+                    <div key={String(name)} className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 sm:block">
+                      <dt className="text-mute sm:mb-1">{name}</dt>
+                      <dd className="text-[12px] text-bright">{value}</dd>
+                    </div>
+                  ))}
+                </dl>
+              </Panel>
               </div>
               <div>
               <Panel title="Security & Confidentiality">
-                <div className="flex items-center justify-between p-4">
+                <div className="flex items-center justify-between gap-4 p-4">
                   <div>
                     <span className="text-[12px] font-semibold text-bright block mb-1">Privacy Mode</span>
                     <p className="text-[11px] text-mute max-w-md leading-relaxed">
@@ -840,8 +862,12 @@ export function SettingsClient({
                     </p>
                   </div>
                   <button
+                    type="button"
+                    role="switch"
+                    aria-checked={privacy}
+                    aria-label="Privacy Mode"
                     onClick={togglePrivacy}
-                    className={`relative inline-flex h-6 w-11 items-center rounded-full transition-colors ${
+                    className={`tap relative inline-flex h-6 w-11 shrink-0 items-center rounded-full transition-colors ${
                       privacy ? "bg-jade" : "bg-ink-700"
                     }`}
                   >
@@ -889,41 +915,6 @@ export function SettingsClient({
                     </Button>
                   </div>
                 </form>
-              </Panel>
-
-              <BackupPanel />
-
-              <Panel title="System Status & Infrastructure">
-                <div className="space-y-3 p-4 text-[11px]">
-                  <div className="flex items-center justify-between pb-3 border-b border-ink-800">
-                    <span className="text-dim">AI Gateway Connectivity</span>
-                    <div className="flex items-center gap-2">
-                      <span className="relative flex h-2.5 w-2.5">
-                        {aiGatewayConnected && (
-                          <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-ok opacity-75"></span>
-                        )}
-                        <span
-                          className={`relative inline-flex rounded-full h-2.5 w-2.5 ${
-                            aiGatewayConnected ? "bg-ok" : "bg-danger"
-                          }`}
-                        ></span>
-                      </span>
-                      <span className="text-[11px] font-medium text-mute">
-                        {aiGatewayConnected ? "Online" : "Disconnected"}
-                      </span>
-                    </div>
-                  </div>
-
-                  <div className="flex items-center justify-between pb-3 border-b border-ink-800">
-                    <span className="text-dim">Database Engine</span>
-                    <span className="text-mute font-mono text-[11px]">Neon Serverless PostgreSQL</span>
-                  </div>
-
-                  <div className="flex items-center justify-between">
-                    <span className="text-dim">Atelier Release</span>
-                    <span className="text-mute font-mono text-[11px]">v0.2.0 (Atelier Edition)</span>
-                  </div>
-                </div>
               </Panel>
               </div>
             </div>

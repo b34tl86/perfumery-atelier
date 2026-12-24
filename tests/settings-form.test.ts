@@ -46,3 +46,12 @@ test("every field still on the form is read by something", () => {
 test("the fields kept for wiring are on the form", () => {
   for (const field of WIRED) assert.ok(form().includes(`name="${field}"`), `${field} is on the form`);
 });
+
+test("AI & System keeps the system in the wide column and the person in the narrow one", () => {
+  const tab = form().slice(form().indexOf('activeTab === "intelligence"'));
+  const order = ['title="Olfactory AI Intelligence"', "<BackupPanel />", 'title="System Status & Infrastructure"', 'title="Security & Confidentiality"', 'title="Account"'];
+  const at = order.map((part) => tab.indexOf(part));
+  assert.ok(at.every((i) => i > 0), "every card is still there");
+  assert.deepEqual(at, [...at].sort((a, b) => a - b));
+  assert.match(tab, /role="switch"\s+aria-checked=\{privacy\}/, "privacy is announced as a switch");
+});

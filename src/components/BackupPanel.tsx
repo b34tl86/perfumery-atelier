@@ -137,7 +137,7 @@ export function BackupPanel() {
               Sign-in accounts and AI keys are not in it.
             </p>
           </div>
-          <Button type="button" variant="primary" disabled={busy !== null} onClick={() => void onDownload(true)}>
+          <Button type="button" className="ml-auto" disabled={busy !== null} onClick={() => void onDownload(true)}>
             {busy === "backup" ? "Preparing…" : "Download backup"}
           </Button>
         </div>
@@ -170,7 +170,7 @@ export function BackupPanel() {
             className="hidden"
             onChange={(e) => void onChoose(e.target.files?.[0] ?? null)}
           />
-          <Button type="button" disabled={busy !== null} onClick={() => fileInput.current?.click()}>
+          <Button type="button" className="ml-auto" disabled={busy !== null} onClick={() => fileInput.current?.click()}>
             {busy === "check" ? "Reading…" : "Choose a backup file"}
           </Button>
         </div>
