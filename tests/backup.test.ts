@@ -38,6 +38,7 @@ test("every table of bench data is in a backup, and sign-in accounts are not", (
   const before = (a: string, b: string) => names.indexOf(a) < names.indexOf(b);
   assert.ok(before("formulas", "evaluations") && before("formulas", "batches") && before("accords", "accordEvaluations"));
   assert.ok(before("ingredients", "stockTransactions") && before("feeds", "feedItems"));
+  assert.ok(before("inspiredOils", "inspiredOilRuns"), "a run points at its oil");
 });
 
 test("a backup carries no keys that could unlock anything", () => {

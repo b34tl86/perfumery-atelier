@@ -40,6 +40,7 @@ export const BACKUP_TABLES: BackupTable[] = [
   { name: "evaluations", label: "Formula evaluations", table: schema.evaluations, key: "id" },
   { name: "accordEvaluations", label: "Accord evaluations", table: schema.accordEvaluations, key: "id" },
   { name: "inspiredOils", label: "Inspired oils", table: schema.inspiredOils, key: "id" },
+  { name: "inspiredOilRuns", label: "Bottling runs", table: schema.inspiredOilRuns, key: "id" },
   { name: "stockTransactions", label: "Stock records", table: schema.stockTransactions, key: "id" },
   { name: "attachments", label: "Documents", table: schema.attachments, key: "id" },
   { name: "feeds", label: "Feeds", table: schema.feeds, key: "id" },

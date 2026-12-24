@@ -274,7 +274,7 @@ export const stockTransactions = pgTable(
     ingredientId: text("ingredient_id")
       .notNull()
       .references(() => ingredients.id, { onDelete: "cascade" }),
-    /** batch_draw | manual_adjust | delivery | correction | reversal */
+    /** batch_draw | bottling_draw | manual_adjust | delivery | correction | reversal */
     type: text("type").notNull().default("manual_adjust"),
     deltaG: doublePrecision("delta_g").notNull(),
     balanceAfterG: doublePrecision("balance_after_g").notNull(),
@@ -492,6 +492,10 @@ export const inspiredOils = pgTable("inspired_oils", {
   /** The Type formula that recreates this oil. No foreign key: deleting the formula never blocks or cascades; recreationOf() hides it. */
   formulaId: text("formula_id"),
   quantity: doublePrecision("quantity").notNull().default(0), // Total volume/weight purchased
+  /** Cumulative millilitres consumed by recorded bottling runs. Kept separate so price / quantity never shifts. */
+  usedQuantity: doublePrecision("used_quantity").notNull().default(0),
+  /** Weighed on the bench and not bottled yet. Any other batch oil already went into the bottles its batch made. */
+  concentrateOnly: boolean("concentrate_only").notNull().default(false),
   price: doublePrecision("price").notNull().default(0), // Total price paid
   date: timestamp("date", { withTimezone: true }).notNull().defaultNow(),
   
@@ -510,6 +514,36 @@ export const inspiredOils = pgTable("inspired_oils", {
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
 });
+
+/** Recorded bottling runs for inspired oils, with exact stock taken so deleting/undoing reverses honestly. */
+export const inspiredOilRuns = pgTable(
+  "inspired_oil_runs",
+  {
+    id: text("id").primaryKey(),
+    inspiredOilId: text("inspired_oil_id")
+      .notNull()
+      .references(() => inspiredOils.id, { onDelete: "cascade" }),
+    code: text("code").notNull(),
+    date: text("date").notNull(),
+    units: integer("units").notNull().default(1),
+    volumeMl: doublePrecision("volume_ml").notNull().default(50),
+    concentratePercent: doublePrecision("concentrate_percent").notNull().default(30),
+    oilUsedMl: doublePrecision("oil_used_ml").notNull().default(0),
+    /** What the oil's remaining stock actually gave (less than oilUsedMl if it ran dry). */
+    takenOilMl: doublePrecision("taken_oil_ml").notNull().default(0),
+    alcoholUsedMl: doublePrecision("alcohol_used_ml").notNull().default(0),
+    /** Raw material additives + optional carrier alcohol drawn from `ingredients`. */
+    deductions: jsonb("deductions")
+      .$type<{ ingredientId: string; grams: number; takenG?: number; cost?: number }[]>()
+      .notNull()
+      .default(sql`'[]'::jsonb`),
+    notes: text("notes"),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [index("inspired_oil_runs_oil_idx").on(t.inspiredOilId)],
+);
+
+export type InspiredOilRun = typeof inspiredOilRuns.$inferSelect;
 
 /** Saved label designs. Soft-deleted so a template used on an old print can be restored. */
 export const labelTemplates = pgTable("label_templates", {
