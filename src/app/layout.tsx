@@ -7,7 +7,7 @@ import { Sidebar, type NavCounts } from "@/components/Sidebar";
 import { getNavCounts, getSettings } from "@/db/queries";
 import { DEFAULT_BENCH_PREFS, toBenchPrefs } from "@/lib/benchPrefs";
 import { BenchPrefsProvider } from "@/components/bench-prefs";
-import { hasSession } from "@/lib/auth";
+import { currentUser, hasSession } from "@/lib/auth";
 import { PaletteProvider } from "@/components/PaletteProvider";
 import { Shell } from "@/components/Shell";
 import { PWARegister } from "@/components/PWARegister";
@@ -62,8 +62,11 @@ export default async function RootLayout({ children }: { children: React.ReactNo
   // visitor who has not signed in.
   let counts = EMPTY_COUNTS;
   let prefs = DEFAULT_BENCH_PREFS;
+  let userName: string | null = null;
   try {
     if (await hasSession()) {
+      const user = await currentUser();
+      userName = user && (user.name || user.email);
       prefs = toBenchPrefs(await getSettings());
       counts = await getNavCounts(prefs.lowStockFloorG);
     }
@@ -86,7 +89,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
           Skip to content
         </a>
         <BenchPrefsProvider value={prefs}>
-          <Sidebar counts={counts} />
+          <Sidebar counts={counts} user={userName} />
           <Shell>{children}</Shell>
           <PaletteProvider />
           <PWARegister />

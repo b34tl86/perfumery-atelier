@@ -115,14 +115,47 @@ function toggleFrostGraphite() {
   document.cookie = `${THEME_COOKIE}=${next}; path=/; max-age=31536000; samesite=lax`;
 }
 
-export function Sidebar({ counts }: { counts: NavCounts }) {
+/** The up-and-down chevrons at the end of both sidebar cards. */
+function UpDown() {
+  return (
+    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round" className="shrink-0 text-mute" aria-hidden>
+      <path d="m8 9 4-4 4 4M16 15l-4 4-4-4" />
+    </svg>
+  );
+}
+
+/** First and last initial: "John Rivera" is JR. */
+const initials = (name: string) => {
+  const words = name.trim().split(/\s+/);
+  return ((words[0]?.[0] ?? "") + (words.length > 1 ? words[words.length - 1][0] : "")).toUpperCase();
+};
+
+export function Sidebar({ counts, user }: { counts: NavCounts; /** The signed-in name; null when signed out. */ user: string | null }) {
   const { houseName } = useBenchPrefs();
   const pathname = usePathname();
   const collapsed = useSyncExternalStore(subscribe, getSnapshot, getServerSnapshot);
   const [drawer, setDrawer] = useState(false);
 
+  const userCard = user && (
+    <Link
+      href="/settings"
+      onClick={() => setDrawer(false)}
+      title="Open Settings"
+      className="m-glass flex w-full shrink-0 items-center rounded-[18px] bg-ink-900/55 text-left shadow-[inset_0_0_0_1px_rgba(128,128,128,0.08)] transition-colors hover:bg-(--m-raised) mt-auto gap-[11px] py-[9px] pl-[9px] pr-3"
+    >
+      <span aria-hidden className="m-bevel-raised flex h-[38px] w-[38px] shrink-0 items-center justify-center !rounded-full text-[12px] font-medium text-bright">
+        {initials(user)}
+      </span>
+      <span className="min-w-0 flex-1 leading-tight">
+        <span className="block truncate text-[13.5px] font-medium text-bright">{user}</span>
+        <span className="block text-[12px] text-mute">Master perfumer</span>
+      </span>
+      <UpDown />
+    </Link>
+  );
+
   const renderNav = () => (
-    <nav className="flex flex-1 flex-col gap-3 overflow-y-auto" aria-label="Main navigation">
+    <nav className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto [@media(min-height:1000px)]:gap-[18px]" aria-label="Main navigation">
       {GROUPS.map((g, gi) => (
         <div key={g.title ?? `g${gi}`} className="flex flex-col gap-0.5">
           {g.title && (
@@ -230,6 +263,7 @@ export function Sidebar({ counts }: { counts: NavCounts }) {
               </button>
             </div>
             {renderNav()}
+            {userCard}
           </aside>
         </div>
       )}
@@ -344,18 +378,22 @@ export function Sidebar({ counts }: { counts: NavCounts }) {
           data-theme="rail"
           className="m-bevel-panel app-side fixed inset-y-3.5 z-30 hidden w-[264px] flex-col gap-4 rounded-[32px] p-4 transition-all duration-200 ease-out min-[761px]:flex"
         >
-          {/* Workspace header card */}
-          <div className="m-glass flex items-center gap-2.5 rounded-[18px] bg-ink-900/55 p-2 shadow-[inset_0_0_0_1px_rgba(128,128,128,0.08)]">
-            <Link href="/" className="flex min-w-0 flex-1 items-center gap-2.5" title="Atelier bench">
-              <span className="m-rail-capsule flex h-10 w-10 shrink-0 items-center justify-center rounded-[14px] text-[#f4f5f6]">
-                <FlaskMark size={16} />
-              </span>
-              <span className="flex min-w-0 flex-col">
-                <span className="font-display text-[15px] font-semibold leading-tight text-bright">Atelier</span>
-                {houseName && <span className="truncate text-[11px] text-mute">{houseName}</span>}
-              </span>
-            </Link>
-          </div>
+          {/* Workspace card: collapses the sidebar to the icon strip, whose flask opens it again. */}
+          <button
+            type="button"
+            onClick={toggleCollapsed}
+            title="Collapse sidebar"
+            className="m-glass flex w-full shrink-0 items-center rounded-[18px] bg-ink-900/55 text-left shadow-[inset_0_0_0_1px_rgba(128,128,128,0.08)] transition-colors hover:bg-(--m-raised) gap-3 py-2 pl-2 pr-2.5"
+          >
+            <span aria-hidden className="m-rail-capsule flex h-10 w-10 shrink-0 items-center justify-center !rounded-[14px] text-[16px] font-semibold text-[#f4f5f6]">
+              A
+            </span>
+            <span className="min-w-0 flex-1 leading-tight">
+              <span className="block text-[14px] font-medium text-bright">Atelier</span>
+              {houseName && <span className="block truncate text-[11px] leading-[15px] text-mute">{houseName}</span>}
+            </span>
+            <UpDown />
+          </button>
 
           {/* Recessed search well triggering existing CommandPalette */}
           <button
@@ -375,30 +413,7 @@ export function Sidebar({ counts }: { counts: NavCounts }) {
 
           {renderNav()}
 
-          <div className="mt-auto flex items-center gap-1">
-            <button
-              onClick={toggleCollapsed}
-              aria-label="Minimize sidebar"
-              className="flex flex-1 items-center gap-2 rounded-[12px] px-3 py-2 text-[11px] font-medium text-mute transition-colors hover:bg-ink-800/60 hover:text-bright"
-            >
-              <span className="shrink-0 rotate-180 transition-transform duration-200">
-                <Icon name="chevron" />
-              </span>
-              <span>Collapse</span>
-            </button>
-            <button
-              type="button"
-              onClick={toggleFrostGraphite}
-              title="Switch Frost / Graphite theme"
-              aria-label="Switch Frost or Graphite theme"
-              className="flex h-8 w-8 shrink-0 items-center justify-center rounded-[10px] text-mute transition-colors hover:bg-ink-800/60 hover:text-bright"
-            >
-              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.7} strokeLinecap="round" strokeLinejoin="round" aria-hidden>
-                <circle cx="12" cy="12" r="4" />
-                <path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4" />
-              </svg>
-            </button>
-          </div>
+          {userCard}
         </aside>
       )}
     </>
