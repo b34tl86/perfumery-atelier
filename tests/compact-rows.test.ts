@@ -39,10 +39,12 @@ test("a browser that blocks storage still works, just without remembering", asyn
   (globalThis as Record<string, unknown>).localStorage = real;
 });
 
-test("Shopping has the same three views as the library pages", () => {
-  const src = fs.readFileSync(path.join(__dirname, "..", "src", "components", "ShoppingClient.tsx"), "utf8");
-  assert.match(src, /<ViewSwitch view=\{view\} onChange=\{setView\} compact=\{compact\}/);
-  assert.match(src, /"m-cards"/);
+test("Shopping and Production have the same three views as the library pages", () => {
+  for (const f of ["ShoppingClient", "ProductionClient"]) {
+    const src = fs.readFileSync(path.join(__dirname, "..", "src", "components", `${f}.tsx`), "utf8");
+    assert.match(src, /<ViewSwitch view=\{view\} onChange=\{setView\} compact=\{compact\}/, f);
+    assert.match(src, /"m-cards"/, f);
+  }
 });
 
 test("every list page has Compact and Detailed at the end of its filter row", () => {

@@ -27,6 +27,7 @@ import {
   Tr,
   MoreMenu,
   ViewSwitch,
+  type ViewMode,
   UndoToastBottom,
   menuItem,
 } from "./ui";
@@ -77,7 +78,10 @@ export function ProductionClient({
 }) {
   const [open, setOpen] = useState(startOpen);
   const [query, setQuery] = useState("");
-  const [compact, setCompactRows] = useCompactRows("production", false);
+  const [view, setView] = useState<ViewMode>("list");
+  const [compactRows, setCompactRows] = useCompactRows("production", false);
+  const cards = view === "cards";
+  const compact = compactRows && !cards;
   const [sort, setSort] = useState<"date" | "code" | "name" | "progress" | "cost">("date");
   const [desc, setDesc] = useState(true);
   const [deleteTarget, setDeleteTarget] = useState<Batch | null>(null);
@@ -217,14 +221,14 @@ export function ProductionClient({
             sort={sort} desc={desc} onSort={(k) => setSort(k)} onFlip={() => setDesc(!desc)}
           />
           <div className="m-view">
-            <ViewSwitch compact={compact} onCompact={setCompactRows} />
+            <ViewSwitch view={view} onChange={setView} compact={compact} onCompact={setCompactRows} />
           </div>
         </div>
 
         {shown.length === 0 ? (
           <Empty>{rows.length === 0 ? "No batches recorded yet." : "No matching batches."}</Empty>
         ) : (
-          <ul className="flex flex-col gap-3">
+          <ul className={cards ? "m-cards" : "flex flex-col gap-3"}>
             {shown.map(({ batch: b, formula: f, costing: c, unpriced, ready, day, status }) => {
               const facts: [string, ReactNode][] = [
                 ["Compound", grams(c.batchCompoundG)],
@@ -246,7 +250,7 @@ export function ProductionClient({
                     <div className="flex min-w-0 items-center gap-2.5">
                       <IdTag>{b.code}</IdTag>
                       {f ? (
-                        <Link href={`/formulas/${f.id}`} className="truncate text-[14.5px] font-medium text-bright hover:text-jade">
+                        <Link href={`/formulas/${f.id}`} className={`${cards ? "min-w-0 [overflow-wrap:anywhere]" : "truncate"} text-[14.5px] font-medium text-bright hover:text-jade`}>
                           {f.name} v{f.version}
                         </Link>
                       ) : (
@@ -272,9 +276,9 @@ export function ProductionClient({
                   <div className="m-bar h-1.5 overflow-hidden rounded-full bg-ink-800" role="img" aria-label={status}>
                     <div className={`h-full rounded-full ${day < restDays ? "bg-dim" : "m-glow-pip"}`} style={{ width: `${(day / Math.max(restDays, 1)) * 100}%` }} />
                   </div>
-                  <dl className="num flex flex-wrap gap-x-[18px] gap-y-1 text-[12px]">
+                  <dl className={`num text-[12px] ${cards ? "flex flex-col gap-1" : "flex flex-wrap gap-x-[18px] gap-y-1"}`}>
                     {facts.filter(([k]) => !compact || SHORT_FACTS.has(k)).map(([k, v]) => (
-                      <div key={k} className="flex gap-1.5"><dt className="text-dim">{k}:</dt><dd className="font-medium text-bright">{v}</dd></div>
+                      <div key={k} className={`flex gap-1.5 ${cards ? "justify-between" : ""}`}><dt className="text-dim">{k}:</dt><dd className="font-medium text-bright">{v}</dd></div>
                     ))}
                   </dl>
                 </li>
