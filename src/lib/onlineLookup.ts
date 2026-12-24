@@ -127,12 +127,18 @@ async function pubchemHeading(cid: number, heading: string): Promise<string[]> {
 
 // ── Wikipedia ────────────────────────────────────────────────────────────
 
+/** Wikipedia answers an unknown name with the nearest spelling, which is about something else. */
+function isAbout(name: string, title: string): boolean {
+  const plain = (s: string) => s.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, " ").trim();
+  return plain(title.replace(/\s*\([^)]*\)$/, "")) === plain(name);
+}
+
 async function wikipediaSummary(name: string): Promise<{ title: string; extract: string } | null> {
   const search = (await getJson(
     `${WIKI}/w/api.php?action=opensearch&limit=1&format=json&search=${encodeURIComponent(name)}`,
   )) as [string, string[]] | null;
   const title = search?.[1]?.[0];
-  if (!title) return null;
+  if (!title || !isAbout(name, title)) return null;
   const page = (await getJson(`${WIKI}/api/rest_v1/page/summary/${encodeURIComponent(title)}`)) as {
     type?: string;
     extract?: string;
