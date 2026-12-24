@@ -30,6 +30,7 @@ import {
 } from "@/lib/materialSpec";
 import { allergenNames, withAllergens } from "@/lib/materialFill";
 import type { SuggestedMaterial } from "@/lib/materialLookup";
+import { goodScentsTerm, openGoodScents } from "@/lib/goodScents";
 import { isValidCas } from "@/lib/onlineLookup";
 import { LookupSources } from "./LookupSources";
 import { AllergenChecklist, Field, IssueText, NumberInput, ScaleInput, TagInput } from "./MaterialFields";
@@ -511,7 +512,7 @@ export function MaterialEditor({
                 ))}
               </datalist>
               <p className="mt-1 text-[11px] text-mute">
-                With a page here the AI reads only that page. Leave it blank and it searches the web. Supported sites include Givaudan, Symrise, Perfumer’s World, Perfumer’s Apprentice, and Fraterworks.
+                With a page here the AI reads only that page. Leave it blank and it searches the web. To use The Good Scents Company, open it below, find the material, then copy its page address here. Supported sites also include Givaudan, Symrise, Perfumer’s World, Perfumer’s Apprentice, and Fraterworks.
               </p>
             </div>
             <div className="flex flex-wrap items-center gap-2">
@@ -530,6 +531,9 @@ export function MaterialEditor({
               </Button>
               <Button type="button" onClick={() => enrich.run("online")} disabled={enrich.enriching || !d.name.trim()}>
                 Search online (PubChem)
+              </Button>
+              <Button type="button" title="Opens their search in a new tab" onClick={() => openGoodScents(goodScentsTerm(d))} disabled={!d.name.trim()}>
+                Good Scents Company ↗
               </Button>
               <span className="min-w-[200px] flex-1 text-[11px] text-mute">
                 Suggests values for “{d.name.trim() || "this material"}”. Nothing changes until you accept it.

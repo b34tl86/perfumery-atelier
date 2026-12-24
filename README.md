@@ -127,7 +127,7 @@ page: paste its URL (or select a saved supplier product link) in the material
 editor. The page text is provided to AI as the primary evidence and its citation
 is shown with the proposed fields; nothing is applied until reviewed. Source
 fetching is limited to HTTPS pages on supported perfumery domains, including
-Givaudan, Symrise, Perfumer's World, Perfumer's Apprentice, and Fraterworks. If a
+The Good Scents Company, Givaudan, Symrise, Perfumer's World, Perfumer's Apprentice, and Fraterworks. If a
 source URL is supplied but cannot be fetched or analyzed, the lookup reports the
 failure instead of silently substituting unsourced facts.
 
