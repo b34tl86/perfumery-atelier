@@ -1,4 +1,4 @@
-import { getBenchData, getFormula, getSettings, listEvaluations } from "@/db/queries";
+import { getFormula, getSettings, listAccords, listEvaluations, listIngredients } from "@/db/queries";
 import type { Component } from "@/db/schema";
 import { getAICandidates } from "@/lib/aiWrapper";
 import { askAssistant } from "@/lib/askAssistant";
@@ -11,15 +11,21 @@ export async function askAboutFormula(input: { formulaId: string; components: Co
 
   const request = AskInput.safeParse(input);
   if (!request.success) {
-    // A bad number on a line is the owner's to correct; reloading would not help.
-    const line = request.error.issues.find((i) => i.path[0] === "components" && typeof i.path[1] === "number")?.path[1];
-    return {
-      ok: false,
-      error:
-        typeof line === "number"
-          ? `Line ${line + 1} has parts or a strength the assistant cannot use. Correct it and ask again.`
-          : "That question could not be sent. Reload the page and try again.",
-    };
+    // A bad number is the owner's to correct, so say which; a reload would lose unsaved edits.
+    const { issues } = request.error;
+    const line = issues.find((i) => i.path[0] === "components" && typeof i.path[1] === "number")?.path[1];
+    if (typeof line === "number") {
+      // The sheet shows no line numbers, so name the material too.
+      const refId = input.components[line]?.refId;
+      const named = await Promise.all([listIngredients(true), listAccords(true)]).then(
+        (rows) => rows.flat().find((r) => r.id === refId)?.name,
+        () => undefined,
+      );
+      const where = named ? `${named} (line ${line + 1})` : `Line ${line + 1}`;
+      return { ok: false, error: `${where} has parts or a strength the assistant cannot use. Correct it and ask again.` };
+    }
+    if (issues.some((i) => i.path[0] === "concentration")) return { ok: false, error: "Set the concentration between 0.1 and 100%, then ask again." };
+    return { ok: false, error: "That question could not be sent. Try asking again." };
   }
   const { formulaId, components, concentration, turns } = request.data;
 
@@ -27,8 +33,8 @@ export async function askAboutFormula(input: { formulaId: string; components: Co
     const formula = await getFormula(formulaId);
     if (!formula) return { ok: false, error: "This formula no longer exists." };
 
-    // getBenchData blanks the provider keys, so they are read from getSettings.
-    const [{ ingredients, accords }, evaluations, settings] = await Promise.all([getBenchData(), listEvaluations(formulaId), getSettings()]);
+    // Deleted rows too: a line on the sheet may still point at one.
+    const [ingredients, accords, evaluations, settings] = await Promise.all([listIngredients(true), listAccords(true), listEvaluations(formulaId), getSettings()]);
     const sheet = {
       name: formula.name,
       brief: formula.brief,

@@ -46,7 +46,6 @@ const ComponentShape = z.object({
   kind: z.enum(["ingredient", "accord"]),
   parts: z.number().nonnegative(),
   dilution: z.number().gt(0).max(100).optional(),
-  comment: z.string().optional(),
 });
 
 /** What the browser sends to /api/assistant. */
@@ -54,7 +53,7 @@ export const AskInput = z.object({
   formulaId: z.string().min(1).max(200),
   // Checked, not rebuilt, so a line keeps any field the shape does not name.
   components: z.array(z.custom<Component>((c) => ComponentShape.safeParse(c).success)).max(300),
-  concentration: z.number().gt(0).max(100),
+  concentration: z.number().min(0.1).max(100),
   turns: z
     .array(
       z.discriminatedUnion("role", [

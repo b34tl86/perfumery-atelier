@@ -107,6 +107,14 @@ priority over the direct Google/OpenAI keys saved in Settings. If OmniRoute is
 unreachable, material lookup falls through to those keys, and then to a keyless
 PubChem + Wikipedia lookup (also available directly via **Search online**).
 
+**Ask AI** on a formula page answers questions about the sheet on screen and
+suggests changes. You tick the ones you want and apply them; nothing is saved
+until **Save formula**. The app works out the cost, IFRA and pyramid effect
+itself. Each question sends the formula, its brief, notes and latest five
+evaluations, and your in-stock materials with their prices to the configured AI
+provider. Supplier names and other formulas are not sent, and the conversation
+is not stored.
+
 Material **Extract material info** can also use a supplier or manufacturer product
 page: paste its URL (or select a saved supplier product link) in the material
 editor. The page text is provided to AI as the primary evidence and its citation

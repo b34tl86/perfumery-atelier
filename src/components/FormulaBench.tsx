@@ -1748,6 +1748,7 @@ export function FormulaBench({
               dirty={dirty}
               onChange={(next) => {
                 setComponents(next);
+                setSelected(new Set());
                 setDirty(true);
               }}
               onClose={() => {

@@ -7,7 +7,7 @@ const src = (f: string) => fs.readFileSync(path.join(__dirname, "..", "src", "co
 
 test("an answer only applies to the sheet it was asked about", () => {
   const panel = src("FormulaAssistant.tsx");
-  assert.match(panel, /const stale = components !== asked;/);
+  assert.match(panel, /const stale = components !== asked \|\| concentration !== answer\?\.concentration;/);
   assert.match(panel, /disabled=\{stale \|\|[^}]*\}[^>]*>\s*(\{[^\n]*)?Apply/, "Apply is off for a stale answer");
   assert.match(panel, /The sheet changed since this answer\. Ask again\./);
 });
@@ -61,4 +61,23 @@ test("an edit made while saving stays unsaved", () => {
   const bench = src("FormulaBench.tsx");
   assert.match(bench, /await saveFormula\(fd\);[\s\S]{0,300}latest\.current\.components === components && latest\.current\.concentration === concentration\) setDirty\(false\)/);
   assert.match(bench, /useEffect\(\(\) => \{\s*latest\.current = \{ components, concentration \};/);
+});
+
+test("only the answer that was applied looks applied; any other stale one says so", () => {
+  const panel = src("FormulaAssistant.tsx");
+  assert.match(panel, /const appliedHere = appliedNow && applied\?\.answer === answer;/);
+  assert.match(panel, /\(!stale \|\| appliedHere\)/, "effect table");
+  assert.match(panel, /stale && !appliedHere &&/, "stale note");
+  assert.match(panel, /changes\.length > 0 && !appliedHere &&/, "Tick all and Apply");
+  assert.match(panel, /\{appliedNow && \(/, "Undo stays while the applied sheet is on screen, whatever the concentration");
+});
+
+test("a suggestion left out is not blamed on what the owner has", () => {
+  const panel = src("FormulaAssistant.tsx");
+  assert.match(panel, /1 suggestion was left out because it could not be used on this sheet\./);
+  assert.match(panel, /suggestions were left out because they could not be used on this sheet\./);
+});
+
+test("applying or undoing clears the ticked lines, which are picked by position", () => {
+  assert.match(src("FormulaBench.tsx"), /onChange=\{\(next\) => \{\s*setComponents\(next\);\s*setSelected\(new Set\(\)\);/);
 });

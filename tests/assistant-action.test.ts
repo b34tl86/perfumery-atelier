@@ -7,8 +7,11 @@ const stub = (path: string, exports: object) => {
   const id = require.resolve(path);
   require.cache[id] = { id, filename: id, loaded: true, exports } as NodeJS.Module;
 };
-stub("../src/lib/auth", { requireSession: async () => ({}) });
+let session = async () => ({});
+stub("../src/lib/auth", { requireSession: () => session() });
 stub("../src/db/queries", {
+  listIngredients: async () => [{ id: "eug", name: "Eugenol" }],
+  listAccords: async () => [{ id: "amb", name: "Amber base" }],
   getFormula: async () => {
     throw new Error("Failed query: select * from formulas");
   },
@@ -21,7 +24,7 @@ const route = require("../src/app/api/assistant/route") as typeof import("../src
 
 const good = { formulaId: "f1", components: [], concentration: 20, turns: [{ role: "user" as const, text: "Why?" }] };
 const line = { kind: "ingredient" as const, refId: "a", parts: 1 };
-const refused = "That question could not be sent. Reload the page and try again.";
+const refused = "That question could not be sent. Try asking again.";
 const errorOf = async (input: Parameters<typeof askAboutFormula>[0]) => {
   const result = await askAboutFormula(input);
   return result.ok ? "" : result.error;
@@ -40,7 +43,31 @@ test("a line with bad numbers is named", async () => {
   assert.equal(await errorOf({ ...good, components }), "Line 3 has parts or a strength the assistant cannot use. Correct it and ask again.");
 });
 
-test("any other refusal asks for a reload", async () => {
+test("a bad line is named by its material, which the sheet shows and a number is not", async () => {
+  const bad = (refId: string, kind: "ingredient" | "accord") => errorOf({ ...good, components: [line, { kind, refId, parts: -1 }] });
+  const rest = " (line 2) has parts or a strength the assistant cannot use. Correct it and ask again.";
+  assert.equal(await bad("eug", "ingredient"), `Eugenol${rest}`);
+  assert.equal(await bad("amb", "accord"), `Amber base${rest}`);
+});
+
+test("a concentration that cannot be used says so, without asking for a reload", async () => {
+  for (const concentration of [0, 0.05, 101, Number.NaN]) {
+    assert.equal(await errorOf({ ...good, concentration }), "Set the concentration between 0.1 and 100%, then ask again.", String(concentration));
+  }
+});
+
+test("a signed-out request is turned away before its body is read", async (t) => {
+  const read = t.mock.method(Request.prototype, "json", async () => null);
+  const signedIn = session;
+  session = async () => {
+    throw new Error("redirect to /login");
+  };
+  t.after(() => (session = signedIn));
+  await assert.rejects(route.POST(new Request("http://x.test/api/assistant", { method: "POST" })), /redirect to \/login/);
+  assert.equal(read.mock.callCount(), 0);
+});
+
+test("any other refusal says to ask again", async () => {
   assert.equal(await errorOf({ ...good, turns: [] }), refused);
   assert.equal(await errorOf({ ...good, components: Array(301).fill(line) }), refused);
 });

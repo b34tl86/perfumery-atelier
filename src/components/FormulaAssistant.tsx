@@ -13,7 +13,7 @@ import { Button, Panel, TableWrap, Td, Th, Tr } from "./ui";
 const READY = ["Make it fresher", "Make it last longer", "Make it cheaper", "What is out of balance?", "Replace what is out of stock"];
 const TONE = { ok: "text-ok", warn: "text-warn", danger: "text-danger", default: "text-bright" };
 
-type Answer = Extract<AssistantReply, { ok: true }> & { question: string; asked: Component[] };
+type Answer = Extract<AssistantReply, { ok: true }> & { question: string; asked: Component[]; concentration: number };
 
 /** "Name" and what happens to it, so the name can be set apart on screen. */
 function parts(c: AssistantChange): [string, string] {
@@ -58,8 +58,10 @@ export function FormulaAssistant({
 
   // Compared by reference: every edit to the sheet makes a new array.
   const asked = answer?.asked;
-  const stale = components !== asked;
+  const stale = components !== asked || concentration !== answer?.concentration;
+  // The last apply is still on the sheet, so it can be undone; it may belong to an older answer.
   const appliedNow = components === applied?.after;
+  const appliedHere = appliedNow && applied?.answer === answer;
   const changes = answer?.changes ?? [];
   const chosen = changes.filter((_, i) => ticked.has(i));
 
@@ -81,7 +83,7 @@ export function FormulaAssistant({
         const reply: AssistantReply = await res.json();
         if (reply.ok) {
           const said = [reply.reply, ...reply.changes.map((c) => parts(c).join(" ").trim())].join("\n").slice(0, 4000);
-          setAnswer({ ...reply, question, asked: components });
+          setAnswer({ ...reply, question, asked: components, concentration });
           setTicked(new Set());
           setHistory((h) => [...h, { role: "user", text: question }, { role: "assistant", text: said }]);
           // Only the question that was sent: more may have been typed while waiting.
@@ -116,7 +118,7 @@ export function FormulaAssistant({
   let effect: { label: string; before: React.ReactNode; after: React.ReactNode }[] | null = null;
   let over: string[] = [];
   let coverage = "";
-  if (asked && chosen.length > 0 && (!stale || appliedNow)) {
+  if (asked && chosen.length > 0 && (!stale || appliedHere)) {
     const opts = { concentration, alcoholPricePerG };
     const read = (sheet: Component[]) => {
       const e: Effect = effectOf(sheet, ingredients, accords, opts);
@@ -192,8 +194,8 @@ export function FormulaAssistant({
               {answer.leftOut > 0 && (
                 <p className="text-[11px] text-warn">
                   {answer.leftOut === 1
-                    ? "1 suggestion was left out because it used something you do not have."
-                    : `${answer.leftOut} suggestions were left out because they used something you do not have.`}
+                    ? "1 suggestion was left out because it could not be used on this sheet."
+                    : `${answer.leftOut} suggestions were left out because they could not be used on this sheet.`}
                 </p>
               )}
 
@@ -253,8 +255,8 @@ export function FormulaAssistant({
                 </div>
               )}
 
-              {stale && !appliedNow && <p className="text-warn">The sheet changed since this answer. Ask again.</p>}
-              {changes.length > 0 && !(appliedNow && stale) && (
+              {stale && !appliedHere && <p className="text-warn">The sheet changed since this answer. Ask again.</p>}
+              {changes.length > 0 && !appliedHere && (
                 <div className="flex flex-wrap gap-2">
                   <Button type="button" className="tap" disabled={stale || busy} onClick={() => setTicked(new Set(changes.map((_, i) => i)))}>
                     Tick all
