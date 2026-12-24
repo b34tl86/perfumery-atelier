@@ -494,7 +494,9 @@ export function temporalArc(analysis: FormulaAnalysis, steps = 80): TemporalArc 
     }
   }
 
-  const fade = points.find((p) => p.total < 10);
+  // Looked for after the peak: every curve also starts from nothing.
+  const peakAt = points.reduce((best, p, i) => (p.total > points[best].total ? i : best), 0);
+  const fade = points.slice(peakAt + 1).find((p) => p.total < points[peakAt].total * 0.1);
   const crossing = (a: "top" | "heart" | "base", b: "top" | "heart" | "base") => {
     for (const p of points) if (p[b] > p[a]) return p.hour;
     return null;
