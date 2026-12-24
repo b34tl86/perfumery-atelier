@@ -64,6 +64,19 @@ test("running out of credit is said plainly", async () => {
   assert.equal(await errorOf([mock("one", fails("quota exceeded"))], "SHEET", ask), NO_CREDIT);
 });
 
+test("a refusal over money names the company, and tells no credit from a limit", async () => {
+  const low = fails("Your credit balance is too low to access the Anthropic API.");
+  assert.equal(
+    await errorOf([mock("claude-sonnet-5-6", low)], "SHEET", ask),
+    "Your Anthropic (Claude) account has no credit. Add some on its billing page, then try again. A Claude subscription does not count towards this.",
+  );
+  // Two models on one account are one problem.
+  assert.equal(
+    await errorOf([mock("gemini-3.8-flash", fails("quota exceeded")), mock("gemini-3.5-flash", fails("quota exceeded"))], "SHEET", ask),
+    "Your Google (Gemini) account is out of credit or over its limit. Check it with the provider, then try again.",
+  );
+});
+
 test("a busy provider is said plainly", async () => {
   const busy = fails("This model is currently experiencing high demand. Please try again later.");
   assert.equal(await errorOf([mock("one", busy), mock("two", busy)], "SHEET", ask), BUSY);

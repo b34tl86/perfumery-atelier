@@ -14,7 +14,15 @@ const RULES = `You advise an experienced perfumer on the formula below.
 - "no limit recorded" means the limit is unknown, not that the material is free to use.
 - Say so when you are unsure. Your advice is a starting point for a trial on a blotter.`;
 
-const NO_CREDIT = "Your AI account is out of credit or over its limit. Check it with the provider, then try again.";
+const accountOf = (label: string) =>
+  label.startsWith("claude") ? "Anthropic (Claude)" : label.startsWith("gemini") ? "Google (Gemini)" : label.startsWith("gpt") ? "OpenAI (GPT)" : "AI";
+
+const noCredit = (label: string, message: string) => {
+  const account = `Your ${accountOf(label)} account`;
+  if (!/credit balance/i.test(message)) return `${account} is out of credit or over its limit. Check it with the provider, then try again.`;
+  const note = label.startsWith("claude") ? " A Claude subscription does not count towards this." : "";
+  return `${account} has no credit. Add some on its billing page, then try again.${note}`;
+};
 const TOO_LONG = "The AI took too long. It may be busy: try again in a few minutes.";
 const BUSY = "The AI is very busy right now. Try again in a few minutes.";
 
@@ -54,7 +62,7 @@ export async function askEach<T>(
     } catch (err) {
       const message = err instanceof Error ? err.message : String(err);
       // Ask the signal, not the error: libraries wrap aborts in their own types.
-      const plain = signal.aborted ? TOO_LONG : isBusy(err, message) ? BUSY : outOfCredit(err, message) ? NO_CREDIT : undefined;
+      const plain = signal.aborted ? TOO_LONG : isBusy(err, message) ? BUSY : outOfCredit(err, message) ? noCredit(candidate.label, message) : undefined;
       const shown = plain === TOO_LONG || plain === BUSY ? plain : redact(message);
       failures.push({ text: `${candidate.label}: ${shown}`, plain });
     }
