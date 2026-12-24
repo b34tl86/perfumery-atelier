@@ -79,6 +79,9 @@ export function DilutionCalculator({
       subtitle="What to weigh, and what it costs the shelf"
       footer={
         <div key="dilution-actions" className="contents">
+          <Button type="button" className="ml-auto" onClick={onClose}>
+            Close
+          </Button>
           <Button
             type="button"
             variant="primary"
@@ -86,9 +89,6 @@ export function DilutionCalculator({
             onClick={run}
           >
             {busy ? "Recording…" : "Compound dilution"}
-          </Button>
-          <Button type="button" onClick={onClose}>
-            Close
           </Button>
         </div>
       }

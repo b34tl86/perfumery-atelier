@@ -28,6 +28,7 @@ import {
   Th,
   ToolField,
   Tr,
+  SelectionBar,
   UndoToastBottom,
   ViewSwitch,
   type ViewMode,
@@ -445,7 +446,6 @@ export function IngredientsClient({
             <Button size="md" onClick={() => setDiluting(true)}>Dilute</Button>
             <Button
               variant="primary"
-              className="m-main"
               size="md"
               onClick={() => {
                 setCreating(true);
@@ -782,17 +782,10 @@ export function IngredientsClient({
       />
 
       {selecting && selected.size > 0 && (
-        <div className="fixed bottom-6 left-1/2 -translate-x-1/2 bg-ink-900 border border-ink-700 shadow-xl rounded-full px-6 py-3 flex items-center gap-6 z-50">
-          <span className="text-sm font-medium text-bright">{selected.size} selected</span>
-          <div className="flex gap-2">
-            
-            <Button variant="default" onClick={() => setBulkEditOpen(true)}>Edit</Button>
-            <Button variant="default" onClick={handleBulkEnrich}>Auto-fill AI</Button>
-            <Button variant="danger" onClick={handleBulkDelete}>Delete</Button>
-            <Button variant="default" onClick={() => setSelected(new Set())}>Clear</Button>
-
-          </div>
-        </div>
+        <SelectionBar count={selected.size} onClear={() => setSelected(new Set())} onDelete={handleBulkDelete}>
+          <Button onClick={() => setBulkEditOpen(true)}>Edit</Button>
+          <Button onClick={handleBulkEnrich}>Auto-fill AI</Button>
+        </SelectionBar>
       )}
 
 

@@ -48,6 +48,7 @@ import {
   Td,
   Th,
   Tr,
+  SelectionBar,
   UndoToastBottom,
 } from "./ui";
 import { STATUSES, grams, labelize, n1, n2 } from "@/lib/format";
@@ -881,6 +882,9 @@ export function FormulaBench({
         subtitle="Everything scales with it, so the balance of the formula does not move"
         footer={
           <div key="anchor-actions" className="contents">
+            <Button type="button" className="ml-auto" onClick={() => setAnchor(null)}>
+              Cancel
+            </Button>
             <Button
               type="button"
               variant="primary"
@@ -894,9 +898,6 @@ export function FormulaBench({
               }}
             >
               Apply
-            </Button>
-            <Button type="button" onClick={() => setAnchor(null)}>
-              Cancel
             </Button>
           </div>
         }
@@ -1207,7 +1208,7 @@ export function FormulaBench({
                       </div>
                     </Th>
                     <Th dense className="sheet-comment hidden sm:table-cell min-w-[70px] max-w-[130px]">Comment</Th>
-                    <Th dense className="sheet-actions w-12 sm:w-14 shrink-0" />
+                    <Th dense className="sheet-actions w-12 sm:w-16 shrink-0" />
                   </tr>
                 </thead>
                 <tbody>
@@ -1463,7 +1464,7 @@ export function FormulaBench({
                               placeholder="—"
                             />
                           </Td>
-                          <Td align="right" dense className="sheet-actions w-12 sm:w-14 shrink-0">
+                          <Td align="right" dense className="sheet-actions w-12 sm:w-16 shrink-0">
                             <div className="flex items-center justify-end gap-1">
                               {c.kind === "accord" && (
                                 <button
@@ -1486,7 +1487,7 @@ export function FormulaBench({
                               <button
                                 type="button"
                                 onClick={() => setDeleteTargetIdx(idx)}
-                                className="tap h-6 w-6 flex items-center justify-center rounded text-mute hover:text-danger hover:bg-danger/10 transition-colors text-sm font-medium leading-none"
+                                className="tap ml-2 h-6 w-6 flex items-center justify-center rounded text-mute hover:text-danger hover:bg-danger/10 transition-colors text-sm font-medium leading-none"
                                 title={`Remove ${nameOf(c)} from formula`}
                               >
                                 ×
@@ -1522,7 +1523,7 @@ export function FormulaBench({
                                   <Td align="right" mono dense className="sheet-weigh text-mute whitespace-nowrap w-16 sm:w-20 shrink-0">{grams(subG)}</Td>
                                   <Td align="right" mono dense className="sheet-cost text-mute whitespace-nowrap w-16 sm:w-20 shrink-0">{costMoney(subLine.cost * share * batchFactor, unpricedCount([subLine]))}</Td>
                                   <Td dense className="sheet-comment hidden sm:table-cell min-w-[70px] max-w-[130px]" />
-                                  <Td dense className="sheet-actions w-12 sm:w-14 shrink-0" />
+                                  <Td dense className="sheet-actions w-12 sm:w-16 shrink-0" />
                                 </Tr>
                               );
                             })
@@ -1549,7 +1550,7 @@ export function FormulaBench({
                       {costMoney(analysis.costPerGCompound * batchSize, analysis.unpriced)}
                     </Td>
                     <Td dense className="sheet-comment hidden sm:table-cell min-w-[70px] max-w-[130px]" />
-                    <Td dense className="sheet-actions w-12 sm:w-14 shrink-0" />
+                    <Td dense className="sheet-actions w-12 sm:w-16 shrink-0" />
                   </tr>
                 </tbody>
               </TableWrap>
@@ -1894,19 +1895,14 @@ export function FormulaBench({
 
       {/* ------------------------------------------- bulk actions floating bar */}
       {selecting && selected.size > 0 && (
-        <div className="fixed bottom-6 left-1/2 -translate-x-1/2 bg-ink-900 border border-ink-700 shadow-xl rounded-full px-6 py-3 flex items-center gap-6 z-50 animate-in fade-in slide-in-from-bottom-4 duration-150">
-          <span className="text-sm font-medium text-bright">{selected.size} selected</span>
-          <div className="flex gap-2">
-            {selectedIngredientIds.length > 0 && (
-              <>
-                <Button variant="default" onClick={() => setBulkEditOpen(true)}>Edit</Button>
-            <Button variant="default" onClick={handleBulkEnrich}>Auto-fill AI</Button>
-              </>
-            )}
-            <Button variant="danger" onClick={handleBulkDelete}>Delete</Button>
-            <Button variant="default" onClick={() => setSelected(new Set())}>Clear</Button>
-          </div>
-        </div>
+        <SelectionBar count={selected.size} onClear={() => setSelected(new Set())} onDelete={handleBulkDelete}>
+          {selectedIngredientIds.length > 0 && (
+            <>
+              <Button onClick={() => setBulkEditOpen(true)}>Edit</Button>
+              <Button onClick={handleBulkEnrich}>Auto-fill AI</Button>
+            </>
+          )}
+        </SelectionBar>
       )}
 
       {undoToast && (

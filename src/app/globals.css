@@ -893,12 +893,11 @@ body.privacy-mode .obfuscated {
 /* ── Page layout, shared by every list ──────────────────────────────── */
 .page-actions { min-width: 0; max-width: 100%; }
 .page-actions .m-btn { display: inline-flex; align-items: center; justify-content: center; height: 40px; padding: 0 18px; font-size: 14px; white-space: nowrap; }
-/* The page's one main button (.m-main) stands 24px off the others, which sit 8px apart. */
-.page-actions:has(> .m-main) { gap: 8px; }
-.page-actions > .m-main { margin-left: 16px; }
+/* The page's one main button stands 24px off the others, which sit 8px apart. */
+.page-actions > .m-btn-pill-primary:not(:first-child) { margin-left: 16px; }
 @media (width < 40rem) {
-  .page-actions:has(> .m-main), .page-actions > .m-main { width: 100%; }
-  .page-actions > .m-main { margin-left: 0; }
+  .page-actions:has(> .m-btn-pill-primary), .page-actions > .m-btn-pill-primary { width: 100%; }
+  .page-actions > .m-btn-pill-primary:not(:first-child) { margin-left: 0; }
 }
 .m-section { display: flex; flex-direction: column; gap: 14px; padding: 22px 24px; }
 .m-toolbar {
@@ -914,7 +913,8 @@ body.privacy-mode .obfuscated {
 .m-field { display: flex; flex-direction: column; gap: 4px; min-width: 0; margin: 0; }
 .m-toolbar > .m-field.flex-1 { min-width: min(100%, 190px); }
 /* How the list looks (rows, cards or list) closes the filter row, on its right. */
-.m-view { display: flex; align-items: center; gap: 8px; margin-left: auto; padding-left: 16px; }
+.m-view { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 8px; margin-left: auto; padding-left: 16px; }
+.m-view .m-btn, .m-seg button { white-space: nowrap; }
 .m-view .m-seg { padding: 2px; border-radius: 12px; }
 .m-field > span { padding-left: 2px; color: var(--color-mute); font-weight: 400; }
 :root:not([data-scheme="atlas"]) .m-field > span { font-family: var(--font-mono); letter-spacing: 0.1em; text-transform: uppercase; }
@@ -945,6 +945,11 @@ body.privacy-mode .obfuscated {
 .m-ledger { display: flex; flex-direction: column; font-size: 12.5px; }
 .m-ledger > div { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 2px 12px; padding: 6px 0; border-top: 1px solid var(--m-line); }
 .m-ledger > div > :last-child:not(:first-child) { text-align: right; }
+/* A window ends: what deletes or clears on the left, then Cancel and the main button on the right. */
+.m-window > footer .m-btn { height: 34px; padding-block: 0; font-size: 12.5px; }
+@media (width < 40rem) {
+  .m-window > footer .m-btn-pill-primary { flex: 1 1 100%; }
+}
 .m-window .ov-card { border-radius: 16px; box-shadow: none; }
 .m-window .ov-card > header { padding: 12px 14px 8px; }
 .m-window .ov-card > header h2 { font-size: 13.5px; }

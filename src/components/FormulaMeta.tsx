@@ -369,17 +369,15 @@ export function FormulaMeta({
           </div>
 
           <div className="flex flex-wrap items-center gap-2 pt-2">
-            <Button type="submit" variant="primary">
-              Save brief
+            <Button type="button" variant="danger" onClick={() => setDeleteModalOpen(true)}>
+              Delete formula
             </Button>
-            <Button type="button" onClick={cancel}>
+            <Button type="button" className="ml-auto" onClick={cancel}>
               Cancel
             </Button>
-            <span className="ml-auto">
-              <Button type="button" variant="danger" onClick={() => setDeleteModalOpen(true)}>
-                Delete formula
-              </Button>
-            </span>
+            <Button type="submit" variant="primary" size="md">
+              Save brief
+            </Button>
           </div>
         </form>
       </Modal>

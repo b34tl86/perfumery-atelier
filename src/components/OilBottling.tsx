@@ -186,7 +186,7 @@ export function OilBottling({
         </label>
       )}
 
-      <Button type="button" variant="primary" disabled={busy || !!problem || needsYes} onClick={record}>
+      <Button type="button" disabled={busy || !!problem || needsYes} onClick={record}>
         {busy ? "Saving…" : skipStock ? "Record only" : "Record and take from stock"}
       </Button>
 

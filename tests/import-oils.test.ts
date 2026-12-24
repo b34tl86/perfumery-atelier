@@ -87,11 +87,11 @@ test("a search box keeps room to type in on a phone", () => {
 });
 
 test("every library page has one Import / Export button, standing where Formulas has it", () => {
-  const order = [/<ExportMenu/, /Dilute<|>Compare</, /<ViewSwitch /, /variant="primary"/];
+  const order = [/<ExportMenu/, /Dilute<|>Compare</, /variant="primary"/];
   for (const f of ["LibraryClient.tsx", "IngredientsClient.tsx", "InspiredOilsClient.tsx"]) {
     const header = page(f).split("<PageHeader")[1].split(/variant="primary"/)[0] + 'variant="primary"';
     const at = order.map((r) => header.search(r)).filter((i) => i >= 0);
-    assert.ok(at.length >= 3, `${f} has them`);
+    assert.ok(at.length >= 2, `${f} has them`);
     assert.deepEqual(at, [...at].sort((a, b) => a - b), f);
     assert.match(header, /onImport=/, f);
     assert.doesNotMatch(header, />Import</, `${f} has no second Import button`);

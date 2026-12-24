@@ -29,6 +29,7 @@ import {
   Th,
   ToolField,
   Tr,
+  SelectionBar,
   UndoToastBottom,
   ViewSwitch,
   type ViewMode,
@@ -381,8 +382,8 @@ export function LibraryClient({
             <input type="number" step="0.5" name="concentration" defaultValue={20} className="w-full bg-ink-900 border border-ink-700 rounded px-2 py-1.5 text-bright" />
           </div>
           <div className="col-span-2 sm:col-span-6 flex gap-2 pt-1">
-            <Button type="submit" variant="primary">Create formula</Button>
-            <Button type="button" onClick={() => setCreating(null)}>Cancel</Button>
+            <Button type="button" className="ml-auto" onClick={() => setCreating(null)}>Cancel</Button>
+            <Button type="submit" variant="primary" size="md">Create formula</Button>
           </div>
         </form>
       );
@@ -408,8 +409,8 @@ export function LibraryClient({
             </select>
           </div>
           <div className="col-span-2 sm:col-span-6 flex gap-2 pt-1">
-            <Button type="submit" variant="primary">Create accord</Button>
-            <Button type="button" onClick={() => setCreating(null)}>Cancel</Button>
+            <Button type="button" className="ml-auto" onClick={() => setCreating(null)}>Cancel</Button>
+            <Button type="submit" variant="primary" size="md">Create accord</Button>
           </div>
         </form>
       );
@@ -469,7 +470,6 @@ export function LibraryClient({
             <LinkButton href={`/${noun}s/compare`}>Compare</LinkButton>
             <Button
               variant="primary"
-              className="m-main"
               size="md"
               onClick={() => setCreating(creating ? null : (tab === "accords" ? "accord" : "formula"))}
             >
@@ -738,13 +738,7 @@ export function LibraryClient({
       />
 
       {selecting && selected.size > 0 && (
-        <div className="fixed bottom-6 left-1/2 -translate-x-1/2 bg-ink-900 border border-ink-700 shadow-xl rounded-full px-6 py-3 flex items-center gap-6 z-50">
-          <span className="text-sm font-medium text-bright">{selected.size} selected</span>
-          <div className="flex gap-2">
-            <Button variant="danger" onClick={handleBulkDelete}>Delete</Button>
-            <Button variant="default" onClick={() => setSelected(new Set())}>Clear</Button>
-          </div>
-        </div>
+        <SelectionBar count={selected.size} onClear={() => setSelected(new Set())} onDelete={handleBulkDelete} />
       )}
 
       {/* Preview Drawer */}
@@ -817,8 +811,8 @@ export function LibraryClient({
                 </div>
 
                 <div className="flex gap-2 pt-2">
-                  <Button type="submit" variant="primary" className="flex-1 justify-center">Save Details</Button>
                   <Button type="button" onClick={() => setPreviewEditing(false)} className="flex-1 justify-center">Cancel</Button>
+                  <Button type="submit" variant="primary" size="md" className="flex-1 justify-center">Save Details</Button>
                 </div>
               </form>
             ) : (
@@ -926,11 +920,11 @@ export function LibraryClient({
                   </form>
                 )}
 
-                <Button className="relative justify-center rounded-none focus:z-10">Duplicate</Button>
+                <Button className="relative justify-center rounded-none rounded-b-md focus:z-10">Duplicate</Button>
                 
                 <Button
                   type="button"
-                  className="relative justify-center rounded-none rounded-b-md text-danger hover:bg-danger/10 hover:border-danger/30 hover:z-10 w-full"
+                  className="relative !mt-4 justify-center rounded-md text-danger hover:bg-danger/10 hover:border-danger/30 hover:z-10 w-full"
                   onClick={() => {
                     const id = previewItem.id;
                     setPreviewItem(null);

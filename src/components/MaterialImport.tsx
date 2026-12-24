@@ -124,6 +124,14 @@ export function MaterialImport({
       subtitle="CSV, tab-separated or semicolon — a file, or pasted straight from a spreadsheet"
       footer={
         <div key="import-actions" className="contents">
+          {raw && (
+            <Button type="button" onClick={reset}>
+              Clear
+            </Button>
+          )}
+          <Button type="button" className="ml-auto" onClick={onClose}>
+            Close
+          </Button>
           <Button
             type="button"
             variant="primary"
@@ -136,16 +144,6 @@ export function MaterialImport({
                 ? "Nothing to import"
                 : `Import ${rows.length} material${rows.length === 1 ? "" : "s"}`}
           </Button>
-          <Button type="button" onClick={onClose}>
-            Close
-          </Button>
-          {raw && (
-            <span className="ml-auto">
-              <Button type="button" onClick={reset}>
-                Clear
-              </Button>
-            </span>
-          )}
         </div>
       }
     >

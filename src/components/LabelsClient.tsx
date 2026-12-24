@@ -188,7 +188,7 @@ export function LabelsClient({
                       <div className="flex gap-1.5 px-4 pb-2.5">
                         <Button size="sm" onClick={() => setRenaming({ id: t.id, name: draft!.name })} disabled={pending}>Rename</Button>
                         <Button size="sm" onClick={() => duplicate(t)} disabled={pending}>Duplicate</Button>
-                        <Button size="sm" variant="danger" onClick={() => setDeleting(draft)} disabled={pending}>Delete</Button>
+                        <Button size="sm" variant="danger" className="ml-auto" onClick={() => setDeleting(draft)} disabled={pending}>Delete</Button>
                       </div>
                     )}
                   </li>
@@ -247,7 +247,7 @@ export function LabelsClient({
         width="sm"
         footer={
           <>
-            <Button onClick={() => setRenaming(null)}>Cancel</Button>
+            <Button className="ml-auto" onClick={() => setRenaming(null)}>Cancel</Button>
             <Button variant="primary" onClick={rename} disabled={pending || !renaming?.name.trim()}>Rename</Button>
           </>
         }

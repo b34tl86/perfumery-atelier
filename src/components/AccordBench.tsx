@@ -40,6 +40,7 @@ import {
   Td,
   Th,
   Tr,
+  SelectionBar,
   UndoToastBottom,
 } from "./ui";
 import { STATUSES, grams, labelize, n1, n2 } from "@/lib/format";
@@ -690,6 +691,9 @@ export function AccordBench({
         subtitle="Everything scales with it, so the balance of the accord does not move"
         footer={
           <div key="anchor-actions" className="contents">
+            <Button type="button" className="ml-auto" onClick={() => setAnchor(null)}>
+              Cancel
+            </Button>
             <Button
               type="button"
               variant="primary"
@@ -703,9 +707,6 @@ export function AccordBench({
               }}
             >
               Apply
-            </Button>
-            <Button type="button" onClick={() => setAnchor(null)}>
-              Cancel
             </Button>
           </div>
         }
@@ -1104,7 +1105,7 @@ export function AccordBench({
                               <button
                                 type="button"
                                 onClick={() => setDeleteTargetIdx(idx)}
-                                className="tap h-6 w-6 flex items-center justify-center rounded text-mute hover:text-danger hover:bg-danger/10 transition-colors text-sm font-medium leading-none"
+                                className="tap ml-2 h-6 w-6 flex items-center justify-center rounded text-mute hover:text-danger hover:bg-danger/10 transition-colors text-sm font-medium leading-none"
                                 title={`Remove ${nameOf(c)} from accord`}
                               >
                                 ×
@@ -1447,19 +1448,14 @@ export function AccordBench({
 
       {/* ------------------------------------------- bulk actions floating bar */}
       {selecting && selected.size > 0 && (
-        <div className="fixed bottom-6 left-1/2 -translate-x-1/2 bg-ink-900 border border-ink-700 shadow-xl rounded-full px-6 py-3 flex items-center gap-6 z-50 animate-in fade-in slide-in-from-bottom-4 duration-150">
-          <span className="text-sm font-medium text-bright">{selected.size} selected</span>
-          <div className="flex gap-2">
-            {selectedIngredientIds.length > 0 && (
-              <>
-                <Button variant="default" onClick={() => setBulkEditOpen(true)}>Edit</Button>
-                <Button variant="default" onClick={handleBulkEnrich}>Auto-fill AI</Button>
-              </>
-            )}
-            <Button variant="danger" onClick={handleBulkDelete}>Delete</Button>
-            <Button variant="default" onClick={() => setSelected(new Set())}>Clear</Button>
-          </div>
-        </div>
+        <SelectionBar count={selected.size} onClear={() => setSelected(new Set())} onDelete={handleBulkDelete}>
+          {selectedIngredientIds.length > 0 && (
+            <>
+              <Button onClick={() => setBulkEditOpen(true)}>Edit</Button>
+              <Button onClick={handleBulkEnrich}>Auto-fill AI</Button>
+            </>
+          )}
+        </SelectionBar>
       )}
 
       {undoToast && (

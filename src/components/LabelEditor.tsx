@@ -128,7 +128,7 @@ export function LabelEditor({
                   <Button size="sm" onClick={() => move(at, at - 1)} disabled={at === 0} aria-label={`Move ${KIND_NAME[sel.kind]} ${at + 1} up`}>↑</Button>
                   <Button size="sm" onClick={() => move(at, at + 1)} disabled={at === layout.elements.length - 1} aria-label={`Move ${KIND_NAME[sel.kind]} ${at + 1} down`}>↓</Button>
                   <Button size="sm" disabled={layout.elements.length >= MAX_ELEMENTS} onClick={() => add({ ...sel, id: crypto.randomUUID() }, at + 1)}>Duplicate</Button>
-                  <Button size="sm" variant="danger" onClick={remove} aria-label={`Delete ${KIND_NAME[sel.kind]} ${at + 1}`}>Delete</Button>
+                  <Button size="sm" variant="danger" className="ml-3" onClick={remove} aria-label={`Delete ${KIND_NAME[sel.kind]} ${at + 1}`}>Delete</Button>
                 </span>
               </div>
               <ElementFields el={sel} assets={assets} onChange={(next) => setElements(layout.elements.map((x) => (x.id === sel.id ? next : x)))} />

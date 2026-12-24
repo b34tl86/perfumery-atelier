@@ -320,7 +320,6 @@ function MaterialView({
               {(!effectiveOwned || effectiveLowStock) && (
                 <Button
                   type="button"
-                  variant="primary"
                   className="!py-1 !text-[11px]"
                   onClick={() => setReceivingDelivery((v) => !v)}
                 >
@@ -329,7 +328,7 @@ function MaterialView({
               )}
               <Button
                 type="button"
-                variant={(!effectiveOwned || effectiveLowStock) ? "default" : "primary"}
+                variant="default"
                 className="!py-1 !text-[11px]"
                 onClick={() => onEdit()}
               >
@@ -354,7 +353,6 @@ function MaterialView({
               <span className="text-[11px] text-mute">g</span>
               <Button
                 type="button"
-                variant="primary"
                 className="!py-1 !text-[11px]"
                 disabled={submittingDelivery || deliveryG <= 0}
                 onClick={async () => {
@@ -687,7 +685,7 @@ function MaterialView({
             <Button type="button" onClick={() => setQuickAdjustOpen(false)}>
               Cancel
             </Button>
-            <Button type="submit" variant="primary" disabled={adjusting || !adjustDelta}>
+            <Button type="submit" disabled={adjusting || !adjustDelta}>
               {adjusting ? "Applying…" : "Apply Adjustment"}
             </Button>
           </div>
@@ -975,11 +973,13 @@ export function MaterialModal({
       footer={
         !editing ? (
           <div key="view-actions" className="contents">
+            <Button type="button" className="ml-auto" onClick={onClose}>
+              Close
+            </Button>
             <Button
               ref={editRef}
               type="button"
               variant="primary"
-              className="flex-1"
               onClick={(e) => {
                 // Belt and braces with the keyed footer above: cancel this
                 // event's activation behaviour before the mode switches.
@@ -994,9 +994,6 @@ export function MaterialModal({
             >
               Edit material
             </Button>
-            <Button type="button" onClick={onClose}>
-              Close
-            </Button>
           </div>
         ) : leaving ? (
           <div key="discard-actions" role="alertdialog" aria-label="Unsaved changes" className="contents">
@@ -1006,12 +1003,28 @@ export function MaterialModal({
             <Button type="button" variant="danger" onClick={() => discard(leaving)}>
               Discard changes
             </Button>
-            <Button type="button" autoFocus onClick={() => setLeaving(null)}>
+            <Button type="button" className="ml-auto" autoFocus onClick={() => setLeaving(null)}>
               Keep editing
             </Button>
           </div>
         ) : (
           <div key="edit-actions" className="contents">
+            {/* Deleting lives in edit mode: looking at a material should not
+                put a destructive action under the cursor. */}
+            {i && (
+              <Button
+                type="button"
+                variant="danger"
+                disabled={deleting || saving}
+                onClick={() => setDeleteConfirmOpen(true)}
+                >
+                {deleting ? "Checking…" : "Remove from library"}
+              </Button>
+            )}
+            {status}
+            <Button type="button" className="ml-auto" onClick={() => leave(i ? "view" : "close")} disabled={saving}>
+              Cancel
+            </Button>
             <Button
               type="submit"
               form="material-form"
@@ -1020,24 +1033,6 @@ export function MaterialModal({
             >
               {saving ? "Saving…" : i ? "Save changes" : "Create material"}
             </Button>
-            <Button type="button" onClick={() => leave(i ? "view" : "close")} disabled={saving}>
-              Cancel
-            </Button>
-            {status}
-            {/* Deleting lives in edit mode: looking at a material should not
-                put a destructive action under the cursor. */}
-            {i && (
-              <span className="ml-auto">
-                <Button
-                  type="button"
-                  variant="danger"
-                  disabled={deleting || saving}
-                  onClick={() => setDeleteConfirmOpen(true)}
-                >
-                  {deleting ? "Checking…" : "Remove from library"}
-                </Button>
-              </span>
-            )}
           </div>
         )
       }

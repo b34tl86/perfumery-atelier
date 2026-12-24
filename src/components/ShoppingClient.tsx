@@ -14,6 +14,7 @@ import {
   SortField,
   Stat,
   ToolField,
+  SelectionBar,
   UndoToastBottom,
 } from "./ui";
 import { grams, labelize } from "@/lib/format";
@@ -24,8 +25,10 @@ import { calculateMaterialPurchase, calculatePlannedShortfall, preferredOffer } 
 import { levelOf, live, needsBuying, toBuyList } from "@/lib/benchCounts";
 import { useBenchPrefs } from "./bench-prefs";
 import { TONE_COLOUR, shoppingTone } from "@/lib/tone";
-import type { Column } from "@/lib/export";
+import { toCsv, type Column } from "@/lib/export";
 import { MaterialModal } from "./MaterialModal";
+import { ShoppingImport } from "./ShoppingImport";
+import type { BuyRow } from "@/lib/importShopping";
 import { receiveOrder, adjustStock } from "@/app/actions";
 
 interface Need {
@@ -58,13 +61,24 @@ const SOURCE_LABEL: Record<Source, string> = {
 const nextActionId = () => `action-${++actionSeq}`;
 
 // ─── Order list popup ──────────────────────────────────────────────────────────
+type OrderLine = Need & { packs: number; buyG: number; cost: number; supplier: string };
+const orderColumns: Column<OrderLine>[] = [
+  { key: "supplier", header: "Supplier", value: (l) => l.supplier },
+  { key: "material", header: "Material", value: (l) => l.ingredient.name },
+  { key: "short", header: "Short (g)", value: (l) => amount(l.shortfall, 3), align: "right" },
+  { key: "order", header: "Order (g)", value: (l) => amount(l.buyG, 3), align: "right" },
+  { key: "packs", header: "Packs", value: (l) => l.packs || "", align: "right" },
+  { key: "cost", header: "Cost", value: (l) => (l.cost > 0 ? amount(l.cost) : ""), align: "right" },
+  { key: "why", header: "Reason", value: (l) => l.reasons.join("; ") },
+];
+
 function OrderListModal({
   needs,
   bySupplier,
   total,
   onClose,
 }: {
-  needs: (Need & { packs: number; buyG: number; cost: number; supplier: string })[];
+  needs: OrderLine[];
   bySupplier: { supplier: string; lines: (Need & { packs: number; buyG: number; cost: number })[] }[];
   total: number;
   onClose: () => void;
@@ -88,23 +102,7 @@ function OrderListModal({
     return lines.join("\n");
   }, [bySupplier, total, unpriced]);
 
-  const csvText = useMemo(() => {
-    const header = "Supplier,Material,Shortfall (g),Order (g),Packs,Cost,Reasons";
-    const rows = bySupplier.flatMap((g) =>
-      g.lines.map((l) =>
-        [
-          `"${g.supplier}"`,
-          `"${l.ingredient.name}"`,
-          amount(l.shortfall),
-          amount(l.buyG),
-          l.packs || "",
-          l.cost > 0 ? amount(l.cost) : "",
-          `"${l.reasons.join("; ")}"`,
-        ].join(",")
-      )
-    );
-    return [header, ...rows].join("\n");
-  }, [bySupplier]);
+  const csvText = useMemo(() => toCsv(needs, orderColumns), [needs]);
 
   const markdownText = useMemo(() => {
     const lines: string[] = ["# Purchase Order", ""];
@@ -192,7 +190,7 @@ function OrderListModal({
         </pre>
 
         {/* Actions */}
-        <div className="flex items-center justify-between gap-2 px-4 py-3 border-t border-ink-800 bg-ink-900/60 shrink-0">
+        <div className="flex flex-wrap items-center justify-between gap-2 px-4 py-3 border-t border-ink-800 bg-ink-900/60 shrink-0">
           <span className="text-[11px] text-mute">
             {bySupplier.reduce((s, g) => s + g.lines.length, 0)} items · {bySupplier.length} supplier{bySupplier.length !== 1 ? "s" : ""}
           </span>
@@ -209,7 +207,7 @@ function OrderListModal({
               onClick={handleDownload}
               className="flex items-center gap-1.5 rounded bg-jade px-3 py-1.5 text-[11px] font-medium text-ink-950 hover:brightness-110 transition-all"
             >
-              Download {format === "csv" ? ".csv" : ".md"}
+              Download .{filename.split(".").pop()}
             </button>
           </div>
         </div>
@@ -284,6 +282,7 @@ export function ShoppingClient({
   const [sortField, setSortField] = useState<"name" | "shortfall" | "order" | "supplier">("shortfall");
   const [sortDir, setSortDir] = useState<"asc" | "desc">("desc");
   const [showOrderModal, setShowOrderModal] = useState(false);
+  const [importing, setImporting] = useState(false);
   const [batchSearch, setBatchSearch] = useState("");
   const [materialSearch, setMaterialSearch] = useState("");
   const [receivingIds, setReceivingIds] = useState<Set<string>>(new Set());
@@ -480,6 +479,26 @@ export function ShoppingClient({
       setHistory((h) => [...h, action]);
       showToast(action.id, `Restored ${name}`, action.undo);
     }
+  };
+
+  /** An imported list joins the plan as picked materials, and Undo takes it out again. */
+  const handleImport = (rows: BuyRow[]) => {
+    const prevPlan = plan;
+    const prevRemoved = removedIds;
+    setPlan((p) => ({ ...p, ...Object.fromEntries(rows.map((r) => [r.id, { mass: r.grams, type: "material" as const }])) }));
+    setRemovedIds((prev) => new Set([...prev].filter((id) => !rows.some((r) => r.id === id))));
+    const label = `Added ${rows.length} material${rows.length === 1 ? "" : "s"} to the plan`;
+    const action = {
+      id: nextActionId(),
+      label,
+      undo: () => {
+        setPlan(prevPlan);
+        setRemovedIds(prevRemoved);
+      },
+    };
+    setHistory((h) => [...h, action]);
+    showToast(action.id, label, action.undo);
+    setImporting(false);
   };
 
   const handleRemoveBatchItem = (id: string, name: string) => {
@@ -919,16 +938,6 @@ export function ShoppingClient({
     g.lines.map((l) => ({ ...l, supplier: g.supplier }))
   );
 
-  type ExportLine = typeof orderRows[number];
-  const orderColumns: Column<ExportLine>[] = [
-    { key: "supplier", header: "Supplier", value: (l) => l.supplier },
-    { key: "material", header: "Material", value: (l) => l.ingredient.name },
-    { key: "short", header: "Short (g)", value: (l) => amount(l.shortfall), align: "right" },
-    { key: "order", header: "Order (g)", value: (l) => amount(l.buyG), align: "right" },
-    { key: "packs", header: "Packs", value: (l) => l.packs || "", align: "right" },
-    { key: "cost", header: "Cost", value: (l) => (l.cost > 0 ? amount(l.cost) : ""), align: "right" },
-    { key: "why", header: "Reason", value: (l) => l.reasons.join("; ") },
-  ];
 
   return (
     <div className="space-y-[18px]">
@@ -944,6 +953,7 @@ export function ShoppingClient({
         />
       )}
 
+      {importing && <ShoppingImport library={live(ingredients)} onAdd={handleImport} onClose={() => setImporting(false)} />}
       {showOrderModal && bySupplier.length > 0 && (
         <OrderListModal
           needs={orderRows}
@@ -959,24 +969,14 @@ export function ShoppingClient({
         meta={`${filteredNeeds.length} shown of ${needs.length}${skippedCount ? ` · ${skippedCount} skipped` : ""}`}
         actions={
           <>
-          <ExportMenu rows={orderRows} columns={orderColumns} title="Purchase order" />
-          <div className="m-seg" role="group" aria-label="What to list besides the plan">
-            {([["restock", "Restock", restockCount], ["wishlist", "Wishlist", wishlistCount], ["both", "All", restockCount + wishlistCount], ["plan", "Plan only", null]] as const).map(([k, label, count]) => (
-              <button
-                key={k}
-                type="button"
-                aria-pressed={source === k}
-                onClick={() => {
-                  setSource(k);
-                  setReasonFilter("all"); // the reasons offered change with the list
-                  setPage(1);
-                }}
-                className={source === k ? "m-bevel-raised font-medium !text-bright" : ""}
-              >
-                {label}{count !== null && <span className="num ml-1.5 text-[11px] text-mute">{count}</span>}
-              </button>
-            ))}
-          </div>
+          <ExportMenu
+            onImport={() => setImporting(true)}
+            onPreview={() => setShowOrderModal(true)}
+            rows={selected.size > 0 ? orderRows.filter((l) => selected.has(l.ingredient.id)) : orderRows}
+            columns={orderColumns}
+            title={selected.size > 0 ? "Purchase order (selection)" : "Purchase order"}
+            label={selected.size > 0 ? `Export ${selected.size} selected` : "Export"}
+          />
           {history.length > 0 && (
             <Button
               type="button"
@@ -991,11 +991,6 @@ export function ShoppingClient({
               </svg>
               <span>Undo</span>
               <span className="text-[11px] text-mute font-mono">({history.length})</span>
-            </Button>
-          )}
-          {bySupplier.length > 0 && (
-            <Button type="button" variant="primary" size="md" onClick={() => setShowOrderModal(true)}>
-              Export order →
             </Button>
           )}
           </>
@@ -1259,6 +1254,23 @@ export function ShoppingClient({
 
       {/* ── Materials order list ── */}
       <section className="ov-card m-section min-w-0" aria-label="Materials to buy">
+        <div className="m-seg max-w-full self-start overflow-x-auto" role="group" aria-label="What to list besides the plan">
+          {([["restock", "Restock", restockCount], ["wishlist", "Wishlist", wishlistCount], ["both", "All", restockCount + wishlistCount], ["plan", "Plan only", null]] as const).map(([k, label, count]) => (
+            <button
+              key={k}
+              type="button"
+              aria-pressed={source === k}
+              onClick={() => {
+                setSource(k);
+                setReasonFilter("all"); // the reasons offered change with the list
+                setPage(1);
+              }}
+              className={source === k ? "m-bevel-raised font-medium !text-bright" : ""}
+            >
+              {label}{count !== null && <span className="num ml-1.5 text-[11px] text-mute">{count}</span>}
+            </button>
+          ))}
+        </div>
         <div className="m-toolbar">
           <ToolField label="Search" className="min-w-[170px] flex-1">
             <SearchInput
@@ -1428,7 +1440,7 @@ export function ShoppingClient({
                         <button
                           type="button"
                           onClick={() => handleToggleOrdered(m.id, m.name)}
-                          className={`tap relative m-btn rounded-full font-medium ${isOrdered ? "m-bevel-raised m-btn-sec text-bright" : "m-btn-pill-primary"}`}
+                          className="tap relative m-btn m-bevel-raised m-btn-sec rounded-full font-medium text-bright"
                           title={isOrdered ? "Click to unmark as ordered" : "Mark as ordered with supplier (pending delivery)"}
                         >
                           {isOrdered ? "Unmark ordered" : cost > 0 ? `Mark ordered · ${money(cost)}` : "Mark ordered"}
@@ -1541,18 +1553,11 @@ export function ShoppingClient({
       />
 
       {selecting && selected.size > 0 && (
-        <div className="fixed bottom-6 left-1/2 -translate-x-1/2 bg-ink-900 border border-ink-700 shadow-xl rounded-full px-6 py-3 flex items-center gap-6 z-50">
-          <span className="text-sm font-medium text-bright">{selected.size} selected</span>
-          <div className="flex gap-2">
-            <Button variant="default" onClick={handleBulkMarkOrdered}>Mark Ordered</Button>
-            <Button variant="default" onClick={handleBulkReceive} disabled={isBulkActing}>
-              {isBulkActing ? "Receiving…" : "Receive"}
-            </Button>
-            <Button variant="default" onClick={handleConfirmBulkSkip}>Skip</Button>
-            <Button variant="danger" onClick={() => setDeleteModalOpen(true)}>Delete</Button>
-            <Button variant="default" onClick={() => setSelected(new Set())}>Clear</Button>
-          </div>
-        </div>
+        <SelectionBar count={selected.size} onClear={() => setSelected(new Set())} onDelete={() => setDeleteModalOpen(true)}>
+          <Button onClick={handleBulkMarkOrdered}>Mark Ordered</Button>
+          <Button onClick={handleBulkReceive} disabled={isBulkActing}>{isBulkActing ? "Receiving…" : "Receive"}</Button>
+          <Button onClick={handleConfirmBulkSkip}>Skip</Button>
+        </SelectionBar>
       )}
     </div>
   );

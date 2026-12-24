@@ -263,7 +263,7 @@ export function SettingsClient({
                   </div>
 
                   <div className="border-t border-ink-800 pt-4 flex justify-end">
-                    <Button type="submit" variant="primary" disabled={isPending}>
+                    <Button type="submit" disabled={isPending}>
                       {isPending ? "Saving..." : "Save Compounding Defaults"}
                     </Button>
                   </div>
@@ -297,7 +297,7 @@ export function SettingsClient({
                   </div>
 
                   <div className="border-t border-ink-800 pt-4 flex justify-end">
-                    <Button type="submit" variant="primary" disabled={isPending}>
+                    <Button type="submit" disabled={isPending}>
                       {isPending ? "Saving..." : "Save Maturation Schedules"}
                     </Button>
                   </div>
@@ -354,7 +354,7 @@ export function SettingsClient({
                   </div>
 
                   <div className="border-t border-ink-800 pt-4 flex justify-end">
-                    <Button type="submit" variant="primary" disabled={isPending}>
+                    <Button type="submit" disabled={isPending}>
                       {isPending ? "Saving..." : "Save Lot Configuration"}
                     </Button>
                   </div>
@@ -414,7 +414,7 @@ export function SettingsClient({
                       </select>
                     </Field>
                     <div className="md:col-span-2 border-t border-ink-800 pt-4 flex justify-end">
-                      <Button type="submit" variant="primary" disabled={isPending}>{isPending ? "Saving..." : "Save Brand"}</Button>
+                      <Button type="submit" disabled={isPending}>{isPending ? "Saving..." : "Save Brand"}</Button>
                     </div>
                   </form>
                 </div>
@@ -495,7 +495,7 @@ export function SettingsClient({
                   </Field>
 
                   <div className="border-t border-ink-800 pt-4 flex justify-end">
-                    <Button type="submit" variant="primary" disabled={isPending}>
+                    <Button type="submit" disabled={isPending}>
                       {isPending ? "Saving..." : "Save Fixatives List"}
                     </Button>
                   </div>
@@ -542,7 +542,7 @@ export function SettingsClient({
                   </div>
 
                   <div className="border-t border-ink-800 pt-4 flex justify-end">
-                    <Button type="submit" variant="primary" disabled={isPending}>
+                    <Button type="submit" disabled={isPending}>
                       {isPending ? "Saving..." : "Save Inventory Thresholds"}
                     </Button>
                   </div>
@@ -592,7 +592,7 @@ export function SettingsClient({
                   </div>
 
                   <div className="border-t border-ink-800 pt-4 flex justify-end">
-                    <Button type="submit" variant="primary" disabled={isPending}>
+                    <Button type="submit" disabled={isPending}>
                       {isPending ? "Saving..." : "Save Display Preferences"}
                     </Button>
                   </div>
@@ -686,7 +686,7 @@ export function SettingsClient({
                   </div>
 
                   <div className="border-t border-ink-800 pt-4 flex justify-end">
-                    <Button type="submit" variant="primary" disabled={isPending}>
+                    <Button type="submit" disabled={isPending}>
                       {isPending ? "Saving..." : "Save Costing Defaults"}
                     </Button>
                   </div>
@@ -822,7 +822,7 @@ export function SettingsClient({
                   </div>
 
                   <div className="border-t border-ink-800 pt-4 flex justify-end">
-                    <Button type="submit" variant="primary" disabled={isPending}>
+                    <Button type="submit" disabled={isPending}>
                       {isPending ? "Saving..." : "Save AI Configuration"}
                     </Button>
                   </div>
@@ -884,7 +884,7 @@ export function SettingsClient({
                     <p className="text-[11px] text-mute leading-relaxed">
                       Changing the password signs every other device out.
                     </p>
-                    <Button type="submit" variant="primary" disabled={isPending}>
+                    <Button type="submit" disabled={isPending}>
                       {isPending ? "Saving..." : "Change password"}
                     </Button>
                   </div>

@@ -18,6 +18,7 @@ import {
   Th,
   ToolField,
   Tr,
+  SelectionBar,
   ViewSwitch,
   type ViewMode,
 } from "./ui";
@@ -365,12 +366,7 @@ export function InspiredOilsClient({
           actions={
             <>
               {selecting && (
-                <>
-                  <span className="text-[12px] text-mute"><span className="num text-bright">{selected.size}</span> selected</span>
-                  <Button variant="default" onClick={selectFiltered} disabled={filtered.length === 0}>
-                    Select filtered ({filtered.length})
-                  </Button>
-                </>
+                <span className="text-[12px] text-mute"><span className="num text-bright">{selected.size}</span> selected</span>
               )}
               <ExportMenu
                 onImport={() => setImporting(true)}
@@ -380,7 +376,6 @@ export function InspiredOilsClient({
                 title="Inspired oils"
                 label={selected.size > 0 ? `Export ${selected.size} selected` : "Export"}
               />
-              <ViewSwitch view={view} onChange={setView} />
               <Button variant="primary" size="md" onClick={() => setCreating(true)}>+ New oil</Button>
             </>
           }
@@ -406,6 +401,12 @@ export function InspiredOilsClient({
               options={{ name: "Name", supplier: "Supplier", batch: "Batch size", cost: "Cost / ml" }}
               sort={sort} desc={desc} onSort={toggleSort} onFlip={() => setDesc(!desc)}
             />
+            <div className="m-view">
+              {selecting && (
+                <Button onClick={selectFiltered} disabled={filtered.length === 0}>Select filtered ({filtered.length})</Button>
+              )}
+              <ViewSwitch view={view} onChange={setView} />
+            </div>
           </div>
           {view === "cards" ? (
           <div className="m-cards">
@@ -593,13 +594,7 @@ export function InspiredOilsClient({
         </section>
 
         {selecting && selected.size > 0 && (
-          <div className="fixed bottom-6 left-1/2 -translate-x-1/2 bg-ink-900 border border-ink-700 shadow-xl rounded-full px-6 py-3 flex items-center gap-6 z-40">
-            <span className="text-sm font-medium text-bright">{selected.size} selected</span>
-            <div className="flex gap-2">
-              <Button variant="danger" onClick={() => setDeleteIds(Array.from(selected))}>Delete</Button>
-              <Button variant="default" onClick={() => setSelected(new Set())}>Clear</Button>
-            </div>
-          </div>
+          <SelectionBar count={selected.size} onClear={() => setSelected(new Set())} onDelete={() => setDeleteIds(Array.from(selected))} />
         )}
       </div>
 
@@ -716,8 +711,8 @@ export function InspiredOilsClient({
                 </div>
               </div>
               <div className="pt-2 flex gap-2">
-                <Button variant="primary" type="submit">Save Oil</Button>
-                <Button variant="default" type="button" onClick={() => setCreating(false)}>Cancel</Button>
+                <Button type="button" className="ml-auto" onClick={() => setCreating(false)}>Cancel</Button>
+                <Button variant="primary" size="md" type="submit">Save Oil</Button>
               </div>
             </div>
           </form>
@@ -939,7 +934,7 @@ function CostingDashboard({
             <ExportMenu rows={sheetRows} columns={sheetColumns} title={`${name} costing`} up />
             <Button variant="default" onClick={onPrintLabel} title="Prints what is saved on this oil: save changes first">Print label</Button>
             <Button variant="default" onClick={onClose}>Close</Button>
-            <Button variant="primary" onClick={saveConfiguration}>Save Configuration</Button>
+            <Button variant="primary" size="md" onClick={saveConfiguration}>Save Configuration</Button>
           </div>
         </div>
       }
@@ -1132,7 +1127,7 @@ function CostingDashboard({
                     <input type="number" step="0.01" value={additiveDose} onChange={e => setAdditiveDose(e.target.value)} className="w-full bg-ink-900 border border-ink-700 rounded p-2 text-bright text-sm" placeholder="1.50" />
                   </div>
                   <div className="pt-5">
-                    <Button variant="primary" onClick={handleAddAdditive}>Add</Button>
+                    <Button onClick={handleAddAdditive}>Add</Button>
                   </div>
                 </div>
                 

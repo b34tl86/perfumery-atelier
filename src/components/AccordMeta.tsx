@@ -109,11 +109,11 @@ export function AccordMeta({
           </div>
 
           <div className="flex flex-wrap items-center gap-2 pt-1">
-            <Button type="submit" variant="primary">
-              Save details
-            </Button>
-            <Button type="button" onClick={() => setEditing(false)}>
+            <Button type="button" className="ml-auto" onClick={() => setEditing(false)}>
               Cancel
+            </Button>
+            <Button type="submit" variant="primary" size="md">
+              Save details
             </Button>
           </div>
         </form>

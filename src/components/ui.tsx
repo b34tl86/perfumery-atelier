@@ -131,7 +131,7 @@ export function PageHeader({
         <h1 className="font-display text-[36px] font-normal leading-none tracking-[-0.025em] text-bright sm:text-[44px]">{title}</h1>
         {meta != null && <p className="mt-2 text-[15px] text-dim">{meta}</p>}
       </div>
-      {actions != null && <div className="page-actions flex flex-wrap items-center gap-2.5">{actions}</div>}
+      {actions != null && <div className="page-actions flex flex-wrap items-center gap-2">{actions}</div>}
     </header>
   );
 }
@@ -331,8 +331,11 @@ export function InspectorTabs({
 export const menuItem =
   "block w-full rounded px-2.5 py-1.5 text-left text-xs text-dim transition-colors hover:bg-ink-800 hover:text-bright focus-visible:bg-ink-800 focus-visible:text-bright focus-visible:-outline-offset-2";
 
-/** Secondary page actions folded behind one button. Closes on choice, outside click or Escape. */
-export function MoreMenu({ label = "More", children }: { label?: string; children: ReactNode }) {
+/**
+ * Secondary page actions folded behind one button. Closes on choice, outside click or Escape.
+ * On a card it is three dots, and `about` says whose they are.
+ */
+export function MoreMenu({ label = "More", about, children }: { label?: string; about?: string; children: ReactNode }) {
   const ref = React.useRef<HTMLDetailsElement>(null);
   React.useEffect(() => {
     const away = (e: PointerEvent) => {
@@ -353,12 +356,20 @@ export function MoreMenu({ label = "More", children }: { label?: string; childre
   }, []);
   return (
     <details ref={ref} className="relative">
+      {about ? (
+        <summary aria-label={about} title={about} className="tap m-btn m-bevel-raised m-btn-sec relative flex h-[30px] w-[34px] !p-0 cursor-pointer list-none items-center justify-center rounded-full text-bright hover:brightness-105 [&::-webkit-details-marker]:hidden">
+          <svg width="14" height="14" viewBox="0 0 14 14" fill="currentColor" aria-hidden="true">
+            <circle cx="2.5" cy="7" r="1.3" /><circle cx="7" cy="7" r="1.3" /><circle cx="11.5" cy="7" r="1.3" />
+          </svg>
+        </summary>
+      ) : (
       <summary className="tap flex cursor-pointer list-none items-center gap-1 rounded-md border border-ink-600 bg-ink-900 px-3 py-1.5 text-xs font-medium text-bright transition-colors hover:border-ink-500 hover:bg-ink-800 [&::-webkit-details-marker]:hidden">
         {label}
         <svg width="10" height="10" viewBox="0 0 12 12" fill="none" aria-hidden="true">
           <path d="M2.5 4.5L6 8l3.5-3.5" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
         </svg>
       </summary>
+      )}
       <div
         className="absolute right-0 z-30 mt-1 flex min-w-44 flex-col gap-0.5 rounded-lg border border-ink-700 bg-ink-900 p-1 shadow-lg"
         onClick={() => {
@@ -643,6 +654,22 @@ export function SortField<T extends string>({ options, sort, desc, onSort, onFli
         {desc ? "↓ Desc" : "↑ Asc"}
       </Button>
     </>
+  );
+}
+
+/** What can be done with the ticked rows. Delete stands apart from the rest. */
+export function SelectionBar({ count, onClear, onDelete, children }: { count: number; onClear: () => void; onDelete: () => void; children?: ReactNode }) {
+  return (
+    <div role="group" aria-label="Selected rows" className="fixed bottom-6 left-1/2 z-50 flex w-max max-w-[calc(100vw-1.5rem)] -translate-x-1/2 flex-wrap items-center justify-center gap-x-2 gap-y-2 rounded-[26px] sm:gap-x-4 border border-ink-700 bg-ink-900 px-5 py-3 shadow-xl">
+      <span className="text-sm font-medium text-bright">{count} selected</span>
+      <div className="contents items-center gap-2 sm:flex">
+        {children}
+        <button type="button" onClick={onClear} className="tap relative px-2 py-1.5 text-xs text-dim hover:text-bright">Clear</button>
+      </div>
+      <span className="border-l border-ink-600 pl-4">
+        <Button variant="danger" onClick={onDelete}>Delete</Button>
+      </span>
+    </div>
   );
 }
 

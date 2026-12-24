@@ -262,6 +262,12 @@ function WeighSession({
         subtitle={`${n1(batchSize)} g batch · ${done} of ${rows.length} lines · ${g(totalWeighed)} in the vessel`}
         footer={
           <div key="weigh-actions" className="contents">
+            <Button type="button" onClick={reset} disabled={!!pending || (done === 0 && Object.keys(actual).length === 0 && Object.keys(partial).length === 0)}>
+              Start over
+            </Button>
+            <Button type="button" className="ml-auto" onClick={onClose}>
+              Close
+            </Button>
             {formulaId ? (
               <Button
                 type="button"
@@ -278,14 +284,6 @@ function WeighSession({
                 </Button>
               </Link>
             )}
-            <Button type="button" onClick={reset} disabled={!!pending || (done === 0 && Object.keys(actual).length === 0 && Object.keys(partial).length === 0)}>
-              Start over
-            </Button>
-            <span className="ml-auto">
-              <Button type="button" onClick={onClose}>
-                Close
-              </Button>
-            </span>
           </div>
         }
       >
@@ -530,12 +528,7 @@ function WeighSession({
         subtitle={`Formula: ${formulaName}`}
         footer={
           recordSuccess ? (
-            <div key="record-success-actions" className="flex items-center justify-between w-full">
-              <Link href="/production" className="contents">
-                <Button type="button" variant="primary">
-                  View in Production Log
-                </Button>
-              </Link>
+            <div key="record-success-actions" className="ml-auto flex items-center gap-2">
               <Button
                 type="button"
                 onClick={() => {
@@ -545,9 +538,14 @@ function WeighSession({
               >
                 Done
               </Button>
+              <Link href="/production" className="contents">
+                <Button type="button" variant="primary">
+                  View in Production Log
+                </Button>
+              </Link>
             </div>
           ) : (
-            <div key="record-confirm-actions" className="flex items-center justify-between w-full">
+            <div key="record-confirm-actions" className="ml-auto flex items-center gap-2">
               <Button
                 type="button"
                 onClick={() => setRecordingOpen(false)}

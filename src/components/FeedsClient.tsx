@@ -164,7 +164,7 @@ export function FeedsClient({ feeds }: { feeds: Feed[] }) {
                     )}
                   </Td>
                   <Td align="right">
-                    <div className="flex justify-end gap-1.5">
+                    <div className="flex justify-end gap-4">
                       <form action={toggleFeed}>
                         <input type="hidden" name="id" value={f.id} />
                         <Button type="submit">{f.enabled ? "Mute" : "Unmute"}</Button>

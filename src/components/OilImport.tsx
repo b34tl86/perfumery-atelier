@@ -50,10 +50,10 @@ export function OilImport({ oils, formulas, onClose }: { oils: Library; formulas
       subtitle="A CSV file, or a table pasted straight from a spreadsheet"
       footer={
         <>
+          <Button type="button" className="ml-auto" onClick={onClose}>Close</Button>
           <Button type="button" variant="primary" disabled={busy || rows.length === 0} onClick={run}>
             {busy ? "Importing…" : rows.length === 0 ? "Nothing to import" : `Import ${rows.length} ${rows.length === 1 ? "oil" : "oils"}`}
           </Button>
-          <Button type="button" onClick={onClose}>Close</Button>
         </>
       }
     >

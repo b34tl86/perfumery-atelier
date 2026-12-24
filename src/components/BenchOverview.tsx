@@ -113,8 +113,8 @@ export function BenchOverview({ onHand, lowCount, outCount, ledger, near, over, 
             {!review && !order && (alerts.length ? "A formula has a line to fix." : "Everything in live use is in stock and within IFRA limits.")}
           </p>
           <div className="flex gap-2">
-            {review && <LinkButton href={review.href} variant="primary">Review</LinkButton>}
-            {order && <LinkButton href={order.href} variant={review ? "default" : "primary"}>Order →</LinkButton>}
+            {review && <LinkButton href={review.href}>Review</LinkButton>}
+            {order && <LinkButton href={order.href}>Order →</LinkButton>}
           </div>
         </div>
       </section>
@@ -475,7 +475,7 @@ function NeedsYou({ alerts }: { alerts: BenchAlert[] }) {
               <p className="mt-1 text-[13px] text-dim">{a.sub}</p>
               {i === 0 && (
                 <div className="mt-3 flex gap-2">
-                  <LinkButton href={a.href} variant="primary">{ACTION[a.kind]}</LinkButton>
+                  <LinkButton href={a.href}>{ACTION[a.kind]}</LinkButton>
                   {queue.length > 1 && (
                     <button type="button" onClick={() => setLater((l) => [...l.filter((k) => k !== keyOf(a)), keyOf(a)])} className="m-btn-sec m-bevel-raised rounded-full px-3.5 py-1.5 text-[12px] font-medium text-bright">Later</button>
                   )}

@@ -23,7 +23,9 @@ import {
   Th,
   ToolField,
   Tr,
+  MoreMenu,
   UndoToastBottom,
+  menuItem,
 } from "./ui";
 import { grams, n1 } from "@/lib/format";
 import { ExportMenu } from "./ExportMenu";
@@ -248,15 +250,9 @@ export function ProductionClient({
                       >
                         Label
                       </Button>
-                      <Button
-                        variant="danger"
-                        type="button"
-                        onClick={() => setDeleteTarget(b)}
-                        title={`Delete batch ${b.code}`}
-                        aria-label={`Delete batch ${b.code}`}
-                      >
-                        ×
-                      </Button>
+                      <MoreMenu about={`More for batch ${b.code}`}>
+                        <button type="button" className={`${menuItem} !text-danger`} onClick={() => setDeleteTarget(b)}>Delete batch</button>
+                      </MoreMenu>
                     </div>
                   </div>
                   <div className="m-bar h-1.5 overflow-hidden rounded-full bg-ink-800" role="img" aria-label={status}>

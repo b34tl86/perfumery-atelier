@@ -63,13 +63,13 @@ export function BulkEditModal({
       open={open}
       onClose={onClose}
       title="Bulk Edit Materials"
-      subtitle={`Applying changes to \${ids.length} materials. Leave fields blank to keep their current values.`}
+      subtitle={`Applying changes to ${ids.length} materials. Leave fields blank to keep their current values.`}
       footer={
-        <div className="flex gap-2">
+        <div className="ml-auto flex gap-2">
+          <Button variant="default" onClick={onClose}>Cancel</Button>
           <Button variant="primary" onClick={handleSave} disabled={loading || Object.keys(updates).length === 0}>
             {loading ? "Saving..." : "Apply Changes"}
           </Button>
-          <Button variant="default" onClick={onClose}>Cancel</Button>
         </div>
       }
     >

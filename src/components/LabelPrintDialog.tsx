@@ -201,8 +201,15 @@ export function LabelPrintDialog({
       width="md"
       footer={
         <>
+          {progress ? (
+            <span className="text-[12px] text-dim" role="status">Printing label {progress.page} of {progress.total}</span>
+          ) : error ? (
+            <span className="min-w-0 flex-1 text-[12px] text-danger" role="alert">{error}</span>
+          ) : (
+            noTitle && <span className="text-[12px] text-danger">{noTitle}</span>
+          )}
           {/* While labels are coming out, Cancel stops them and keeps the dialog. */}
-          <Button type="button" onClick={progress ? () => abort.current?.abort() : onClose}>Cancel</Button>
+          <Button type="button" className="ml-auto" onClick={progress ? () => abort.current?.abort() : onClose}>Cancel</Button>
           <Button
             type="button"
             variant="primary"
@@ -211,13 +218,6 @@ export function LabelPrintDialog({
           >
             {mismatch || dpiWarning ? "Print anyway" : "Print"}
           </Button>
-          {progress ? (
-            <span className="text-[12px] text-dim" role="status">Printing label {progress.page} of {progress.total}</span>
-          ) : error ? (
-            <span className="min-w-0 flex-1 text-[12px] text-danger" role="alert">{error}</span>
-          ) : (
-            noTitle && <span className="text-[12px] text-danger">{noTitle}</span>
-          )}
         </>
       }
     >

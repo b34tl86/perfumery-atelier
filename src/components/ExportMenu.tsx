@@ -30,6 +30,7 @@ export function ExportMenu<T>({
   up = false,
   onImport,
   importDocs = true,
+  onPreview,
 }: {
   rows: T[];
   columns: Column<T>[];
@@ -42,6 +43,8 @@ export function ExportMenu<T>({
   onImport?: () => void;
   /** Whether that window also reads images and PDFs. */
   importDocs?: boolean;
+  /** Opens a window that shows the text first, to read or copy. */
+  onPreview?: () => void;
 }) {
   const [open, setOpen] = useState(false);
   /** Which edge the menu lines up with: on a phone the button can stand at the left, with no room beside it. */
@@ -117,6 +120,11 @@ export function ExportMenu<T>({
               {f.label}
             </button>
           ))}
+          {onPreview && (
+            <button type="button" role="menuitem" disabled={rows.length === 0} onClick={() => { setOpen(false); onPreview(); }} className={ITEM}>
+              Preview and copy...
+            </button>
+          )}
         </div>
       )}
 
