@@ -1,6 +1,7 @@
 "use client";
 
 import { useBenchPrefs } from "./bench-prefs";
+import { useCompactRows } from "./compact-rows-store";
 import { printBrand } from "@/lib/brandAssets";
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import Link from "next/link";
@@ -25,6 +26,7 @@ import {
   ToolField,
   Tr,
   MoreMenu,
+  ViewSwitch,
   UndoToastBottom,
   menuItem,
 } from "./ui";
@@ -39,6 +41,9 @@ import type { AssetInfo } from "./LabelPreview";
 import { LabelPrintDialog, type BuiltInLabel } from "./LabelPrintDialog";
 import { InternalNameField } from "./InternalNameField";
 import { costMoney, money } from "@/lib/currency";
+
+/** What a batch shows in Compact rows. */
+const SHORT_FACTS = new Set(["Compound", "Units", "Vol", "Batch cost", "Ready"]);
 
 export function ProductionClient({
   batches,
@@ -72,6 +77,7 @@ export function ProductionClient({
 }) {
   const [open, setOpen] = useState(startOpen);
   const [query, setQuery] = useState("");
+  const [compact, setCompactRows] = useCompactRows("production", false);
   const [sort, setSort] = useState<"date" | "code" | "name" | "progress" | "cost">("date");
   const [desc, setDesc] = useState(true);
   const [deleteTarget, setDeleteTarget] = useState<Batch | null>(null);
@@ -210,6 +216,9 @@ export function ProductionClient({
             options={{ date: "Date", code: "Batch code", name: "Formula", progress: "Progress", cost: "Batch cost" }}
             sort={sort} desc={desc} onSort={(k) => setSort(k)} onFlip={() => setDesc(!desc)}
           />
+          <div className="m-view">
+            <ViewSwitch compact={compact} onCompact={setCompactRows} />
+          </div>
         </div>
 
         {shown.length === 0 ? (
@@ -264,7 +273,7 @@ export function ProductionClient({
                     <div className={`h-full rounded-full ${day < restDays ? "bg-dim" : "m-glow-pip"}`} style={{ width: `${(day / Math.max(restDays, 1)) * 100}%` }} />
                   </div>
                   <dl className="num flex flex-wrap gap-x-[18px] gap-y-1 text-[12px]">
-                    {facts.map(([k, v]) => (
+                    {facts.filter(([k]) => !compact || SHORT_FACTS.has(k)).map(([k, v]) => (
                       <div key={k} className="flex gap-1.5"><dt className="text-dim">{k}:</dt><dd className="font-medium text-bright">{v}</dd></div>
                     ))}
                   </dl>

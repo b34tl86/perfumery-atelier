@@ -36,6 +36,7 @@ import { LabelPrintDialog } from "./LabelPrintDialog";
 import { InternalNameField } from "./InternalNameField";
 import Link from "next/link";
 import { Modal } from "./Modal";
+import { useCompactRows } from "./compact-rows-store";
 
 type IngredientLike = {
   id: string;
@@ -164,6 +165,9 @@ function SelectionCheck({
 
 type OilSort = "name" | "supplier" | "batch" | "cost";
 
+/** Two decimals at most, and none that say nothing. */
+const short = (v: number) => String(Number(v.toFixed(2)));
+
 export function InspiredOilsClient({
   oils,
   runs = [],
@@ -192,6 +196,7 @@ export function InspiredOilsClient({
   const [creating, setCreating] = useState(false);
   const [importing, setImporting] = useState(false);
   const [view, setView] = useState<ViewMode>("list");
+  const [compact, setCompactRows] = useCompactRows("oils", false);
   const [labelOil, setLabelOil] = useState<InspiredOil | null>(null);
   const [search, setSearch] = useState("");
   const [supplierFilter, setSupplierFilter] = useState("");
@@ -405,7 +410,7 @@ export function InspiredOilsClient({
               {selecting && (
                 <Button onClick={selectFiltered} disabled={filtered.length === 0}>Select filtered ({filtered.length})</Button>
               )}
-              <ViewSwitch view={view} onChange={setView} />
+              <ViewSwitch view={view} onChange={setView} compact={compact} onCompact={setCompactRows} />
             </div>
           </div>
           {view === "cards" ? (
@@ -537,13 +542,23 @@ export function InspiredOilsClient({
                         <span className="truncate text-[14.5px] font-medium leading-[1.3] text-bright transition-colors group-hover:text-jade">
                           {oil.name}
                         </span>
-                        {oil.description && oil.description.trim() !== oil.internalName?.trim() && <span className="truncate text-[11px] font-normal text-mute">— {oil.description}</span>}
+                        {!compact && oil.description && oil.description.trim() !== oil.internalName?.trim() && <span className="truncate text-[11px] font-normal text-mute">— {oil.description}</span>}
                       </div>
                       <div className="num truncate text-[11.5px] leading-[1.3] text-mute">
                         {oil.internalName && <span title="Internal name">{oil.internalName} · </span>}
                         Total paid: {money(oil.price)}
                       </div>
-                      {(() => {
+                      {!compact && (
+                        <div className="num truncate text-[11.5px] leading-[1.5] text-mute">
+                          {[
+                            oil.id && canBottle({ id: oil.id, concentrateOnly: oil.concentrateOnly })
+                              ? `${short(remainingOilMl(oil))} of ${short(oil.quantity)} ml left`
+                              : `${short(oil.quantity)} ml made`,
+                            oil.targetVolume && oil.concentratePercent && `${short(oil.targetVolume)} ml bottles at ${short(oil.concentratePercent)}%`,
+                          ].filter(Boolean).join(" · ")}
+                        </div>
+                      )}
+                      {!compact && (() => {
                         const r = recreationOf({ formulaId: oil.formulaId ?? null }, formulas);
                         const made = r && formulas.find((f) => f.id === r.id);
                         return r ? (

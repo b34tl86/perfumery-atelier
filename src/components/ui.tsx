@@ -675,21 +675,21 @@ export function SelectionBar({ count, onClear, onDelete, children }: { count: nu
 
 export type ViewMode = "cards" | "list";
 
-/** Cards or a table, for a library page. With `onCompact` the table comes in two sizes, each its own choice. */
-export function ViewSwitch({ view, onChange, compact, onCompact }: { view: ViewMode; onChange: (v: ViewMode) => void; compact?: boolean; onCompact?: (compact: boolean) => void }) {
+/** Cards or a table. With `onCompact` the table comes in two sizes, each its own choice; without `onChange` the page has no cards. */
+export function ViewSwitch({ view = "list", onChange, compact, onCompact }: { view?: ViewMode; onChange?: (v: ViewMode) => void; compact?: boolean; onCompact?: (compact: boolean) => void }) {
   const list = view === "list";
   const pick = (isCompact: boolean) => () => {
     onCompact?.(isCompact);
-    onChange("list");
+    onChange?.("list");
   };
   const options = [
-    { label: "Cards", on: !list, choose: () => onChange("cards") },
+    ...(onChange ? [{ label: "Cards", on: !list, choose: () => onChange("cards") }] : []),
     ...(onCompact
       ? [
-          { label: "Compact", title: "List, one short row per material", on: list && !!compact, choose: pick(true) },
-          { label: "Detailed", title: "List, with synonym, CAS and descriptors", on: list && !compact, choose: pick(false) },
+          { label: "Compact", title: "Short rows", on: list && !!compact, choose: pick(true) },
+          { label: "Detailed", title: "Rows with all their details", on: list && !compact, choose: pick(false) },
         ]
-      : [{ label: "List", on: list, choose: () => onChange("list") }]),
+      : [{ label: "List", on: list, choose: () => onChange?.("list") }]),
   ] as { label: string; title?: string; on: boolean; choose: () => void }[];
   return (
     <div className="m-seg" role="group" aria-label="View mode">

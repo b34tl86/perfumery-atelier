@@ -31,9 +31,11 @@ import {
   Tr,
   SelectionBar,
   UndoToastBottom,
+  Tag,
   ViewSwitch,
   type ViewMode,
 } from "./ui";
+import { useCompactRows } from "./compact-rows-store";
 import { CLASSIFICATIONS, FAMILIES, STATUSES, ago, labelize, n1 } from "@/lib/format";
 import { costMoney } from "@/lib/currency";
 
@@ -157,6 +159,7 @@ export function LibraryClient({
   const [family, setFamily] = useState("");
   const [status, setStatus] = useState("");
   const [availability, setAvailability] = useState("");
+  const [compact, setCompactRows] = useCompactRows(initialTab === "accords" ? "accords" : "formulas", true);
   const [viewMode, setViewMode] = useState<ViewMode>(initialTab === "accords" ? "cards" : "list");
   const [importing, setImporting] = useState(false);
   const [creating, setCreating] = useState<"formula" | "accord" | null>(startNew ? (initialTab === "accords" ? "accord" : "formula") : null);
@@ -530,7 +533,7 @@ export function LibraryClient({
           <SortField options={sorts} sort={sort} desc={desc} onSort={toggleSort} onFlip={() => setDesc(!desc)} />
           <button type="button" onClick={resetFilters} className="m-reset">Reset</button>
           <div className="m-view">
-            <ViewSwitch view={viewMode} onChange={setViewMode} />
+            <ViewSwitch view={viewMode} onChange={setViewMode} compact={compact} onCompact={setCompactRows} />
           </div>
         </div>
 
@@ -678,6 +681,17 @@ export function LibraryClient({
                             {[r.code, r.version && `v${r.version}`, `${r.analysis.lines.length + r.analysis.unresolved.length} lines`, r.status && labelize(r.status)].filter(Boolean).join(" · ")}
                             {missingOf(r) > 0 && <span className="text-danger"> · {missingOf(r)} missing</span>}
                           </div>
+                          {!compact && (r.brief || r.notes) && (
+                            <p className="mt-1 line-clamp-2 whitespace-normal text-[11.5px] leading-[1.4] text-dim">{r.brief || r.notes}</p>
+                          )}
+                          {!compact && r.analysis.lines.length > 0 && (
+                            <div className="mt-1 flex flex-wrap gap-1">
+                              {[...r.analysis.lines].sort((a, b) => b.pct - a.pct).slice(0, 4).map((l, i) => (
+                                <Tag key={i}>{l.ingredient.name}{l.dilution < 100 ? ` (${l.dilution}%)` : ""}</Tag>
+                              ))}
+                              {r.analysis.lines.length > 4 && <span className="num self-center px-1 text-[11px] text-mute">+{r.analysis.lines.length - 4} more</span>}
+                            </div>
+                          )}
                         </div>
                       </div>
                     </Td>

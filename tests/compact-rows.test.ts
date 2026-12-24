@@ -10,21 +10,20 @@ const memory = new Map<string, string>();
   setItem: (k: string, v: string) => void memory.set(k, v),
 };
 
-test("compact rows is on by default, can be set, and tells its listeners", async () => {
+test("each page remembers its own row size, starts at its own, and tells its listeners", async () => {
   const store = await import("../src/components/compact-rows-store");
-  assert.equal(store.getServerSnapshot(), true, "the server always renders compact rows");
-  assert.equal(store.getSnapshot(), true, "on until someone turns it off");
+  assert.equal(store.readCompact("materials", true), true, "the page's own start until someone chooses");
+  assert.equal(store.readCompact("shopping", false), false);
   let calls = 0;
   const stop = store.subscribe(() => calls++);
-  store.setCompactRows(false);
-  assert.equal(store.getSnapshot(), false);
+  store.setCompact("materials", false);
+  assert.equal(store.readCompact("materials", true), false);
+  assert.equal(memory.get("atelier:materials-compact-rows"), "0", "the key Materials has always used");
+  assert.equal(store.readCompact("formulas", true), true, "another page is not changed");
   assert.equal(calls, 1);
-  store.setCompactRows(true);
-  assert.equal(store.getSnapshot(), true);
   stop();
-  store.setCompactRows(false);
-  assert.equal(calls, 2, "no calls after unsubscribing");
-  store.setCompactRows(true);
+  store.setCompact("materials", true);
+  assert.equal(calls, 1, "no calls after unsubscribing");
 });
 
 test("a browser that blocks storage still works, just without remembering", async () => {
@@ -34,9 +33,17 @@ test("a browser that blocks storage still works, just without remembering", asyn
     getItem: () => { throw new Error("blocked"); },
     setItem: () => { throw new Error("blocked"); },
   };
-  assert.equal(store.getSnapshot(), true);
-  assert.doesNotThrow(() => store.setCompactRows(false));
+  assert.equal(store.readCompact("oils", true), true);
+  store.setCompact("oils", false);
+  assert.equal(store.readCompact("oils", true), false, "the choice holds until the page is closed");
   (globalThis as Record<string, unknown>).localStorage = real;
+});
+
+test("every list page has Compact and Detailed at the end of its filter row", () => {
+  for (const f of ["IngredientsClient", "LibraryClient", "InspiredOilsClient", "ShoppingClient", "ProductionClient"]) {
+    const src = fs.readFileSync(path.join(__dirname, "..", "src", "components", `${f}.tsx`), "utf8");
+    assert.match(src, /<div className="m-view">[\s\S]{0,400}?<ViewSwitch [^>]*compact=\{compact\} onCompact=\{setCompactRows\} \/>/, f);
+  }
 });
 
 test("Materials offers the switch and hides the second and third lines when compact", () => {

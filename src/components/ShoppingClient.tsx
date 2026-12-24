@@ -14,6 +14,7 @@ import {
   SortField,
   Stat,
   ToolField,
+  ViewSwitch,
   SelectionBar,
   UndoToastBottom,
 } from "./ui";
@@ -24,6 +25,7 @@ import { amount, costMoney, money } from "@/lib/currency";
 import { calculateMaterialPurchase, calculatePlannedShortfall, preferredOffer } from "@/lib/material-costing";
 import { levelOf, live, needsBuying, toBuyList } from "@/lib/benchCounts";
 import { useBenchPrefs } from "./bench-prefs";
+import { useCompactRows } from "./compact-rows-store";
 import { TONE_COLOUR, shoppingTone } from "@/lib/tone";
 import { toCsv, type Column } from "@/lib/export";
 import { MaterialModal } from "./MaterialModal";
@@ -284,6 +286,7 @@ export function ShoppingClient({
   const [showOrderModal, setShowOrderModal] = useState(false);
   const [importing, setImporting] = useState(false);
   const [batchSearch, setBatchSearch] = useState("");
+  const [compact, setCompactRows] = useCompactRows("shopping", false);
   const [materialSearch, setMaterialSearch] = useState("");
   const [receivingIds, setReceivingIds] = useState<Set<string>>(new Set());
   const [orderedIds, setOrderedIds] = useState<Set<string>>(new Set());
@@ -1336,6 +1339,9 @@ export function ShoppingClient({
           >
             {selecting ? "Done" : "Select"}
           </button>
+          <div className="m-view">
+            <ViewSwitch compact={compact} onCompact={setCompactRows} />
+          </div>
         </div>
 
         {(selecting || removedIds.size > 0) && (
@@ -1387,11 +1393,11 @@ export function ShoppingClient({
                   key={m.id}
                   id={m.id === focusId ? "shopping-focus" : undefined}
                   onClick={selecting ? () => toggleOne(m.id) : undefined}
-                  className={`m-lot !gap-1.5 ${isOrdered || isSkipped ? "is-waiting m-hatch" : "m-bevel-raised"} ${
+                  className={`m-lot ${compact ? "!flex-row flex-wrap items-center !gap-x-3 !gap-y-2 !py-2" : "!gap-1.5"} ${isOrdered || isSkipped ? "is-waiting m-hatch" : "m-bevel-raised"} ${
                     m.id === focusId ? "outline outline-2 -outline-offset-2 outline-jade" : ""
                   } ${selecting ? "cursor-pointer select-none" : ""} ${isSkipped ? "opacity-50" : ""}`}
                 >
-                  <div className="flex items-center justify-between gap-2">
+                  <div className={`flex items-center justify-between gap-2 ${compact ? "min-w-[240px] flex-1" : ""}`}>
                     <div className="flex min-w-0 items-center gap-2.5">
                       {selecting && (
                         <span onClick={(e) => e.stopPropagation()}>
@@ -1422,10 +1428,10 @@ export function ShoppingClient({
                     </span>
                   </div>
                   <p className="text-[13px] text-dim">
-                    {m.owned ? `On hand ${grams(m.stockG)}` : "Not owned yet"} · Short {grams(n.shortfall)} · Buy <span className="text-bright">{grams(buyG)}</span>
-                    {packs > 0 && ` (${packs} ${packs === 1 ? "pack" : "packs"})`} · {n.reasons.join(", ")}
+                    {!compact && <>{m.owned ? `On hand ${grams(m.stockG)}` : "Not owned yet"} · Short {grams(n.shortfall)} · </>}Buy <span className="text-bright">{grams(buyG)}</span>
+                    {packs > 0 && ` (${packs} ${packs === 1 ? "pack" : "packs"})`}{compact ? cost > 0 && ` · ${money(cost)}` : <> · {n.reasons.join(", ")}</>}
                   </p>
-                  <div className="mt-2 flex flex-wrap items-center gap-2" onClick={(e) => e.stopPropagation()}>
+                  <div className={`flex flex-wrap items-center gap-2 ${compact ? "ml-auto" : "mt-2"}`} onClick={(e) => e.stopPropagation()}>
                     {isSkipped ? (
                       <button
                         type="button"
@@ -1443,7 +1449,7 @@ export function ShoppingClient({
                           className="tap relative m-btn m-bevel-raised m-btn-sec rounded-full font-medium text-bright"
                           title={isOrdered ? "Click to unmark as ordered" : "Mark as ordered with supplier (pending delivery)"}
                         >
-                          {isOrdered ? "Unmark ordered" : cost > 0 ? `Mark ordered · ${money(cost)}` : "Mark ordered"}
+                          {isOrdered ? "Unmark ordered" : cost > 0 && !compact ? `Mark ordered · ${money(cost)}` : "Mark ordered"}
                         </button>
                         <button
                           type="button"
@@ -1454,7 +1460,7 @@ export function ShoppingClient({
                         >
                           {isReceiving ? "…" : "Received"}
                         </button>
-                        {noSupplier ? (
+                        {compact ? null : noSupplier ? (
                           <button
                             type="button"
                             onClick={() => setEditingMaterial(m)}
@@ -1472,15 +1478,17 @@ export function ShoppingClient({
                             {m.suppliers.map((s) => <option key={s.name} value={s.name}>{s.name}</option>)}
                           </select>
                         )}
-                        <button
-                          type="button"
-                          onClick={() => handleToggleSkip(m.id, m.name)}
-                          className="tap relative m-btn ml-auto rounded-full text-mute hover:text-bright"
-                          title="Skip this material (session only)"
-                          aria-label={`Skip ${m.name}`}
-                        >
-                          Skip
-                        </button>
+                        {!compact && (
+                          <button
+                            type="button"
+                            onClick={() => handleToggleSkip(m.id, m.name)}
+                            className="tap relative m-btn ml-auto rounded-full text-mute hover:text-bright"
+                            title="Skip this material (session only)"
+                            aria-label={`Skip ${m.name}`}
+                          >
+                            Skip
+                          </button>
+                        )}
                       </>
                     )}
                   </div>

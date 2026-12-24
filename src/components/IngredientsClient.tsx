@@ -1,7 +1,7 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState, useTransition, useSyncExternalStore } from "react";
-import { getServerSnapshot, getSnapshot, setCompactRows, subscribe } from "./compact-rows-store";
+import { useEffect, useMemo, useRef, useState, useTransition } from "react";
+import { useCompactRows } from "./compact-rows-store";
 import { useBenchPrefs } from "./bench-prefs";
 import { FamilyTile } from "./icons";
 import type { Ingredient } from "@/db/schema";
@@ -181,7 +181,7 @@ export function IngredientsClient({
   const { lowStockFloorG, retestWindowDays } = useBenchPrefs();
   const SEGMENTS = useMemo(() => segmentsFor(lowStockFloorG, retestWindowDays), [lowStockFloorG, retestWindowDays]);
   /** One line per material instead of three; remembered on this device. */
-  const compact = useSyncExternalStore(subscribe, getSnapshot, getServerSnapshot);
+  const [compact, setCompactRows] = useCompactRows("materials", true);
   const [page, setPage] = useState(1);
   const PAGE_SIZE = tableRowsPerPage;
   const [selected, setSelected] = useState<Set<string>>(new Set());
