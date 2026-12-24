@@ -21,6 +21,7 @@ import {
   Th,
   Tr,
   PageHeader,
+  NumberInput,
 } from "./ui";
 
 type Target = "formula" | "accord";
@@ -420,8 +421,7 @@ export function ImportClient({
                         />
                       </Td>
                       <Td align="right">
-                        <input
-                          type="number"
+                        <NumberInput
                           step="0.01"
                           value={r.parts}
                           onChange={(e) => patch(i, { parts: Number(e.target.value) })}
@@ -429,8 +429,7 @@ export function ImportClient({
                         />
                       </Td>
                       <Td align="right">
-                        <input
-                          type="number"
+                        <NumberInput
                           step="0.1"
                           min="0.01"
                           max="100"

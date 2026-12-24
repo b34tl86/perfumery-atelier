@@ -18,6 +18,7 @@ import {
   Th,
   Tr,
   UndoToastBottom,
+  NumberInput,
 } from "./ui";
 import { FAMILIES, labelize, n1, n2 } from "@/lib/format";
 import { SYMBOL, costMoney } from "@/lib/currency";
@@ -406,8 +407,7 @@ function AccordEditor({
                       {ing && <NoteTag note={ing.note} />}
                     </Td>
                     <Td align="right">
-                      <input
-                        type="number"
+                      <NumberInput
                         step="0.01"
                         min="0"
                         value={c.parts}

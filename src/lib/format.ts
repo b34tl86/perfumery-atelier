@@ -74,3 +74,11 @@ export const ago = (then: Date, now = Date.now()) => {
   const d = Math.floor(m / 1440);
   return d < 60 ? `${d}d ago` : d < 730 ? `${Math.floor(d / 30)}mo ago` : `${Math.floor(d / 365)}y ago`;
 };
+
+/**
+ * What a number box shows while it is typed in. An empty box counts as 0, but
+ * writing that 0 back would make the box impossible to clear.
+ */
+export function shownNumber(typed: string | null, value: number | string): string {
+  return typed !== null && (typed === "" || Number(typed) === Number(value)) ? typed : String(value);
+}

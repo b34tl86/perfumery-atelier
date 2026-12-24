@@ -50,6 +50,7 @@ import {
   Tr,
   SelectionBar,
   UndoToastBottom,
+  NumberInput,
 } from "./ui";
 import { STATUSES, grams, labelize, n1, n2 } from "@/lib/format";
 import { costMoney, money } from "@/lib/currency";
@@ -72,6 +73,8 @@ function DilutionPicker({
   onChange: (next: number, previous: number) => void;
 }) {
   const [custom, setCustom] = useState(false);
+  /** The strength before the box was emptied, so the neat amount is still held when a new one is typed. */
+  const last = useRef(value);
   const offered = [...new Set([100, material.dilution, ...material.dilutions])]
     .filter((d) => Number.isFinite(d) && d > 0 && d <= 100)
     .sort((a, b) => b - a);
@@ -80,16 +83,20 @@ function DilutionPicker({
   if (custom || !known) {
     return (
       <span className="flex items-center justify-end gap-1">
-        <input
-          type="number"
+        <NumberInput
           step="0.1"
           min="0.01"
           max="100"
           value={value}
           autoFocus={custom}
-          onChange={(e) => onChange(Number(e.target.value), value)}
+          onChange={(e) => {
+            const previous = value > 0 ? value : last.current;
+            last.current = previous;
+            onChange(Number(e.target.value), previous);
+          }}
           onBlur={() => {
             setCustom(false);
+            if (!(value > 0)) return onChange(last.current, 0);
             // Record the bottle this implies against the material itself.
             if (!offered.includes(value)) void addMaterialDilution(material.id, value);
           }}
@@ -922,9 +929,8 @@ export function FormulaBench({
             <div>
               <label htmlFor="anchor-parts">Set it to</label>
               <div className="flex flex-wrap items-center gap-2">
-                <input
+                <NumberInput
                   id="anchor-parts"
-                  type="number"
                   step="0.1"
                   min="0"
                   value={anchor.parts}
@@ -1115,8 +1121,7 @@ export function FormulaBench({
                 /* A property of the whole formula, so it sits with the batch, not with adding a line. */
                 <label className="flex items-center gap-1.5" title="Concentration % of the compound in the finished product">
                   <span className="whitespace-nowrap text-[11px] font-medium text-mute">Conc. %</span>
-                  <input
-                    type="number"
+                  <NumberInput
                     step="0.5"
                     min="0.1"
                     max="100"
@@ -1373,9 +1378,8 @@ export function FormulaBench({
                             </div>
                           </Td>
                           <Td align="right" dense className="sheet-parts w-16 sm:w-20 shrink-0">
-                            <input
+                            <NumberInput
                               aria-label={`Parts for ${nameOf(c)}`}
-                              type="number"
                               step="0.01"
                               min="0"
                               value={c.parts}

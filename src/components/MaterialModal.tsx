@@ -9,7 +9,7 @@ import { FamilyTile } from "./icons";
 import { MaterialEditor, useMaterialEditor } from "./MaterialEditor";
 import { UsedIn } from "./UsedIn";
 import { DilutionBottles } from "./DilutionBottles";
-import { Button, DeleteConfirmModal, NoteTag, Tag } from "./ui";
+import { Button, DeleteConfirmModal, NoteTag, Tag, NumberInput } from "./ui";
 import { grams, labelize, n1 } from "@/lib/format";
 import { auditNote, costMoney } from "@/lib/currency";
 import { type SectionKey, toFormData, trim } from "@/lib/materialDraft";
@@ -344,8 +344,7 @@ function MaterialView({
           {receivingDelivery && (
             <div className="pt-2 border-t border-warn/20 flex flex-wrap items-center gap-2">
               <span className="text-[11px] font-medium text-bright">Grams received:</span>
-              <input
-                type="number"
+              <NumberInput
                 min="0.1"
                 step="any"
                 value={deliveryG}

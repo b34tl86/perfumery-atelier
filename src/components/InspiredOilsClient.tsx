@@ -20,6 +20,7 @@ import {
   SelectionBar,
   ViewSwitch,
   type ViewMode,
+  NumberInput,
 } from "./ui";
 import { SYMBOL, amount, costMoney, money } from "@/lib/currency";
 import type { Column } from "@/lib/export";
@@ -1207,11 +1208,11 @@ function CostingDashboard({
                   <div className="grid grid-cols-2 gap-2.5">
                     <div>
                       <label htmlFor="oil-quantity">Batch vol (ml)</label>
-                      <input id="oil-quantity" type="number" step="0.01" value={quantity} onChange={e => setQuantity(Number(e.target.value))} />
+                      <NumberInput id="oil-quantity" step="0.01" value={quantity} onChange={e => setQuantity(Number(e.target.value))} />
                     </div>
                     <div>
                       <label htmlFor="oil-price">Batch cost ({SYMBOL})</label>
-                      <input id="oil-price" type="number" step="0.01" value={price} onChange={e => setPrice(Number(e.target.value))} />
+                      <NumberInput id="oil-price" step="0.01" value={price} onChange={e => setPrice(Number(e.target.value))} />
                     </div>
                   </div>
                 </div>
@@ -1229,7 +1230,7 @@ function CostField({ label, value, onValue, ...rest }: { label: string; value: n
   return (
     <div className="min-w-0">
       <label htmlFor={id}>{label}</label>
-      <input id={id} type="number" value={value} onChange={(e) => onValue(Number(e.target.value))} {...rest} />
+      <NumberInput id={id} value={value} onChange={(e) => onValue(Number(e.target.value))} {...rest} />
     </div>
   );
 }

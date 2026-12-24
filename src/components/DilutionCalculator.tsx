@@ -4,7 +4,7 @@ import { useMemo, useState } from "react";
 import type { Ingredient } from "@/db/schema";
 import { compoundDilution } from "@/app/actions";
 import { Modal } from "./Modal";
-import { Button, Info, InfoGrid } from "./ui";
+import { Button, Info, InfoGrid, NumberInput } from "./ui";
 import { grams, n1 } from "@/lib/format";
 
 /**
@@ -122,9 +122,8 @@ export function DilutionCalculator({
           <div>
             <label htmlFor="dil-strength">Dilution %</label>
             <div className="flex items-center gap-1.5">
-              <input
+              <NumberInput
                 id="dil-strength"
-                type="number"
                 step="0.1"
                 min="0.01"
                 max="99.99"
@@ -146,9 +145,8 @@ export function DilutionCalculator({
           <div>
             <label htmlFor="dil-total">Make up (g)</label>
             <div className="flex items-center gap-1.5">
-              <input
+              <NumberInput
                 id="dil-total"
-                type="number"
                 step="0.1"
                 min="0"
                 value={total}

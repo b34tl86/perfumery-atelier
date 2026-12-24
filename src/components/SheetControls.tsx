@@ -2,7 +2,7 @@
 
 import type { ReactNode } from "react";
 import { FAMILIES, labelize } from "@/lib/format";
-import { SearchInput } from "./ui";
+import { SearchInput, NumberInput } from "./ui";
 
 /**
  * The toolbar above a formula or accord sheet. Both sheets used to build
@@ -127,8 +127,7 @@ export function SheetControls({
         <label className="flex items-center gap-1.5">
           <span className="text-[11px] font-medium text-mute">Batch</span>
           {/* One field: type any amount, or pick a usual size from its list. */}
-          <input
-            type="number"
+          <NumberInput
             step="0.1"
             min="0"
             list={`${noun}-batch-sizes`}

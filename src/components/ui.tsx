@@ -2,8 +2,31 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import React, { type ReactNode } from "react";
+import React, { useState, type ReactNode } from "react";
+import { shownNumber } from "@/lib/format";
 import { useBenchPrefs } from "./bench-prefs";
+
+/** A number box that can be emptied and retyped: its 0 comes back only when the box is left. */
+export function NumberInput({ value, onChange, onBlur, ...rest }: Omit<React.InputHTMLAttributes<HTMLInputElement>, "value" | "type"> & { value: number | string }) {
+  const [typed, setTyped] = useState<string | null>(null);
+  return (
+    <input
+      {...rest}
+      type="number"
+      value={shownNumber(typed, value)}
+      onChange={(e) => {
+        setTyped(e.target.value);
+        onChange?.(e);
+      }}
+      onBlur={(e) => {
+        setTyped(null);
+        // React leaves "05" alone, since it equals 5.
+        e.target.value = String(value);
+        onBlur?.(e);
+      }}
+    />
+  );
+}
 
 export interface SearchInputProps
   extends Omit<React.InputHTMLAttributes<HTMLInputElement>, "size"> {

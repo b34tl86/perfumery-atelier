@@ -2,7 +2,7 @@
 
 import { useMemo, useRef, useState } from "react";
 import type { Accord, Ingredient } from "@/db/schema";
-import { Button, SearchInput } from "./ui";
+import { Button, SearchInput, NumberInput } from "./ui";
 import { labelize } from "@/lib/format";
 
 interface Choice {
@@ -245,9 +245,8 @@ export function ComponentPicker({
 
       <div className="w-20">
         <label htmlFor="component-parts">Parts</label>
-        <input
+        <NumberInput
           id="component-parts"
-          type="number"
           step="0.01"
           min="0"
           value={parts}
@@ -263,9 +262,8 @@ export function ComponentPicker({
             —
           </div>
         ) : custom ? (
-          <input
+          <NumberInput
             id="component-dilution"
-            type="number"
             step="0.1"
             min="0.01"
             max="100"

@@ -33,7 +33,7 @@ import { AllergenChecklist, Field, IssueText, NumberInput, ScaleInput, TagInput 
 import { PyramidPicker } from "./PyramidPicker";
 import { Tooltip } from "./Tooltip";
 import { UsedIn } from "./UsedIn";
-import { Button } from "./ui";
+import { Button, NumberInput as NumberBox } from "./ui";
 import { useBenchPrefs } from "./bench-prefs";
 
 /* ------------------------------------------------------------------ state */
@@ -1171,8 +1171,7 @@ export function MaterialEditor({
                           className="min-w-[130px] flex-1"
                         />
                         <div className="flex shrink-0 items-center gap-1">
-                          <input
-                            type="number"
+                          <NumberBox
                             step="0.01"
                             min="0"
                             value={o.sourceAmount ?? o.pricePerG}

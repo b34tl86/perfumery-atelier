@@ -30,6 +30,7 @@ import {
   type ViewMode,
   UndoToastBottom,
   menuItem,
+  NumberInput,
 } from "./ui";
 import { grams, n1 } from "@/lib/format";
 import { ExportMenu } from "./ExportMenu";
@@ -518,8 +519,7 @@ function BatchForm({
         </div>
         <div>
           <label>Volume ml</label>
-          <input
-            type="number"
+          <NumberInput
             step="1"
             name="volumeMl"
             value={volumeMl}
@@ -528,8 +528,7 @@ function BatchForm({
         </div>
         <div>
           <label>Conc %</label>
-          <input
-            type="number"
+          <NumberInput
             step="0.5"
             name="concentration"
             value={concentration}
@@ -538,8 +537,7 @@ function BatchForm({
         </div>
         <div>
           <label>Density g/ml</label>
-          <input
-            type="number"
+          <NumberInput
             step="0.001"
             name="density"
             value={density}
@@ -548,8 +546,7 @@ function BatchForm({
         </div>
         <div>
           <label>Units</label>
-          <input
-            type="number"
+          <NumberInput
             step="1"
             name="units"
             value={units}

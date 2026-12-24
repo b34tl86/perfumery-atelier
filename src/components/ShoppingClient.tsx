@@ -18,6 +18,7 @@ import {
   type ViewMode,
   SelectionBar,
   UndoToastBottom,
+  NumberInput,
 } from "./ui";
 import { grams, labelize } from "@/lib/format";
 import { ExportMenu } from "./ExportMenu";
@@ -906,7 +907,7 @@ export function ShoppingClient({
   };
 
   // Batch plan helpers
-  const plannedIds = new Set(Object.keys(plan).filter((id) => plan[id]?.mass > 0));
+  const plannedIds = new Set(Object.keys(plan));
   const formulaOptions = formulas.filter(
     (f) =>
       !plannedIds.has(f.id) &&
@@ -1052,8 +1053,7 @@ export function ShoppingClient({
                   <span className="text-[11px] font-medium text-bright whitespace-nowrap">
                     {item.name}
                   </span>
-                  <input
-                    type="number"
+                  <NumberInput
                     min="0"
                     step="10"
                     value={plan[item.id]?.mass ?? ""}
