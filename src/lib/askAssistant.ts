@@ -39,9 +39,10 @@ export async function askAssistant(
 
   const total = AbortSignal.timeout(limits.totalMs);
   const failures: { text: string; plain?: string }[] = [];
-  for (const { model, label } of candidates) {
+  for (const [i, { model, label }] of candidates.entries()) {
     if (total.aborted) break;
-    const signal = AbortSignal.any([total, AbortSignal.timeout(limits.eachMs)]);
+    // The last one has nobody to leave time for.
+    const signal = i === candidates.length - 1 ? total : AbortSignal.any([total, AbortSignal.timeout(limits.eachMs)]);
     try {
       const { output } = await generateText({
         model,

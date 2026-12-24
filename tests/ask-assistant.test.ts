@@ -73,6 +73,13 @@ test("a provider that hangs leaves time for the next one", async () => {
   assert.equal(result.ok && result.model, "two");
 });
 
+test("the last provider may use all the time that is left", async () => {
+  // Answers after 120 ms, unless it is cut off first.
+  const slow: Generate = (options) => Promise.race([hangs(options), new Promise((r) => setTimeout(r, 120)).then(() => good(options))]);
+  const result = await askAssistant([mock("one", hangs), mock("two", slow)], "SHEET", ask, { eachMs: 30, totalMs: 2000 });
+  assert.equal(result.ok && result.model, "two");
+});
+
 test("a timeout among other failures is said plainly too", async () => {
   const error = await errorOf([mock("one", hangs), mock("two", fails("boom"))], "SHEET", ask, { eachMs: 30, totalMs: 1000 });
   assert.equal(error, `The AI could not answer. one: ${TOO_LONG} · two: boom`);
