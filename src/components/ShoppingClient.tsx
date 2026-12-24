@@ -15,6 +15,7 @@ import {
   Stat,
   ToolField,
   ViewSwitch,
+  type ViewMode,
   SelectionBar,
   UndoToastBottom,
 } from "./ui";
@@ -286,7 +287,10 @@ export function ShoppingClient({
   const [showOrderModal, setShowOrderModal] = useState(false);
   const [importing, setImporting] = useState(false);
   const [batchSearch, setBatchSearch] = useState("");
-  const [compact, setCompactRows] = useCompactRows("shopping", false);
+  const [view, setView] = useState<ViewMode>("list");
+  const [compactRows, setCompactRows] = useCompactRows("shopping", false);
+  const cards = view === "cards";
+  const compact = compactRows && !cards;
   const [materialSearch, setMaterialSearch] = useState("");
   const [receivingIds, setReceivingIds] = useState<Set<string>>(new Set());
   const [orderedIds, setOrderedIds] = useState<Set<string>>(new Set());
@@ -1340,7 +1344,7 @@ export function ShoppingClient({
             {selecting ? "Done" : "Select"}
           </button>
           <div className="m-view">
-            <ViewSwitch compact={compact} onCompact={setCompactRows} />
+            <ViewSwitch view={view} onChange={setView} compact={compact} onCompact={setCompactRows} />
           </div>
         </div>
 
@@ -1372,7 +1376,7 @@ export function ShoppingClient({
               : "No materials match the current filter."}
           </Empty>
         ) : (
-          <ul className="flex flex-col gap-3">
+          <ul className={cards ? "m-cards" : "flex flex-col gap-3"}>
             {paginatedNeeds.map((n, index) => {
               const m = n.ingredient;
               const isSkipped = skippedIds.has(m.id);
@@ -1417,7 +1421,7 @@ export function ShoppingClient({
                           if (selecting) toggleOne(m.id);
                           else setEditingMaterial(m);
                         }}
-                        className={`truncate text-left text-[15px] font-medium ${isSkipped ? "text-mute line-through" : "text-bright hover:text-jade"}`}
+                        className={`${cards ? "min-w-0 [overflow-wrap:anywhere]" : "truncate"} text-left text-[15px] font-medium ${isSkipped ? "text-mute line-through" : "text-bright hover:text-jade"}`}
                       >
                         {m.name}
                       </button>
@@ -1429,9 +1433,9 @@ export function ShoppingClient({
                   </div>
                   <p className="text-[13px] text-dim">
                     {!compact && <>{m.owned ? `On hand ${grams(m.stockG)}` : "Not owned yet"} · Short {grams(n.shortfall)} · </>}Buy <span className="text-bright">{grams(buyG)}</span>
-                    {packs > 0 && ` (${packs} ${packs === 1 ? "pack" : "packs"})`}{compact ? cost > 0 && ` · ${money(cost)}` : <> · {n.reasons.join(", ")}</>}
+                    {packs > 0 && ` (${packs} ${packs === 1 ? "pack" : "packs"})`}{(compact || cards) && cost > 0 && ` · ${money(cost)}`}{!compact && <> · {n.reasons.join(", ")}</>}
                   </p>
-                  <div className={`flex flex-wrap items-center gap-2 ${compact ? "ml-auto" : "mt-2"}`} onClick={(e) => e.stopPropagation()}>
+                  <div className={`flex flex-wrap items-center gap-2 ${compact ? "ml-auto" : cards ? "mt-auto pt-2" : "mt-2"}`} onClick={(e) => e.stopPropagation()}>
                     {isSkipped ? (
                       <button
                         type="button"
@@ -1449,7 +1453,7 @@ export function ShoppingClient({
                           className="tap relative m-btn m-bevel-raised m-btn-sec rounded-full font-medium text-bright"
                           title={isOrdered ? "Click to unmark as ordered" : "Mark as ordered with supplier (pending delivery)"}
                         >
-                          {isOrdered ? "Unmark ordered" : cost > 0 && !compact ? `Mark ordered · ${money(cost)}` : "Mark ordered"}
+                          {isOrdered ? "Unmark ordered" : cost > 0 && !compact && !cards ? `Mark ordered · ${money(cost)}` : "Mark ordered"}
                         </button>
                         <button
                           type="button"
