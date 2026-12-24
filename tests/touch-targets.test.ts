@@ -22,7 +22,7 @@ describe("Touch targets", () => {
     const expected: [string, number, string][] = [
       ["IngredientsClient.tsx", 3, "stock − and +, select rows"],
       ["LibraryClient.tsx", 2, "row delete, select rows"],
-      ["ShoppingClient.tsx", 6, "add supplier, order, received, restore, skip, select rows"],
+      ["ShoppingClient.tsx", 7, "add supplier, order, received, restore, skip, select rows (cards), select rows (table)"],
       ["InspiredOilsClient.tsx", 5, "select rows, row action, remove additive, quick select, edit identity"],
       ["FormulaBench.tsx", 4, "select rows, swap line, remove line, use the live copy"],
       ["AccordBench.tsx", 2, "select rows, remove line"],

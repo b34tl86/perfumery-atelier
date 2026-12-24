@@ -884,6 +884,7 @@ export function SortTh<T extends string>({
   children,
   align = "left",
   leftAccessory,
+  className,
 }: {
   k: T;
   sort: T;
@@ -892,9 +893,10 @@ export function SortTh<T extends string>({
   children: React.ReactNode;
   align?: "left" | "right";
   leftAccessory?: React.ReactNode;
+  className?: string;
 }) {
   return (
-    <Th align={align} ariaSort={sort === k ? (desc ? "descending" : "ascending") : undefined}>
+    <Th align={align} className={className} ariaSort={sort === k ? (desc ? "descending" : "ascending") : undefined}>
       <div className={`flex items-center gap-1.5 ${align === "right" ? "justify-end" : ""}`}>
         {leftAccessory}
         <button type="button" onClick={() => onSort(k)} className="hover:text-bright flex items-center gap-1">

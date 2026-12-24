@@ -12,8 +12,13 @@ import {
   SearchInput,
   SelectionCheck,
   SortField,
+  SortTh,
   Stat,
+  TableWrap,
+  Td,
+  Th,
   ToolField,
+  Tr,
   ViewSwitch,
   type ViewMode,
   SelectionBar,
@@ -947,6 +952,90 @@ export function ShoppingClient({
   );
 
 
+  /** What a card and a table row both show of each material: its figures, state, supplier and buttons. */
+  const lines = paginatedNeeds.map((n) => {
+    const m = n.ingredient;
+    const isSkipped = skippedIds.has(m.id);
+    const isOrdered = orderedIds.has(m.id);
+    const isReceiving = receivingIds.has(m.id);
+    const explicit = selectedSuppliers[m.id];
+    const offer = explicit
+      ? m.suppliers.find((o) => o.name === explicit)
+      : (m.suppliers.find((o) => o.preferred) ?? m.suppliers[0]);
+    const { buyG, packs, cost } = calculateMaterialPurchase(n.shortfall, offer, m.pricePerG);
+    // One colour signal per line, on its chip: see lib/tone.
+    const colour = TONE_COLOUR[shoppingTone({ owned: m.owned, stockG: m.stockG, skipped: isSkipped, ordered: isOrdered })];
+    const state = isSkipped ? "Skipped" : isOrdered ? "Ordered" : !m.owned ? "Wishlist" : m.stockG <= 0 ? "Out of stock" : "Low";
+    return {
+      n, m, isSkipped, isOrdered, buyG, packs, cost,
+      chip: (
+        <span className="num inline-flex h-7 shrink-0 items-center gap-2 whitespace-nowrap rounded-full border border-ink-700 bg-ink-850 px-2.5 text-[11.5px] text-bright">
+          <i className="h-1.5 w-1.5 rounded-full" style={{ background: colour }} />
+          {state}
+        </span>
+      ),
+      supplier: m.suppliers.length === 0 ? (
+        <button
+          type="button"
+          onClick={() => setEditingMaterial(m)}
+          className="tap relative m-btn rounded-full text-dim hover:text-bright"
+        >
+          + Add supplier
+        </button>
+      ) : (
+        <select
+          className="!h-[34px] !w-auto max-w-[150px]"
+          value={explicit ?? (offer?.name ?? "")}
+          onChange={(e) => handleSupplierChange(m.id, m.name, e.target.value)}
+          aria-label={`Supplier for ${m.name}`}
+        >
+          {m.suppliers.map((s) => <option key={s.name} value={s.name}>{s.name}</option>)}
+        </select>
+      ),
+      buttons: isSkipped ? (
+        <button
+          type="button"
+          onClick={() => handleToggleSkip(m.id, m.name)}
+          className="tap relative m-btn m-bevel-raised m-btn-sec rounded-full font-medium text-bright"
+          aria-label={`Restore ${m.name}`}
+        >
+          Restore
+        </button>
+      ) : (
+        <>
+          <button
+            type="button"
+            onClick={() => handleToggleOrdered(m.id, m.name)}
+            className="tap relative m-btn m-bevel-raised m-btn-sec rounded-full font-medium text-bright"
+            title={isOrdered ? "Click to unmark as ordered" : "Mark as ordered with supplier (pending delivery)"}
+          >
+            {isOrdered ? "Unmark ordered" : "Mark ordered"}
+          </button>
+          <button
+            type="button"
+            disabled={isReceiving}
+            onClick={() => handleReceiveOrder(m.id, m.name, buyG)}
+            className="tap relative m-btn m-bevel-raised m-btn-sec rounded-full font-medium text-bright disabled:opacity-50"
+            title={`Mark ${grams(buyG)} received and add it to stock`}
+          >
+            {isReceiving ? "…" : "Received"}
+          </button>
+        </>
+      ),
+      skip: !isSkipped && (
+        <button
+          type="button"
+          onClick={() => handleToggleSkip(m.id, m.name)}
+          className="tap relative m-btn ml-auto rounded-full text-mute hover:text-bright"
+          title="Skip this material (session only)"
+          aria-label={`Skip ${m.name}`}
+        >
+          Skip
+        </button>
+      ),
+    };
+  });
+
   return (
     <div className="space-y-[18px]">
       {editingMaterial && (
@@ -1324,33 +1413,38 @@ export function ShoppingClient({
               {allFamilies.map((f) => <option key={f} value={f}>{labelize(f)}</option>)}
             </select>
           </ToolField>
-          <SortField
-            options={{ shortfall: "Shortfall", name: "Name", order: "Order", supplier: "Supplier" }}
-            sort={sortField}
-            desc={sortDir === "desc"}
-            onSort={handleSort}
-            onFlip={() => setSortDir(sortDir === "desc" ? "asc" : "desc")}
-          />
-          <button
-            type="button"
-            onClick={() => {
-              if (selecting) setSelected(new Set());
-              setSelecting(!selecting);
-            }}
-            disabled={filteredNeeds.length === 0}
-            aria-pressed={selecting}
-            className="tap m-reset relative disabled:opacity-50"
-          >
-            {selecting ? "Done" : "Select"}
-          </button>
+          {/* The list sorts and selects by its headings; cards have none. */}
+          {cards && (
+            <>
+              <SortField
+                options={{ shortfall: "Shortfall", name: "Name", order: "Order", supplier: "Supplier" }}
+                sort={sortField}
+                desc={sortDir === "desc"}
+                onSort={handleSort}
+                onFlip={() => setSortDir(sortDir === "desc" ? "asc" : "desc")}
+              />
+              <button
+                type="button"
+                onClick={() => {
+                  if (selecting) setSelected(new Set());
+                  setSelecting(!selecting);
+                }}
+                disabled={filteredNeeds.length === 0}
+                aria-pressed={selecting}
+                className="tap m-reset relative disabled:opacity-50"
+              >
+                {selecting ? "Done" : "Select"}
+              </button>
+            </>
+          )}
           <div className="m-view">
             <ViewSwitch view={view} onChange={setView} compact={compact} onCompact={setCompactRows} />
           </div>
         </div>
 
-        {(selecting || removedIds.size > 0) && (
+        {((cards && selecting) || removedIds.size > 0) && (
           <div className="flex items-center justify-between gap-3 text-[12px] text-dim">
-            {selecting ? (
+            {cards && selecting ? (
               <span className="flex items-center gap-2">
                 <SelectionCheck
                   checked={allShown}
@@ -1375,33 +1469,18 @@ export function ShoppingClient({
               ? "Nothing to order. Add items to the batch plan above."
               : "No materials match the current filter."}
           </Empty>
-        ) : (
-          <ul className={cards ? "m-cards" : "flex flex-col gap-3"}>
-            {paginatedNeeds.map((n, index) => {
-              const m = n.ingredient;
-              const isSkipped = skippedIds.has(m.id);
-              const isOrdered = orderedIds.has(m.id);
-              const isReceiving = receivingIds.has(m.id);
-              const explicit = selectedSuppliers[m.id];
-              const offer = explicit
-                ? m.suppliers.find((o) => o.name === explicit)
-                : (m.suppliers.find((o) => o.preferred) ?? m.suppliers[0]);
-              const { buyG, packs, cost } = calculateMaterialPurchase(n.shortfall, offer, m.pricePerG);
-              const noSupplier = m.suppliers.length === 0;
-              // One colour signal per card, on its chip: see lib/tone.
-              const colour = TONE_COLOUR[shoppingTone({ owned: m.owned, stockG: m.stockG, skipped: isSkipped, ordered: isOrdered })];
-              const state = isSkipped ? "Skipped" : isOrdered ? "Ordered" : !m.owned ? "Wishlist" : m.stockG <= 0 ? "Out of stock" : "Low";
-
-              return (
+        ) : cards ? (
+          <ul className="m-cards">
+            {lines.map(({ n, m, isSkipped, isOrdered, buyG, packs, cost, chip, supplier, buttons, skip }, index) => (
                 <li
                   key={m.id}
                   id={m.id === focusId ? "shopping-focus" : undefined}
                   onClick={selecting ? () => toggleOne(m.id) : undefined}
-                  className={`m-lot ${compact ? "!flex-row flex-wrap items-center !gap-x-3 !gap-y-2 !py-2" : "!gap-1.5"} ${isOrdered || isSkipped ? "is-waiting m-hatch" : "m-bevel-raised"} ${
+                  className={`m-lot !gap-1.5 ${isOrdered || isSkipped ? "is-waiting m-hatch" : "m-bevel-raised"} ${
                     m.id === focusId ? "outline outline-2 -outline-offset-2 outline-jade" : ""
                   } ${selecting ? "cursor-pointer select-none" : ""} ${isSkipped ? "opacity-50" : ""}`}
                 >
-                  <div className={`flex items-center justify-between gap-2 ${compact ? "min-w-[240px] flex-1" : ""}`}>
+                  <div className="flex items-center justify-between gap-2">
                     <div className="flex min-w-0 items-center gap-2.5">
                       {selecting && (
                         <span onClick={(e) => e.stopPropagation()}>
@@ -1421,85 +1500,112 @@ export function ShoppingClient({
                           if (selecting) toggleOne(m.id);
                           else setEditingMaterial(m);
                         }}
-                        className={`${cards ? "min-w-0 [overflow-wrap:anywhere]" : "truncate"} text-left text-[15px] font-medium ${isSkipped ? "text-mute line-through" : "text-bright hover:text-jade"}`}
+                        className={`min-w-0 [overflow-wrap:anywhere] text-left text-[15px] font-medium ${isSkipped ? "text-mute line-through" : "text-bright hover:text-jade"}`}
                       >
                         {m.name}
                       </button>
                     </div>
-                    <span className="num inline-flex h-7 shrink-0 items-center gap-2 rounded-full border border-ink-700 bg-ink-850 px-2.5 text-[11.5px] text-bright">
-                      <i className="h-1.5 w-1.5 rounded-full" style={{ background: colour }} />
-                      {state}
-                    </span>
+                    {chip}
                   </div>
                   <p className="text-[13px] text-dim">
-                    {!compact && <>{m.owned ? `On hand ${grams(m.stockG)}` : "Not owned yet"} · Short {grams(n.shortfall)} · </>}Buy <span className="text-bright">{grams(buyG)}</span>
-                    {packs > 0 && ` (${packs} ${packs === 1 ? "pack" : "packs"})`}{(compact || cards) && cost > 0 && ` · ${money(cost)}`}{!compact && <> · {n.reasons.join(", ")}</>}
+                    {m.owned ? `On hand ${grams(m.stockG)}` : "Not owned yet"} · Short {grams(n.shortfall)} · Buy <span className="text-bright">{grams(buyG)}</span>
+                    {packs > 0 && ` (${packs} ${packs === 1 ? "pack" : "packs"})`}{cost > 0 && ` · ${money(cost)}`} · {n.reasons.join(", ")}
                   </p>
-                  <div className={`flex flex-wrap items-center gap-2 ${compact ? "ml-auto" : cards ? "mt-auto pt-2" : "mt-2"}`} onClick={(e) => e.stopPropagation()}>
-                    {isSkipped ? (
-                      <button
-                        type="button"
-                        onClick={() => handleToggleSkip(m.id, m.name)}
-                        className="tap relative m-btn m-bevel-raised m-btn-sec rounded-full font-medium text-bright"
-                        aria-label={`Restore ${m.name}`}
-                      >
-                        Restore
-                      </button>
-                    ) : (
-                      <>
-                        <button
-                          type="button"
-                          onClick={() => handleToggleOrdered(m.id, m.name)}
-                          className="tap relative m-btn m-bevel-raised m-btn-sec rounded-full font-medium text-bright"
-                          title={isOrdered ? "Click to unmark as ordered" : "Mark as ordered with supplier (pending delivery)"}
-                        >
-                          {isOrdered ? "Unmark ordered" : cost > 0 && !compact && !cards ? `Mark ordered · ${money(cost)}` : "Mark ordered"}
-                        </button>
-                        <button
-                          type="button"
-                          disabled={isReceiving}
-                          onClick={() => handleReceiveOrder(m.id, m.name, buyG)}
-                          className="tap relative m-btn m-bevel-raised m-btn-sec rounded-full font-medium text-bright disabled:opacity-50"
-                          title={`Mark ${grams(buyG)} received and add it to stock`}
-                        >
-                          {isReceiving ? "…" : "Received"}
-                        </button>
-                        {compact ? null : noSupplier ? (
-                          <button
-                            type="button"
-                            onClick={() => setEditingMaterial(m)}
-                            className="tap relative m-btn rounded-full text-dim hover:text-bright"
-                          >
-                            + Add supplier
-                          </button>
-                        ) : (
-                          <select
-                            className="!h-[34px] !w-auto max-w-[190px]"
-                            value={explicit ?? (offer?.name ?? "")}
-                            onChange={(e) => handleSupplierChange(m.id, m.name, e.target.value)}
-                            aria-label={`Supplier for ${m.name}`}
-                          >
-                            {m.suppliers.map((s) => <option key={s.name} value={s.name}>{s.name}</option>)}
-                          </select>
-                        )}
-                        {!compact && (
-                          <button
-                            type="button"
-                            onClick={() => handleToggleSkip(m.id, m.name)}
-                            className="tap relative m-btn ml-auto rounded-full text-mute hover:text-bright"
-                            title="Skip this material (session only)"
-                            aria-label={`Skip ${m.name}`}
-                          >
-                            Skip
-                          </button>
-                        )}
-                      </>
-                    )}
+                  <div className="mt-auto flex flex-wrap items-center gap-2 pt-2" onClick={(e) => e.stopPropagation()}>
+                    {buttons}
+                    {!isSkipped && supplier}
+                    {skip}
                   </div>
                 </li>
-              );
-            })}
+            ))}
           </ul>
+        ) : (
+          <TableWrap fit tableClassName="!min-w-[960px]">
+            <thead>
+              <tr>
+                {selecting && (
+                  <Th align="center" className="w-8 shrink-0">
+                    <SelectionCheck
+                      checked={allShown}
+                      indeterminate={picked.length > 0 && !allShown}
+                      onChange={toggleAllShown}
+                      ariaLabel={allShown ? "Clear selection" : "Select every material shown"}
+                    />
+                  </Th>
+                )}
+                <SortTh k="name" sort={sortField} desc={sortDir === "desc"} onSort={handleSort} leftAccessory={
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setSelecting((v) => !v);
+                      setSelected(new Set());
+                    }}
+                    title={selecting ? "Done selecting" : "Select rows"}
+                    aria-label={selecting ? "Done selecting" : "Select rows"}
+                    className={`tap flex h-5 w-5 items-center justify-center rounded transition-colors ${
+                      selecting ? "bg-jade text-ink-950" : "text-mute hover:bg-ink-800 hover:text-bright"
+                    }`}
+                  >
+                    <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                      <polyline points="9 11 12 14 22 4"></polyline>
+                      <path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"></path>
+                    </svg>
+                  </button>
+                }>
+                  Material
+                </SortTh>
+                <Th>Status</Th>
+                <SortTh k="shortfall" sort={sortField} desc={sortDir === "desc"} onSort={handleSort} align="right">Short</SortTh>
+                <SortTh k="order" sort={sortField} desc={sortDir === "desc"} onSort={handleSort} align="right">Buy</SortTh>
+                <Th align="right">Cost</Th>
+                <SortTh k="supplier" className="!pl-4" sort={sortField} desc={sortDir === "desc"} onSort={handleSort}>Supplier</SortTh>
+                <Th align="right"><span className="sr-only">Order</span></Th>
+              </tr>
+            </thead>
+            <tbody>
+              {lines.map(({ n, m, isSkipped, buyG, packs, cost, chip, supplier, buttons, skip }, index) => (
+                  <Tr
+                    key={m.id}
+                    id={m.id === focusId ? "shopping-focus" : undefined}
+                    title={selecting ? undefined : `Open ${m.name}`}
+                    onClick={() => (selecting ? toggleOne(m.id) : setEditingMaterial(m))}
+                    className={`${m.id === focusId ? "outline outline-2 -outline-offset-2 outline-jade" : ""} ${selecting ? "select-none" : ""} ${isSkipped ? "opacity-50" : ""}`}
+                  >
+                    {selecting && (
+                      <Td align="center" onClick={(e) => e.stopPropagation()} className="w-8 shrink-0">
+                        <SelectionCheck
+                          checked={selected.has(m.id)}
+                          delayMs={cascadingSelection ? Math.min(index * 24, 480) : 0}
+                          onChange={() => toggleOne(m.id)}
+                          ariaLabel={`Select ${m.name}`}
+                        />
+                      </Td>
+                    )}
+                    <Td className="max-w-[260px]">
+                      <div className="flex items-center gap-3">
+                        <FamilyTile family={m.family} />
+                        <div className="min-w-0">
+                          <div className={`truncate text-[14.5px] font-medium leading-[1.3] ${isSkipped ? "text-mute line-through" : "text-bright"}`} title={m.name}>{m.name}</div>
+                          <div className="num truncate text-[11.5px] leading-[1.3] text-mute">{m.owned ? `On hand ${grams(m.stockG)}` : "Not owned yet"}</div>
+                          {!compact && <div className="truncate text-[11.5px] text-mute" title={n.reasons.join(", ")}>{n.reasons.join(", ")}</div>}
+                        </div>
+                      </div>
+                    </Td>
+                    <Td>{chip}</Td>
+                    <Td align="right" mono className="text-[12.5px]">{grams(n.shortfall)}</Td>
+                    <Td align="right" mono className="text-[12.5px] text-bright">
+                      {grams(buyG)}
+                      {!compact && packs > 0 && <div className="text-[11px] text-mute">{packs} {packs === 1 ? "pack" : "packs"}</div>}
+                    </Td>
+                    <Td align="right" mono className="text-[12.5px]">{cost > 0 ? money(cost) : <span className="text-mute">unpriced</span>}</Td>
+                    <Td className="!pl-4" onClick={(e) => e.stopPropagation()}>{supplier}</Td>
+                    <Td align="right" onClick={(e) => e.stopPropagation()}>
+                      <div className="flex items-center justify-end gap-1.5">{buttons}{skip}</div>
+                    </Td>
+                  </Tr>
+              ))}
+            </tbody>
+          </TableWrap>
         )}
 
         {/* Table footer total */}
@@ -1522,14 +1628,14 @@ export function ShoppingClient({
         {totalPages > 1 && (
           <div className="flex items-center justify-between border-t border-ink-700 pt-3 text-xs">
             <span className="text-mute">
-              Showing {(page - 1) * PAGE_SIZE + 1}–{Math.min(page * PAGE_SIZE, filteredNeeds.length)} of {filteredNeeds.length}
+              Showing {(page - 1) * PAGE_SIZE + 1} to {Math.min(page * PAGE_SIZE, filteredNeeds.length)} of {filteredNeeds.length}
             </span>
             <div className="flex items-center gap-1">
               <Button variant="default" disabled={page <= 1} onClick={() => setPage((p) => p - 1)}>
-                Previous
+                Prev
               </Button>
-              <span className="px-2 text-mute">
-                {page} / {totalPages}
+              <span className="px-2 text-bright">
+                Page {page} of {totalPages}
               </span>
               <Button variant="default" disabled={page >= totalPages} onClick={() => setPage((p) => p + 1)}>
                 Next
