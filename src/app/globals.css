@@ -893,6 +893,13 @@ body.privacy-mode .obfuscated {
 /* ── Page layout, shared by every list ──────────────────────────────── */
 .page-actions { min-width: 0; max-width: 100%; }
 .page-actions .m-btn { display: inline-flex; align-items: center; justify-content: center; height: 40px; padding: 0 18px; font-size: 14px; white-space: nowrap; }
+/* The page's one main button (.m-main) stands 24px off the others, which sit 8px apart. */
+.page-actions:has(> .m-main) { gap: 8px; }
+.page-actions > .m-main { margin-left: 16px; }
+@media (width < 40rem) {
+  .page-actions:has(> .m-main), .page-actions > .m-main { width: 100%; }
+  .page-actions > .m-main { margin-left: 0; }
+}
 .m-section { display: flex; flex-direction: column; gap: 14px; padding: 22px 24px; }
 .m-toolbar {
   display: flex;
@@ -906,6 +913,9 @@ body.privacy-mode .obfuscated {
 }
 .m-field { display: flex; flex-direction: column; gap: 4px; min-width: 0; margin: 0; }
 .m-toolbar > .m-field.flex-1 { min-width: min(100%, 190px); }
+/* How the list looks (rows, cards or list) closes the filter row, on its right. */
+.m-view { display: flex; align-items: center; gap: 8px; margin-left: auto; padding-left: 16px; }
+.m-view .m-seg { padding: 2px; border-radius: 12px; }
 .m-field > span { padding-left: 2px; color: var(--color-mute); font-weight: 400; }
 :root:not([data-scheme="atlas"]) .m-field > span { font-family: var(--font-mono); letter-spacing: 0.1em; text-transform: uppercase; }
 .m-toolbar select, .m-select {

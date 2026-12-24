@@ -442,20 +442,10 @@ export function IngredientsClient({
               title={picked.length > 0 ? "Materials (selection)" : "Materials"}
               label={picked.length > 0 ? `Export ${picked.length} selected` : "Export"}
             />
-            {view === "list" && (
-              <Button
-                size="md"
-                aria-pressed={compact}
-                onClick={toggleCompactRows}
-                title="Show one line per material, or the synonym, CAS and descriptors as well"
-              >
-                {compact ? "Detailed rows" : "Compact rows"}
-              </Button>
-            )}
             <Button size="md" onClick={() => setDiluting(true)}>Dilute</Button>
-            <ViewSwitch view={view} onChange={setView} />
             <Button
               variant="primary"
+              className="m-main"
               size="md"
               onClick={() => {
                 setCreating(true);
@@ -519,6 +509,19 @@ export function IngredientsClient({
           >
             Reset
           </button>
+          <div className="m-view">
+            {view === "list" && (
+              <Button
+                size="md"
+                aria-pressed={compact}
+                onClick={toggleCompactRows}
+                title="Show one line per material, or the synonym, CAS and descriptors as well"
+              >
+                {compact ? "Detailed rows" : "Compact rows"}
+              </Button>
+            )}
+            <ViewSwitch view={view} onChange={setView} />
+          </div>
         </div>
 
         {rows.length === 0 ? (

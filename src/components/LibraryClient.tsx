@@ -467,9 +467,9 @@ export function LibraryClient({
               label={picked.length > 0 ? `Export ${picked.length} selected` : "Export"}
             />
             <LinkButton href={`/${noun}s/compare`}>Compare</LinkButton>
-            <ViewSwitch view={viewMode} onChange={setViewMode} />
             <Button
               variant="primary"
+              className="m-main"
               size="md"
               onClick={() => setCreating(creating ? null : (tab === "accords" ? "accord" : "formula"))}
             >
@@ -529,6 +529,9 @@ export function LibraryClient({
           </ToolField>
           <SortField options={sorts} sort={sort} desc={desc} onSort={toggleSort} onFlip={() => setDesc(!desc)} />
           <button type="button" onClick={resetFilters} className="m-reset">Reset</button>
+          <div className="m-view">
+            <ViewSwitch view={viewMode} onChange={setViewMode} />
+          </div>
         </div>
 
         {creating && renderCreateForm()}
