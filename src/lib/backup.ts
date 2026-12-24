@@ -34,6 +34,7 @@ interface BackupTable {
  */
 export const BACKUP_TABLES: BackupTable[] = [
   { name: "ingredients", label: "Materials", table: schema.ingredients, key: "id" },
+  { name: "dilutionBottles", label: "Diluted bottles", table: schema.dilutionBottles, key: "id" },
   { name: "accords", label: "Accords", table: schema.accords, key: "id" },
   { name: "formulas", label: "Formulas", table: schema.formulas, key: "id" },
   { name: "batches", label: "Batches", table: schema.batches, key: "id" },

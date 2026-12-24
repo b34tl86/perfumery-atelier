@@ -16,6 +16,7 @@ import {
   inspiredOils,
   inspiredOilRuns,
   brandAssets,
+  dilutionBottles,
   labelTemplates,
   settings,
   stockTransactions,
@@ -198,7 +199,7 @@ export async function whereUsed(ingredientId: string): Promise<WhereUsed> {
       id: b.id,
       code: b.code,
       date: b.date,
-      grams: b.deductions.find((d) => d.ingredientId === ingredientId)?.grams ?? 0,
+      grams: b.deductions.reduce((sum, d) => sum + (d.ingredientId === ingredientId ? d.grams : 0), 0),
     }))
     .filter((b) => b.grams > 0)
     .sort((a, b) => b.date.localeCompare(a.date));
@@ -343,6 +344,11 @@ export async function listInspiredOilRuns(inspiredOilId?: string) {
       .orderBy(desc(inspiredOilRuns.createdAt));
   }
   return db.select().from(inspiredOilRuns).orderBy(desc(inspiredOilRuns.createdAt));
+}
+
+/** Every diluted bottle, for the batch form's stock check. */
+export async function listDilutionBottles() {
+  return getDb().select().from(dilutionBottles);
 }
 
 export async function listStockTransactions(ingredientId: string, limit = 50) {

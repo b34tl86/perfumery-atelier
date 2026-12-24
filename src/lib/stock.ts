@@ -1,7 +1,8 @@
 import { eq, sql, type SQL } from "drizzle-orm";
 import { getDb } from "@/db";
-import { accords, batches, formulas, ingredients, stockTransactions } from "@/db/schema";
+import { accords, batches, dilutionBottles, formulas, ingredients, stockTransactions } from "@/db/schema";
 import { analyseFormula, scaleToMass } from "./calc";
+import { bottleId, splitDraw, type Dose } from "./dilutionBottles";
 import { findAlcoholIngredient, type StockIngredientLike } from "./inspiredOilStock";
 
 /**
@@ -10,8 +11,12 @@ import { findAlcoholIngredient, type StockIngredientLike } from "./inspiredOilSt
  * converted back through each line's dilution before it is drawn down.
  */
 
-/** `grams` is what the batch used; `takenG` is what stock had to give, less when it ran out. */
-export type Movement = { ingredientId: string; grams: number; takenG?: number; cost?: number };
+/**
+ * `grams` is what the batch used; `takenG` is what stock had to give, less when
+ * it ran out. With `dilution` they come from that diluted bottle, and are the
+ * neat grams in the solution taken.
+ */
+export type Movement = { ingredientId: string; grams: number; takenG?: number; cost?: number; dilution?: number };
 
 /**
  * Adds the alcohol that fills a batch's bottles. It carries no cost: what a
@@ -21,8 +26,15 @@ export type Movement = { ingredientId: string; grams: number; takenG?: number; c
 export function withAlcohol(moves: Movement[], alcoholG: number, library: readonly StockIngredientLike[]): Movement[] {
   const alcohol = alcoholG > 0 ? findAlcoholIngredient(library) : null;
   if (!alcohol) return moves;
-  if (!moves.some((m) => m.ingredientId === alcohol.id)) return [...moves, { ingredientId: alcohol.id, grams: alcoholG }];
-  return moves.map((m) => (m.ingredientId === alcohol.id ? { ...m, grams: m.grams + alcoholG } : m));
+  if (!moves.some((m) => m.ingredientId === alcohol.id && !m.dilution)) return [...moves, { ingredientId: alcohol.id, grams: alcoholG }];
+  return moves.map((m) => (m.ingredientId === alcohol.id && !m.dilution ? { ...m, grams: m.grams + alcoholG } : m));
+}
+
+/** What a batch's doses take, from diluted bottles first, with its cost. */
+export async function drawFor(doses: Dose[], library: readonly { id: string; pricePerG: number }[]): Promise<Movement[]> {
+  const bottles = await getDb().select().from(dilutionBottles);
+  const price = new Map(library.map((i) => [i.id, i.pricePerG]));
+  return splitDraw(doses, bottles).map((m) => ({ ...m, cost: m.grams * (price.get(m.ingredientId) ?? 0) }));
 }
 
 /** Neat grams of each material a compound of `compoundG` consumes, and `alcoholG` of alcohol for its bottles. */
@@ -45,17 +57,8 @@ export async function computeBatchDraw(
     alcoholPricePerG,
   });
 
-  const draw = new Map<string, number>();
-  for (const { line, grams: g } of scaleToMass(analysis, compoundG)) {
-    const neat = (g * line.dilution) / 100;
-    draw.set(line.ingredient.id, (draw.get(line.ingredient.id) ?? 0) + neat);
-  }
-  const priceByIngredient = new Map(allIngredients.map((ingredient) => [ingredient.id, ingredient.pricePerG]));
-  const moves = [...draw.entries()].map(([ingredientId, grams]) => ({
-    ingredientId,
-    grams,
-    cost: grams * (priceByIngredient.get(ingredientId) ?? 0),
-  }));
+  const doses = scaleToMass(analysis, compoundG).map(({ line, grams }) => ({ ingredientId: line.ingredient.id, dilution: line.dilution, grams }));
+  const moves = await drawFor(doses, allIngredients);
   return withAlcohol(moves, alcoholG, allIngredients);
 }
 
@@ -99,6 +102,32 @@ export function moveStockSql(moves: Movement[], sign: 1 | -1, meta?: MoveMeta, w
   `;
 }
 
+/** The same for diluted bottles. Moves are neat grams; the bottle and its history are grams of solution. */
+function moveBottleSql(moves: Movement[], sign: 1 | -1, meta?: MoveMeta): SQL<MovedRow> {
+  const values = sql.join(
+    moves.map((m) => sql`(${bottleId(m.ingredientId, m.dilution!)}, ${(sign * (sign === 1 ? (m.takenG ?? m.grams) : m.grams) * 100) / m.dilution!}::double precision)`),
+    sql`, `,
+  );
+  return sql`
+    WITH moved AS (
+      UPDATE ${dilutionBottles} AS i
+         SET stock_g = GREATEST(0, b.stock_g + b.delta), updated_at = now()
+        FROM (SELECT o.id, o.stock_g, v.delta
+                FROM ${dilutionBottles} AS o
+                JOIN (VALUES ${values}) AS v(id, delta) ON o.id = v.id
+                 FOR UPDATE OF o) AS b
+       WHERE i.id = b.id
+      RETURNING i.id, i.ingredient_id, i.percent, i.stock_g, i.stock_g - b.stock_g AS moved
+    ), logged AS (
+      INSERT INTO ${stockTransactions} (id, ingredient_id, dilution, type, delta_g, balance_after_g, ref_type, ref_id, note)
+      SELECT gen_random_uuid()::text, ingredient_id, percent, ${meta?.type ?? (sign === -1 ? "batch_draw" : "reversal")}::text, moved, stock_g,
+             ${meta?.refType ?? "batch"}::text, ${meta?.refId ?? null}::text, ${meta?.note ?? null}::text
+        FROM moved
+    )
+    SELECT id, stock_g, moved FROM moved
+  `;
+}
+
 /** Each move with the grams that really moved as `takenG`, so giving back returns those and not the grams asked for. */
 export function withTaken(moves: Movement[], rows: MovedRow[]): Movement[] {
   const moved = new Map(rows.map((r) => [r.id, Math.abs(Number(r.moved))]));
@@ -108,8 +137,20 @@ export function withTaken(moves: Movement[], rows: MovedRow[]): Movement[] {
 /** Applies movements to stock and returns what each really moved. */
 export async function applyStockMovements(moves: Movement[], sign: 1 | -1, meta?: MoveMeta): Promise<Movement[]> {
   if (moves.length === 0) return [];
-  const res = await getDb().execute<MovedRow>(moveStockSql(moves, sign, meta));
-  return withTaken(moves, res.rows);
+  const db = getDb();
+  const neat = moves.filter((m) => !m.dilution);
+  const diluted = moves.filter((m) => m.dilution);
+  if (diluted.length === 0) return withTaken(neat, (await db.execute<MovedRow>(moveStockSql(neat, sign, meta))).rows);
+
+  const fromBottles = db.execute<MovedRow>(moveBottleSql(diluted, sign, meta));
+  const [bottleRes, neatRes] = neat.length
+    ? await db.batch([fromBottles, db.execute<MovedRow>(moveStockSql(neat, sign, meta))])
+    : [await fromBottles, null];
+  const moved = new Map(bottleRes.rows.map((r) => [r.id, Math.abs(Number(r.moved))]));
+  return [
+    ...withTaken(neat, neatRes?.rows ?? []),
+    ...diluted.map((m) => ({ ...m, takenG: ((moved.get(bottleId(m.ingredientId, m.dilution!)) ?? 0) * m.dilution!) / 100 })),
+  ];
 }
 
 /** Takes a recorded batch's materials from stock and keeps on the batch what each really gave. */

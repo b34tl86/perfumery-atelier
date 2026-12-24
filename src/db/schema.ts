@@ -256,15 +256,32 @@ export const batches = pgTable(
     /** Bottle, cap, label and carton, per unit, in AED. */
     packagingCost: doublePrecision("packaging_cost").notNull().default(0),
     units: integer("units").notNull().default(1),
-    /** Neat grams used per material; `takenG` is what stock gave, less when it ran out. Older batches lack it. */
+    /** Neat grams used per material; `takenG` is what stock gave, less when it ran out. Older batches lack it.
+     * `dilution` marks what came from a diluted bottle, still in neat grams. */
     deductions: jsonb("deductions")
-      .$type<{ ingredientId: string; grams: number; takenG?: number; cost?: number }[]>()
+      .$type<{ ingredientId: string; grams: number; takenG?: number; dilution?: number; cost?: number }[]>()
       .notNull()
       .default(sql`'[]'::jsonb`),
     notes: text("notes"),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   },
   (t) => [index("batches_formula_idx").on(t.formulaId)],
+);
+
+/** A bottle of made-up solution: one for each material and strength. Its id is both, from bottleId(). */
+export const dilutionBottles = pgTable(
+  "dilution_bottles",
+  {
+    id: text("id").primaryKey(),
+    ingredientId: text("ingredient_id")
+      .notNull()
+      .references(() => ingredients.id, { onDelete: "cascade" }),
+    percent: doublePrecision("percent").notNull(),
+    /** Grams of solution left. */
+    stockG: doublePrecision("stock_g").notNull().default(0),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [index("dilution_bottles_ingredient_idx").on(t.ingredientId)],
 );
 
 export const stockTransactions = pgTable(
@@ -274,7 +291,9 @@ export const stockTransactions = pgTable(
     ingredientId: text("ingredient_id")
       .notNull()
       .references(() => ingredients.id, { onDelete: "cascade" }),
-    /** batch_draw | bottling_draw | manual_adjust | delivery | correction | reversal */
+    /** Set when the grams are of a diluted bottle at this percent, not of the neat material. */
+    dilution: doublePrecision("dilution"),
+    /** batch_draw | bottling_draw | dilution | manual_adjust | delivery | correction | reversal */
     type: text("type").notNull().default("manual_adjust"),
     deltaG: doublePrecision("delta_g").notNull(),
     balanceAfterG: doublePrecision("balance_after_g").notNull(),

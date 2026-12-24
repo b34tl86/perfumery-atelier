@@ -135,10 +135,14 @@ import type { ImportRow } from "@/lib/importMaterials";
 import {
   applyStockMovements,
   drawBatch,
+  drawFor,
+  type Movement,
   batchCompoundMass,
   computeBatchDraw,
 } from "@/lib/stock";
 import { analyseFormula, scaleToMass } from "@/lib/calc";
+import type { Dose } from "@/lib/dilutionBottles";
+import { bottlesOf, makeDilution, setBottleLeft } from "@/lib/dilutions";
 import { convertToAed } from "@/lib/currency";
 import { isValidTargetGrossMargin } from "@/lib/inspired-oil-costing";
 import { materialView } from "@/lib/format";
@@ -199,6 +203,7 @@ const RestoredBatch = z.object({
         ingredientId: z.string().min(1),
         grams: z.number(),
         cost: z.number().nullish().transform((c) => c ?? undefined),
+        dilution: z.number().positive().max(100).optional(),
       }),
     )
     .nullish(),
@@ -486,33 +491,24 @@ export async function importIngredients(rows: ImportRow[], fields: string[]) {
   return { created, updated };
 }
 
-/**
- * Records that a working dilution was made up: the neat material and the
- * solvent both leave the shelf.
- *
- * The solvent is only deducted when it is a material in the library — a bench
- * that buys DPG by the litre and never inventories it should not be blocked
- * from recording the dilution it just made.
- */
-export async function compoundDilution(formData: FormData) {
+/** Makes up a working dilution: the neat material and the solvent leave the shelf, and its bottle is filled. */
+export async function compoundDilution(input: { ingredientId: string; percent: number; totalG: number; solventId: string }) {
   await requireSession();
-  const ingredientId = str(formData.get("ingredientId"));
-  const neatG = num(formData.get("neatG"));
-  const solventId = str(formData.get("solventId"));
-  const solventG = num(formData.get("solventG"));
-  if (!ingredientId || neatG <= 0) return { ok: false as const, error: "Nothing to weigh out." };
+  const res = await makeDilution(input);
+  if (res.ok) revalidateAll();
+  return res;
+}
 
-  const moves = [{ ingredientId, grams: neatG }];
-  if (solventId && solventG > 0) moves.push({ ingredientId: solventId, grams: solventG });
+export async function lookupBottles(ingredientId: string) {
+  await requireSession();
+  return bottlesOf(ingredientId);
+}
 
-  await applyStockMovements(moves, -1, {
-    type: "batch_draw",
-    refType: "dilution",
-    refId: ingredientId,
-    note: "Compounded working dilution",
-  });
-  revalidateAll();
-  return { ok: true as const, error: null };
+export async function saveBottleLeft(ingredientId: string, percent: number, leftG: number) {
+  await requireSession();
+  const res = await setBottleLeft(ingredientId, percent, leftG);
+  if (res.ok) revalidateAll();
+  return res;
 }
 
 /**
@@ -1071,7 +1067,7 @@ export async function recordWeighBatch(data: WeighRecordInput) {
       ? data.batchCode.trim()
       : `B-${todayStr.replace(/-/g, "")}-${Math.floor(100 + Math.random() * 900)}`;
 
-  let deductions: { ingredientId: string; grams: number; cost?: number }[] = [];
+  let deductions: Movement[] = [];
 
   if (!data.skipStock) {
     const allIngredients = await db.select().from(ingredients);
@@ -1079,41 +1075,27 @@ export async function recordWeighBatch(data: WeighRecordInput) {
     const ingMap = new Map(allIngredients.map((i) => [i.id, i]));
     const accordMap = new Map(allAccords.map((a) => [a.id, a]));
 
-    const drawMap = new Map<string, number>();
-
     if (data.readings && data.readings.length > 0) {
+      const doses: Dose[] = [];
       for (const r of data.readings) {
         if (r.kind === "ingredient") {
-          const dilution = r.dilution ?? ingMap.get(r.refId)?.dilution ?? 100;
-          const neat = (r.actualG * dilution) / 100;
-          drawMap.set(r.refId, (drawMap.get(r.refId) ?? 0) + neat);
+          doses.push({ ingredientId: r.refId, dilution: r.dilution ?? ingMap.get(r.refId)?.dilution ?? 100, grams: r.actualG });
         } else if (r.kind === "accord") {
           const accord = accordMap.get(r.refId);
           if (accord) {
             const analysis = analyseFormula(accord.components, allIngredients, allAccords, {
               concentration: 100,
             });
-            for (const { line, grams: g } of scaleToMass(analysis, r.actualG)) {
-              const neat = (g * line.dilution) / 100;
-              drawMap.set(line.ingredient.id, (drawMap.get(line.ingredient.id) ?? 0) + neat);
+            for (const { line, grams } of scaleToMass(analysis, r.actualG)) {
+              doses.push({ ingredientId: line.ingredient.id, dilution: line.dilution, grams });
             }
           }
         }
       }
+      deductions = await drawFor(doses, allIngredients);
     } else {
       const appSettings = await getSettings();
       deductions = await computeBatchDraw(data.formulaId, data.actualG, appSettings.alcoholPricePerG);
-    }
-
-    if (drawMap.size > 0) {
-      deductions = [...drawMap.entries()].map(([ingredientId, grams]) => {
-        const ing = ingMap.get(ingredientId);
-        return {
-          ingredientId,
-          grams,
-          cost: grams * (ing?.pricePerG ?? 0),
-        };
-      });
     }
   }
 

@@ -38,7 +38,7 @@ export function DilutionCalculator({
   const [strength, setStrength] = useState(10);
   const [total, setTotal] = useState(10);
   const [busy, setBusy] = useState(false);
-  const [done, setDone] = useState<string | null>(null);
+  const [done, setDone] = useState<{ text: string; bad: boolean } | null>(null);
 
   const material = owned.find((i) => i.id === materialId);
   const solvent = solvents.find((i) => i.id === solventId);
@@ -52,21 +52,20 @@ export function DilutionCalculator({
   async function run() {
     if (!material || neatG <= 0) return;
     setBusy(true);
-    const fd = new FormData();
-    fd.set("ingredientId", material.id);
-    fd.set("neatG", String(neatG));
-    if (solvent) {
-      fd.set("solventId", solvent.id);
-      fd.set("solventG", String(solventG));
-    }
-    const res = await compoundDilution(fd);
-    setBusy(false);
-    if (res.ok) {
+    try {
+      const res = await compoundDilution({ ingredientId: material.id, percent: strength, totalG: total, solventId: solvent?.id ?? "" });
       setDone(
-        `Took ${grams(neatG)} of ${material.name}${
-          solvent ? ` and ${grams(solventG)} of ${solvent.name}` : ""
-        } off the shelf.`,
+        res.ok
+          ? {
+              text: `Took ${grams(neatG)} of ${material.name}${solvent ? ` and ${grams(solventG)} of ${solvent.name}` : ""} off the shelf. The ${strength}% bottle now has ${grams(res.leftG)}.`,
+              bad: false,
+            }
+          : { text: res.error, bad: true },
       );
+    } catch {
+      setDone({ text: "No answer from the server. Check the material's bottles before recording it again.", bad: true });
+    } finally {
+      setBusy(false);
     }
   }
 
@@ -85,7 +84,7 @@ export function DilutionCalculator({
           <Button
             type="button"
             variant="primary"
-            disabled={!material || neatG <= 0 || busy}
+            disabled={!material || neatG <= 0 || strength >= 100 || busy}
             onClick={run}
           >
             {busy ? "Recording…" : "Compound dilution"}
@@ -95,8 +94,8 @@ export function DilutionCalculator({
     >
       <div className="space-y-3 p-4">
         {done && (
-          <p className="rounded border border-ok/30 bg-ok/10 px-3 py-2 text-[11px] text-ok">
-            {done}
+          <p role="status" className={`rounded border px-3 py-2 text-[11px] ${done.bad ? "border-danger/40 bg-danger/10 text-danger" : "border-ok/30 bg-ok/10 text-ok"}`}>
+            {done.text}
           </p>
         )}
 
@@ -128,7 +127,7 @@ export function DilutionCalculator({
                 type="number"
                 step="0.1"
                 min="0.01"
-                max="100"
+                max="99.99"
                 value={strength}
                 onChange={(e) => {
                   setStrength(Number(e.target.value));

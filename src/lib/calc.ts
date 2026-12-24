@@ -1,4 +1,5 @@
 import type { Accord, Component, Ingredient } from "@/db/schema";
+import { splitDraw, type Bottle } from "./dilutionBottles";
 import { unpricedCount } from "./formulaHealth";
 
 /**
@@ -269,16 +270,22 @@ export function scaleToMass(
  * Neat grams a batch takes of each material, shortest first. A material dosed
  * on two lines, or again through an accord, draws on one bottle, so it is one
  * row: checked line by line, each could pass while together they run out.
+ * `needed` is what the neat stock gives; `bottles` is the solution each diluted
+ * bottle gives first.
  */
-export function stockDraw(analysis: FormulaAnalysis, compoundG: number, alcohol?: { ingredient: Ingredient; grams: number }) {
-  const byId = new Map<string, { ingredient: Ingredient; needed: number }>();
-  for (const { line, grams } of scaleToMass(analysis, compoundG)) {
-    const row = byId.get(line.ingredient.id) ?? { ingredient: line.ingredient, needed: 0 };
-    row.needed += (grams * line.dilution) / 100;
-    byId.set(line.ingredient.id, row);
+export function stockDraw(analysis: FormulaAnalysis, compoundG: number, alcohol?: { ingredient: Ingredient; grams: number }, bottles: readonly Bottle[] = []) {
+  const byId = new Map<string, { ingredient: Ingredient; needed: number; bottles: { percent: number; grams: number }[] }>();
+  const doses = scaleToMass(analysis, compoundG).map(({ line, grams }) => {
+    byId.set(line.ingredient.id, { ingredient: line.ingredient, needed: 0, bottles: [] });
+    return { ingredientId: line.ingredient.id, dilution: line.dilution, grams };
+  });
+  for (const m of splitDraw(doses, bottles)) {
+    const row = byId.get(m.ingredientId)!;
+    if (m.dilution) row.bottles.push({ percent: m.dilution, grams: (m.grams * 100) / m.dilution });
+    else row.needed += m.grams;
   }
   if (alcohol) {
-    const row = byId.get(alcohol.ingredient.id) ?? { ingredient: alcohol.ingredient, needed: 0 };
+    const row = byId.get(alcohol.ingredient.id) ?? { ingredient: alcohol.ingredient, needed: 0, bottles: [] };
     row.needed += alcohol.grams;
     byId.set(alcohol.ingredient.id, row);
   }

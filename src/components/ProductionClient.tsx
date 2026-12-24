@@ -6,6 +6,7 @@ import { useEffect, useMemo, useState, type ReactNode } from "react";
 import Link from "next/link";
 import type { Accord, Batch, Ingredient, Settings, FormulaSummary } from "@/db/schema";
 import { analyseFormula, costBatch, stockDraw } from "@/lib/calc";
+import type { Bottle } from "@/lib/dilutionBottles";
 import { findAlcoholIngredient } from "@/lib/inspiredOilStock";
 import { deleteBatch, deleteBatchDirect, restoreBatch, saveBatch, saveBatchInternalName } from "@/app/actions";
 import {
@@ -45,6 +46,7 @@ export function ProductionClient({
   ingredients,
   accords,
   settings,
+  bottles,
   templates,
   assets,
   oils,
@@ -56,6 +58,8 @@ export function ProductionClient({
   ingredients: Ingredient[];
   accords: Accord[];
   settings: Settings;
+  /** Diluted bottles: a batch uses these before the neat material. */
+  bottles: Bottle[];
   /** Saved label templates, offered after the built-in labels. */
   templates: LabelTemplate[];
   assets: AssetInfo[];
@@ -190,6 +194,7 @@ export function ProductionClient({
             ingredients={ingredients}
             accords={accords}
             settings={settings}
+            bottles={bottles}
             startFormulaId={startFormulaId}
             onDone={() => setOpen(false)}
           />
@@ -414,6 +419,7 @@ function BatchForm({
   ingredients,
   accords,
   settings,
+  bottles,
   startFormulaId,
   onDone,
 }: {
@@ -421,6 +427,7 @@ function BatchForm({
   ingredients: Ingredient[];
   accords: Accord[];
   settings: Settings;
+  bottles: Bottle[];
   startFormulaId?: string;
   onDone: () => void;
 }) {
@@ -445,8 +452,8 @@ function BatchForm({
       concentration,
       alcoholPricePerG: settings.alcoholPricePerG,
     });
-    return stockDraw(analysis, compoundG, alcohol && alcoholG > 0 ? { ingredient: alcohol, grams: alcoholG } : undefined);
-  }, [formula, ingredients, accords, concentration, compoundG, alcohol, alcoholG, settings.alcoholPricePerG]);
+    return stockDraw(analysis, compoundG, alcohol && alcoholG > 0 ? { ingredient: alcohol, grams: alcoholG } : undefined, bottles);
+  }, [formula, ingredients, accords, concentration, compoundG, alcohol, alcoholG, settings.alcoholPricePerG, bottles]);
 
   const shortages = draw.filter((d) => d.short);
   const short = skipStock ? 0 : shortages.length;
@@ -578,7 +585,7 @@ function BatchForm({
               <thead>
                 <tr>
                   <Th>Material</Th>
-                  <Th align="right">Takes</Th>
+                  <Th align="right">Takes neat</Th>
                   <Th align="right">Have</Th>
                   <Th align="right">Left</Th>
                   <Th>Level after</Th>
@@ -589,6 +596,9 @@ function BatchForm({
                   <Tr key={d.ingredient.id}>
                     <Td className={d.short ? "text-warn" : "text-bright"}>
                       {d.ingredient.name}
+                      {d.bottles.map((b) => (
+                        <span key={b.percent} className="num block text-[11px] text-mute">{grams(b.grams)} from the {b.percent}% bottle</span>
+                      ))}
                     </Td>
                     <Td align="right" mono className="text-jade">{grams(d.needed)}</Td>
                     <Td align="right" mono className="text-dim">

@@ -8,6 +8,7 @@ import { Modal } from "./Modal";
 import { FamilyTile } from "./icons";
 import { MaterialEditor, useMaterialEditor } from "./MaterialEditor";
 import { UsedIn } from "./UsedIn";
+import { DilutionBottles } from "./DilutionBottles";
 import { Button, DeleteConfirmModal, NoteTag, Tag } from "./ui";
 import { grams, labelize, n1 } from "@/lib/format";
 import { auditNote, costMoney } from "@/lib/currency";
@@ -264,6 +265,8 @@ function MaterialView({
           </span>
         </div>
       </div>
+
+      <DilutionBottles material={i} />
 
       {/* Delivery intake feedback notification */}
       {deliveryFeedback && (
@@ -754,6 +757,7 @@ function MaterialView({
                         >
                           {t.type.replace(/_/g, " ")}
                         </span>
+                        {t.dilution != null && <span className="num ml-1.5 text-[11px] text-dim">{t.dilution}% bottle</span>}
                       </td>
                       <td
                         className={`px-3 py-2 text-right font-mono font-medium whitespace-nowrap ${
