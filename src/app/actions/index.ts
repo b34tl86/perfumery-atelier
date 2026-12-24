@@ -142,6 +142,7 @@ import {
 } from "@/lib/stock";
 import { analyseFormula, scaleToMass } from "@/lib/calc";
 import type { Dose } from "@/lib/dilutionBottles";
+import { copyOf } from "@/lib/duplicate";
 import { bottlesOf, makeDilution, setBottleLeft } from "@/lib/dilutions";
 import { convertToAed } from "@/lib/currency";
 import { isValidTargetGrossMargin } from "@/lib/inspired-oil-costing";
@@ -731,6 +732,25 @@ export async function convertAccordToFormula(formData: FormData) {
 
   revalidateAll();
   redirect(`/formulas/${newId}`);
+}
+
+/** Makes a separate copy of a formula or accord and opens it. Its evaluations, batches and attachments stay with the original. */
+export async function duplicateItem(formData: FormData) {
+  await requireSession();
+  const id = str(formData.get("id"));
+  const isAccord = str(formData.get("type")) === "accord";
+  const table = isAccord ? accords : formulas;
+  const db = getDb();
+  const [[src], names] = await Promise.all([
+    db.select().from(table).where(and(eq(table.id, id), isNull(table.deletedAt))),
+    db.select({ name: table.name }).from(table).where(isNull(table.deletedAt)),
+  ]);
+  if (!src) throw new Error(`${isAccord ? "Accord" : "Formula"} not found`);
+
+  const copy = copyOf(src, uid(), names.map((n) => n.name), new Date());
+  await db.insert(table).values(copy);
+  revalidateAll();
+  redirect(`/${isAccord ? "accords" : "formulas"}/${copy.id}`);
 }
 
 /* -------------------------------------------------------------- evaluations */

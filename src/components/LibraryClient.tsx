@@ -9,7 +9,7 @@ import { ImportClient } from "./ImportClient";
 import { ExportMenu } from "./ExportMenu";
 import type { Accord, Component, Ingredient, FormulaSummary } from "@/db/schema";
 import { analyseFormula } from "@/lib/calc";
-import { deleteFormula, deleteAccord, saveFormula, saveAccord, bulkDelete, restoreItems, convertFormulaToAccord, convertAccordToFormula, saveFormulaMeta } from "@/app/actions";
+import { deleteFormula, deleteAccord, saveFormula, saveAccord, bulkDelete, restoreItems, convertFormulaToAccord, convertAccordToFormula, duplicateItem, saveFormulaMeta } from "@/app/actions";
 import {
   Button,
   DeleteConfirmModal,
@@ -934,7 +934,11 @@ export function LibraryClient({
                   </form>
                 )}
 
-                <Button className="relative justify-center rounded-none rounded-b-md focus:z-10">Duplicate</Button>
+                <form action={duplicateItem} className="flex flex-col m-0" onSubmit={() => setPreviewItem(null)}>
+                  <input type="hidden" name="id" value={previewItem.id} />
+                  <input type="hidden" name="type" value={previewItem.type} />
+                  <Button type="submit" className="relative justify-center rounded-none rounded-b-md focus:z-10 w-full">Duplicate</Button>
+                </form>
                 
                 <Button
                   type="button"
