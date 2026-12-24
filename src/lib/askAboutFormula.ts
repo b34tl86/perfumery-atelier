@@ -1,6 +1,6 @@
 import { getFormula, getSettings, listAccords, listEvaluations, listIngredients } from "@/db/queries";
 import type { Component } from "@/db/schema";
-import { getAICandidates } from "@/lib/aiWrapper";
+import { getAICandidates, savedKeys } from "@/lib/aiWrapper";
 import { askAssistant } from "@/lib/askAssistant";
 import { requireSession } from "@/lib/auth";
 import { AskInput, checkChanges, describeSheet, type AssistantReply, type Turn } from "@/lib/formulaAssistant";
@@ -47,10 +47,7 @@ export async function askAboutFormula(input: { formulaId: string; components: Co
       evaluations: evaluations.slice(0, 5),
     };
     const { text, palette } = describeSheet(sheet);
-    const candidates = getAICandidates(settings.aiModel || "gemini-3.8-flash", {
-      googleKey: settings.googleApiKey,
-      openaiKey: settings.openaiApiKey,
-    });
+    const candidates = getAICandidates(settings.aiModel || "gemini-3.8-flash", savedKeys(settings));
     const result = await askAssistant(candidates, text, turns);
     if (!result.ok) return result;
     return { ok: true, reply: result.answer.reply, model: result.model, ...checkChanges(result.answer.changes, sheet, palette) };

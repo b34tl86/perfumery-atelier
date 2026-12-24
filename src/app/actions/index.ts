@@ -1199,7 +1199,7 @@ export async function saveSettings(formData: FormData) {
 
   // The browser is never sent a saved provider key, so the field arrives blank
   // unless a new one was typed. Blank keeps what is stored; the checkbox clears.
-  const providerKey = (field: "googleApiKey" | "openaiApiKey", clearField: string) => {
+  const providerKey = (field: "googleApiKey" | "openaiApiKey" | "anthropicApiKey", clearField: string) => {
     if (str(formData.get(clearField)) === "1") return "";
     const typed = str(formData.get(field));
     return typed === "" ? current[field] : typed;
@@ -1249,6 +1249,7 @@ export async function saveSettings(formData: FormData) {
     aiModel: formData.has("aiModel") ? formData.get("aiModel")?.toString() : current.aiModel,
     googleApiKey: providerKey("googleApiKey", "clearGoogleApiKey"),
     openaiApiKey: providerKey("openaiApiKey", "clearOpenaiApiKey"),
+    anthropicApiKey: providerKey("anthropicApiKey", "clearAnthropicApiKey"),
     customFixatives: formData.has("customFixatives") ? formData.get("customFixatives")?.toString() : current.customFixatives,
     profileName: formData.has("profileName") ? formData.get("profileName")?.toString() : current.profileName,
     profileEmail: formData.has("profileEmail") ? formData.get("profileEmail")?.toString() : current.profileEmail,
@@ -1296,6 +1297,9 @@ export async function suggestForIngredient(id: string) {
     source: res.model ?? "the lookup",
     confidence: res.suggestion.confidence,
     warning: res.suggestion.notesForUser,
+    sources: res.sources ?? [],
+    fromMemory: !!res.fromMemory,
+    tags: ing.tags,
     fills: fillsFor(ing, res.suggestion),
   };
 }

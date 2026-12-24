@@ -441,6 +441,7 @@ export const settings = pgTable("settings", {
   aiModel: text("ai_model").notNull().default("gemini-3.8-flash"),
   googleApiKey: text("google_api_key").notNull().default(""),
   openaiApiKey: text("openai_api_key").notNull().default(""),
+  anthropicApiKey: text("anthropic_api_key").notNull().default(""),
   customFixatives: text("custom_fixatives").notNull().default("Iso E Super, Ambroxan, Ambrocenide, Javanol, Galaxolide, Ethylene Brassylate, Fixateur 505"),
   
   /* Profile & Account */

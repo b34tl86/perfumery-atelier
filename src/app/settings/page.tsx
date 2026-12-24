@@ -1,3 +1,4 @@
+import { aiChoices, savedKeys } from "@/lib/aiWrapper";
 import { requireSession } from "@/lib/auth";
 import { getSettings, listBrandAssets, listIngredients, toClientSettings } from "@/db/queries";
 import { BASE, CURRENCIES, FALLBACK_RATES } from "@/lib/currency";
@@ -27,9 +28,7 @@ export default async function SettingsPage() {
 
   const aiGatewayConnected = !!(
     process.env.OMNIROUTE_API_KEY ||
-    process.env.GOOGLE_GENERATIVE_AI_API_KEY ||
-    settings.googleApiKey ||
-    settings.openaiApiKey
+    aiChoices(savedKeys(settings)).length
   );
 
   return (
@@ -37,6 +36,7 @@ export default async function SettingsPage() {
       settings={toClientSettings(settings)}
       hasGoogleKey={!!settings.googleApiKey}
       hasOpenaiKey={!!settings.openaiApiKey}
+      hasAnthropicKey={!!settings.anthropicApiKey}
       account={{ email: account.email, name: account.name }}
       entries={entries} 
       aiGatewayConnected={aiGatewayConnected}

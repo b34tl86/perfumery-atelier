@@ -3,7 +3,7 @@
 import { useCallback, useMemo, useState } from "react";
 import type { Ingredient, SupplierOffer } from "@/db/schema";
 import type { WhereUsed } from "@/db/queries";
-import { enrichMaterial, lookupMaterialOnline, type SuggestedMaterial } from "@/app/actions/enrich";
+import { enrichMaterial, lookupMaterialOnline, type EnrichResult } from "@/app/actions/enrich";
 import { CURRENCIES, auditNote, convertToAed } from "@/lib/currency";
 import { FAMILIES, NOTES, TYPES, grams, labelize } from "@/lib/format";
 import {
@@ -28,13 +28,16 @@ import {
   SUB_FAMILIES,
   allergenForCas,
 } from "@/lib/materialSpec";
+import { allergenNames, withAllergens } from "@/lib/materialFill";
+import type { SuggestedMaterial } from "@/lib/materialLookup";
 import { isValidCas } from "@/lib/onlineLookup";
+import { LookupSources } from "./LookupSources";
 import { AllergenChecklist, Field, IssueText, NumberInput, ScaleInput, TagInput } from "./MaterialFields";
 import { PyramidPicker } from "./PyramidPicker";
 import { Tooltip } from "./Tooltip";
 import { UsedIn } from "./UsedIn";
 import { Button, NumberInput as NumberBox } from "./ui";
-import { useBenchPrefs } from "./bench-prefs";
+import { useAIChoices, useBenchPrefs } from "./bench-prefs";
 
 /* ------------------------------------------------------------------ state */
 
@@ -56,7 +59,9 @@ export function useMaterialEditor(material: Ingredient | null, startSection: Sec
   const [enriching, setEnriching] = useState(false);
   const [enrichError, setEnrichError] = useState<string | null>(null);
   const [enrichSource, setEnrichSource] = useState<string | null>(null);
-  const [enrichReference, setEnrichReference] = useState<{ title: string; url: string } | null>(null);
+  const [enrichFrom, setEnrichFrom] = useState<Pick<EnrichResult, "sources" | "fromMemory">>({});
+  /** The AI picked for the next lookup. Blank tries each in turn. */
+  const [ai, setAi] = useState("");
   const [sourceUrl, setSourceUrl] = useState(
     () => material?.suppliers?.find((offer) => offer.preferred && offer.url)?.url ?? material?.suppliers?.find((offer) => offer.url)?.url ?? "",
   );
@@ -95,7 +100,7 @@ export function useMaterialEditor(material: Ingredient | null, startSection: Sec
     setAttempted(false);
     setSuggestion(null);
     setEnrichError(null);
-    setEnrichReference(null);
+    setEnrichFrom({});
     setSourceUrl(fresh.suppliers.find((offer) => offer.preferred && offer.url)?.url ?? fresh.suppliers.find((offer) => offer.url)?.url ?? "");
     if (at) setSection(at);
   }, []);
@@ -118,16 +123,16 @@ export function useMaterialEditor(material: Ingredient | null, startSection: Sec
       setEnrichError(null);
       setSuggestion(null);
       const supplierUrl = productUrl || draft.suppliers.find((offer) => offer.preferred && offer.url)?.url || draft.suppliers.find((offer) => offer.url)?.url;
-      const res = source === "online" ? await lookupMaterialOnline(name) : await enrichMaterial(name, hint || undefined, supplierUrl || undefined);
+      const res = source === "online" ? await lookupMaterialOnline(name) : await enrichMaterial(name, hint || undefined, supplierUrl || undefined, ai || undefined);
       if (!res.ok) setEnrichError(res.error ?? "Lookup failed.");
       else {
         setSuggestion(res.suggestion ?? null);
         setEnrichSource(res.model ?? null);
-        setEnrichReference(res.source ?? null);
+        setEnrichFrom({ sources: res.sources, fromMemory: res.fromMemory });
       }
       setEnriching(false);
     },
-    [draft.name, draft.synonym, draft.suppliers, sourceUrl],
+    [ai, draft.name, draft.synonym, draft.suppliers, sourceUrl],
   );
 
   return {
@@ -142,7 +147,7 @@ export function useMaterialEditor(material: Ingredient | null, startSection: Sec
     setSection,
     reset,
     checkForSave,
-    enrich: { suggestion, enriching, error: enrichError, source: enrichSource, reference: enrichReference, sourceUrl, setSourceUrl, run: runEnrich },
+    enrich: { suggestion, enriching, error: enrichError, source: enrichSource, from: enrichFrom, ai, setAi, sourceUrl, setSourceUrl, run: runEnrich },
   };
 }
 
@@ -150,11 +155,14 @@ export type MaterialEditorState = ReturnType<typeof useMaterialEditor>;
 
 /* ------------------------------------------------------------ suggestions */
 
+const shown = (key: string, value: unknown) =>
+  key === "allergens" ? allergenNames(value as string[]) : key === "form" && value ? labelize(String(value)) : Array.isArray(value) ? value.join(", ") : String(value ?? "");
+
 /** What accepting one suggested value changes in the draft. */
 const SUGGESTABLE: {
   key: keyof SuggestedMaterial;
   label: string;
-  patch: (s: SuggestedMaterial) => Partial<MaterialDraft> | null;
+  patch: (s: SuggestedMaterial, d: MaterialDraft) => Partial<MaterialDraft> | null;
 }[] = [
   { key: "synonym", label: "Synonym", patch: (s) => (s.synonym ? { synonym: s.synonym } : null) },
   { key: "cas", label: "CAS", patch: (s) => (s.cas ? { cas: s.cas } : null) },
@@ -184,6 +192,13 @@ const SUGGESTABLE: {
     label: "Impact",
     patch: (s) => (s.impact ? { impact: String(Math.min(10, Math.max(1, Math.round(s.impact)))) } : null),
   },
+  { key: "subFamily", label: "Sub-family", patch: (s) => (s.subFamily ? { subFamily: s.subFamily } : null) },
+  { key: "form", label: "Form", patch: (s) => (s.form ? { form: s.form } : null) },
+  { key: "fema", label: "FEMA number", patch: (s) => (s.fema ? { fema: s.fema } : null) },
+  { key: "sg", label: "Specific gravity", patch: (s) => (s.sg != null ? { sg: String(s.sg) } : null) },
+  { key: "ri", label: "Refractive index", patch: (s) => (s.ri != null ? { ri: String(s.ri) } : null) },
+  { key: "flashC", label: "Flash point, °C", patch: (s) => (s.flashC != null ? { flashC: String(s.flashC) } : null) },
+  { key: "allergens", label: "Allergens", patch: (s, d) => (s.allergens.length ? { allergens: withAllergens(d.allergens, s.allergens) } : null) },
 ];
 
 const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
@@ -242,6 +257,7 @@ export function MaterialEditor({
 }) {
   /** The house's usual carrier, from Settings: offered first, never filled in unasked. */
   const { defaultSolvent } = useBenchPrefs();
+  const aiChoices = useAIChoices();
   const { draft: d, set, patch, dirty, issues, issueFor, section, setSection, enrich } = editor;
   const [customStrength, setCustomStrength] = useState(false);
   const [newStrength, setNewStrength] = useState("");
@@ -284,14 +300,14 @@ export function MaterialEditor({
 
   const offered = enrich.suggestion
     ? SUGGESTABLE.flatMap((s) => {
-        const p = s.patch(enrich.suggestion!);
+        const p = s.patch(enrich.suggestion!, d);
         return p ? [{ ...s, change: p, value: enrich.suggestion![s.key] }] : [];
       })
     : [];
   /** What the material holds now, so a suggestion never replaces it unseen. A new material's defaults count as blank. */
   const current = (key: string, change: Partial<MaterialDraft>) => {
     const k = (key in change ? key : Object.keys(change)[0]) as DraftField;
-    return !material && !dirty.has(k) ? "" : Array.isArray(d[k]) ? d[k].join(", ") : String(d[k] ?? "");
+    return !material && !dirty.has(k) ? "" : shown(k, d[k]);
   };
   const blanks = offered.filter((o) => o.key !== "ifraLimit" && !current(o.key, o.change).trim());
   const isAccepted = (change: Partial<MaterialDraft>) =>
@@ -495,10 +511,20 @@ export function MaterialEditor({
                 ))}
               </datalist>
               <p className="mt-1 text-[11px] text-mute">
-                AI will extract from this page first. Supported sites include Givaudan, Symrise, Perfumer’s World, Perfumer’s Apprentice, and Fraterworks.
+                With a page here the AI reads only that page. Leave it blank and it searches the web. Supported sites include Givaudan, Symrise, Perfumer’s World, Perfumer’s Apprentice, and Fraterworks.
               </p>
             </div>
             <div className="flex flex-wrap items-center gap-2">
+              {aiChoices.length > 0 && (
+                <select aria-label="AI to use" className="w-auto" value={enrich.ai} disabled={enrich.enriching} onChange={(e) => enrich.setAi(e.target.value)}>
+                  <option value="">Any AI (automatic)</option>
+                  {aiChoices.map((m) => (
+                    <option key={m.id} value={m.id}>
+                      {m.label}
+                    </option>
+                  ))}
+                </select>
+              )}
               <Button type="button" onClick={() => enrich.run("ai")} disabled={enrich.enriching || !d.name.trim()}>
                 {enrich.enriching ? "Looking up…" : "Extract material info"}
               </Button>
@@ -533,11 +559,6 @@ export function MaterialEditor({
                       {enrich.suggestion.confidence}
                     </span>
                     {enrich.source && <span className="text-mute">, from {enrich.source}</span>}
-                    {enrich.reference && (
-                      <a href={enrich.reference.url} target="_blank" rel="noopener noreferrer" className="ml-1 text-jade underline-offset-2 hover:underline">
-                        Source: {enrich.reference.title}
-                      </a>
-                    )}
                   </span>
                   {offered.length > 0 && (
                     <Button
@@ -549,6 +570,11 @@ export function MaterialEditor({
                     </Button>
                   )}
                 </div>
+                {(enrich.from.fromMemory || !!enrich.from.sources?.length) && (
+                  <div className="border-b border-ink-700 px-3 py-1.5">
+                    <LookupSources sources={enrich.from.sources ?? []} fromMemory={!!enrich.from.fromMemory} />
+                  </div>
+                )}
                 {enrich.suggestion.notesForUser && (
                   <p className="border-b border-ink-700 px-3 py-1.5 text-[11px] text-warn">
                     {enrich.suggestion.notesForUser}
@@ -562,7 +588,7 @@ export function MaterialEditor({
                       <li key={o.key} className="flex items-start gap-2 px-3 py-1.5">
                         <span className="w-24 shrink-0 text-[11px] font-medium text-mute">{o.label}</span>
                         <span className="min-w-0 flex-1 break-words text-[11px] text-dim">
-                          {Array.isArray(o.value) ? o.value.join(", ") : String(o.value)}
+                          {shown(o.key, o.value)}
                           {!done && now && <span className="block text-mute">Replaces: {now}</span>}
                         </span>
                         <Button type="button" variant={done ? "primary" : "default"} disabled={done} onClick={() => patch(o.change)}>

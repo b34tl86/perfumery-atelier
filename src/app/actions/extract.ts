@@ -5,7 +5,8 @@ import { requireSession } from "@/lib/auth";
 import { generateText, Output } from "ai";
 import { z } from "zod";
 import { getSettings } from "@/db/queries";
-import { getAIAgent, getAIAgentModelName } from "@/lib/aiWrapper";import {
+import { getAICandidates, savedKeys } from "@/lib/aiWrapper";
+import {
   type ParsedDoc,
   extractInlineCas,
   extractDilution,
@@ -81,16 +82,14 @@ export async function extractFromDocument(
   const base64 = Buffer.from(buffer).toString("base64");
   
   const settings = await getSettings();
-  const modelId = settings.aiModel || "gemini-3.8-flash";
-  const model = getAIAgent(modelId, {
-    googleKey: settings.googleApiKey,
-    openaiKey: settings.openaiApiKey,
-  }) as Parameters<typeof generateText>[0]["model"];
+  const [ai] = getAICandidates(settings.aiModel || "gemini-3.8-flash", savedKeys(settings));
+  if (!ai) throw new Error("No AI provider key configured. Please set an API key in Settings.");
 
   let output: z.infer<typeof Extracted>;
   try {
     ({ output } = await generateText({
-      model,
+      model: ai.model,
+      providerOptions: ai.options,
       system: SYSTEM,
       output: Output.object({ schema: Extracted }),
       messages: [
@@ -146,6 +145,6 @@ export async function extractFromDocument(
     }),
     skipped: [],
     unreadable: output.unreadable ?? [],
-    model: getAIAgentModelName(modelId),
+    model: ai.label,
   };
 }

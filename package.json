@@ -16,6 +16,7 @@
     "check:layout": "node scripts/check-layout.mjs"
   },
   "dependencies": {
+    "@ai-sdk/anthropic": "^4.0.128",
     "@ai-sdk/google": "^4.0.82",
     "@ai-sdk/openai": "^4.0.79",
     "@mmote/niimbluelib": "0.47.0",

@@ -38,7 +38,7 @@ test("the settings form no longer offers fields that nothing reads", () => {
 
 test("every field still on the form is read by something", () => {
   const names = [...form().matchAll(/name="([a-zA-Z]+)"/g)].map((m) => m[1]);
-  const settingsFields = names.filter((n) => !["currentPassword", "newPassword", "confirmPassword", "clearGoogleApiKey", "clearOpenaiApiKey", "code", "aedPerUnit", "googleApiKey", "openaiApiKey"].includes(n));
+  const settingsFields = names.filter((n) => !["currentPassword", "newPassword", "confirmPassword", "clearGoogleApiKey", "clearOpenaiApiKey", "clearAnthropicApiKey", "code", "aedPerUnit", "googleApiKey", "openaiApiKey", "anthropicApiKey"].includes(n));
   const dead = [...new Set(settingsFields)].filter((n) => !usedElsewhere(n));
   assert.deepEqual(dead, [], "fields on the form that no other code reads");
 });
@@ -54,4 +54,11 @@ test("AI & System keeps the system in the wide column and the person in the narr
   assert.ok(at.every((i) => i > 0), "every card is still there");
   assert.deepEqual(at, [...at].sort((a, b) => a - b));
   assert.match(tab, /role="switch"\s+aria-checked=\{privacy\}/, "privacy is announced as a switch");
+});
+
+test("the Anthropic key can be saved, and never reaches the browser or a backup", () => {
+  assert.ok(form().includes('name="anthropicApiKey"') && form().includes('name="clearAnthropicApiKey"'));
+  assert.match(read("app", "actions", "index.ts"), /anthropicApiKey: providerKey\("anthropicApiKey", "clearAnthropicApiKey"\)/);
+  assert.match(read("db", "queries.ts"), /return \{ \.\.\.row,[^}]*anthropicApiKey: ""/);
+  assert.match(read("lib", "backup.ts"), /SECRET_COLUMNS[^\n]*"anthropicApiKey"/);
 });

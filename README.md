@@ -103,7 +103,7 @@ OMNIROUTE_MODEL=auto
 
 `OMNIROUTE_BASE_URL` and `OMNIROUTE_MODEL` are optional; the defaults shown are
 for a local OmniRoute server. When `OMNIROUTE_API_KEY` is set, OmniRoute takes
-priority over the direct Google/OpenAI keys saved in Settings. If OmniRoute is
+priority over the direct Google, OpenAI and Anthropic (Claude) keys saved in Settings. If OmniRoute is
 unreachable, material lookup falls through to those keys, and then to a keyless
 PubChem + Wikipedia lookup (also available directly via **Search online**).
 
@@ -114,6 +114,13 @@ itself. Each question sends the formula, its brief, notes and latest five
 evaluations, and your in-stock materials with their prices to the configured AI
 provider. Supplier names and other formulas are not sent, and the conversation
 is not stored.
+
+**Extract material info** searches the web with the AI's own search and links the
+pages it read. When a search is not possible, the result says it is from the AI's
+memory. The menu beside the button picks which AI answers; left on automatic, each
+one with a key is tried in turn. Claude needs an Anthropic API key, with web search
+allowed in the Anthropic console. The `settings.anthropic_api_key` column must exist
+before this version is deployed (`npm run db:push`).
 
 Material **Extract material info** can also use a supplier or manufacturer product
 page: paste its URL (or select a saved supplier product link) in the material

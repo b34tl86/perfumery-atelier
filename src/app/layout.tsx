@@ -5,6 +5,8 @@ import { ACCENT_COOKIE, accentOf, schemeOf, THEME_COOKIE } from "@/lib/theme";
 import { Geist_Mono, Outfit } from "next/font/google";
 import { Sidebar, type NavCounts } from "@/components/Sidebar";
 import { getNavCounts, getSettings } from "@/db/queries";
+import type { AIChoice } from "@/lib/aiModels";
+import { aiChoices, savedKeys } from "@/lib/aiWrapper";
 import { DEFAULT_BENCH_PREFS, toBenchPrefs } from "@/lib/benchPrefs";
 import { BenchPrefsProvider } from "@/components/bench-prefs";
 import { currentUser, hasSession } from "@/lib/auth";
@@ -62,12 +64,15 @@ export default async function RootLayout({ children }: { children: React.ReactNo
   // visitor who has not signed in.
   let counts = EMPTY_COUNTS;
   let prefs = DEFAULT_BENCH_PREFS;
+  let ai: AIChoice[] = [];
   let userName: string | null = null;
   try {
     if (await hasSession()) {
       const user = await currentUser();
       userName = user && (user.name || user.email);
-      prefs = toBenchPrefs(await getSettings());
+      const settings = await getSettings();
+      prefs = toBenchPrefs(settings);
+      ai = aiChoices(savedKeys(settings));
       counts = await getNavCounts(prefs.lowStockFloorG);
     }
   } catch {
@@ -88,7 +93,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
         >
           Skip to content
         </a>
-        <BenchPrefsProvider value={prefs}>
+        <BenchPrefsProvider value={prefs} ai={ai}>
           <Sidebar counts={counts} user={userName} />
           <Shell>{children}</Shell>
           <PaletteProvider />

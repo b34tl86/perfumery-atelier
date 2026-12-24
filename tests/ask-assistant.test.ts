@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { MockLanguageModelV4 } from "ai/test";
-import { getAICandidates, type AICandidate } from "../src/lib/aiWrapper";
+import { aiChoices, getAICandidates, type AICandidate } from "../src/lib/aiWrapper";
 import { askAssistant } from "../src/lib/askAssistant";
 import type { Turn } from "../src/lib/formulaAssistant";
 
@@ -77,13 +77,26 @@ test("one busy and one slow provider still give one plain message", async () => 
 
 test("a second Gemini model stands by when the first is busy, after any other provider", () => {
   const saved = { ...process.env };
-  for (const k of ["OMNIROUTE_API_KEY", "GOOGLE_GENERATIVE_AI_API_KEY", "OPENAI_API_KEY"]) delete process.env[k];
+  for (const k of ["OMNIROUTE_API_KEY", "GOOGLE_GENERATIVE_AI_API_KEY", "OPENAI_API_KEY", "ANTHROPIC_API_KEY"]) delete process.env[k];
   try {
     const labels = (model: string, keys: Parameters<typeof getAICandidates>[1]) => getAICandidates(model, keys).map((c) => c.label);
     assert.deepEqual(labels("gemini-3.8-flash", { googleKey: "g" }), ["gemini-3.8-flash", "gemini-3.5-flash"]);
     assert.deepEqual(labels("gemini-3.8-flash", { googleKey: "g", openaiKey: "o" }), ["gemini-3.8-flash", "gpt-4o-mini", "gemini-3.5-flash"]);
     assert.deepEqual(labels("gemini-3.5-flash", { googleKey: "g" }), ["gemini-3.5-flash"]);
     assert.deepEqual(labels("gpt-4o", { openaiKey: "o" }), ["gpt-4o"]);
+    // Claude goes first when it is the one chosen in Settings, and an old saved name means the current model.
+    assert.deepEqual(labels("claude-sonnet-5-6", { googleKey: "g", anthropicKey: "a" }), ["claude-sonnet-5-6", "gemini-3.8-flash", "gemini-3.5-flash"]);
+    assert.deepEqual(labels("claude-3.5-sonnet", { anthropicKey: "a" }), ["claude-opus-5-6"]);
+    assert.deepEqual(labels("gemini-3.8-flash", { googleKey: "g", anthropicKey: "a" }), ["gemini-3.8-flash", "claude-opus-5-6", "gemini-3.5-flash"]);
+    // Picked for one lookup: nobody else answers in its place, OmniRoute included.
+    process.env.OMNIROUTE_API_KEY = "r";
+    const picked = (model: string, keys: Parameters<typeof getAICandidates>[1]) => getAICandidates(model, keys, true).map((c) => c.label);
+    assert.deepEqual(picked("claude-haiku-5-5", { googleKey: "g", anthropicKey: "a" }), ["claude-haiku-5-5"]);
+    assert.deepEqual(picked("gemini-3.8-pro", { googleKey: "g", anthropicKey: "a" }), ["gemini-3.8-pro", "gemini-3.5-flash"]);
+    assert.deepEqual(picked("claude-opus-5-6", { googleKey: "g" }), []);
+    delete process.env.OMNIROUTE_API_KEY;
+    assert.deepEqual(aiChoices({ anthropicKey: "a" }).map((m) => m.id), ["claude-opus-5-6", "claude-sonnet-5-6", "claude-haiku-5-5"]);
+    assert.deepEqual(aiChoices({}), []);
   } finally {
     Object.assign(process.env, saved);
   }

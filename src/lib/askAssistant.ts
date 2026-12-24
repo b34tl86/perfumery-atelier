@@ -2,7 +2,8 @@ import { generateText, Output } from "ai";
 import type { AICandidate } from "./aiWrapper";
 import { Answer, type RawAnswer, type Turn } from "./formulaAssistant";
 
-export type AskResult = { ok: true; answer: RawAnswer; model: string } | { ok: false; error: string };
+export type Asked<T> = { ok: true; answer: T; model: string } | { ok: false; error: string };
+export type AskResult = Asked<RawAnswer>;
 
 const RULES = `You advise an experienced perfumer on the formula below.
 - Answer the question in plain sentences, 120 words at most. No markdown.
@@ -17,7 +18,7 @@ const NO_CREDIT = "Your AI account is out of credit or over its limit. Check it 
 const TOO_LONG = "The AI took too long. It may be busy: try again in a few minutes.";
 const BUSY = "The AI is very busy right now. Try again in a few minutes.";
 
-const isBusy = (err: unknown, message: string) =>
+export const isBusy = (err: unknown, message: string) =>
   [503, 529].includes((err as { statusCode?: number } | null)?.statusCode ?? 0) || /high demand|overloaded/i.test(message);
 
 const outOfCredit = (err: unknown, message: string) =>
@@ -31,38 +32,31 @@ const redact = (message: string) =>
     .replace(/\b(sk-|AIza|AQ\.)[\w.*-]+|(?<=[?&]key=)[^&\s"']+/g, "[hidden]")
     .replace(/(Bearer )[^\s"']+/gi, "$1[hidden]");
 
-/** Asks each provider in turn. Never throws: a failure comes back as text for the owner. */
-export async function askAssistant(
+// The server stops a request at 60 seconds, so give up first.
+export const ASK_LIMITS = { eachMs: 28_000, totalMs: 52_000 };
+
+/** Tries each provider in turn. Never throws: a failure comes back as text for the owner. */
+export async function askEach<T>(
   candidates: AICandidate[],
-  sheet: string,
-  turns: Turn[],
-  // The server stops the request at 60 seconds, so give up first.
-  limits = { eachMs: 28_000, totalMs: 52_000 },
-): Promise<AskResult> {
+  run: (candidate: AICandidate, signal: AbortSignal) => Promise<T>,
+  limits = ASK_LIMITS,
+): Promise<Asked<T>> {
   if (!candidates.length) return { ok: false, error: "No AI key is saved. Add one in Settings, AI & System." };
 
   const total = AbortSignal.timeout(limits.totalMs);
   const failures: { text: string; plain?: string }[] = [];
-  for (const [i, { model, label }] of candidates.entries()) {
+  for (const [i, candidate] of candidates.entries()) {
     if (total.aborted) break;
     // The last one has nobody to leave time for.
     const signal = i === candidates.length - 1 ? total : AbortSignal.any([total, AbortSignal.timeout(limits.eachMs)]);
     try {
-      const { output } = await generateText({
-        model,
-        output: Output.object({ schema: Answer }),
-        maxRetries: 0,
-        abortSignal: signal,
-        instructions: `${RULES}\n\n${sheet}`,
-        messages: turns.map((t) => ({ role: t.role, content: t.text })),
-      });
-      return { ok: true, answer: output, model: label };
+      return { ok: true, answer: await run(candidate, signal), model: candidate.label };
     } catch (err) {
       const message = err instanceof Error ? err.message : String(err);
       // Ask the signal, not the error: libraries wrap aborts in their own types.
       const plain = signal.aborted ? TOO_LONG : isBusy(err, message) ? BUSY : outOfCredit(err, message) ? NO_CREDIT : undefined;
       const shown = plain === TOO_LONG || plain === BUSY ? plain : redact(message);
-      failures.push({ text: `${label}: ${shown}`, plain });
+      failures.push({ text: `${candidate.label}: ${shown}`, plain });
     }
   }
 
@@ -72,4 +66,24 @@ export async function askAssistant(
   if (plain && failures.every((f) => f.plain === plain)) return { ok: false, error: plain };
   if (!failures.length) return { ok: false, error: TOO_LONG };
   return { ok: false, error: `The AI could not answer. ${failures.map((f) => f.text).join(" · ")}` };
+}
+
+/** Asks about the formula on the sheet. */
+export function askAssistant(candidates: AICandidate[], sheet: string, turns: Turn[], limits = ASK_LIMITS): Promise<AskResult> {
+  return askEach(
+    candidates,
+    async ({ model, options }, signal) => {
+      const { output } = await generateText({
+        model,
+        output: Output.object({ schema: Answer }),
+        maxRetries: 0,
+        abortSignal: signal,
+        providerOptions: options,
+        instructions: `${RULES}\n\n${sheet}`,
+        messages: turns.map((t) => ({ role: t.role, content: t.text })),
+      });
+      return output;
+    },
+    limits,
+  );
 }

@@ -2,7 +2,8 @@
 
 import { useEffect, useRef, useState } from "react";
 import { bulkEditIngredients, suggestForIngredient } from "@/app/actions";
-import type { Ingredient } from "@/db/schema";
+import { mergeFills } from "@/lib/materialFill";
+import { LookupSources } from "./LookupSources";
 import { Button } from "./ui";
 import { Modal } from "./Modal";
 
@@ -45,9 +46,9 @@ export function AutoFillReview({ ids, onClose }: { ids: string[]; onClose: () =>
     setSaving(true);
     setError("");
     try {
-      for (const id of new Set(chosen.map((f) => f.id))) {
-        const patch: Partial<Ingredient> = Object.assign({}, ...chosen.filter((f) => f.id === id).map((f) => f.patch));
-        await bulkEditIngredients([id], patch);
+      for (const m of found) {
+        const mine = chosen.filter((f) => f.id === m.id);
+        if (m.ok && mine.length) await bulkEditIngredients([m.id], mergeFills(m.tags, mine));
       }
       onClose();
     } catch {
@@ -87,6 +88,7 @@ export function AutoFillReview({ ids, onClose }: { ids: string[]; onClose: () =>
             ) : (
               <>
                 <p className="mt-0.5 text-[11px] text-mute">From {m.source}, confidence {m.confidence}</p>
+                <LookupSources sources={m.sources} fromMemory={m.fromMemory} />
                 {m.warning && <p className="mt-0.5 break-words text-[11px] text-warn">{m.warning}</p>}
                 {m.fills.length === 0 && <p className="mt-1 text-[11px] text-dim">Nothing new found.</p>}
                 <ul>

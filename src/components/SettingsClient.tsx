@@ -1,5 +1,6 @@
 "use client";
 
+import { AI_MODELS, currentModel } from "@/lib/aiModels";
 import { useState, useTransition } from "react";
 import {
   Button,
@@ -61,6 +62,7 @@ export function SettingsClient({
   aiGatewayConnected,
   hasGoogleKey = false,
   hasOpenaiKey = false,
+  hasAnthropicKey = false,
   account,
   ingredients = [],
   scheme = "dark",
@@ -79,6 +81,7 @@ export function SettingsClient({
   /** Whether a key is saved. The key itself is never sent to the browser. */
   hasGoogleKey?: boolean;
   hasOpenaiKey?: boolean;
+  hasAnthropicKey?: boolean;
   ingredients?: Array<{ id: string; name: string }>;
   /** Uploaded fonts and images, without their contents. */
   brandAssets?: Array<{ id: string; kind: string; name: string; size: number }>;
@@ -779,15 +782,14 @@ export function SettingsClient({
                     >
                       <select
                         name="aiModel"
-                        defaultValue={valueText(settings.aiModel, "gemini-3.8-flash")}
+                        defaultValue={currentModel(valueText(settings.aiModel, "gemini-3.8-flash"))}
                         className="w-full bg-ink-950 border border-ink-700 rounded px-3 py-2 text-[11px] text-bright focus:border-jade outline-none"
                       >
-                        <option value="gemini-3.8-flash">Gemini 3.8 Flash (Default — High Speed & High Accuracy)</option>
-                        <option value="gemini-3.8-pro">Gemini 3.8 Pro (Advanced Chemistry & Multimodal Reasoning)</option>
-                        <option value="claude-3.5-sonnet">Claude 3.5 Sonnet</option>
-                        <option value="claude-3.5-haiku">Claude 3.5 Haiku</option>
-                        <option value="gpt-4o">GPT-4o</option>
-                        <option value="gpt-4o-mini">GPT-4o Mini</option>
+                        {AI_MODELS.map((m) => (
+                          <option key={m.id} value={m.id}>
+                            {m.note ? `${m.label} (${m.note})` : m.label}
+                          </option>
+                        ))}
                       </select>
                     </Field>
 
@@ -820,6 +822,23 @@ export function SettingsClient({
                       {hasOpenaiKey && (
                         <label className="mt-1.5 flex items-center gap-1.5 text-[11px] text-mute">
                           <input type="checkbox" name="clearOpenaiApiKey" value="1" className="w-auto" />
+                          Remove the saved key
+                        </label>
+                      )}
+                    </Field>
+
+                    <Field label="Anthropic API Key (Claude)" help="Needed for Claude models. Create one at console.anthropic.com. It is billed separately from a Claude subscription, and web search must be allowed in its settings.">
+                      <input
+                        type="password"
+                        name="anthropicApiKey"
+                        defaultValue=""
+                        autoComplete="off"
+                        className="w-full bg-ink-950 border border-ink-700 rounded px-3 py-2 text-[11px] text-bright focus:border-jade outline-none font-mono"
+                        placeholder={hasAnthropicKey ? "Saved — leave blank to keep" : "sk-ant-..."}
+                      />
+                      {hasAnthropicKey && (
+                        <label className="mt-1.5 flex items-center gap-1.5 text-[11px] text-mute">
+                          <input type="checkbox" name="clearAnthropicApiKey" value="1" className="w-auto" />
                           Remove the saved key
                         </label>
                       )}

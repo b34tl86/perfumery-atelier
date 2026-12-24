@@ -53,7 +53,7 @@ export const BACKUP_TABLES: BackupTable[] = [
 ];
 
 /** Never written to a file and never written from one. */
-const SECRET_COLUMNS: Record<string, string[]> = { settings: ["googleApiKey", "openaiApiKey"] };
+const SECRET_COLUMNS: Record<string, string[]> = { settings: ["googleApiKey", "openaiApiKey", "anthropicApiKey"] };
 
 /** Where the contents of a picture or a document are kept. */
 const FILE_COLUMNS: Record<string, string[]> = { formulas: ["imageUrl"], attachments: ["dataUrl"], brandAssets: ["dataUrl"] };

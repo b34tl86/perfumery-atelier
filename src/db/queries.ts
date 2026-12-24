@@ -60,6 +60,7 @@ export const DEFAULT_SETTINGS: Settings = {
   aiModel: "gemini-3.8-flash",
   googleApiKey: "",
   openaiApiKey: "",
+  anthropicApiKey: "",
   customFixatives: "Iso E Super, Ambroxan, Ambrocenide, Javanol, Galaxolide, Ethylene Brassylate, Fixateur 505",
   profileName: "",
   profileEmail: "",
@@ -80,7 +81,7 @@ export const getSettings = cache(async (): Promise<Settings> => {
  * server: a prop passed to a Client Component is serialised into the page.
  */
 export function toClientSettings(row: Settings): Settings {
-  return { ...row, googleApiKey: "", openaiApiKey: "" };
+  return { ...row, googleApiKey: "", openaiApiKey: "", anthropicApiKey: "" };
 }
 
 /** The brand library without the file contents, which are served by /api/brand/[id]. */
