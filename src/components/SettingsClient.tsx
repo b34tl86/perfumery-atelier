@@ -14,6 +14,7 @@ import {
 } from "@/components/ui";
 import { Tooltip } from "@/components/Tooltip";
 import { BackupPanel } from "@/components/BackupPanel";
+import { marginFromProfit, profitFromMargin } from "@/lib/inspired-oil-costing";
 import { MATERIAL_VIEWS } from "@/lib/format";
 import { LABEL_FORMATS, labelFormat } from "@/lib/labels";
 import { ACCENT_COOKIE, ACCENTS, SCHEMES, THEME_COOKIE, type Accent, type Scheme } from "@/lib/theme";
@@ -96,6 +97,8 @@ export function SettingsClient({
         : "Iso E Super, Ambroxan, Ambrocenide, Javanol, Galaxolide, Ethylene Brassylate, Fixateur 505";
     return raw.split(",").map((s: string) => s.trim()).filter(Boolean);
   });
+  // Typed as profit on cost, stored as the margin: an untouched field sends back exactly what was saved.
+  const [defaultMargin, setDefaultMargin] = useState(Number(settings.defaultTargetMargin ?? 50));
   const [fixativeSearch, setFixativeSearch] = useState("");
 
   const valueText = (value: SettingsRecord[string], fallback = "") =>
@@ -672,14 +675,16 @@ export function SettingsClient({
                       />
                     </Field>
 
-                    <Field label="Target Gross Margin (%)" help="Target profit margin as a percentage of retail sell price.">
+                    <Field label="Profit on top of cost (%)" help="100% sells the bottle for twice what it costs.">
+                      <input type="hidden" name="defaultTargetMargin" value={defaultMargin} />
                       <input
                         type="number"
-                        step="0.1"
+                        step="any"
                         min="0"
-                        max="99"
-                        name="defaultTargetMargin"
-                        defaultValue={valueText(settings.defaultTargetMargin, "50")}
+                        required
+                        aria-label="Profit on top of cost (%)"
+                        defaultValue={profitFromMargin(defaultMargin)}
+                        onChange={(e) => setDefaultMargin(marginFromProfit(Number(e.target.value)))}
                         className="w-full bg-ink-950 border border-ink-700 rounded px-3 py-2 text-[11px] text-bright focus:border-jade outline-none num"
                       />
                     </Field>

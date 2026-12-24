@@ -27,7 +27,7 @@ import { ExportMenu } from "./ExportMenu";
 import { OilImport } from "./OilImport";
 import { n2 } from "@/lib/format";
 import { isPriced } from "@/lib/material-costing";
-import { calculateTargetSellPrice } from "@/lib/inspired-oil-costing";
+import { calculateTargetSellPrice, marginFromProfit, profitFromMargin } from "@/lib/inspired-oil-costing";
 import { oilLabelValues, oilMatchesSearch, recreationOf, suggestRecreation } from "@/lib/inspiredOils";
 import type { LabelTemplate } from "@/lib/labelTemplate";
 import type { AssetInfo } from "./LabelPreview";
@@ -822,6 +822,8 @@ function CostingDashboard({
   const [laborCost, setLaborCost] = useState(oil.laborCost ?? settings?.defaultLaborCost ?? 0);
   const [overheadPercent, setOverheadPercent] = useState(oil.overheadPercent ?? settings?.defaultOverheadPercent ?? 0);
   const [targetMargin, setTargetMargin] = useState(oil.targetMargin ?? settings?.defaultTargetMargin ?? 50);
+  // What is typed. The margin above changes only when this is edited, so an untouched oil keeps its exact price.
+  const [profitPercent, setProfitPercent] = useState(() => profitFromMargin(targetMargin));
   const [additives, setAdditives] = useState<Additive[]>(() => {
     if (oil.additives && oil.additives.length > 0) return oil.additives;
     if (settings?.defaultAdditives) {
@@ -927,7 +929,7 @@ function CostingDashboard({
     { item: "Labor", category: "Packaging", lineCost: laborCost },
     { item: `Overhead (${n2(overheadPercent)}%)`, category: "Overhead", lineCost: overheadCost },
     { item: `Total bottle cost (${n2(targetVolume)} ml)${unpriced ? `, ${unpriced} unpriced left out` : ""}`, category: "Total", lineCost: totalBottleCost },
-    { item: `Target sell price (${n2(targetMargin)}% margin)`, category: "Price", lineCost: targetSellPrice },
+    { item: `Target sell price (${n2(profitPercent)}% profit on cost)`, category: "Price", lineCost: targetSellPrice },
   ];
   const sheetColumns: Column<SheetRow>[] = [
     { key: "item", header: "Ingredient", value: (r) => r.item },
@@ -979,7 +981,7 @@ function CostingDashboard({
           </dl>
           {targetSellPrice === null && (
             <p role="status" className="mt-1.5 text-[12px] text-warn">
-              {unpriced > 0 ? `${unpriced} unpriced: add the missing ${unpriced === 1 ? "price" : "prices"} to get a sell price.` : "Enter a valid gross margin to calculate sell price."}
+              {unpriced > 0 ? `${unpriced} unpriced: add the missing ${unpriced === 1 ? "price" : "prices"} to get a sell price.` : "Profit on top of cost must be 0% or more to get a sell price."}
             </p>
           )}
         </section>
@@ -991,8 +993,8 @@ function CostingDashboard({
               <CostField label="Volume (ml)" value={targetVolume} onValue={setTargetVolume} />
               <CostField label="Concentrate (%)" value={concentratePercent} onValue={setConcentratePercent} />
               <div className="col-span-2">
-                <CostField label="Target gross margin (%)" value={targetMargin} onValue={setTargetMargin} min="0" max="99.9" step="0.1" aria-describedby="margin-help" />
-                <p id="margin-help" className="mt-1.5 text-[11px] text-mute">Profit as a percentage of sell price. Must be at least 0% and below 100%.</p>
+                <CostField label="Profit on top of cost (%)" value={profitPercent} onValue={(n) => { setProfitPercent(n); setTargetMargin(marginFromProfit(n)); }} min="0" step="any" aria-describedby="margin-help" />
+                <p id="margin-help" className="mt-1.5 text-[11px] text-mute">100% sells the bottle for twice what it costs.</p>
               </div>
             </div>
             <div className="mt-6 grid grid-cols-2 gap-x-2.5 gap-y-3">

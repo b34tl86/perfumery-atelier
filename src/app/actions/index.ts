@@ -19,7 +19,7 @@ export async function saveInspiredOil(formData: FormData) {
     ? 70
     : num(targetMarginInput, Number.NaN);
   if (!isValidTargetGrossMargin(targetMargin)) {
-    throw new Error("Target gross margin must be at least 0% and less than 100%.");
+    throw new Error("Profit on top of cost must be 0% or more.");
   }
 
   const row = {

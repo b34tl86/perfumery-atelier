@@ -17,8 +17,16 @@ test("the costing window opens on the answer, then what sets it, then the rest",
 });
 
 test("nothing was lost from the costing window", () => {
-  for (const label of ["Volume (ml)", "Concentrate (%)", "Target gross margin (%)", "Bottle + cap", "Box + label", "Labor (", "Overhead (%)", "Search additive", "Dose (%)", "Quick select fixatives", "Material cost", "Fixed additives", "Internal name", "Recreated by", "Supplier", "Description", "Batch vol", "Batch cost", "Delete Oil", "<ExportMenu", "Print label", "Save Configuration"])
+  for (const label of ["Volume (ml)", "Concentrate (%)", "Profit on top of cost (%)", "Bottle + cap", "Box + label", "Labor (", "Overhead (%)", "Search additive", "Dose (%)", "Quick select fixatives", "Material cost", "Fixed additives", "Internal name", "Recreated by", "Supplier", "Description", "Batch vol", "Batch cost", "Delete Oil", "<ExportMenu", "Print label", "Save Configuration"])
     assert.ok(win.includes(label), label);
+});
+
+test("the window and Settings ask for profit the same way, and an untouched margin is saved as it was", () => {
+  const settings = src("SettingsClient.tsx");
+  assert.match(settings, /Profit on top of cost \(%\)/);
+  assert.match(settings, /type="hidden" name="defaultTargetMargin"/);
+  assert.doesNotMatch(win + settings, /gross margin/i);
+  assert.match(src("InspiredOilsClient.tsx"), /useState\(oil\.targetMargin \?\?/, "the stored margin is kept, not converted back and forth");
 });
 
 test("no card sits inside a card", () => {
