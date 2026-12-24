@@ -646,6 +646,21 @@ export function SortField<T extends string>({ options, sort, desc, onSort, onFli
   );
 }
 
+export type ViewMode = "cards" | "list";
+
+/** Cards or a table, for a library page. */
+export function ViewSwitch({ view, onChange }: { view: ViewMode; onChange: (v: ViewMode) => void }) {
+  return (
+    <div className="m-seg" role="group" aria-label="View mode">
+      {(["cards", "list"] as const).map((v) => (
+        <button key={v} type="button" aria-pressed={view === v} onClick={() => onChange(v)} className={view === v ? "m-bevel-raised font-medium !text-bright" : ""}>
+          {v === "cards" ? "Cards" : "List"}
+        </button>
+      ))}
+    </div>
+  );
+}
+
 /** Where a formula or accord stands against its tightest IFRA limit; null when no material in it has one. */
 export function IfraChip({ ratio }: { ratio: number | null }) {
   const [text, dot] =

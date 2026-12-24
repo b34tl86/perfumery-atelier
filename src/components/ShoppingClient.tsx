@@ -959,6 +959,7 @@ export function ShoppingClient({
         meta={`${filteredNeeds.length} shown of ${needs.length}${skippedCount ? ` · ${skippedCount} skipped` : ""}`}
         actions={
           <>
+          <ExportMenu rows={orderRows} columns={orderColumns} title="Purchase order" />
           <div className="m-seg" role="group" aria-label="What to list besides the plan">
             {([["restock", "Restock", restockCount], ["wishlist", "Wishlist", wishlistCount], ["both", "All", restockCount + wishlistCount], ["plan", "Plan only", null]] as const).map(([k, label, count]) => (
               <button
@@ -992,7 +993,6 @@ export function ShoppingClient({
               <span className="text-[11px] text-mute font-mono">({history.length})</span>
             </Button>
           )}
-          <ExportMenu rows={orderRows} columns={orderColumns} title="Purchase order" />
           {bySupplier.length > 0 && (
             <Button type="button" variant="primary" size="md" onClick={() => setShowOrderModal(true)}>
               Export order →

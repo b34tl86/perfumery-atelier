@@ -2,13 +2,11 @@
 
 import { FamilyTile, Icon } from "@/components/icons";
 import { useState, useMemo, useEffect, useRef } from "react";
-import { useBenchPrefs } from "./bench-prefs";
-import { printBrand } from "@/lib/brandAssets";
 import Link from "next/link";
 import { Modal } from "./Modal";
 import { OdourProfile, TemporalArcCard } from "./FormulaVisuals";
 import { ImportClient } from "./ImportClient";
-import { exportRows, type ExportFormat } from "@/lib/export";
+import { ExportMenu } from "./ExportMenu";
 import type { Accord, Component, Ingredient, FormulaSummary } from "@/db/schema";
 import { analyseFormula } from "@/lib/calc";
 import { deleteFormula, deleteAccord, saveFormula, saveAccord, bulkDelete, restoreItems, convertFormulaToAccord, convertAccordToFormula, saveFormulaMeta } from "@/app/actions";
@@ -32,6 +30,8 @@ import {
   ToolField,
   Tr,
   UndoToastBottom,
+  ViewSwitch,
+  type ViewMode,
 } from "./ui";
 import { CLASSIFICATIONS, FAMILIES, STATUSES, ago, labelize, n1 } from "@/lib/format";
 import { costMoney } from "@/lib/currency";
@@ -148,7 +148,6 @@ export function LibraryClient({
   /** What the page read from the clock and the batches, for the figures over the formulas. */
   summary?: { newThisMonth: number; macerating: number; nextReadyDays: number | null };
 }) {
-  const prefs = useBenchPrefs();
   const [tab] = useState<Tab>(initialTab);
   const [search, setSearch] = useState("");
   const [page, setPage] = useState(1);
@@ -157,7 +156,7 @@ export function LibraryClient({
   const [family, setFamily] = useState("");
   const [status, setStatus] = useState("");
   const [availability, setAvailability] = useState("");
-  const [viewMode, setViewMode] = useState<"list" | "cards">(initialTab === "accords" ? "cards" : "list");
+  const [viewMode, setViewMode] = useState<ViewMode>(initialTab === "accords" ? "cards" : "list");
   const [importing, setImporting] = useState(false);
   const [creating, setCreating] = useState<"formula" | "accord" | null>(startNew ? (initialTab === "accords" ? "accord" : "formula") : null);
   const [previewItem, setPreviewItem] = useState<LibraryItem | null>(null);
@@ -419,11 +418,6 @@ export function LibraryClient({
   };
 
   
-  const runExport = (format: ExportFormat) => {
-    exportRows(format, filtered, EXPORT_COLUMNS, `${tab}-export`, printBrand(prefs, location.origin));
-  };
-
-
   const picked = selecting ? sortedFiltered.filter((r) => selected.has(r.id)) : [];
   const allShown = sortedFiltered.length > 0 && picked.length === sortedFiltered.length;
 
@@ -465,33 +459,15 @@ export function LibraryClient({
               </span>
             )}
 
-            
-            <div className="relative group">
-              <Button size="md" className="flex items-center gap-1.5">
-                Import / Export ▾
-              </Button>
-              
-              <div className="absolute right-0 top-full mt-1 w-48 bg-ink-900 border border-ink-700 rounded-md shadow-xl opacity-0 invisible group-hover:opacity-100 group-hover:visible transition-all z-20 flex flex-col py-1">
-                <div className="px-3 py-1.5 text-[11px] font-medium text-mute font-semibold tracking-wider">Import</div>
-                                <button onClick={() => setImporting(true)} className="text-left px-3 py-1.5 text-[11px] hover:bg-ink-800 text-ink-300 hover:text-bright">From CSV / TXT...</button>
-                <button onClick={() => setImporting(true)} className="text-left px-3 py-1.5 text-[11px] hover:bg-ink-800 text-ink-300 hover:text-bright">Import from image</button>
-                <button onClick={() => setImporting(true)} className="text-left px-3 py-1.5 text-[11px] hover:bg-ink-800 text-ink-300 hover:text-bright">Import from PDF</button>
-                <div className="my-1 border-t border-ink-700"></div>
-                <div className="px-3 py-1.5 text-[11px] font-medium text-mute font-semibold tracking-wider">Export</div>
-                <button onClick={() => runExport("csv")} className="text-left px-3 py-1.5 text-[11px] hover:bg-ink-800 text-ink-300 hover:text-bright">To CSV</button>
-                <button onClick={() => runExport("txt")} className="text-left px-3 py-1.5 text-[11px] hover:bg-ink-800 text-ink-300 hover:text-bright">To TXT</button>
-                <button onClick={() => runExport("md")} className="text-left px-3 py-1.5 text-[11px] hover:bg-ink-800 text-ink-300 hover:text-bright">To Markdown</button>
-                <button onClick={() => runExport("pdf")} className="text-left px-3 py-1.5 text-[11px] hover:bg-ink-800 text-ink-300 hover:text-bright">To PDF</button>
-              </div>
-            </div>
+            <ExportMenu
+              onImport={() => setImporting(true)}
+              rows={picked.length > 0 ? picked : sortedFiltered}
+              columns={EXPORT_COLUMNS}
+              title={tab === "accords" ? "Accords" : "Formulas"}
+              label={picked.length > 0 ? `Export ${picked.length} selected` : "Export"}
+            />
             <LinkButton href={`/${noun}s/compare`}>Compare</LinkButton>
-            <div className="m-seg" role="group" aria-label="View mode">
-              {(["cards", "list"] as const).map((v) => (
-                <button key={v} type="button" aria-pressed={viewMode === v} onClick={() => setViewMode(v)} className={viewMode === v ? "m-bevel-raised font-medium !text-bright" : ""}>
-                  {v === "cards" ? "Cards" : "List"}
-                </button>
-              ))}
-            </div>
+            <ViewSwitch view={viewMode} onChange={setViewMode} />
             <Button
               variant="primary"
               size="md"

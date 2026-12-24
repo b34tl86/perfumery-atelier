@@ -148,7 +148,7 @@ export function LabelsClient({
         meta={`${list.length} template${list.length === 1 ? "" : "s"}`}
         actions={
           <Button variant="primary" size="md" onClick={create} disabled={pending}>
-            + New
+            + New label
           </Button>
         }
       />

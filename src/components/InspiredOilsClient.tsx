@@ -18,10 +18,13 @@ import {
   Th,
   ToolField,
   Tr,
+  ViewSwitch,
+  type ViewMode,
 } from "./ui";
 import { SYMBOL, amount, costMoney, money } from "@/lib/currency";
 import type { Column } from "@/lib/export";
 import { ExportMenu } from "./ExportMenu";
+import { OilImport } from "./OilImport";
 import { n2 } from "@/lib/format";
 import { isPriced } from "@/lib/material-costing";
 import { calculateTargetSellPrice } from "@/lib/inspired-oil-costing";
@@ -186,6 +189,8 @@ export function InspiredOilsClient({
   // Read from the list each time, so an open window shows what a bottling run just left.
   const selectedOil = selectedOilId === null ? null : (oils.find((o) => o.id === selectedOilId) ?? null);
   const [creating, setCreating] = useState(false);
+  const [importing, setImporting] = useState(false);
+  const [view, setView] = useState<ViewMode>("list");
   const [labelOil, setLabelOil] = useState<InspiredOil | null>(null);
   const [search, setSearch] = useState("");
   const [supplierFilter, setSupplierFilter] = useState("");
@@ -368,16 +373,19 @@ export function InspiredOilsClient({
                 </>
               )}
               <ExportMenu
+                onImport={() => setImporting(true)}
+                importDocs={false}
                 rows={exportRowsList}
                 columns={exportColumns}
                 title="Inspired oils"
-                label={selected.size > 0 ? "Export selected" : "Export"}
+                label={selected.size > 0 ? `Export ${selected.size} selected` : "Export"}
               />
-              <Button variant="primary" size="md" onClick={() => setCreating(true)}>+ Add new oil</Button>
+              <ViewSwitch view={view} onChange={setView} />
+              <Button variant="primary" size="md" onClick={() => setCreating(true)}>+ New oil</Button>
             </>
           }
         />
-        <section className="ov-card m-section min-w-0" aria-label="Oils">
+        <section className={view === "list" ? "ov-card m-section min-w-0" : "min-w-0 space-y-[18px]"} aria-label="Oils">
           <div className="m-toolbar">
             <ToolField label="Search" className="min-w-[200px] flex-1">
               <SearchInput
@@ -399,6 +407,62 @@ export function InspiredOilsClient({
               sort={sort} desc={desc} onSort={toggleSort} onFlip={() => setDesc(!desc)}
             />
           </div>
+          {view === "cards" ? (
+          <div className="m-cards">
+            {paginatedRows.map((oil) => {
+              const counted = !!oil.id && canBottle({ id: oil.id, concentrateOnly: oil.concentrateOnly });
+              const left = remainingOilMl(oil);
+              const share = oil.quantity > 0 ? left / oil.quantity : 0;
+              const made = recreationOf({ formulaId: oil.formulaId ?? null }, formulas);
+              return (
+                <article
+                  key={oil.id}
+                  onClick={() => setSelectedOilId(oil.id ?? null)}
+                  className="ov-card m-section min-w-0 cursor-pointer !gap-4 transition-transform duration-150 hover:-translate-y-0.5"
+                >
+                  <div className="flex items-center justify-between gap-3">
+                    <div className="flex min-w-0 items-center gap-2.5">
+                      {selecting && oil.id && (
+                        <span onClick={(e) => e.stopPropagation()}>
+                          <SelectionCheck ariaLabel={`Select ${oil.name}`} checked={selected.has(oil.id)} onChange={() => oil.id && selectRow(oil.id)} />
+                        </span>
+                      )}
+                      <h2 className="min-w-0 truncate text-[18px] font-medium tracking-[-0.01em]" title={oil.name}>
+                        <button type="button" className="max-w-full truncate text-bright hover:text-jade">{oil.name}</button>
+                      </h2>
+                    </div>
+                    <IdTag>{money(perMl(oil))}/ml</IdTag>
+                  </div>
+                  <div className="truncate text-[12px] text-mute">
+                    {[oil.internalName, oil.description].filter(Boolean).join(" · ") || "No description"}
+                  </div>
+                  <div>
+                    <div className="num mb-1.5 flex items-center justify-between gap-2 text-[11.5px] text-mute">
+                      <span className={!counted ? "" : left <= 0 ? "text-danger" : share <= 0.25 ? "text-warn" : "text-bright"}>
+                        {counted ? `${n2(left)} ml left of ${n2(oil.quantity)}` : `${n2(oil.quantity)} ml made`}
+                      </span>
+                      <span>{money(oil.price)} paid</span>
+                    </div>
+                    {counted && (
+                      <div className="m-bar h-1.5 overflow-hidden rounded-full bg-ink-800">
+                        <div className={`h-full rounded-full ${share <= 0.25 ? "m-glow-pip" : "bg-dim"}`} style={{ width: `${share * 100}%` }} />
+                      </div>
+                    )}
+                  </div>
+                  <div className="mt-auto flex items-center justify-between gap-2">
+                    <span className="num min-w-0 truncate text-[11.5px] text-mute">
+                      {oil.supplier || "Unknown"}
+                      {made && <> · <Link href={`/formulas/${made.id}`} onClick={(e) => e.stopPropagation()} className="hover:text-jade">{made.name}</Link></>}
+                    </span>
+                    <span className="shrink-0" onClick={(e) => e.stopPropagation()}>
+                      <Button type="button" onClick={() => setLabelOil(oil)} aria-label={`Print a label for ${oil.name}`}>Label</Button>
+                    </span>
+                  </div>
+                </article>
+              );
+            })}
+          </div>
+          ) : (
           <TableWrap fit tableClassName="!min-w-[680px]">
             <thead>
               <tr>
@@ -513,6 +577,7 @@ export function InspiredOilsClient({
               ))}
             </tbody>
           </TableWrap>
+          )}
           {totalPages > 1 && (
             <div className="flex items-center justify-between border-t border-ink-700 pt-3 text-xs">
               <div className="text-mute">
@@ -608,6 +673,7 @@ export function InspiredOilsClient({
           );
         })}
       </div>
+      {importing && <OilImport oils={oils} formulas={formulas} onClose={() => setImporting(false)} />}
       {/* Creation Modal */}
       {creating && (
         <Modal open={true} title="Add Inspired Oil" onClose={() => setCreating(false)}>

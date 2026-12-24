@@ -95,7 +95,7 @@ export function parseDelimited(text: string, delimiter = ","): string[][] {
 }
 
 /** A tab-separated paste from a spreadsheet is as likely as a comma file. */
-function sniffDelimiter(text: string) {
+export function sniffDelimiter(text: string) {
   const head = text.slice(0, 2000);
   const tabs = (head.match(/\t/g) ?? []).length;
   const commas = (head.match(/,/g) ?? []).length;

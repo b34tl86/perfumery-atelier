@@ -53,6 +53,37 @@ export async function saveInspiredOil(formData: FormData) {
   return { ok: true, id };
 }
 
+const ImportedOils = z
+  .array(
+    z.object({
+      id: z.string().min(1).optional(),
+      set: z.strictObject({
+        name: z.string().min(1).optional(),
+        internalName: z.string().max(120).optional(),
+        supplier: z.string().optional(),
+        description: z.string().optional(),
+        formulaId: z.string().min(1).optional(),
+        quantity: z.number().positive().optional(),
+        price: z.number().nonnegative().optional(),
+      }),
+    }),
+  )
+  .min(1);
+
+/** Adds and updates oils from an imported table, all of them or none. An update writes only what the table changes. */
+export async function importOils(input: z.input<typeof ImportedOils>) {
+  await requireSession();
+  const db = getDb();
+  const now = new Date();
+  const [first, ...rest] = ImportedOils.parse(input).map(({ id, set }) =>
+    id
+      ? db.update(inspiredOils).set({ ...set, updatedAt: now }).where(eq(inspiredOils.id, id))
+      : db.insert(inspiredOils).values({ ...set, name: z.string().parse(set.name), id: uuid() }),
+  );
+  await db.batch([first, ...rest]);
+  revalidateAll();
+}
+
 export async function deleteInspiredOil(id: string) {
   await requireSession();
   await getDb().update(inspiredOils).set({ deletedAt: new Date() }).where(eq(inspiredOils.id, id));

@@ -15,10 +15,12 @@ import {
   Button,
   DeleteConfirmModal,
   Empty,
+  IdTag,
   NoteTag,
   PageHeader,
   SearchInput,
   SelectionCheck,
+  SortField,
   SortTh,
   TableWrap,
   Tag,
@@ -27,6 +29,8 @@ import {
   ToolField,
   Tr,
   UndoToastBottom,
+  ViewSwitch,
+  type ViewMode,
 } from "./ui";
 import { FAMILIES, NOTES, TYPES, grams, labelize, n1, type MaterialView } from "@/lib/format";
 import { isBelowLevel, isLowStock, isRetestDue, levelOf } from "@/lib/benchCounts";
@@ -180,6 +184,7 @@ export function IngredientsClient({
   const [page, setPage] = useState(1);
   const PAGE_SIZE = tableRowsPerPage;
   const [selected, setSelected] = useState<Set<string>>(new Set());
+  const [view, setView] = useState<ViewMode>("list");
   const [importing, setImporting] = useState(false);
   const [diluting, setDiluting] = useState(false);
   const [sort, setSort] = useState<SortKey>("name");
@@ -430,22 +435,25 @@ export function IngredientsClient({
                 <span className="num text-jade">{picked.length}</span> selected
               </span>
             )}
-            <Button
-              size="md"
-              aria-pressed={compact}
-              onClick={toggleCompactRows}
-              title="Show one line per material, or the synonym, CAS and descriptors as well"
-            >
-              {compact ? "Detailed rows" : "Compact rows"}
-            </Button>
-            <Button size="md" onClick={() => setImporting(true)}>Import</Button>
-            <Button size="md" onClick={() => setDiluting(true)}>Dilute</Button>
             <ExportMenu
+              onImport={() => setImporting(true)}
               rows={picked.length > 0 ? picked : rows}
               columns={columns}
               title={picked.length > 0 ? "Materials (selection)" : "Materials"}
-              label={picked.length > 0 ? "Export selected" : "Export"}
+              label={picked.length > 0 ? `Export ${picked.length} selected` : "Export"}
             />
+            {view === "list" && (
+              <Button
+                size="md"
+                aria-pressed={compact}
+                onClick={toggleCompactRows}
+                title="Show one line per material, or the synonym, CAS and descriptors as well"
+              >
+                {compact ? "Detailed rows" : "Compact rows"}
+              </Button>
+            )}
+            <Button size="md" onClick={() => setDiluting(true)}>Dilute</Button>
+            <ViewSwitch view={view} onChange={setView} />
             <Button
               variant="primary"
               size="md"
@@ -459,7 +467,7 @@ export function IngredientsClient({
           </>
         }
       />
-      <section className="ov-card m-section min-w-0" aria-label="Materials">
+      <section className={view === "list" ? "ov-card m-section min-w-0" : "min-w-0 space-y-[18px]"} aria-label="Materials">
         <div className="m-toolbar">
           <ToolField label="Search" className="min-w-[190px] flex-1">
             <SearchInput
@@ -497,6 +505,13 @@ export function IngredientsClient({
               ))}
             </select>
           </ToolField>
+          {/* The list sorts by its headings; cards have none. */}
+          {view === "cards" && (
+            <SortField
+              options={{ name: "Name", family: "Family", maker: "Maker", note: "Note", stockG: "Stock level", dilution: "Dilution", impact: "Impact", pricePerG: "Price / g" }}
+              sort={sort} desc={desc} onSort={toggleSort} onFlip={() => setDesc(!desc)}
+            />
+          )}
           <button
             type="button"
             className="m-reset"
@@ -508,6 +523,56 @@ export function IngredientsClient({
 
         {rows.length === 0 ? (
           <Empty>No materials match. Adjust the filters, or add one.</Empty>
+        ) : view === "cards" ? (
+          <div className="m-cards">
+            {paginatedRows.map((i) => {
+              const level = levelOf(i, lowStockFloorG);
+              return (
+                <article
+                  key={i.id}
+                  onClick={() => {
+                    setEditing(i);
+                    setCreating(false);
+                  }}
+                  className="ov-card m-section min-w-0 cursor-pointer !gap-4 transition-transform duration-150 hover:-translate-y-0.5"
+                >
+                  <div className="flex items-center justify-between gap-3">
+                    <div className="flex min-w-0 items-center gap-2.5">
+                      {selecting && (
+                        <span onClick={(e) => e.stopPropagation()}>
+                          <SelectionCheck checked={selected.has(i.id)} onChange={() => toggleOne(i.id)} ariaLabel={`Select ${i.name}`} />
+                        </span>
+                      )}
+                      <FamilyTile family={i.family} />
+                      <h2 className="min-w-0 truncate text-[18px] font-medium tracking-[-0.01em]" title={i.name}>
+                        <button type="button" className={`max-w-full truncate hover:text-jade ${i.owned ? "text-bright" : "text-mute"}`}>{i.name}</button>
+                      </h2>
+                    </div>
+                    <IdTag>{isPriced(i) ? `AED ${amount(i.pricePerG, 2)}/g` : "unpriced"}</IdTag>
+                  </div>
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    <NoteTag note={i.note} />
+                    {i.descriptors.slice(0, 4).map((d) => <Tag key={d}>{d}</Tag>)}
+                  </div>
+                  <div onClick={(e) => e.stopPropagation()}>
+                    <div className="mb-1.5 flex items-center justify-between gap-2">
+                      <StockCell material={i} onMoved={handleStockMoved} />
+                      <span className="num text-[11.5px] text-mute">min {level} g</span>
+                    </div>
+                    <div className="m-bar h-1.5 overflow-hidden rounded-full bg-ink-800">
+                      <div
+                        className={`h-full rounded-full ${isBelowLevel(i, lowStockFloorG) ? "m-glow-pip" : "bg-dim"}`}
+                        style={{ width: `${Math.min(100, (i.stockG / Math.max(level * 2, 1)) * 100)}%` }}
+                      />
+                    </div>
+                  </div>
+                  <div className="num mt-auto truncate text-[11.5px] text-mute">
+                    {[!i.owned && "wishlist", labelize(i.family), i.maker, i.dilution >= 100 ? "neat" : `${n1(i.dilution)}%`, i.ifraLimit ? `IFRA ${n1(i.ifraLimit)}%` : ""].filter(Boolean).join(" · ")}
+                  </div>
+                </article>
+              );
+            })}
+          </div>
         ) : (
           <TableWrap fit tableClassName="!min-w-[860px]">
             <thead>
