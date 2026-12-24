@@ -1,7 +1,7 @@
 export const maxDuration = 60;
 import type { Metadata, Viewport } from "next";
 import { cookies } from "next/headers";
-import { schemeOf, THEME_COOKIE } from "@/lib/theme";
+import { ACCENT_COOKIE, accentOf, schemeOf, THEME_COOKIE } from "@/lib/theme";
 import { Geist_Mono, Outfit } from "next/font/google";
 import { Sidebar, type NavCounts } from "@/components/Sidebar";
 import { getNavCounts, getSettings } from "@/db/queries";
@@ -54,7 +54,7 @@ export const viewport: Viewport = {
   initialScale: 1,
 };
 
-const EMPTY_COUNTS: NavCounts = { materials: 0, accords: 0, formulas: 0, inspiredOils: 0, toBuy: 0 };
+const EMPTY_COUNTS: NavCounts = { materials: 0, accords: 0, formulas: 0, inspiredOils: 0, toBuy: 0, outOfStock: 0 };
 
 export default async function RootLayout({ children }: { children: React.ReactNode }) {
   // The shell must render even if the database is briefly unreachable.
@@ -72,10 +72,11 @@ export default async function RootLayout({ children }: { children: React.ReactNo
   }
 
   // Read on the server, so the first paint is already in the chosen scheme.
-  const scheme = schemeOf((await cookies()).get(THEME_COOKIE)?.value);
+  const jar = await cookies();
+  const scheme = schemeOf(jar.get(THEME_COOKIE)?.value);
 
   return (
-    <html lang="en" data-scheme={scheme} className={`${outfit.variable} ${outfitDisplay.variable} ${geistMono.variable}`} suppressHydrationWarning>
+    <html lang="en" data-scheme={scheme} data-accent={accentOf(jar.get(ACCENT_COOKIE)?.value)} className={`${outfit.variable} ${outfitDisplay.variable} ${geistMono.variable}`} suppressHydrationWarning>
       <body className="min-h-dvh" suppressHydrationWarning>
         {/* First stop for the keyboard: past the navigation, straight to the page. */}
         <a

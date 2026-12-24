@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useMemo, useState, useSyncExternalStore, type CSSProperties, type ReactNode } from "react";
 import { FamilyTile, Icon } from "@/components/icons";
-import { LinkButton, NoteTag, PageHeader, SearchInput, SortTh, TableWrap, Td, Tr } from "@/components/ui";
+import { IfraChip, LinkButton, NoteTag, PageHeader, SearchInput, SortTh, TableWrap, Td, Tr } from "@/components/ui";
 import { bucketActivity, PERIODS, type ActivityEvent, type Period } from "@/lib/activity";
 import { amount } from "@/lib/currency";
 import { n1, n2 } from "@/lib/format";
@@ -339,7 +339,7 @@ function Formulas({ rows }: { rows: BenchFormula[] }) {
           </button>
         ))}
       </div>
-      <div className="m-toolbar-well mb-2 flex flex-wrap items-center gap-2 p-2">
+      <div className="m-toolbar mb-2" style={{ padding: "8px 10px" }}>
         <SearchInput value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search formulas…" aria-label="Search formulas" containerClassName="min-w-40 flex-1" />
         <select aria-label="Sort formulas" value={sort.key} onChange={(e) => setSort({ key: e.target.value as typeof sort.key, desc: false })} className="!w-auto">
           <option value="name">Sort: Name</option><option value="cost">Sort: Cost / g</option><option value="stock">Sort: In stock</option><option value="ifra">Sort: IFRA</option>
@@ -384,15 +384,6 @@ function StockTicks({ have, of }: { have: number; of: number }) {
   );
 }
 
-function IfraChip({ ratio }: { ratio: number | null }) {
-  const [text, dot] =
-    ratio === null ? ["Not checked", "border border-mute"]
-    : ratio > 1 ? [`Over · ${n1(ratio)}×`, "m-ember-dot"]
-    : ratio >= 0.8 ? [`Near · ${Math.round(ratio * 100)}%`, "bg-warn"]
-    : ["Within IFRA", "m-glow-pip"];
-  return <span className="num inline-flex h-7 items-center gap-2 whitespace-nowrap rounded-full border border-ink-700 bg-ink-850 px-2.5 text-[11.5px] text-bright"><i className={`h-1.5 w-1.5 rounded-full ${dot}`} />{text}</span>;
-}
-
 const NOTES = { all: "All", top: "Top", heart: "Heart", base: "Base" } as const;
 
 function Materials({ rows }: { rows: BenchMaterial[] }) {
@@ -412,7 +403,7 @@ function Materials({ rows }: { rows: BenchMaterial[] }) {
         title={<span className="inline-flex items-center gap-2.5">Materials <span className="num rounded-[8px] border border-ink-700 bg-ink-850 px-2 py-0.5 text-[11px] font-normal text-dim">{shown.length} of {found.length}</span></span>}
         right={<LinkButton href="/ingredients">All {rows.length} →</LinkButton>}
       />
-      <div className="m-toolbar-well mb-2 flex flex-wrap items-center gap-2 p-2">
+      <div className="m-toolbar mb-2" style={{ padding: "8px 10px" }}>
         <SearchInput value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search materials, CAS, maker…" aria-label="Search materials" containerClassName="min-w-40 flex-1" />
         <Segmented label="Note" options={NOTES} value={note} onChange={setNote} />
       </div>

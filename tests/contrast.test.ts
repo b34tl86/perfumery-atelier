@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
 import test from "node:test";
+import { ACCENTS, accentOf } from "../src/lib/theme";
 
 const css = fs.readFileSync(path.join(__dirname, "..", "src", "app", "globals.css"), "utf8").replace(/\r\n/g, "\n");
 const block = (start: string) => css.slice(css.indexOf(start), css.indexOf("\n}", css.indexOf(start)));
@@ -33,6 +34,18 @@ test("placeholders, danger buttons and the focus ring are readable in every sche
       for (const tint of [0.1, 0.15])
         assert.ok(ratio(t("danger"), over(t("danger"), t(ground), tint)) >= 4.5, `${name}: danger ${tint} on ${ground}`);
   }
+});
+
+test("every accent in Settings is painted by the stylesheet and carries readable text", () => {
+  const rgb = (hex: string) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16));
+  const onAccent = rgb(css.match(/--m-on-accent: (#[0-9a-f]{6})/)![1]);
+  for (const { id, hex } of ACCENTS) {
+    // Periwinkle is the default in :root, the others have a rule each.
+    const rule = id === "periwinkle" ? "" : `[data-accent="${id}"]`;
+    assert.match(css, new RegExp(`${rule.replace(/[[\]]/g, "\\$&")}[^}]*--m-accent: ${hex.toLowerCase()};`), id);
+    assert.ok(ratio(onAccent, rgb(hex)) >= 4.5, `${id}: text on the accent`);
+  }
+  assert.equal(accentOf("nonsense"), "periwinkle");
 });
 
 test("a field's focus ring sits outside the layers, where outline-none cannot remove it", () => {

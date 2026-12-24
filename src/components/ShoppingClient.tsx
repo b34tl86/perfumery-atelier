@@ -8,18 +8,15 @@ import {
   Button,
   DeleteConfirmModal,
   Empty,
+  PageHeader,
   SearchInput,
   SelectionCheck,
-  SortTh,
+  SortField,
   Stat,
-  TableWrap,
-  Td,
-  Th,
-  Tr,
+  ToolField,
   UndoToastBottom,
-  PageHeader,
 } from "./ui";
-import { grams } from "@/lib/format";
+import { grams, labelize } from "@/lib/format";
 import { ExportMenu } from "./ExportMenu";
 import { FamilyTile } from "./icons";
 import { amount, costMoney, money } from "@/lib/currency";
@@ -620,6 +617,7 @@ export function ShoppingClient({
   const unskippedNeeds = needs.filter((n) => !skippedIds.has(n.ingredient.id));
   const withSupplier = unskippedNeeds.filter((n) => n.ingredient.suppliers.length > 0).length;
   const withoutSupplier = unskippedNeeds.filter((n) => n.ingredient.suppliers.length === 0).length;
+  const outCount = unskippedNeeds.filter((n) => n.ingredient.owned && n.ingredient.stockG <= 0).length;
   const orderedCount = unskippedNeeds.filter((n) => orderedIds.has(n.ingredient.id)).length;
   const skippedCount = needs.filter((n) => skippedIds.has(n.ingredient.id)).length;
 
@@ -933,7 +931,7 @@ export function ShoppingClient({
   ];
 
   return (
-    <div className="space-y-3 pb-8">
+    <div className="space-y-[18px]">
       {editingMaterial && (
         <MaterialModal
           material={editingMaterial}
@@ -958,9 +956,26 @@ export function ShoppingClient({
       {/* ── Page header ── */}
       <PageHeader
         title="Shopping"
-        meta="Purchase order: plan batch runs, restock inventory"
+        meta={`${filteredNeeds.length} shown of ${needs.length}${skippedCount ? ` · ${skippedCount} skipped` : ""}`}
         actions={
           <>
+          <div className="m-seg" role="group" aria-label="What to list besides the plan">
+            {([["restock", "Restock", restockCount], ["wishlist", "Wishlist", wishlistCount], ["both", "All", restockCount + wishlistCount], ["plan", "Plan only", null]] as const).map(([k, label, count]) => (
+              <button
+                key={k}
+                type="button"
+                aria-pressed={source === k}
+                onClick={() => {
+                  setSource(k);
+                  setReasonFilter("all"); // the reasons offered change with the list
+                  setPage(1);
+                }}
+                className={source === k ? "m-bevel-raised font-medium !text-bright" : ""}
+              >
+                {label}{count !== null && <span className="num ml-1.5 text-[11px] text-mute">{count}</span>}
+              </button>
+            ))}
+          </div>
           {history.length > 0 && (
             <Button
               type="button"
@@ -977,62 +992,31 @@ export function ShoppingClient({
               <span className="text-[11px] text-mute font-mono">({history.length})</span>
             </Button>
           )}
+          <ExportMenu rows={orderRows} columns={orderColumns} title="Purchase order" />
           {bySupplier.length > 0 && (
-            <Button type="button" size="md" onClick={() => setShowOrderModal(true)}>
-              Export list
+            <Button type="button" variant="primary" size="md" onClick={() => setShowOrderModal(true)}>
+              Export order →
             </Button>
           )}
-          <ExportMenu rows={orderRows} columns={orderColumns} title="Purchase order" />
           </>
         }
       />
 
       {/* ── Stats ── */}
-      <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
-        <Stat label="Items in plan" value={plannedItems.length} />
-        <Stat
-          label="Materials needed"
-          value={unskippedNeeds.length}
-          sub={skippedCount > 0 ? `${skippedCount} skipped (session)` : SOURCE_LABEL[source].toLowerCase()}
-          tone={unskippedNeeds.length ? "warn" : "ok"}
-        />
-        <Stat
-          label="Missing supplier"
-          value={withoutSupplier}
-          tone={withoutSupplier ? "warn" : "ok"}
-        />
+      <div className="m-kpis">
+        <Stat label="Items to buy" value={unskippedNeeds.length} sub={withoutSupplier ? `${withoutSupplier} without a supplier` : "all have a supplier"} />
+        <Stat label="Out of stock" value={outCount} tone={outCount ? "danger" : "default"} sub="of the items to buy" />
         <Stat label="Est. cost" value={costMoney(total, unpriced)} sub={unpriced ? `${unpriced} unpriced, left out` : "at recorded prices"} />
+        <Stat label="Ordered" value={orderedCount} sub="awaiting delivery" />
       </div>
 
       {/* ── Batch plan panel ── */}
-      <div className="ov-card">
-        {/* Panel header */}
-        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-ink-700/70 px-5 py-3">
+      <section className="ov-card m-section" aria-labelledby="batch-plan">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <h2 id="batch-plan" className="text-[18px] font-medium tracking-[-0.01em] text-bright">
+            Batch plan <span className="num ml-1 text-[12px] font-normal text-mute">{plannedItems.length || "nothing planned"}</span>
+          </h2>
           <div className="flex items-center gap-2">
-            <span className="text-[16px] font-medium tracking-[-0.01em] text-bright">Batch plan</span>
-            {source === "plan" && (
-              <span className="rounded bg-jade-muted px-1.5 py-0.5 text-[11px] font-semibold text-jade">
-                Custom plan only
-              </span>
-            )}
-          </div>
-          <div className="flex items-center gap-2">
-            <select
-              value={source}
-              onChange={(e) => {
-                setSource(e.target.value as Source);
-                setReasonFilter("all"); // the reasons offered change with the list
-                setPage(1);
-              }}
-              aria-label="What to list besides the plan"
-              className="w-auto"
-            >
-              <option value="restock">Restock ({restockCount})</option>
-              <option value="wishlist">Wishlist ({wishlistCount})</option>
-              <option value="both">Restock and wishlist ({restockCount + wishlistCount})</option>
-              <option value="plan">Plan only</option>
-            </select>
-
             {/* Add to plan button */}
             <Button type="button" onClick={() => setBatchPickerOpen(true)} className="flex items-center gap-1.5">
               <svg width="10" height="10" viewBox="0 0 12 12" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round">
@@ -1044,12 +1028,8 @@ export function ShoppingClient({
         </div>
 
         {/* Selected pills */}
-        <div className="px-5 py-3 min-h-[44px]">
-          {plannedItems.length === 0 ? (
-            <p className="text-[11px] text-mute italic">
-              No items planned yet — add formulas, accords or materials above.
-            </p>
-          ) : (
+        {(plannedItems.length > 0 || source === "plan") && <div>
+          {plannedItems.length > 0 && (
             <div className="flex flex-wrap gap-1.5">
               {plannedItems.map((item) => (
                 <div
@@ -1104,8 +1084,8 @@ export function ShoppingClient({
               Only what&apos;s in this plan is ordered. Low-stock and wishlist materials are left out.
             </p>
           )}
-        </div>
-      </div>
+        </div>}
+      </section>
 
       {/* ── Add to plan modal ── */}
       {batchPickerOpen && (
@@ -1278,12 +1258,11 @@ export function ShoppingClient({
       )}
 
       {/* ── Materials order list ── */}
-      <div className="ov-card overflow-hidden">
-        {/* Single compact filter bar */}
-        <div className="flex flex-wrap items-end gap-3 px-3 py-2 bg-ink-900 border-b border-ink-700">
-          <div className="min-w-[140px] flex-1">
-            <label>Search</label>
+      <section className="ov-card m-section min-w-0" aria-label="Materials to buy">
+        <div className="m-toolbar">
+          <ToolField label="Search" className="min-w-[170px] flex-1">
             <SearchInput
+              showIcon={false}
               value={materialSearch}
               onChange={(e) => {
                 setMaterialSearch(e.target.value);
@@ -1293,19 +1272,12 @@ export function ShoppingClient({
                 setMaterialSearch("");
                 setPage(1);
               }}
-              placeholder="Search materials…"
+              placeholder="Filter material…"
             />
-          </div>
-          <div className="w-44">
-            <label>Supplier / Status</label>
-            <select
-              value={supplierFilter}
-              onChange={(e) => {
-                setSupplierFilter(e.target.value);
-                setPage(1);
-              }}
-            >
-              <option value="all">All statuses & suppliers</option>
+          </ToolField>
+          <ToolField label="Supplier">
+            <select value={supplierFilter} onChange={(e) => { setSupplierFilter(e.target.value); setPage(1); }}>
+              <option value="all">All</option>
               <optgroup label="Status">
                 <option value="with">With supplier ({withSupplier})</option>
                 <option value="without">No supplier ({withoutSupplier})</option>
@@ -1320,54 +1292,60 @@ export function ShoppingClient({
                 ))}
               </optgroup>
             </select>
-          </div>
-          <div className="w-28">
-            <label>Family</label>
-            <select
-              value={familyFilter}
-              onChange={(e) => {
-                setFamilyFilter(e.target.value);
-                setPage(1);
-              }}
-            >
+          </ToolField>
+          <ToolField label="Reason">
+            <select value={reasonFilter} onChange={(e) => { setReasonFilter(e.target.value); setPage(1); }}>
               <option value="all">All</option>
-              {allFamilies.map((f) => (
-                <option key={f} value={f}>{f}</option>
-              ))}
+              {allReasons.map((r) => <option key={r} value={r}>{r}</option>)}
             </select>
-          </div>
-          <div className="w-28">
-            <label>Reason</label>
-            <select
-              value={reasonFilter}
-              onChange={(e) => {
-                setReasonFilter(e.target.value);
-                setPage(1);
-              }}
-            >
+          </ToolField>
+          <ToolField label="Family">
+            <select value={familyFilter} onChange={(e) => { setFamilyFilter(e.target.value); setPage(1); }}>
               <option value="all">All</option>
-              {allReasons.map((r) => (
-                <option key={r} value={r}>{r}</option>
-              ))}
+              {allFamilies.map((f) => <option key={f} value={f}>{labelize(f)}</option>)}
             </select>
-          </div>
-          <div className="flex flex-col justify-end pb-[7px] pl-1">
-            <span className="text-[11px] text-mute tabular-nums leading-none">
-              {filteredNeeds.length}/{needs.length}
-            </span>
-          </div>
-          {removedIds.size > 0 && (
-            <div className="flex flex-col justify-end pb-[5px] pl-1">
-              <button
-                type="button"
-                onClick={() => setRemovedIds(new Set())}
-                className="text-[11px] text-mute underline hover:text-jade leading-none"
-              >
+          </ToolField>
+          <SortField
+            options={{ shortfall: "Shortfall", name: "Name", order: "Order", supplier: "Supplier" }}
+            sort={sortField}
+            desc={sortDir === "desc"}
+            onSort={handleSort}
+            onFlip={() => setSortDir(sortDir === "desc" ? "asc" : "desc")}
+          />
+          <button
+            type="button"
+            onClick={() => {
+              if (selecting) setSelected(new Set());
+              setSelecting(!selecting);
+            }}
+            disabled={filteredNeeds.length === 0}
+            aria-pressed={selecting}
+            className="tap m-reset relative disabled:opacity-50"
+          >
+            {selecting ? "Done" : "Select"}
+          </button>
+        </div>
+
+        {(selecting || removedIds.size > 0) && (
+          <div className="flex items-center justify-between gap-3 text-[12px] text-dim">
+            {selecting ? (
+              <span className="flex items-center gap-2">
+                <SelectionCheck
+                  checked={allShown}
+                  indeterminate={picked.length > 0 && !allShown}
+                  onChange={toggleAllShown}
+                  ariaLabel={allShown ? "Clear selection" : "Select every material shown"}
+                />
+                {picked.length} selected
+              </span>
+            ) : <span />}
+            {removedIds.size > 0 && (
+              <button type="button" onClick={() => setRemovedIds(new Set())} className="text-mute underline hover:text-bright">
                 {removedIds.size} deleted · Restore
               </button>
-            </div>
-          )}
-        </div>
+            )}
+          </div>
+        )}
 
         {filteredNeeds.length === 0 ? (
           <Empty>
@@ -1376,259 +1354,133 @@ export function ShoppingClient({
               : "No materials match the current filter."}
           </Empty>
         ) : (
-          <TableWrap fit>
-            <thead>
-              <tr>
-                {selecting && (
-                  <Th className="w-8 shrink-0" align="center">
-                    <SelectionCheck
-                      checked={allShown}
-                      indeterminate={picked.length > 0 && !allShown}
-                      onChange={toggleAllShown}
-                      ariaLabel={allShown ? "Clear selection" : "Select every material shown"}
-                    />
-                  </Th>
-                )}
-                <SortTh
-                  k="name"
-                  sort={sortField}
-                  desc={sortDir === "desc"}
-                  onSort={handleSort}
-                  leftAccessory={
-                    <button
-                      type="button"
-                      onClick={() => {
-                        if (selecting) setSelected(new Set());
-                        setSelecting(!selecting);
-                      }}
-                      disabled={filteredNeeds.length === 0}
-                      title={selecting ? "Done selecting" : "Select rows"}
-                      className={`tap flex h-5 w-5 items-center justify-center rounded transition-colors disabled:opacity-50 ${
-                        selecting ? "bg-jade text-ink-950" : "text-mute hover:bg-ink-800 hover:text-bright"
-                      }`}
-                    >
-                      <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                        <polyline points="9 11 12 14 22 4"></polyline>
-                        <path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"></path>
-                      </svg>
-                    </button>
-                  }
+          <ul className="flex flex-col gap-3">
+            {paginatedNeeds.map((n, index) => {
+              const m = n.ingredient;
+              const isSkipped = skippedIds.has(m.id);
+              const isOrdered = orderedIds.has(m.id);
+              const isReceiving = receivingIds.has(m.id);
+              const explicit = selectedSuppliers[m.id];
+              const offer = explicit
+                ? m.suppliers.find((o) => o.name === explicit)
+                : (m.suppliers.find((o) => o.preferred) ?? m.suppliers[0]);
+              const { buyG, packs, cost } = calculateMaterialPurchase(n.shortfall, offer, m.pricePerG);
+              const noSupplier = m.suppliers.length === 0;
+              // One colour signal per card, on its chip: see lib/tone.
+              const colour = TONE_COLOUR[shoppingTone({ owned: m.owned, stockG: m.stockG, skipped: isSkipped, ordered: isOrdered })];
+              const state = isSkipped ? "Skipped" : isOrdered ? "Ordered" : !m.owned ? "Wishlist" : m.stockG <= 0 ? "Out of stock" : "Low";
+
+              return (
+                <li
+                  key={m.id}
+                  id={m.id === focusId ? "shopping-focus" : undefined}
+                  onClick={selecting ? () => toggleOne(m.id) : undefined}
+                  className={`m-lot !gap-1.5 ${isOrdered || isSkipped ? "is-waiting m-hatch" : "m-bevel-raised"} ${
+                    m.id === focusId ? "outline outline-2 -outline-offset-2 outline-jade" : ""
+                  } ${selecting ? "cursor-pointer select-none" : ""} ${isSkipped ? "opacity-50" : ""}`}
                 >
-                  Material
-                </SortTh>
-                <SortTh k="shortfall" sort={sortField} desc={sortDir === "desc"} onSort={handleSort} align="right">
-                  Short
-                </SortTh>
-                <SortTh k="order" sort={sortField} desc={sortDir === "desc"} onSort={handleSort} align="right">
-                  Order
-                </SortTh>
-                <SortTh k="supplier" sort={sortField} desc={sortDir === "desc"} onSort={handleSort}>
-                  Supplier
-                </SortTh>
-                <Th align="right">Action</Th>
-              </tr>
-            </thead>
-            <tbody>
-              {paginatedNeeds.map((n, index) => {
-                const isSkipped = skippedIds.has(n.ingredient.id);
-                const isOrdered = orderedIds.has(n.ingredient.id);
-                // One colour signal per row, on the bar: see lib/tone.
-                const barColor =
-                  TONE_COLOUR[
-                    shoppingTone({
-                      owned: n.ingredient.owned,
-                      stockG: n.ingredient.stockG,
-                      skipped: isSkipped,
-                      ordered: isOrdered,
-                    })
-                  ];
-                const isReceiving = receivingIds.has(n.ingredient.id);
-                const explicit = selectedSuppliers[n.ingredient.id];
-                const offer = explicit
-                  ? n.ingredient.suppliers.find((o) => o.name === explicit)
-                  : (n.ingredient.suppliers.find((o) => o.preferred) ?? n.ingredient.suppliers[0]);
-                const { buyG, packs } = calculateMaterialPurchase(n.shortfall, offer);
-                const noSupplier = n.ingredient.suppliers.length === 0;
-
-                return (
-                  <Tr
-                    key={n.ingredient.id}
-                    id={n.ingredient.id === focusId ? "shopping-focus" : undefined}
-                    className={`
-                      ${n.ingredient.id === focusId ? "bg-jade-muted outline outline-2 -outline-offset-2 outline-jade" : ""}
-                      ${selecting ? "select-none" : ""}
-                      ${isSkipped ? "opacity-40 bg-ink-950/50" : ""}
-                    `}
-                    onClick={selecting ? () => toggleOne(n.ingredient.id) : undefined}
-                  >
-                    {selecting && (
-                      <Td align="center" className="w-8 shrink-0" onClick={(e) => e.stopPropagation()}>
-                        <SelectionCheck
-                          checked={selected.has(n.ingredient.id)}
-                          delayMs={cascadingSelection ? Math.min(index * 24, 480) : 0}
-                          onChange={() => toggleOne(n.ingredient.id)}
-                          ariaLabel={`Select ${n.ingredient.name}`}
-                        />
-                      </Td>
-                    )}
-
-                    {/* Material Name + meta */}
-                    <Td>
-                      <div className="flex items-center gap-2.5">
-                        <FamilyTile family={n.ingredient.family} size="sm" />
-                        <button
-                          type="button"
-                          onClick={(e) => {
-                            if (selecting) {
-                              e.stopPropagation();
-                              toggleOne(n.ingredient.id);
-                            } else {
-                              setEditingMaterial(n.ingredient);
-                            }
-                          }}
-                          className={`text-[14px] font-medium text-left leading-tight transition-colors truncate max-w-md ${
-                            isSkipped ? "line-through text-mute" : "text-bright hover:text-jade"
-                          }`}
-                        >
-                          {n.ingredient.name}
-                        </button>
-                        {isOrdered && !isSkipped && (
-                          <span className="text-[11px] px-1.5 py-0.5 rounded border border-warn/40 bg-warn/15 text-warn font-semibold">
-                            Ordered
-                          </span>
-                        )}
-                        {isSkipped && (
-                          <span className="text-[11px] px-1 py-0.5 rounded bg-ink-800 text-mute">
-                            Skipped
-                          </span>
-                        )}
-                      </div>
-                      <div className="flex items-center gap-2 mt-0.5 pl-3.5 flex-wrap">
-                        {noSupplier ? (
-                          <span className="text-[11px] text-dim font-medium">No supplier</span>
-                        ) : (
-                          <span className="text-[11px] text-mute truncate">
-                            {offer?.name ?? n.ingredient.suppliers[0]?.name}
-                          </span>
-                        )}
-                        {n.reasons.map((r) => (
-                          <span key={r} className="text-[11px] text-mute">
-                            {r}
-                          </span>
-                        ))}
-                      </div>
-                    </Td>
-
-                    {/* Shortfall */}
-                    <Td align="right">
-                      <div
-                        className={`text-xs num font-medium ${isSkipped ? "line-through text-mute" : "text-bright"}`}
+                  <div className="flex items-center justify-between gap-2">
+                    <div className="flex min-w-0 items-center gap-2.5">
+                      {selecting && (
+                        <span onClick={(e) => e.stopPropagation()}>
+                          <SelectionCheck
+                            checked={selected.has(m.id)}
+                            delayMs={cascadingSelection ? Math.min(index * 24, 480) : 0}
+                            onChange={() => toggleOne(m.id)}
+                            ariaLabel={`Select ${m.name}`}
+                          />
+                        </span>
+                      )}
+                      <FamilyTile family={m.family} size="sm" />
+                      <button
+                        type="button"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          if (selecting) toggleOne(m.id);
+                          else setEditingMaterial(m);
+                        }}
+                        className={`truncate text-left text-[15px] font-medium ${isSkipped ? "text-mute line-through" : "text-bright hover:text-jade"}`}
                       >
-                        −{grams(n.shortfall)}
-                      </div>
-                      <div className="text-[11px] text-mute">short</div>
-                    </Td>
-
-                    {/* Order amount */}
-                    <Td align="right">
-                      <div className={`text-xs font-medium num ${isSkipped ? "line-through text-mute" : "text-jade"}`}>
-                        {grams(buyG)}
-                      </div>
-                      {packs > 0 && (
-                        <div className="text-[11px] text-mute">{packs} pk</div>
-                      )}
-                    </Td>
-
-                    {/* Supplier picker */}
-                    <Td onClick={(e) => e.stopPropagation()} className="w-40">
-                      {noSupplier ? (
+                        {m.name}
+                      </button>
+                    </div>
+                    <span className="num inline-flex h-7 shrink-0 items-center gap-2 rounded-full border border-ink-700 bg-ink-850 px-2.5 text-[11.5px] text-bright">
+                      <i className="h-1.5 w-1.5 rounded-full" style={{ background: colour }} />
+                      {state}
+                    </span>
+                  </div>
+                  <p className="text-[13px] text-dim">
+                    {m.owned ? `On hand ${grams(m.stockG)}` : "Not owned yet"} · Short {grams(n.shortfall)} · Buy <span className="text-bright">{grams(buyG)}</span>
+                    {packs > 0 && ` (${packs} ${packs === 1 ? "pack" : "packs"})`} · {n.reasons.join(", ")}
+                  </p>
+                  <div className="mt-2 flex flex-wrap items-center gap-2" onClick={(e) => e.stopPropagation()}>
+                    {isSkipped ? (
+                      <button
+                        type="button"
+                        onClick={() => handleToggleSkip(m.id, m.name)}
+                        className="tap relative m-btn m-bevel-raised m-btn-sec rounded-full font-medium text-bright"
+                        aria-label={`Restore ${m.name}`}
+                      >
+                        Restore
+                      </button>
+                    ) : (
+                      <>
                         <button
                           type="button"
-                          onClick={() => setEditingMaterial(n.ingredient)}
-                          className="tap text-[11px] text-jade hover:underline flex items-center gap-1"
+                          onClick={() => handleToggleOrdered(m.id, m.name)}
+                          className={`tap relative m-btn rounded-full font-medium ${isOrdered ? "m-bevel-raised m-btn-sec text-bright" : "m-btn-pill-primary"}`}
+                          title={isOrdered ? "Click to unmark as ordered" : "Mark as ordered with supplier (pending delivery)"}
                         >
-                          + Add supplier
+                          {isOrdered ? "Unmark ordered" : cost > 0 ? `Mark ordered · ${money(cost)}` : "Mark ordered"}
                         </button>
-                      ) : (
-                        <select
-                          disabled={isSkipped}
-                          className="w-full bg-ink-900 border border-ink-700 rounded px-1.5 py-1 text-[11px] text-dim focus:border-jade outline-none disabled:opacity-40"
-                          value={explicit ?? (offer?.name ?? "")}
-                          onChange={(e) => handleSupplierChange(n.ingredient.id, n.ingredient.name, e.target.value)}
-                          aria-label={`Supplier for ${n.ingredient.name}`}
+                        <button
+                          type="button"
+                          disabled={isReceiving}
+                          onClick={() => handleReceiveOrder(m.id, m.name, buyG)}
+                          className="tap relative m-btn m-bevel-raised m-btn-sec rounded-full font-medium text-bright disabled:opacity-50"
+                          title={`Mark ${grams(buyG)} received and add it to stock`}
                         >
-                          {n.ingredient.suppliers.map((s) => (
-                            <option key={s.name} value={s.name}>
-                              {s.name}
-                            </option>
-                          ))}
-                        </select>
-                      )}
-                    </Td>
-
-                    {/* Action buttons */}
-                    <Td align="right" onClick={(e) => e.stopPropagation()} className="w-36">
-                      <div className="flex items-center justify-end gap-1.5">
-                        {!isSkipped && (
-                          <>
-                            <button
-                              type="button"
-                              onClick={() => handleToggleOrdered(n.ingredient.id, n.ingredient.name)}
-                              className={`tap rounded px-2 py-0.5 text-[11px] font-medium transition-colors ${
-                                isOrdered
-                                  ? "border border-warn/30 bg-warn/20 text-warn hover:bg-warn/30"
-                                  : "border border-ink-700 bg-ink-900 text-mute hover:text-dim hover:border-ink-600"
-                              }`}
-                              title={isOrdered ? "Click to unmark as ordered" : "Mark as ordered with supplier (pending delivery)"}
-                            >
-                              {isOrdered ? "Ordered" : "Order"}
-                            </button>
-
-                            <button
-                              type="button"
-                              disabled={isReceiving}
-                              onClick={() => handleReceiveOrder(n.ingredient.id, n.ingredient.name, buyG)}
-                              className="tap rounded border border-jade/40 bg-jade/10 px-2 py-0.5 text-[11px] font-medium text-jade hover:bg-jade/20 hover:border-jade transition-colors disabled:opacity-50"
-                              title={`Mark ${grams(buyG)} received and propagate directly into laboratory stock`}
-                            >
-                              {isReceiving ? "…" : "Received"}
-                            </button>
-                          </>
-                        )}
-
-                        {isSkipped ? (
+                          {isReceiving ? "…" : "Received"}
+                        </button>
+                        {noSupplier ? (
                           <button
                             type="button"
-                            onClick={() => handleToggleSkip(n.ingredient.id, n.ingredient.name)}
-                            className="tap rounded px-1.5 py-0.5 text-[11px] font-medium text-jade hover:bg-jade/10 border border-jade/30 transition-colors"
-                            title="Restore material to order"
-                            aria-label={`Restore ${n.ingredient.name}`}
+                            onClick={() => setEditingMaterial(m)}
+                            className="tap relative m-btn rounded-full text-dim hover:text-bright"
                           >
-                            Undo
+                            + Add supplier
                           </button>
                         ) : (
-                          <button
-                            type="button"
-                            onClick={() => handleToggleSkip(n.ingredient.id, n.ingredient.name)}
-                            className="tap h-6 w-6 flex items-center justify-center rounded text-mute hover:text-danger hover:bg-danger/10 transition-colors text-sm font-medium leading-none"
-                            title="Skip this material (session only)"
-                            aria-label={`Skip ${n.ingredient.name}`}
+                          <select
+                            className="!h-[34px] !w-auto max-w-[190px]"
+                            value={explicit ?? (offer?.name ?? "")}
+                            onChange={(e) => handleSupplierChange(m.id, m.name, e.target.value)}
+                            aria-label={`Supplier for ${m.name}`}
                           >
-                            ×
-                          </button>
+                            {m.suppliers.map((s) => <option key={s.name} value={s.name}>{s.name}</option>)}
+                          </select>
                         )}
-                      </div>
-                    </Td>
-                  </Tr>
-                );
-              })}
-            </tbody>
-          </TableWrap>
+                        <button
+                          type="button"
+                          onClick={() => handleToggleSkip(m.id, m.name)}
+                          className="tap relative m-btn ml-auto rounded-full text-mute hover:text-bright"
+                          title="Skip this material (session only)"
+                          aria-label={`Skip ${m.name}`}
+                        >
+                          Skip
+                        </button>
+                      </>
+                    )}
+                  </div>
+                </li>
+              );
+            })}
+          </ul>
         )}
 
         {/* Table footer total */}
         {needs.length > 0 && (
-          <div className="flex items-center justify-between px-4 py-3 border-t border-ink-700 bg-ink-850/60">
+          <div className="flex items-center justify-between border-t border-ink-700 pt-3">
             <span className="text-[11px] text-mute">
               {withoutSupplier > 0 && (
                 <span className="text-danger mr-2">
@@ -1644,7 +1496,7 @@ export function ShoppingClient({
 
         {/* Pagination controls */}
         {totalPages > 1 && (
-          <div className="flex items-center justify-between border-t border-ink-700 bg-ink-850/60 px-4 py-3 text-xs">
+          <div className="flex items-center justify-between border-t border-ink-700 pt-3 text-xs">
             <span className="text-mute">
               Showing {(page - 1) * PAGE_SIZE + 1}–{Math.min(page * PAGE_SIZE, filteredNeeds.length)} of {filteredNeeds.length}
             </span>
@@ -1661,7 +1513,7 @@ export function ShoppingClient({
             </div>
           </div>
         )}
-      </div>
+      </section>
 
       {/* ── Floating Undo Toast ── */}
       {lastToast && (

@@ -33,6 +33,7 @@ import {
   Meter,
   NoteTag,
   Panel,
+  SortArrow,
   Stat,
   StatusTag,
   TableWrap,
@@ -101,11 +102,11 @@ function DilutionPicker({
         onChange(Number(e.target.value), value);
       }}
       aria-label={`Dilution for ${material.name}`}
-      className="num w-20 text-right"
+      className="m-select is-mini num"
     >
       {offered.map((d) => (
         <option key={d} value={d}>
-          {d === 100 ? "—" : `${d}%`}
+          {d === 100 ? "Neat" : `${d}%`}
         </option>
       ))}
       <option value="custom">custom…</option>
@@ -311,6 +312,8 @@ export function AccordBench({
     () => components.reduce((s, c) => s + (c.parts || 0), 0),
     [components],
   );
+  /** The largest share, which fills its bar; the others are drawn against it. */
+  const maxPct = totalParts > 0 ? (Math.max(...components.map((c) => c.parts || 0)) / totalParts) * 100 : 0;
 
   const scaled = useMemo(
     () => scaleToMass(analysis, batchSize, totalParts),
@@ -644,8 +647,7 @@ export function AccordBench({
                   setCostQty(Number(e.target.value));
                   localStorage.setItem("costQty", e.target.value);
                 }}
-                className="bg-transparent text-mute hover:text-bright outline-none cursor-pointer border-b border-dashed border-ink-600 hover:border-bright p-0 m-0 w-auto text-left"
-                style={{ paddingBottom: '1px' }}
+                className="m-select is-mini"
               >
                 <option value="1">per 1 g</option>
                 <option value="10">per 10 g</option>
@@ -779,10 +781,10 @@ export function AccordBench({
         onRescale={setBatchSize}
       />
 
-      <div className={`grid gap-3 transition-all ${
+      <div className={`grid gap-3.5 transition-all ${
         fullWidthSheet
           ? "grid-cols-1"
-          : "grid-cols-1 xl:grid-cols-[minmax(0,1fr)_340px] 2xl:grid-cols-[minmax(0,1fr)_380px]"
+          : "grid-cols-1 xl:grid-cols-[minmax(0,1fr)_310px]"
       }`}>
         {/* ------------------------------------------------------ the sheet */}
         <div className="min-w-0 space-y-3">
@@ -896,43 +898,43 @@ export function AccordBench({
                           </svg>
                         </button>
                         <button type="button" className=" hover:text-bright flex items-center gap-1" onClick={() => handleSort("alpha")}>
-                          Component {sortOption === "alpha" && <span className="text-jade">{sortDirection === "asc" ? "▲" : "▼"}</span>}
+                          Component <SortArrow on={sortOption === "alpha"} desc={sortDirection === "desc"} />
                         </button>
                       </div>
                     </Th>
                     <Th dense className="sheet-parts" align="right">
                       <div className="flex items-center justify-end gap-1.5">
                         <button type="button" className=" hover:text-bright flex items-center gap-1" onClick={() => handleSort("parts")}>
-                          Parts {sortOption === "parts" && <span className="text-jade">{sortDirection === "asc" ? "▲" : "▼"}</span>}
+                          Parts <SortArrow on={sortOption === "parts"} desc={sortDirection === "desc"} />
                         </button>
                       </div>
                     </Th>
                     <Th dense className="sheet-dil" align="right">
                       <div className="flex items-center justify-end gap-1.5">
                         <button type="button" className=" hover:text-bright flex items-center gap-1" onClick={() => handleSort("dilution")}>
-                          Dil % {sortOption === "dilution" && <span className="text-jade">{sortDirection === "asc" ? "▲" : "▼"}</span>}
+                          Dil % <SortArrow on={sortOption === "dilution"} desc={sortDirection === "desc"} />
                         </button>
                       </div>
                     </Th>
                     <Th dense className="sheet-pct" align="right">
                       <div className="flex items-center justify-end gap-1.5">
                         <button type="button" className=" hover:text-bright flex items-center gap-1" onClick={() => handleSort("parts")}>
-                          % of cpd {sortOption === "parts" && <span className="text-jade">{sortDirection === "asc" ? "▲" : "▼"}</span>}
+                          % of cpd <SortArrow on={sortOption === "parts"} desc={sortDirection === "desc"} />
                         </button>
                       </div>
                     </Th>
                     <Th dense className="sheet-share">Share</Th>
-                    <Th dense align="right" className="sheet-weigh whitespace-nowrap bg-jade/10 text-jade font-semibold border-x border-jade/20">
+                    <Th dense align="right" className="sheet-weigh whitespace-nowrap">
                       <div className="flex items-center justify-end gap-1.5">
                         <button type="button" className=" hover:text-jade-300 flex items-center gap-1" onClick={() => handleSort("parts")}>
-                          Weigh {sortOption === "parts" && <span>{sortDirection === "asc" ? "▲" : "▼"}</span>}
+                          Weigh <SortArrow on={sortOption === "parts"} desc={sortDirection === "desc"} />
                         </button>
                       </div>
                     </Th>
                     <Th dense className="sheet-cost whitespace-nowrap" align="right">
                       <div className="flex items-center justify-end gap-1.5">
                         <button type="button" className=" hover:text-bright flex items-center gap-1" onClick={() => handleSort("cost")}>
-                          Cost {sortOption === "cost" && <span className="text-jade">{sortDirection === "asc" ? "▲" : "▼"}</span>}
+                          Cost <SortArrow on={sortOption === "cost"} desc={sortDirection === "desc"} />
                         </button>
                       </div>
                     </Th>
@@ -1003,8 +1005,10 @@ export function AccordBench({
                             </Td>
                           )}
                           <Td dense className="sheet-name">
-                            <div className="flex items-center gap-2">
+                            <div className="sheet-line">
                               {ing && <FamilyTile family={ing.family} size="sm" />}
+                              <div className="min-w-0">
+                              <div className="flex flex-wrap items-center gap-x-1.5 gap-y-0.5">
                               {c.kind === "accord" && (
                                 <span className="rounded border border-jade-dim bg-jade-muted px-1 text-[11px] text-jade">
                                   Accord
@@ -1022,10 +1026,12 @@ export function AccordBench({
                               {ing && <NoteTag note={ing.note} />}
                             </div>
                             {ing && (
-                              <div className="text-[11px] text-mute">
-                                {labelize(ing.family)} · impact {ing.impact} · {ing.tenacity}h
+                              <div className="sheet-facts num text-[11px] text-mute" title="Family · impact · tenacity">
+                                <span className="whitespace-nowrap">{labelize(ing.family)} · {ing.impact} · {ing.tenacity}h</span>
                               </div>
                             )}
+                              </div>
+                            </div>
                           </Td>
                           <Td dense className="sheet-parts" align="right">
                             <input
@@ -1065,9 +1071,9 @@ export function AccordBench({
                           </Td>
                           <Td dense className="sheet-pct" align="right" mono>{n2(pct)}</Td>
                           <Td dense className="sheet-share w-24">
-                            <Meter value={pct} max={100} tone="jade" />
+                            <Meter value={pct} max={maxPct} fill={ing && `var(--color-fam-${ing.family}, var(--color-dim))`} />
                           </Td>
-                          <Td dense align="right" mono className="sheet-weigh whitespace-nowrap text-jade font-bold bg-jade/10 border-x border-jade/20">{grams(g)}</Td>
+                          <Td dense align="right" mono className="sheet-weigh whitespace-nowrap font-medium text-bright">{grams(g)}</Td>
                           <Td dense align="right" mono className="sheet-cost whitespace-nowrap text-dim">{costMoney(cost, unpricedCount(matched))}</Td>
                           <Td dense className="sheet-comment min-w-[70px] max-w-[130px]">
                             <input
@@ -1125,10 +1131,10 @@ export function AccordBench({
                                     </div>
                                   </Td>
                                   <Td dense align="right" mono className="sheet-parts text-mute">{n2(subLine.parts * share)}</Td>
-                                  <Td dense align="right" mono className="sheet-dil text-mute">{subLine.dilution === 100 ? "—" : `${subLine.dilution}%`}</Td>
+                                  <Td dense align="right" mono className="sheet-dil text-mute">{subLine.dilution === 100 ? "Neat" : `${subLine.dilution}%`}</Td>
                                   <Td dense align="right" mono className="sheet-pct text-mute">{n2(subLine.pct * share)}</Td>
                                   <Td dense className="sheet-share" />
-                                  <Td dense align="right" mono className="sheet-weigh whitespace-nowrap text-mute bg-jade/5 border-x border-jade/20">{grams(subG)}</Td>
+                                  <Td dense align="right" mono className="sheet-weigh whitespace-nowrap text-mute">{grams(subG)}</Td>
                                   <Td dense align="right" mono className="sheet-cost whitespace-nowrap text-mute">{costMoney(subLine.cost * share * batchFactor, unpricedCount([subLine]))}</Td>
                                   <Td dense className="sheet-comment" />
                                   <Td dense className="sheet-actions" />
@@ -1153,7 +1159,7 @@ export function AccordBench({
                     <Td dense className="sheet-dil" />
                     <Td dense className="sheet-pct" align="right" mono>100.00</Td>
                     <Td dense className="sheet-share" />
-                    <Td dense align="right" mono className="sheet-weigh whitespace-nowrap text-jade font-bold bg-jade/10 border-x border-b border-jade/20 rounded-b">{grams(batchSize)}</Td>
+                    <Td dense align="right" mono className="sheet-weigh whitespace-nowrap font-medium text-bright">{grams(batchSize)}</Td>
                     <Td dense className="sheet-cost whitespace-nowrap" align="right" mono>
                       {costMoney(analysis.costPerGCompound * batchSize, analysis.unpriced)}
                     </Td>
@@ -1228,7 +1234,7 @@ export function AccordBench({
                         </Td>
                         <Td align="right" mono>{n2(line.pct)}</Td>
                         <Td align="right" mono className="text-dim">{n2(line.neatPct)}</Td>
-                        <Td align="right" mono className="text-jade font-bold bg-jade/10 border-x border-jade/20">{grams(g)}</Td>
+                        <Td align="right" mono className="font-medium text-bright">{grams(g)}</Td>
                         <Td align="right" mono className="text-dim">{costMoney(line.cost, unpricedCount([line]))}</Td>
                       </Tr>
                     ))}
@@ -1240,7 +1246,7 @@ export function AccordBench({
         </div>
 
         {/* ------------------------------------------------------- inspector */}
-        <div className={`min-w-0 space-y-3 ${fullWidthSheet ? "" : "xl:sticky xl:top-5 xl:max-h-[calc(100dvh-2.5rem)] xl:self-start xl:overflow-y-auto"}`}>
+        <div className={`bench-side min-w-0 space-y-3 ${fullWidthSheet ? "" : "xl:sticky xl:top-5 xl:max-h-[calc(100dvh-2.5rem)] xl:self-start xl:overflow-y-auto"}`}>
           <InspectorTabs
             label="Accord inspector"
             tabs={[

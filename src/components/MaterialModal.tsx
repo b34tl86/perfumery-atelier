@@ -128,16 +128,16 @@ function MaterialView({
   const audit = auditNote(i.priceOriginal, i.priceCurrency);
 
   return (
-    <div className="flex flex-col gap-3 p-3.5 sm:p-4">
+    <div className="flex flex-col gap-3 px-4 pb-4 pt-2 sm:px-6">
       {/* ----------------- SUB-VIEW TABS ----------------- */}
-      <div className="flex items-center justify-between border-b border-ink-800 pb-2">
-        <div className="flex items-center gap-1.5 p-0.5 rounded-md bg-ink-900 border border-ink-700">
+      <div className="flex flex-wrap items-center gap-2">
+        <div className="m-seg flex-1">
           <button
             type="button"
             onClick={() => setViewTab("profile")}
-            className={`px-3 py-1 text-xs font-medium rounded transition-colors ${
+            className={`flex-1 justify-center whitespace-nowrap font-medium transition-colors ${
               viewTab === "profile"
-                ? "bg-ink-800 text-bright shadow-sm"
+                ? "m-bevel-raised text-bright"
                 : "text-mute hover:text-dim"
             }`}
           >
@@ -146,9 +146,9 @@ function MaterialView({
           <button
             type="button"
             onClick={() => setViewTab("ledger")}
-            className={`px-3 py-1 text-xs font-medium rounded transition-colors flex items-center gap-1.5 ${
+            className={`flex-1 justify-center whitespace-nowrap font-medium transition-colors flex items-center gap-1.5 ${
               viewTab === "ledger"
-                ? "bg-ink-800 text-bright shadow-sm"
+                ? "m-bevel-raised text-bright"
                 : "text-mute hover:text-dim"
             }`}
           >
@@ -162,9 +162,9 @@ function MaterialView({
           <button
             type="button"
             onClick={() => setViewTab("documents")}
-            className={`px-3 py-1 text-xs font-medium rounded transition-colors ${
+            className={`flex-1 justify-center whitespace-nowrap font-medium transition-colors ${
               viewTab === "documents"
-                ? "bg-ink-800 text-bright shadow-sm"
+                ? "m-bevel-raised text-bright"
                 : "text-mute hover:text-dim"
             }`}
           >
@@ -186,23 +186,23 @@ function MaterialView({
       {viewTab === "profile" ? (
         <>
           {/* ----------------- 4 BIGGEST NUMBERS: TELEMETRY BELT ----------------- */}
-          <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+          <div className="grid grid-cols-2 gap-2">
         {/* KPI 1: STOCK ON HAND */}
-        <div className={`flex flex-col justify-between rounded border p-2.5 transition-colors ${
+        <div className={`flex flex-col justify-between m-box p-2.5 transition-colors ${
           !effectiveOwned
             ? "border-warn/30 bg-warn/5"
             : effectiveLowStock
               ? "border-warn/40 bg-warn/10"
-              : "border-ink-700 bg-ink-900/60"
+              : ""
         }`}>
           <div className="flex items-center justify-between text-[11px] font-medium text-mute">
-            <span>Stock on hand</span>
+            <span className="m-cap num">Stock on hand</span>
             <span className={`h-1.5 w-1.5 rounded-full ${
               !effectiveOwned ? "bg-warn" : effectiveLowStock ? "bg-warn animate-pulse" : "bg-jade"
             }`} />
           </div>
           <div className="mt-1 flex items-baseline gap-1">
-            <span className={`num text-xl font-semibold tracking-tight ${
+            <span className={`text-[19px] font-normal tabular-nums ${
               !effectiveOwned ? "text-warn" : effectiveLowStock ? "text-warn" : "text-bright"
             }`}>
               {effectiveOwned ? grams(effectiveStock) : "Wishlist"}
@@ -214,13 +214,13 @@ function MaterialView({
         </div>
 
         {/* KPI 2: COST BASIS */}
-        <div className="flex flex-col justify-between rounded border border-ink-700 bg-ink-900/60 p-2.5">
+        <div className="flex flex-col justify-between m-box p-2.5">
           <div className="flex items-center justify-between text-[11px] font-medium text-mute">
-            <span>Unit cost (AED)</span>
+            <span className="m-cap num">Unit cost (AED)</span>
             <span className="text-[11px] text-dim">{preferred?.name ? preferred.name.slice(0, 12) : "Basis"}</span>
           </div>
           <div className="mt-1 flex items-baseline gap-1">
-            <span className="num text-xl font-semibold tracking-tight text-bright">
+            <span className="text-[19px] font-normal tabular-nums text-bright">
               {costMoney(costPerG, costPerG > 0 ? 0 : 1, { decimals: 2 })}
             </span>
             <span className="text-[11px] text-mute">/ g</span>
@@ -231,13 +231,13 @@ function MaterialView({
         </div>
 
         {/* KPI 3: WORKING DILUTION */}
-        <div className="flex flex-col justify-between rounded border border-ink-700 bg-ink-900/60 p-2.5">
+        <div className="flex flex-col justify-between m-box p-2.5">
           <div className="flex items-center justify-between text-[11px] font-medium text-mute">
-            <span>Working solution</span>
+            <span className="m-cap num">Working solution</span>
             <span className="text-[11px] text-dim">{i.solvent || "Neat"}</span>
           </div>
           <div className="mt-1 flex items-baseline gap-1">
-            <span className="num text-xl font-semibold tracking-tight text-bright">
+            <span className="text-[19px] font-normal tabular-nums text-bright">
               {n1(i.dilution)}
             </span>
             <span className="text-[11px] text-mute">%</span>
@@ -248,13 +248,13 @@ function MaterialView({
         </div>
 
         {/* KPI 4: PRODUCTION DEPENDENCE */}
-        <div className="flex flex-col justify-between rounded border border-ink-700 bg-ink-900/60 p-2.5">
+        <div className="flex flex-col justify-between m-box p-2.5">
           <div className="flex items-center justify-between text-[11px] font-medium text-mute">
-            <span>Formulation active</span>
+            <span className="m-cap num">Formulation active</span>
             <span className="text-[11px] text-jade font-mono">{usedLoading ? "…" : formulaCount}</span>
           </div>
           <div className="mt-1 flex items-baseline gap-1">
-            <span className="num text-xl font-semibold tracking-tight text-bright">
+            <span className="text-[19px] font-normal tabular-nums text-bright">
               {usedLoading ? "…" : formulaCount}
             </span>
             <span className="text-[11px] text-mute">recipes</span>
@@ -401,16 +401,16 @@ function MaterialView({
       )}
 
       {/* ----------------- SPLIT DECISION DECKS ----------------- */}
-      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+      <div className="grid grid-cols-1 gap-3">
         {/* DECK 1: OLFACTIVE & FORMULATION PROFILE */}
-        <div className="rounded border border-ink-700 bg-ink-900/40 p-3 flex flex-col justify-between">
+        <div className="m-box p-3.5 flex flex-col justify-between">
           <div>
-            <div className="flex items-center justify-between border-b border-ink-800 pb-2 mb-2.5">
-              <h4 className="text-[11px] font-semibold text-bright">Olfactive & Formulation Profile</h4>
+            <div className="flex items-center justify-between mb-2">
+              <h4 className="text-[13.5px] font-medium text-bright">Olfactive & Formulation Profile</h4>
               <NoteTag note={i.note} />
             </div>
 
-            <div className="space-y-2 text-[11px]">
+            <div className="m-ledger">
               <div className="flex items-center justify-between">
                 <span className="text-mute">Odour family</span>
                 <span className="font-medium text-bright">{labelize(i.family)}</span>
@@ -472,14 +472,14 @@ function MaterialView({
         </div>
 
         {/* DECK 2: PROCUREMENT & LAB TRACE */}
-        <div className="rounded border border-ink-700 bg-ink-900/40 p-3 flex flex-col justify-between">
+        <div className="m-box p-3.5 flex flex-col justify-between">
           <div>
-            <div className="flex items-center justify-between border-b border-ink-800 pb-2 mb-2.5">
-              <h4 className="text-[11px] font-semibold text-bright">Procurement & Traceability</h4>
+            <div className="flex items-center justify-between mb-2">
+              <h4 className="text-[13.5px] font-medium text-bright">Procurement & Traceability</h4>
               <span className="font-mono text-[11px] text-dim">CAS: {i.cas || "Unassigned"}</span>
             </div>
 
-            <div className="space-y-2 text-[11px]">
+            <div className="m-ledger">
               <div className="flex items-center justify-between">
                 <span className="text-mute">Preferred vendor</span>
                 <span className="font-medium text-bright truncate max-w-[160px]" title={preferred?.name || i.supplier || "—"}>
@@ -529,9 +529,9 @@ function MaterialView({
       </div>
 
       {/* ----------------- SAFETY & PHYSICAL DATA ----------------- */}
-      <div className="rounded border border-ink-700 bg-ink-900/40 p-3">
-        <div className="mb-2.5 flex items-center justify-between border-b border-ink-800 pb-2">
-          <h4 className="text-[11px] font-semibold text-bright">Safety and physical data</h4>
+      <div className="m-box p-3.5">
+        <div className="mb-2 flex items-center justify-between">
+          <h4 className="text-[13.5px] font-medium text-bright">Safety and physical data</h4>
           <button
             type="button"
             onClick={() => onEdit("safety")}
@@ -540,7 +540,7 @@ function MaterialView({
             Edit safety data
           </button>
         </div>
-        <dl className="grid grid-cols-2 gap-x-4 gap-y-2 text-[11px] sm:grid-cols-4">
+        <dl className="grid grid-cols-2 gap-x-4 gap-y-2 text-[12px]">
           {(
             [
               ["IFRA status", labelize(ifraStatus), ifraStatus === "prohibited" ? "text-danger" : ifraStatus === "unrestricted" ? "text-dim" : "text-warn"],
@@ -594,9 +594,9 @@ function MaterialView({
       </div>
 
       {/* ----------------- WHERE USED FORMULATIONS ----------------- */}
-      <div className="rounded border border-ink-700 bg-ink-900/30 p-3">
+      <div className="m-box p-3.5">
         <div className="flex items-center justify-between mb-2">
-          <span className="text-[11px] font-semibold text-bright">Active Formulations & Accords</span>
+          <span className="text-[13.5px] font-medium text-bright">Active Formulations & Accords</span>
           <span className="text-[11px] text-mute">
             {formulaCount === 0 ? "Not yet dosed in library" : `Dosed in ${formulaCount} composition(s)`}
           </span>
@@ -607,35 +607,35 @@ function MaterialView({
   ) : viewTab === "ledger" ? (
     <div className="space-y-3">
       {/* Top inventory status telemetry */}
-      <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
-        <div className="rounded border border-ink-700 bg-ink-900/60 p-2.5">
-          <span className="text-[11px] text-mute font-medium block">Current on-hand</span>
-          <span className="num mt-1 text-lg font-semibold text-bright block">
+      <div className="grid grid-cols-2 gap-2">
+        <div className="m-box p-2.5">
+          <span className="m-cap num text-[11px] text-mute block">Current on-hand</span>
+          <span className="mt-1 text-[18px] font-normal tabular-nums text-bright block">
             {effectiveOwned ? grams(effectiveStock) : "Wishlist"}
           </span>
           <span className="text-[11px] text-mute block">
             Reorder at {grams(i.reorderG)}
           </span>
         </div>
-        <div className="rounded border border-ink-700 bg-ink-900/60 p-2.5">
-          <span className="text-[11px] text-mute font-medium block">Total movements</span>
-          <span className="num mt-1 text-lg font-semibold text-bright block">
+        <div className="m-box p-2.5">
+          <span className="m-cap num text-[11px] text-mute block">Total movements</span>
+          <span className="mt-1 text-[18px] font-normal tabular-nums text-bright block">
             {transactions.length}
           </span>
           <span className="text-[11px] text-mute block">Logged transactions</span>
         </div>
-        <div className="rounded border border-ink-700 bg-ink-900/60 p-2.5">
-          <span className="text-[11px] text-mute font-medium block">Active lot / batch</span>
-          <span className="num mt-1 text-lg font-semibold text-bright font-mono truncate block">
+        <div className="m-box p-2.5">
+          <span className="m-cap num text-[11px] text-mute block">Active lot / batch</span>
+          <span className="mt-1 text-[18px] font-normal tabular-nums text-bright font-mono truncate block">
             {i.lotNumber || "—"}
           </span>
           <span className="text-[11px] text-mute block">
             {i.expiryDate ? `Exp: ${i.expiryDate}` : "No expiry date"}
           </span>
         </div>
-        <div className="rounded border border-ink-700 bg-ink-900/60 p-2.5">
-          <span className="text-[11px] text-mute font-medium block">Unit price basis</span>
-          <span className="num mt-1 text-lg font-semibold text-bright block">
+        <div className="m-box p-2.5">
+          <span className="m-cap num text-[11px] text-mute block">Unit price basis</span>
+          <span className="mt-1 text-[18px] font-normal tabular-nums text-bright block">
             {costPerG > 0 ? `${costMoney(costPerG, 0)}/g` : "—"}
           </span>
           <span className="text-[11px] text-mute block truncate" title={preferred?.name || i.supplier || "—"}>
@@ -955,22 +955,15 @@ export function MaterialModal({
     <Modal
       open={open}
       onClose={() => leave("close")}
-      width="xl"
+      width={i && !editing ? "card" : "xl"}
+      eyebrow={i ? [i.cas ? `CAS ${i.cas}` : null, labelize(i.family)].filter(Boolean).join(" · ") : undefined}
       title={
-        i ? (
-          <span className="inline-flex items-center gap-2.5">
-            <FamilyTile family={i.family} />
-            <span>{i.name}</span>
-          </span>
-        ) : (
-          "New material"
-        )
+        i ? i.name : "New material"
       }
+      icon={i && <FamilyTile family={i.family} />}
       subtitle={
         i
-          ? [i.cas ? `CAS ${i.cas}` : null, i.maker, i.origin, labelize(i.family)]
-              .filter(Boolean)
-              .join("  /  ")
+          ? [i.maker, i.origin].filter(Boolean).join(" · ")
           : "Add a raw material to the library"
       }
       /*
@@ -986,6 +979,7 @@ export function MaterialModal({
               ref={editRef}
               type="button"
               variant="primary"
+              className="flex-1"
               onClick={(e) => {
                 // Belt and braces with the keyed footer above: cancel this
                 // event's activation behaviour before the mode switches.

@@ -2,24 +2,27 @@
 
 import { useBenchPrefs } from "./bench-prefs";
 import { printBrand } from "@/lib/brandAssets";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState, type ReactNode } from "react";
 import Link from "next/link";
 import type { Accord, Batch, Ingredient, Settings, FormulaSummary } from "@/db/schema";
 import { analyseFormula, costBatch, stockDraw } from "@/lib/calc";
 import { deleteBatch, deleteBatchDirect, restoreBatch, saveBatch, saveBatchInternalName } from "@/app/actions";
 import {
   Button,
+  Chip,
   DeleteConfirmModal,
   Empty,
+  IdTag,
   Meter,
-  Panel,
-  Stat,
+  PageHeader,
+  SearchInput,
+  SortField,
   TableWrap,
   Td,
   Th,
+  ToolField,
   Tr,
   UndoToastBottom,
-  PageHeader,
 } from "./ui";
 import { grams, n1 } from "@/lib/format";
 import { ExportMenu } from "./ExportMenu";
@@ -61,6 +64,9 @@ export function ProductionClient({
   startFormulaId?: string;
 }) {
   const [open, setOpen] = useState(startOpen);
+  const [query, setQuery] = useState("");
+  const [sort, setSort] = useState<"date" | "code" | "name" | "progress" | "cost">("date");
+  const [desc, setDesc] = useState(true);
   const [deleteTarget, setDeleteTarget] = useState<Batch | null>(null);
   const [labelTarget, setLabelTarget] = useState<{ batch: Batch; formula: FormulaSummary } | null>(null);
   const [isDeleting, setIsDeleting] = useState(false);
@@ -120,6 +126,26 @@ export function ProductionClient({
     return { batch: b, formula: f, costing, unpriced: analysis.unpriced };
   });
 
+  // The concentrate rests, then the diluted batch macerates: both from Settings.
+  const restDays = settings.maturationDays + settings.macerationDays;
+  const today = Date.parse(new Date().toISOString().slice(0, 10));
+  const needle = query.trim().toLowerCase();
+  const shown = rows
+    .map((x) => {
+      const ready = readyOn(x.batch.date, settings.maturationDays, settings.macerationDays);
+      const left = Math.max(0, Math.round((Date.parse(ready) - today) / 86_400_000) || 0);
+      const day = Math.max(0, restDays - left);
+      return { ...x, ready, day, status: left > 0 ? `Day ${day} / ${restDays}` : "Ready to bottle" };
+    })
+    .filter((x) => `${x.batch.code} ${x.formula?.name ?? "deleted"} ${x.status}`.toLowerCase().includes(needle))
+    .sort((a, b) => {
+      const by = {
+        date: a.batch.date.localeCompare(b.batch.date), code: a.batch.code.localeCompare(b.batch.code),
+        name: (a.formula?.name ?? "").localeCompare(b.formula?.name ?? ""), progress: a.day - b.day, cost: a.costing.totalCost - b.costing.totalCost,
+      }[sort];
+      return desc ? -by : by;
+    });
+
   const totalUnits = rows.reduce((s, r) => s + r.batch.units, 0);
   const totalCost = rows.reduce((s, r) => s + r.costing.totalCost, 0);
   const totalCompound = rows.reduce((s, r) => s + r.costing.batchCompoundG, 0);
@@ -141,27 +167,21 @@ export function ProductionClient({
   ];
 
   return (
-    <div className="space-y-3">
+    <div className="space-y-[18px]">
       <PageHeader
         title="Production"
+        meta={`${rows.length} ${rows.length === 1 ? "batch" : "batches"} · ${totalUnits} ${totalUnits === 1 ? "unit" : "units"} · ${grams(totalCompound)} of compound · ${costMoney(totalCost, rows.filter((r) => r.unpriced).length)} in all`}
         actions={
           <>
             <ExportMenu rows={rows} columns={batchColumns} title="Production batches" />
             <Button variant="primary" size="md" onClick={() => setOpen((o) => !o)}>
-              {open ? "Cancel" : "+ New batch"}
+              {open ? "Cancel" : "+ Record batch"}
             </Button>
           </>
         }
       />
-      <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
-        <Stat label="Batches" value={rows.length} />
-        <Stat label="Units produced" value={totalUnits} />
-        <Stat label="Compound used" value={grams(totalCompound)} />
-        <Stat label="Total cost" value={costMoney(totalCost, rows.filter((r) => r.unpriced).length)} sub="materials + alcohol + packaging" />
-      </div>
-
-      <Panel title="Batches">
-        {open && (
+      {open && (
+        <section className="ov-card overflow-hidden" aria-label="Record a batch">
           <BatchForm
             formulas={formulas}
             ingredients={ingredients}
@@ -170,74 +190,60 @@ export function ProductionClient({
             startFormulaId={startFormulaId}
             onDone={() => setOpen(false)}
           />
-        )}
+        </section>
+      )}
 
-        {rows.length === 0 ? (
-          <Empty>No batches recorded yet.</Empty>
+      <section className="ov-card m-section min-w-0" aria-label="Batches">
+        <div className="m-toolbar">
+          <ToolField label="Search" className="min-w-[180px] flex-1">
+            <SearchInput showIcon={false} value={query} onChange={(e) => setQuery(e.target.value)} onClear={() => setQuery("")} placeholder="Search batch code, formula, status…" />
+          </ToolField>
+          <SortField
+            options={{ date: "Date", code: "Batch code", name: "Formula", progress: "Progress", cost: "Batch cost" }}
+            sort={sort} desc={desc} onSort={(k) => setSort(k)} onFlip={() => setDesc(!desc)}
+          />
+        </div>
+
+        {shown.length === 0 ? (
+          <Empty>{rows.length === 0 ? "No batches recorded yet." : "No matching batches."}</Empty>
         ) : (
-          <TableWrap>
-            <thead>
-              <tr>
-                <Th>Batch</Th>
-                <Th>Formula</Th>
-                <Th>Date</Th>
-                <Th align="right">Vol</Th>
-                <Th align="right">Conc</Th>
-                <Th align="right">Units</Th>
-                <Th align="right">Compound</Th>
-                <Th align="right">Cpd cost</Th>
-                <Th align="right">Alcohol</Th>
-                <Th align="right">Pack</Th>
-                <Th align="right">Unit cost</Th>
-                <Th align="right">Batch cost</Th>
-                <Th align="right">Drew</Th>
-                <Th align="right">Ready</Th>
-                <Th />
-              </tr>
-            </thead>
-            <tbody>
-              {rows.map(({ batch: b, formula: f, costing: c, unpriced }) => {
-                // The concentrate rests, then the diluted batch macerates: both from Settings.
-                const readyStr = readyOn(b.date, settings.maturationDays, settings.macerationDays);
-                const matured = readyStr <= new Date().toISOString().slice(0, 10);
-                return (
-                  <Tr key={b.id}>
-                    <Td mono className="font-medium text-bright">{b.code}</Td>
-                    <Td>
+          <ul className="flex flex-col gap-3">
+            {shown.map(({ batch: b, formula: f, costing: c, unpriced, ready, day, status }) => {
+              const facts: [string, ReactNode][] = [
+                ["Compound", grams(c.batchCompoundG)],
+                ["Units", b.units],
+                ["Vol", `${n1(b.volumeMl)} ml`],
+                ["Conc", `${n1(b.concentration)}%`],
+                ["Batch cost", costMoney(c.totalCost, unpriced)],
+                ["Unit cost", costMoney(c.unitCost, unpriced)],
+                ["Compound cost", costMoney(c.compoundCost, unpriced)],
+                ["Alcohol", money(c.alcoholCost)],
+                ["Packaging", money(c.packagingCost)],
+                ["Made", b.date],
+                ["Ready", ready],
+                ["Drew", b.deductions.length ? grams(b.deductions.reduce((s, d) => s + d.grams, 0)) : "not taken"],
+              ];
+              return (
+                <li key={b.id} className={`m-lot ${day < restDays ? "m-bevel-raised" : "is-waiting m-hatch"}`}>
+                  <div className="flex flex-wrap items-center justify-between gap-2.5">
+                    <div className="flex min-w-0 items-center gap-2.5">
+                      <IdTag>{b.code}</IdTag>
                       {f ? (
-                        <Link href={`/formulas/${f.id}`} className="text-dim hover:text-jade">
+                        <Link href={`/formulas/${f.id}`} className="truncate text-[14.5px] font-medium text-bright hover:text-jade">
                           {f.name} v{f.version}
                         </Link>
                       ) : (
                         <span className="text-danger">· deleted ·</span>
                       )}
-                    </Td>
-                    <Td mono className="text-mute">{b.date}</Td>
-                    <Td align="right" mono>{n1(b.volumeMl)} ml</Td>
-                    <Td align="right" mono>{n1(b.concentration)}%</Td>
-                    <Td align="right" mono>{b.units}</Td>
-                    <Td align="right" mono className="text-jade">{grams(c.batchCompoundG)}</Td>
-                    <Td align="right" mono>{costMoney(c.compoundCost, unpriced)}</Td>
-                    <Td align="right" mono className="text-dim">{money(c.alcoholCost)}</Td>
-                    <Td align="right" mono className="text-dim">{money(c.packagingCost)}</Td>
-                    <Td align="right" mono className="text-bright">{costMoney(c.unitCost, unpriced)}</Td>
-                    <Td align="right" mono>{costMoney(c.totalCost, unpriced)}</Td>
-                    <Td align="right" mono className={b.deductions.length ? "text-dim" : "text-mute"}>
-                      {b.deductions.length
-                        ? grams(b.deductions.reduce((s, d) => s + d.grams, 0))
-                        : "not taken"}
-                    </Td>
-                    <Td align="right" mono className={matured ? "text-ok" : "text-warn"}>
-                      {readyStr}
-                    </Td>
-                    <Td align="right" className="whitespace-nowrap">
+                    </div>
+                    <div className="flex items-center gap-2">
+                      {day < restDays ? <Chip dot="m-glow-pip">{status}</Chip> : <Chip accent>{status}</Chip>}
                       <Button
                         type="button"
                         disabled={!f}
                         onClick={() => f && setLabelTarget({ batch: b, formula: f })}
                         title={f ? `Print labels for batch ${b.code}` : "The formula for this batch was deleted"}
                         aria-label={`Print labels for batch ${b.code}`}
-                        className="mr-1"
                       >
                         Label
                       </Button>
@@ -250,17 +256,26 @@ export function ProductionClient({
                       >
                         ×
                       </Button>
-                    </Td>
-                  </Tr>
-                );
-              })}
-            </tbody>
-          </TableWrap>
+                    </div>
+                  </div>
+                  <div className="m-bar h-1.5 overflow-hidden rounded-full bg-ink-800" role="img" aria-label={status}>
+                    <div className={`h-full rounded-full ${day < restDays ? "bg-dim" : "m-glow-pip"}`} style={{ width: `${(day / Math.max(restDays, 1)) * 100}%` }} />
+                  </div>
+                  <dl className="num flex flex-wrap gap-x-[18px] gap-y-1 text-[12px]">
+                    {facts.map(([k, v]) => (
+                      <div key={k} className="flex gap-1.5"><dt className="text-dim">{k}:</dt><dd className="font-medium text-bright">{v}</dd></div>
+                    ))}
+                  </dl>
+                </li>
+              );
+            })}
+          </ul>
         )}
-      </Panel>
+      </section>
 
-      <Panel title="Costing basis">
-        <div className="grid gap-3 p-3 text-[11px] text-mute sm:grid-cols-3">
+      <details className="ov-card px-6 py-4">
+        <summary className="cursor-pointer text-[13px] text-dim hover:text-bright">How these costs are worked out</summary>
+        <div className="grid gap-3 pt-3 text-[12px] text-mute sm:grid-cols-3">
           <p>
             <span className="text-dim">Compound cost</span> comes from the formula as
             written: each line&apos;s neat material at its price per gram, plus the
@@ -282,7 +297,7 @@ export function ProductionClient({
             back that same amount even if the formula has changed since.
           </p>
         </div>
-      </Panel>
+      </details>
 
       <DeleteConfirmModal
         open={Boolean(deleteTarget)}

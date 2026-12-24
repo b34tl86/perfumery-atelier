@@ -5,15 +5,18 @@
  * the server render and the first client render agree without an effect.
  */
 const KEY = "atelier:sidebar-collapsed";
+/** Below this the page needs the room, so the strip is the default until someone chooses. */
+const NARROW = "(max-width: 1200px)";
 const listeners = new Set<() => void>();
 
 function read(): boolean {
   try {
-    return localStorage.getItem(KEY) === "1";
+    const chosen = localStorage.getItem(KEY);
+    if (chosen !== null) return chosen === "1";
   } catch {
-    // Private windows and blocked site data both throw; expanded is the default.
-    return false;
+    /* Private windows and blocked site data both throw; use the default. */
   }
+  return window.matchMedia(NARROW).matches;
 }
 
 export function toggleCollapsed() {
@@ -26,8 +29,13 @@ export function toggleCollapsed() {
 }
 
 export function subscribe(l: () => void) {
+  const narrow = window.matchMedia(NARROW);
   listeners.add(l);
-  return () => listeners.delete(l);
+  narrow.addEventListener("change", l);
+  return () => {
+    listeners.delete(l);
+    narrow.removeEventListener("change", l);
+  };
 }
 
 export const getSnapshot = read;

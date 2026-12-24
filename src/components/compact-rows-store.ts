@@ -1,7 +1,7 @@
 "use client";
 
 /**
- * Whether the Materials table shows one line per material instead of three.
+ * Whether the Materials table keeps to one line per material, or adds synonym, IFRA, supplier and descriptors.
  * A preference of the device in hand — a phone at the bench and a desktop at
  * the desk want different things — so it lives in localStorage, read through
  * an external store so the server render and the first client render agree.
@@ -11,10 +11,10 @@ const listeners = new Set<() => void>();
 
 function read(): boolean {
   try {
-    return localStorage.getItem(KEY) === "1";
+    return localStorage.getItem(KEY) !== "0";
   } catch {
-    // Private windows and blocked site data both throw; detailed is the default.
-    return false;
+    // Private windows and blocked site data both throw; compact is the default.
+    return true;
   }
 }
 
@@ -33,4 +33,4 @@ export function subscribe(l: () => void) {
 }
 
 export const getSnapshot = read;
-export const getServerSnapshot = () => false;
+export const getServerSnapshot = () => true;

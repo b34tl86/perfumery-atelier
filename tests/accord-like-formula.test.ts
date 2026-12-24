@@ -8,7 +8,7 @@ const formula = read("FormulaBench.tsx");
 const accord = read("AccordBench.tsx");
 
 test("the accord page is laid out like the formula page", () => {
-  const card = 'rounded-lg border border-ink-800 bg-ink-900/80 p-3.5';
+  const card = 'ov-card relative z-20 flex flex-wrap items-center justify-between gap-3 p-5';
   assert.ok(formula.includes(card) && accord.includes(card), "the same header card");
   assert.ok(accord.includes("v{accord.version}") && accord.includes("<StatusTag status={status} />"), "with version and status");
   for (const label of ['label="Materials"', 'label="Total parts"', 'label="Neat material"', 'label="Compound cost"', 'label="IFRA Safety"', 'label="Batch Stock"']) {

@@ -20,6 +20,8 @@ export interface NavCounts {
   inspiredOils: number;
   /** Owned materials below their level: the list Shopping opens on. The wishlist is counted there, not here. */
   toBuy: number;
+  /** Owned materials with nothing left. Only these light the Shopping row. */
+  outOfStock: number;
 }
 
 interface Item {
@@ -29,6 +31,7 @@ interface Item {
   /** Matches child routes; the bench matches only itself. */
   exact?: boolean;
   count?: keyof NavCounts;
+  /** Glows in place of the plain count while it is above zero. */
   badge?: keyof NavCounts;
 }
 
@@ -38,7 +41,7 @@ const GROUPS: { title: string | null; items: Item[] }[] = [
     title: "Library",
     items: [
       { href: "/ingredients", label: "Materials", icon: "materials", count: "materials" },
-      { href: "/shopping", label: "Shopping", icon: "shopping", badge: "toBuy" },
+      { href: "/shopping", label: "Shopping", icon: "shopping", count: "toBuy", badge: "outOfStock" },
       { href: "/inspired-oils", label: "Inspired Oils", icon: "oils", count: "inspiredOils" },
     ],
   },
@@ -119,7 +122,7 @@ export function Sidebar({ counts }: { counts: NavCounts }) {
   const [drawer, setDrawer] = useState(false);
 
   const renderNav = () => (
-    <nav className="flex flex-1 flex-col gap-3 overflow-y-auto px-0.5 py-1" aria-label="Main navigation">
+    <nav className="flex flex-1 flex-col gap-3 overflow-y-auto" aria-label="Main navigation">
       {GROUPS.map((g, gi) => (
         <div key={g.title ?? `g${gi}`} className="flex flex-col gap-0.5">
           {g.title && (
@@ -147,12 +150,13 @@ export function Sidebar({ counts }: { counts: NavCounts }) {
                   <Icon name={it.icon} />
                 </span>
                 <span className="flex-1 truncate">{it.label}</span>
-                {count !== undefined && (
+                {count !== undefined && !badge && (
                   <span className="num text-[11px] tabular-nums text-mute">{count}</span>
                 )}
-                {badge !== undefined && badge > 0 && (
-                  <span className="m-glow-badge num inline-flex h-5 min-w-5 items-center justify-center rounded-full px-1.5 text-[11px] font-medium">
+                {!!badge && (
+                  <span title={`${badge} out of stock, ${count} to buy`} className="m-glow-badge num inline-flex h-5 min-w-5 items-center justify-center rounded-full px-1.5 text-[11px] font-medium">
                     {badge}
+                    <span className="sr-only"> out of stock</span>
                   </span>
                 )}
               </Link>
@@ -168,7 +172,7 @@ export function Sidebar({ counts }: { counts: NavCounts }) {
       {/* ──────────────────────────────────────── mobile top bar */}
       <header
         data-theme="rail"
-        className="m-bevel-panel sticky z-30 mx-2.5 mt-2.5 flex min-h-(--app-bar) items-center justify-between gap-2.5 rounded-[20px] px-3 py-2 lg:hidden"
+        className="m-bevel-panel sticky z-30 mx-2.5 mt-2.5 flex min-h-(--app-bar) items-center justify-between gap-2.5 rounded-[20px] px-3 py-2 min-[761px]:hidden"
         style={{ top: "calc(env(safe-area-inset-top, 0px) + 8px)" }}
       >
         <div className="flex items-center gap-2.5">
@@ -200,7 +204,7 @@ export function Sidebar({ counts }: { counts: NavCounts }) {
 
       {/* ──────────────────────────────────────── mobile drawer */}
       {drawer && (
-        <div className="fixed inset-0 z-50 lg:hidden" role="dialog" aria-modal="true">
+        <div className="fixed inset-0 z-50 min-[761px]:hidden" role="dialog" aria-modal="true">
           <div
             className="absolute inset-0 bg-scrim/40 backdrop-blur-xs"
             onClick={() => setDrawer(false)}
@@ -230,11 +234,11 @@ export function Sidebar({ counts }: { counts: NavCounts }) {
         </div>
       )}
 
-      {/* ──────────────────────────────────────── desktop minimized anodized icon rail (72px) */}
+      {/* ──────────────────────────────────────── desktop minimized anodized icon rail (76px) */}
       {collapsed && (
         <aside
           aria-label="Minimized navigation rail"
-          className="fixed inset-y-3 left-3 z-40 hidden w-[72px] flex-col gap-3 lg:flex"
+          className="app-side fixed inset-y-3.5 z-40 hidden w-[76px] flex-col gap-3 min-[761px]:flex"
         >
           {/* Every page has to fit: the strip can't scroll without clipping its hover names, so it tightens on short windows. */}
           <nav className="m-rail-capsule flex flex-col items-center gap-0.5 py-2.5 [@media(max-height:740px)]:py-1.5">
@@ -246,7 +250,7 @@ export function Sidebar({ counts }: { counts: NavCounts }) {
               className="group relative mb-1.5 flex h-9 w-9 [@media(max-height:740px)]:h-7 items-center justify-center rounded-[12px] text-[#f4f5f6] transition-all hover:bg-white/10 active:scale-95"
             >
               <FlaskMark size={18} />
-              <span className="pointer-events-none absolute left-[calc(100%+18px)] z-50 whitespace-nowrap rounded-[10px] bg-(--m-graphite-mid) px-2.5 py-1 text-[11px] font-medium text-white opacity-0 shadow-lg transition-all duration-150 -translate-x-1 group-hover:translate-x-0 group-hover:opacity-100">
+              <span className="pointer-events-none absolute left-[calc(100%+20px)] z-50 whitespace-nowrap rounded-[10px] bg-(--m-graphite-mid) px-2.5 py-1 text-[11px] font-medium text-white opacity-0 shadow-lg transition-all duration-150 -translate-x-1 group-hover:translate-x-0 group-hover:opacity-100">
                 Expand menu
               </span>
               <span className="absolute inset-x-2 -bottom-1 h-px bg-white/15" aria-hidden />
@@ -274,7 +278,7 @@ export function Sidebar({ counts }: { counts: NavCounts }) {
                       {/* Signature glowing #B9C6FF left-edge pip */}
                       <span
                         aria-hidden
-                        className={`m-glow-pip absolute -left-[18px] top-2.5 [@media(max-height:740px)]:top-1.5 h-4 w-1 rounded-r-[3px] transition-all duration-200 ${
+                        className={`m-glow-pip absolute -left-[20px] top-2.5 [@media(max-height:740px)]:top-1.5 h-4 w-1 rounded-r-[3px] transition-all duration-200 ${
                           active ? "scale-y-100 opacity-100" : "scale-y-0 opacity-0"
                         }`}
                       />
@@ -285,7 +289,7 @@ export function Sidebar({ counts }: { counts: NavCounts }) {
                           className="m-glow-pip absolute right-1.5 top-1.5 h-1.5 w-1.5 rounded-full"
                         />
                       )}
-                      <span className="pointer-events-none absolute left-[calc(100%+18px)] z-50 whitespace-nowrap rounded-[10px] bg-(--m-graphite-mid) px-2.5 py-1 text-[11px] font-medium text-white opacity-0 shadow-lg transition-all duration-150 -translate-x-1 group-hover:translate-x-0 group-hover:opacity-100">
+                      <span className="pointer-events-none absolute left-[calc(100%+20px)] z-50 whitespace-nowrap rounded-[10px] bg-(--m-graphite-mid) px-2.5 py-1 text-[11px] font-medium text-white opacity-0 shadow-lg transition-all duration-150 -translate-x-1 group-hover:translate-x-0 group-hover:opacity-100">
                         {it.label}
                       </span>
                     </Link>
@@ -324,7 +328,7 @@ export function Sidebar({ counts }: { counts: NavCounts }) {
             onClick={toggleFrostGraphite}
             title="Switch Frost / Graphite theme"
             aria-label="Switch Frost or Graphite theme"
-            className="m-rail-capsule mt-auto flex h-[54px] w-[72px] shrink-0 items-center justify-center text-[#c9cdd2] transition-all hover:text-white active:scale-95"
+            className="m-rail-capsule mt-auto flex h-[54px] w-[76px] shrink-0 items-center justify-center text-[#c9cdd2] transition-all hover:text-white active:scale-95"
           >
             <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.7} strokeLinecap="round" strokeLinejoin="round" aria-hidden>
               <circle cx="12" cy="12" r="4" />
@@ -338,12 +342,12 @@ export function Sidebar({ counts }: { counts: NavCounts }) {
       {!collapsed && (
         <aside
           data-theme="rail"
-          className="m-bevel-panel fixed inset-y-3 left-3 z-30 hidden w-[264px] flex-col gap-3 rounded-[32px] p-3.5 transition-all duration-200 ease-out lg:flex"
+          className="m-bevel-panel app-side fixed inset-y-3.5 z-30 hidden w-[264px] flex-col gap-4 rounded-[32px] p-4 transition-all duration-200 ease-out min-[761px]:flex"
         >
           {/* Workspace header card */}
           <div className="m-glass flex items-center gap-2.5 rounded-[18px] bg-ink-900/55 p-2 shadow-[inset_0_0_0_1px_rgba(128,128,128,0.08)]">
             <Link href="/" className="flex min-w-0 flex-1 items-center gap-2.5" title="Atelier bench">
-              <span className="m-rail-capsule flex h-9 w-9 shrink-0 items-center justify-center rounded-[12px] text-[#f4f5f6]">
+              <span className="m-rail-capsule flex h-10 w-10 shrink-0 items-center justify-center rounded-[14px] text-[#f4f5f6]">
                 <FlaskMark size={16} />
               </span>
               <span className="flex min-w-0 flex-col">

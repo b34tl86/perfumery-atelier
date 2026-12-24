@@ -2,31 +2,38 @@
 
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import { useMemo } from "react";
+import { useMemo, useState } from "react";
 import type { Accord, Evaluation, Ingredient, FormulaSummary } from "@/db/schema";
 import { analyseFormula, diffFormulas, type DiffStatus } from "@/lib/calc";
 import {
+  Chip,
   Empty,
+  IdTag,
+  LinkButton,
+  PageHeader,
   Panel,
   PyramidBar,
+  SearchInput,
+  SortTh,
   Stat,
   StatusTag,
   TableWrap,
   Td,
   Th,
+  ToolField,
   Tr,
-  PageHeader,
 } from "./ui";
 import { labelize, n1, n2 } from "@/lib/format";
 import { costMoney } from "@/lib/currency";
 
-const STATUS: Record<DiffStatus, { label: string; cls: string }> = {
-  added: { label: "added", cls: "text-ok" },
-  removed: { label: "removed", cls: "text-danger" },
-  raised: { label: "raised", cls: "text-top" },
-  lowered: { label: "lowered", cls: "text-base" },
-  shifted: { label: "shifted", cls: "text-mute" },
-  same: { label: "—", cls: "text-mute" },
+const HOLLOW = "!rounded-[2px] border border-dim";
+const STATUS: Record<DiffStatus, { label: string; dot?: string }> = {
+  added: { label: "Added" },
+  removed: { label: "Removed", dot: "m-ember-dot" },
+  raised: { label: "Raised", dot: "m-glow-pip" },
+  lowered: { label: "Lowered", dot: HOLLOW },
+  shifted: { label: "Shifted", dot: HOLLOW },
+  same: { label: "Same", dot: HOLLOW },
 };
 
 /** A formula, or an accord compared neat (concentration 100). */
@@ -131,6 +138,24 @@ export function CompareClient({
   );
   const diff = useMemo(() => (A && B ? diffFormulas(A, B) : null), [A, B]);
 
+  const [q, setQ] = useState("");
+  // Biggest move first, whichever way it went.
+  const [sort, setSort] = useState<"name" | "a" | "b" | "delta" | "status">("delta");
+  const [desc, setDesc] = useState(true);
+  const onSort = (k: typeof sort) => {
+    setDesc(k === sort ? !desc : k !== "name" && k !== "status");
+    setSort(k);
+  };
+  const rows = (diff?.rows ?? [])
+    .filter((r) => `${r.ingredient.name} ${r.status}`.toLowerCase().includes(q.trim().toLowerCase()))
+    .sort((x, y) => {
+      const by = {
+        name: x.ingredient.name.localeCompare(y.ingredient.name), a: x.a - y.a, b: x.b - y.b,
+        delta: Math.abs(x.delta) - Math.abs(y.delta), status: x.status.localeCompare(y.status),
+      }[sort];
+      return desc ? -by : by;
+    });
+
   const ratingOf = (id?: string) => {
     const rows = evaluations.filter((e) => e.formulaId === id);
     if (rows.length === 0) return null;
@@ -140,38 +165,38 @@ export function CompareClient({
   const rb = ratingOf(bFormula?.id);
 
   return (
-    <div className="space-y-3">
-      <PageHeader title={`Compare ${plural}`} />
-      <Panel title={noun === "accord" ? "Accords to compare" : "Formulas to compare"}>
-        <div className="grid gap-3 p-3 sm:grid-cols-2">
-          <div>
-            <label>Baseline (A)</label>
-            <Picker items={formulas} noun={noun} value={aId} onPick={(id) => setSide("a", id)} />
+    <div className="space-y-[18px]">
+      <PageHeader
+        title={noun === "accord" ? "Compare accords" : "Compare"}
+        meta={aFormula && bFormula && diff ? `${aFormula.name} v${aFormula.version} → ${bFormula.name} v${bFormula.version} · ${diff.changed} changes` : undefined}
+        actions={bFormula && <LinkButton href={`/${plural}/${bFormula.id}`}>Back to sheet</LinkButton>}
+      />
+      <div className="m-toolbar m-compare">
+          <div className="min-w-[240px] flex-1">
+            <ToolField label="Baseline (A)">
+              <Picker items={formulas} noun={noun} value={aId} onPick={(id) => setSide("a", id)} />
+            </ToolField>
             {aFormula && (
-              <div className="mt-1 flex items-center gap-2 text-[11px] text-mute">
+              <div className="mt-2 flex items-center gap-2 text-[11px] text-mute">
                 <StatusTag status={aFormula.status} />
-                <Link href={`/${plural}/${aFormula.id}`} className="hover:text-jade">
-                  open
-                </Link>
+                <Link href={`/${plural}/${aFormula.id}`} className="hover:text-bright">open</Link>
                 {ra && <span className="num">mean {n1(ra.mean)} over {ra.count}</span>}
               </div>
             )}
           </div>
-          <div>
-            <label>Compared (B)</label>
-            <Picker items={formulas} noun={noun} value={bId} onPick={(id) => setSide("b", id)} />
+          <div className="min-w-[240px] flex-1">
+            <ToolField label="Compared (B)">
+              <Picker items={formulas} noun={noun} value={bId} onPick={(id) => setSide("b", id)} />
+            </ToolField>
             {bFormula && (
-              <div className="mt-1 flex items-center gap-2 text-[11px] text-mute">
+              <div className="mt-2 flex items-center gap-2 text-[11px] text-mute">
                 <StatusTag status={bFormula.status} />
-                <Link href={`/${plural}/${bFormula.id}`} className="hover:text-jade">
-                  open
-                </Link>
+                <Link href={`/${plural}/${bFormula.id}`} className="hover:text-bright">open</Link>
                 {rb && <span className="num">mean {n1(rb.mean)} over {rb.count}</span>}
               </div>
             )}
           </div>
-        </div>
-      </Panel>
+      </div>
 
       {!A || !B || !diff ? (
         <Panel title="Difference">
@@ -183,10 +208,50 @@ export function CompareClient({
         </Panel>
       ) : (
         <>
-          <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+          <section className="ov-card m-section min-w-0" aria-labelledby="share-delta">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <h2 id="share-delta" className="text-[18px] font-medium tracking-[-0.01em] text-bright">Material share delta</h2>
+              <Chip accent>{diff.costPerG >= 0 ? "+" : "−"}{Math.abs(diff.costPerG).toFixed(2)} AED/g</Chip>
+            </div>
+            <div className="m-toolbar">
+              <ToolField label="Search" className="min-w-[180px] flex-1">
+                <SearchInput showIcon={false} value={q} onChange={(e) => setQ(e.target.value)} onClear={() => setQ("")} placeholder="Search material or change…" />
+              </ToolField>
+              <IdTag>{rows.length} rows</IdTag>
+            </div>
+            <p className="text-[12px] text-mute">“Shifted” means the dose is untouched and its share moved because the rest changed.</p>
+            <TableWrap fit tableClassName="!min-w-[620px]">
+              <thead>
+                <tr>
+                  <SortTh k="name" sort={sort} desc={desc} onSort={onSort}>Material</SortTh>
+                  <SortTh k="a" sort={sort} desc={desc} onSort={onSort} align="right">A %</SortTh>
+                  <SortTh k="b" sort={sort} desc={desc} onSort={onSort} align="right">B %</SortTh>
+                  <SortTh k="delta" sort={sort} desc={desc} onSort={onSort} align="right">Delta</SortTh>
+                  <SortTh k="status" sort={sort} desc={desc} onSort={onSort} align="right">Change</SortTh>
+                </tr>
+              </thead>
+              <tbody>
+                {rows.map((r) => (
+                  <Tr key={r.ingredient.id}>
+                    <Td>
+                      <div className={`text-[14.5px] font-medium leading-[1.3] ${r.status === "same" ? "text-dim" : "text-bright"}`}>{r.ingredient.name}</div>
+                      <div className="num text-[11.5px] text-mute">{r.aParts === 0 ? "—" : n2(r.aParts)} → {r.bParts === 0 ? "—" : n2(r.bParts)} parts</div>
+                    </Td>
+                    <Td align="right" mono className="text-bright">{n2(r.a)}%</Td>
+                    <Td align="right" mono className="text-bright">{n2(r.b)}%</Td>
+                    <Td align="right"><Delta v={r.delta} unit="%" /></Td>
+                    <Td align="right"><Chip accent={r.status === "added"} dot={STATUS[r.status].dot}>{STATUS[r.status].label}</Chip></Td>
+                  </Tr>
+                ))}
+              </tbody>
+            </TableWrap>
+            {rows.length === 0 && <Empty>No matching changes.</Empty>}
+          </section>
+
+          <div className="m-kpis">
             <Stat label="Materials changed" value={diff.changed} sub={`of ${diff.rows.length}`} />
             <Stat
-              label="Cost per kg"
+              label="Cost / g"
               value={<Delta v={diff.costPerG} />}
               sub={`${costMoney(A.costPerGCompound, A.unpriced, { decimals: 3 })} → ${costMoney(B.costPerGCompound, B.unpriced, { decimals: 3 })}`}
             />
@@ -202,58 +267,7 @@ export function CompareClient({
             />
           </div>
 
-          <div className="grid gap-3 xl:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
-            <Panel
-              title={`Material differences — ${diff.changed} edited`}
-              right={
-                <span className="text-[11px] text-mute">
-                  “shifted” = dose untouched, share moved because the rest changed
-                </span>
-              }
-            >
-              <TableWrap>
-                <thead>
-                  <tr>
-                    <Th>Material</Th>
-                    <Th>Change</Th>
-                    <Th align="right">A parts</Th>
-                    <Th align="right">B parts</Th>
-                    <Th align="right">A %</Th>
-                    <Th align="right">B %</Th>
-                    <Th align="right">Δ %</Th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {diff.rows.map((r) => (
-                    <Tr key={r.ingredient.id}>
-                      <Td className={r.status === "same" ? "text-dim" : "text-bright"}>
-                        {r.ingredient.name}
-                      </Td>
-                      <Td className={`text-[11px] ${STATUS[r.status].cls}`}>
-                        {STATUS[r.status].label}
-                      </Td>
-                      <Td align="right" mono className="text-dim">
-                        {r.aParts === 0 ? "—" : n2(r.aParts)}
-                      </Td>
-                      <Td align="right" mono className="text-dim">
-                        {r.bParts === 0 ? "—" : n2(r.bParts)}
-                      </Td>
-                      <Td align="right" mono className="text-mute">
-                        {r.a === 0 ? "—" : n2(r.a)}
-                      </Td>
-                      <Td align="right" mono className="text-mute">
-                        {r.b === 0 ? "—" : n2(r.b)}
-                      </Td>
-                      <Td align="right">
-                        <Delta v={r.delta} />
-                      </Td>
-                    </Tr>
-                  ))}
-                </tbody>
-              </TableWrap>
-            </Panel>
-
-            <div className="min-w-0 space-y-3">
+          <div className="grid items-start gap-4 lg:grid-cols-2">
               <Panel title="Structure">
                 <div className="space-y-3 p-3">
                   <div>
@@ -303,7 +317,6 @@ export function CompareClient({
                   </TableWrap>
                 )}
               </Panel>
-            </div>
           </div>
         </>
       )}

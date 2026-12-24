@@ -112,7 +112,7 @@ export function BalanceDonut({
 
   return (
     <div className="flex flex-1 flex-col items-center">
-      <div className="relative h-36 w-36">
+      <div className="relative h-[116px] w-[116px]">
         {mounted ? (
           <ResponsiveContainer width="100%" height="100%">
             <PieChart>
@@ -364,7 +364,7 @@ interface TemporalHoverState {
 }
 
 
-export function TemporalArcCard({ analysis }: { analysis: FormulaAnalysis }) {
+export function TemporalArcCard({ analysis, narrow = false }: { analysis: FormulaAnalysis; narrow?: boolean }) {
   const uid = useId();
   const [collapsed, setCollapsed] = useState(false);
   const [viewMode, setViewMode] = useState<"chart" | "data">("chart");
@@ -372,8 +372,8 @@ export function TemporalArcCard({ analysis }: { analysis: FormulaAnalysis }) {
   const [hoverPoint, setHoverPoint] = useState<TemporalHoverState | null>(null);
   const [hoverLegendFam, setHoverLegendFam] = useState<string | null>(null);
 
-  // Scaled to 70% height
-  const W = 640;
+  // Drawn near the shape it is shown in, so its words are not squeezed.
+  const W = narrow ? 290 : 640;
   const H = 140;
   const PAD = useMemo(() => ({ l: 24, r: 24, t: 16, b: 32 }), []);
   const plotW = W - PAD.l - PAD.r;
@@ -497,13 +497,13 @@ export function TemporalArcCard({ analysis }: { analysis: FormulaAnalysis }) {
   );
 
   return (
-    <section className="@container min-w-0 rounded-md border border-ink-700 bg-ink-900 shadow-sm flex flex-col overflow-visible h-full">
+    <section className="ov-card @container min-w-0 flex flex-col overflow-visible h-full">
       {/* Header: ⌵ TEMPORAL ARC ⓘ with collapsible toggle */}
-      <header className="flex items-center justify-between border-b border-ink-800 px-4 py-2.5 bg-ink-850/50 rounded-t-md">
+      <header className="flex items-center justify-between px-4 pb-1 pt-3.5">
         <button
           type="button"
           onClick={() => setCollapsed((v) => !v)}
-          className="flex items-center gap-2 text-xs font-medium text-bright transition-colors hover:text-jade cursor-pointer select-none group"
+          className="flex items-center gap-2 text-[13.5px] font-medium text-bright transition-colors hover:text-jade cursor-pointer select-none group"
         >
           <svg
             className={`h-3 w-3 text-mute transition-transform duration-200 group-hover:text-jade ${
@@ -530,12 +530,12 @@ export function TemporalArcCard({ analysis }: { analysis: FormulaAnalysis }) {
         </button>
 
         <div className="flex items-center gap-3">
-          <div className="flex bg-ink-950 border border-ink-800 rounded overflow-hidden">
+          <div className="m-seg is-mini">
             <button
               type="button"
               onClick={(e) => { e.stopPropagation(); setViewMode("chart"); setCollapsed(false); }}
               className={`pointer-coarse:min-h-11 px-2.5 py-0.5 text-[11px] font-medium transition-colors ${
-                viewMode === "chart" ? "bg-ink-700 text-bright" : "text-mute hover:text-bright"
+                viewMode === "chart" ? "m-bevel-raised text-bright" : "text-mute hover:text-bright"
               }`}
             >
               Chart
@@ -544,7 +544,7 @@ export function TemporalArcCard({ analysis }: { analysis: FormulaAnalysis }) {
               type="button"
               onClick={(e) => { e.stopPropagation(); setViewMode("data"); setCollapsed(false); }}
               className={`pointer-coarse:min-h-11 px-2.5 py-0.5 text-[11px] font-medium transition-colors ${
-                viewMode === "data" ? "bg-ink-700 text-bright" : "text-mute hover:text-bright"
+                viewMode === "data" ? "m-bevel-raised text-bright" : "text-mute hover:text-bright"
               }`}
             >
               Data
@@ -733,7 +733,7 @@ export function TemporalArcCard({ analysis }: { analysis: FormulaAnalysis }) {
               </div>
 
               {/* Legend for the top 5 families: one line where there is room, wrapped in a narrow rail. */}
-              <div className="flex shrink-0 flex-wrap items-center justify-center gap-x-4 gap-y-1 border-t border-ink-800/80 px-4 py-2 @lg:flex-nowrap @lg:gap-x-6">
+              <div className="flex shrink-0 flex-wrap items-center justify-center gap-x-4 gap-y-1 px-4 pb-3 pt-1 @lg:flex-nowrap @lg:gap-x-6">
                 {topFamilies.map((fam, idx) => {
                   const color = getFamilyColor(fam, idx);
                   const isFamActive = activeFam === fam;
@@ -882,7 +882,7 @@ export function FormulaVisuals({
 
       {/* 2. Temporal Arc */}
       <div className={`flex flex-col min-w-0 ${stack ? "min-h-[280px]" : "h-[300px]"}`}>
-        <TemporalArcCard analysis={analysis} />
+        <TemporalArcCard analysis={analysis} narrow={stack} />
       </div>
 
       {/* 3. Combined Analysis Panel */}
@@ -913,13 +913,13 @@ export function FormulaVisuals({
           className="flex flex-col min-w-0 h-full"
           right={
             rightPanel === "pyramid" && (
-              <div className="inline-flex rounded-md border border-ink-800 bg-ink-900/60 p-0.5 text-[11px]">
+              <div className="m-seg is-mini">
                 <button
                   type="button"
                   onClick={() => setBalanceMode("mass")}
                   className={`rounded px-1.5 py-0.5 transition-colors ${
                     balanceMode === "mass"
-                      ? "bg-ink-700 font-medium text-bright"
+                      ? "m-bevel-raised font-medium text-bright"
                       : "text-mute hover:text-dim"
                   }`}
                 >
@@ -930,7 +930,7 @@ export function FormulaVisuals({
                   onClick={() => setBalanceMode("impact")}
                   className={`rounded px-1.5 py-0.5 transition-colors ${
                     balanceMode === "impact"
-                      ? "bg-ink-700 font-medium text-bright"
+                      ? "m-bevel-raised font-medium text-bright"
                       : "text-mute hover:text-dim"
                   }`}
                 >
@@ -952,7 +952,7 @@ export function FormulaVisuals({
                 <div className="flex justify-center pt-1 shrink-0">
                   <Legend />
                 </div>
-                <p className="border-t border-ink-700 pt-1.5 mt-1 text-[11px] text-dim leading-relaxed shrink-0 line-clamp-2">
+                <p className="pt-1.5 mt-1 text-center text-[11.5px] text-mute leading-relaxed shrink-0 line-clamp-2">
                   {verdict(analysis.pyramid)}
                 </p>
               </>

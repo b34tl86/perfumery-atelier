@@ -125,13 +125,13 @@ export function PageHeader({
   const { houseName } = useBenchPrefs();
   const section = SECTIONS[(usePathname() ?? "/").split("/")[1]];
   return (
-    <header className="flex flex-wrap items-end justify-between gap-x-4 gap-y-3 pb-1">
+    <header className="flex flex-wrap items-end justify-between gap-4">
       <div className="min-w-0">
         {section && <p className="m-cap mb-2.5 text-[11px] text-mute">{houseName ? `${houseName} / ${section}` : section}</p>}
         <h1 className="font-display text-[36px] font-normal leading-none tracking-[-0.025em] text-bright sm:text-[44px]">{title}</h1>
         {meta != null && <p className="mt-2 text-[15px] text-dim">{meta}</p>}
       </div>
-      {actions != null && <div className="flex flex-wrap items-center gap-2">{actions}</div>}
+      {actions != null && <div className="page-actions flex flex-wrap items-center gap-2.5">{actions}</div>}
     </header>
   );
 }
@@ -192,7 +192,7 @@ export function Panel({
       className={`ov-card min-w-0 ${className}`}
     >
       {title && (
-        <header className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 border-b border-ink-700/70 px-5 py-4">
+        <header className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 px-[18px] pb-2 pt-4">
           {typeof title === "string" ? (
             <h2 className="min-w-0 text-[18px] font-medium tracking-[-0.01em] text-bright">
               {title}
@@ -235,14 +235,14 @@ export function Stat({
     <div
       className={
         cell
-          ? "ov-card min-w-0 flex-1 rounded-[24px] px-5 py-5"
+          ? "ov-card min-w-0 flex-1 rounded-[24px] px-[18px] py-4"
           : "ov-card min-w-0 px-5 py-4"
       }
     >
       <div className="m-cap num text-[11px] font-medium tracking-[0.04em] text-mute">{label}</div>
       {/* Figures line up in Outfit light for Mullion poise; words stay medium weight. */}
       <div
-        className={`${cell ? "mt-2.5 text-[clamp(24px,2.3vw,38px)] font-light tracking-[-0.04em]" : "mt-2 text-[clamp(24px,2.2vw,36px)] font-light tracking-[-0.035em]"} leading-none ${
+        className={`${cell ? "mt-2 text-[clamp(24px,2.3vw,32px)] font-light tracking-[-0.04em]" : "mt-2 text-[clamp(24px,2.2vw,36px)] font-light tracking-[-0.035em]"} leading-none ${
           typeof value === "string" && !/\d/.test(value) ? "text-[22px] font-medium tracking-[-0.01em]" : "tabular-nums"
         } ${toneClass}`}
       >
@@ -265,7 +265,7 @@ export function MetricStrip({
   cols?: 3 | 4;
   children: ReactNode;
 }) {
-  const grid = cols === 3 ? "grid-cols-2 gap-3.5 lg:grid-cols-3" : "grid-cols-2 gap-3.5 lg:grid-cols-4";
+  const grid = cols === 3 ? "grid-cols-2 gap-3 lg:grid-cols-3" : "grid-cols-2 gap-3.5 lg:grid-cols-4";
   return (
     <section aria-label={label} className={`grid ${grid}`}>
       {children}
@@ -297,7 +297,7 @@ export function InspectorTabs({
   };
   return (
     <div className="min-w-0 space-y-3">
-      <div role="tablist" aria-label={label} className="flex border-b border-ink-700">
+      <div role="tablist" aria-label={label} className="flex gap-1 border-b border-ink-700">
         {tabs.map((t, i) => {
           const on = t.id === current?.id;
           return (
@@ -311,7 +311,7 @@ export function InspectorTabs({
               tabIndex={on ? 0 : -1}
               onClick={() => setActive(t.id)}
               onKeyDown={(e) => move(e, i)}
-              className={`tap -mb-px flex flex-1 items-center justify-center gap-1.5 border-b-2 px-2 py-2 text-[12px] font-medium transition-colors ${
+              className={`tap -mb-px flex items-center gap-1.5 border-b-2 px-1.5 py-2 text-[13px] font-medium transition-colors ${
                 on ? "border-bright text-bright" : "border-transparent text-mute hover:text-bright"
               }`}
             >
@@ -460,13 +460,13 @@ export function ScentStrip({ pyramid }: { pyramid: { top: number; heart: number;
   const total = pyramid.top + pyramid.heart + pyramid.base;
   return (
     <figure className="w-full" aria-label={`Structure: top ${pyramid.top.toFixed(0)}%, heart ${pyramid.heart.toFixed(0)}%, base ${pyramid.base.toFixed(0)}%`}>
-      <div className="flex h-2.5 w-full overflow-hidden rounded-sm bg-ink-800">
+      <div className="flex h-[7px] w-full overflow-hidden rounded-full bg-ink-800">
         {total > 0 &&
           parts.map((p) => (
             <div key={p.key} style={{ width: `${p.value}%`, background: `var(--color-${p.key})` }} />
           ))}
       </div>
-      <figcaption className="mt-1.5 flex gap-5 text-[11px] text-dim">
+      <figcaption className="num mt-1.5 flex gap-3.5 text-[11px] text-dim">
         {total > 0 ? (
           parts.map((p) => (
             <span key={p.key}>
@@ -522,10 +522,13 @@ export function Meter({
   value,
   max,
   tone = "jade",
+  fill,
 }: {
   value: number;
   max: number;
   tone?: "jade" | "ok" | "warn" | "danger";
+  /** A colour of its own, such as an odour family's. */
+  fill?: string;
 }) {
   const pct = max > 0 ? Math.min(100, (value / max) * 100) : 0;
   const color = {
@@ -536,7 +539,7 @@ export function Meter({
   }[tone];
   return (
     <div className="m-bar h-1.5 w-full overflow-hidden rounded-full bg-ink-800">
-      <div style={{ width: `${pct}%`, background: color }} className="h-full bg-dim rounded-full transition-[width] duration-300" />
+      <div style={{ width: `${pct}%`, background: fill ?? color }} className="h-full bg-dim rounded-full transition-[width] duration-300" />
     </div>
   );
 }
@@ -573,7 +576,7 @@ export function Button({
     <button
       ref={ref}
       {...props}
-      className={`rounded-full border transition-all duration-150 active:translate-y-px active:scale-[0.985] disabled:opacity-40 ${sizeCls} ${v} ${
+      className={`m-btn rounded-full border transition-all duration-150 active:translate-y-px active:scale-[0.985] disabled:opacity-40 ${sizeCls} ${v} ${
         props.className ?? ""
       }`}
     >
@@ -595,7 +598,7 @@ export function LinkButton({
   return (
     <Link
       href={href}
-      className={`tap inline-flex items-center rounded-full border px-3.5 py-1.5 text-[12px] font-medium transition-all duration-150 active:translate-y-px active:scale-[0.985] ${
+      className={`tap m-btn inline-flex items-center rounded-full border px-3.5 py-1.5 text-[12px] font-medium transition-all duration-150 active:translate-y-px active:scale-[0.985] ${
         variant === "primary"
           ? "m-btn-pill-primary border-transparent"
           : "m-bevel-raised m-btn-sec border-transparent text-bright hover:brightness-105"
@@ -603,6 +606,63 @@ export function LinkButton({
     >
       {children}
     </Link>
+  );
+}
+
+/** A code, a price or a count in a small tag. */
+export function IdTag({ children }: { children: ReactNode }) {
+  return <span className="num inline-flex h-[22px] shrink-0 items-center whitespace-nowrap rounded-[8px] border border-ink-700 bg-ink-850 px-2 text-[11px] text-dim">{children}</span>;
+}
+
+/** One control in a `.m-toolbar`, named above it. */
+export function ToolField({ label, className = "", children }: { label: string; className?: string; children: ReactNode }) {
+  return (
+    <label className={`m-field ${className}`}>
+      <span>{label}</span>
+      {children}
+    </label>
+  );
+}
+
+/** Sort by, and which way: for cards, and for sorts that have no column. */
+export function SortField<T extends string>({ options, sort, desc, onSort, onFlip }: {
+  options: Partial<Record<T, string>>;
+  sort: T;
+  desc: boolean;
+  onSort: (k: T) => void;
+  onFlip: () => void;
+}) {
+  return (
+    <>
+      <ToolField label="Sort">
+        <select value={sort} onChange={(e) => onSort(e.target.value as T)}>
+          {(Object.entries(options) as [T, string][]).map(([k, label]) => <option key={k} value={k}>{label}</option>)}
+        </select>
+      </ToolField>
+      <Button type="button" className="m-dir" onClick={onFlip} aria-label={desc ? "Sorted descending. Sort ascending" : "Sorted ascending. Sort descending"}>
+        {desc ? "↓ Desc" : "↑ Asc"}
+      </Button>
+    </>
+  );
+}
+
+/** Where a formula or accord stands against its tightest IFRA limit; null when no material in it has one. */
+export function IfraChip({ ratio }: { ratio: number | null }) {
+  const [text, dot] =
+    ratio === null ? ["Not checked", "border border-mute"]
+    : ratio > 1 ? [`Over · ${ratio.toFixed(1)}×`, "m-ember-dot"]
+    : ratio >= 0.8 ? [`Near · ${Math.round(ratio * 100)}%`, "bg-warn"]
+    : ["Within IFRA", "m-glow-pip"];
+  return <Chip dot={dot}>{text}</Chip>;
+}
+
+/** A state in a pill: a dot's colour and a few words. `accent` fills it, for the one that wants action. */
+export function Chip({ dot, accent = false, children }: { dot?: string; accent?: boolean; children: ReactNode }) {
+  return (
+    <span className={`num inline-flex h-7 items-center gap-2 whitespace-nowrap rounded-full px-2.5 text-[11.5px] ${accent ? "m-glow-badge" : "border border-ink-700 bg-ink-850 text-bright"}`}>
+      {dot && <i className={`h-1.5 w-1.5 rounded-full ${dot}`} />}
+      {children}
+    </span>
   );
 }
 
@@ -624,7 +684,7 @@ export function TableWrap({
   tableClassName?: string;
 }) {
   return (
-    <div className={`max-w-full overflow-x-auto ${fit ? "overflow-y-visible" : "overflow-auto max-h-[calc(100vh-160px)]"} ${className}`}>
+    <div className={`relative max-w-full overflow-x-auto ${fit ? "overflow-y-visible" : "overflow-auto max-h-[calc(100vh-160px)]"} ${className}`}>
       <table className={`w-full border-collapse text-xs ${fit ? "min-w-0" : "min-w-max"} ${tableClassName}`}>{children}</table>
     </div>
   );
@@ -732,6 +792,11 @@ export function Tr({
   );
 }
 
+/** Which way a column is sorted, or that it can be. */
+export function SortArrow({ on, desc }: { on: boolean; desc: boolean }) {
+  return <span aria-hidden className={on ? "m-arr" : "opacity-35"} style={{ fontSize: 9 }}>{on ? (desc ? "▼" : "▲") : "↕"}</span>;
+}
+
 export function SortTh<T extends string>({
   k,
   sort,
@@ -755,7 +820,7 @@ export function SortTh<T extends string>({
         {leftAccessory}
         <button type="button" onClick={() => onSort(k)} className="hover:text-bright flex items-center gap-1">
           {children}
-          {sort === k && <span className="text-jade">{desc ? "▼" : "▲"}</span>}
+          <SortArrow on={sort === k} desc={desc} />
         </button>
       </div>
     </Th>

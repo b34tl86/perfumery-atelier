@@ -15,10 +15,8 @@ import {
   Button,
   DeleteConfirmModal,
   Empty,
-  Meter,
   NoteTag,
   PageHeader,
-  Panel,
   SearchInput,
   SelectionCheck,
   SortTh,
@@ -26,11 +24,12 @@ import {
   Tag,
   Td,
   Th,
+  ToolField,
   Tr,
   UndoToastBottom,
 } from "./ui";
 import { FAMILIES, NOTES, TYPES, grams, labelize, n1, type MaterialView } from "@/lib/format";
-import { isBelowLevel, isLowStock, isRetestDue } from "@/lib/benchCounts";
+import { isBelowLevel, isLowStock, isRetestDue, levelOf } from "@/lib/benchCounts";
 import { isPriced } from "@/lib/material-costing";
 import { userTags } from "@/lib/materialSpec";
 import { amount, costMoney } from "@/lib/currency";
@@ -77,7 +76,7 @@ function StockCell({ material, onMoved }: { material: Ingredient; onMoved: (m: S
 
   return (
     <>
-    <div className="flex items-center justify-end gap-1">
+    <div className="flex items-center gap-1">
       <button
         type="button"
         disabled={pending || material.stockG <= 0}
@@ -91,8 +90,8 @@ function StockCell({ material, onMoved }: { material: Ingredient; onMoved: (m: S
       >
         −{step}
       </button>
-      <span className={`num w-16 text-right ${pending ? "opacity-50" : ""} ${low ? "text-warn" : ""}`}>
-        {grams(material.stockG)}
+      <span title={grams(material.stockG)} className={`num min-w-14 text-center text-[11.5px] ${pending ? "opacity-50" : ""} ${material.stockG <= 0 ? "text-danger" : low ? "text-warn" : ""}`}>
+        {grams(material.stockG, 1)}
       </span>
       <button
         type="button"
@@ -420,7 +419,7 @@ export function IngredientsClient({
   const modalOpen = editing !== null || creating;
 
   return (
-    <div className="space-y-3">
+    <div className="space-y-[18px]">
       <PageHeader
         title="Materials"
         meta={`${rows.length} shown · ${ingredients.filter((i) => i.owned).length} owned · ${ingredients.filter((i) => !i.owned).length} wishlist`}
@@ -460,52 +459,36 @@ export function IngredientsClient({
           </>
         }
       />
-      <Panel>
-        <div className="m-toolbar-well m-3 flex flex-wrap items-end gap-2.5 p-3">
-          <div className="min-w-[180px] flex-1">
-            <label>Search</label>
+      <section className="ov-card m-section min-w-0" aria-label="Materials">
+        <div className="m-toolbar">
+          <ToolField label="Search" className="min-w-[190px] flex-1">
             <SearchInput
+              showIcon={false}
               value={q}
               onChange={(e) => handleSearchChange(e.target.value)}
               onClear={() => handleSearchChange("")}
               placeholder="name, CAS, supplier, origin, tag, descriptor…"
             />
-          </div>
-          <div className="w-32">
-            <label>Family</label>
+          </ToolField>
+          <ToolField label="Family">
             <select value={family} onChange={(e) => handleFamilyChange(e.target.value)}>
               <option value="">All</option>
-              {FAMILIES.map((f) => (
-                <option key={f} value={f}>
-                  {labelize(f)}
-                </option>
-              ))}
+              {FAMILIES.map((x) => <option key={x} value={x}>{labelize(x)}</option>)}
             </select>
-          </div>
-          <div className="w-28">
-            <label>Note</label>
+          </ToolField>
+          <ToolField label="Note">
             <select value={note} onChange={(e) => handleNoteChange(e.target.value)}>
               <option value="">All</option>
-              {NOTES.map((nt) => (
-                <option key={nt} value={nt}>
-                  {labelize(nt)}
-                </option>
-              ))}
+              {NOTES.map((x) => <option key={x} value={x}>{labelize(x)}</option>)}
             </select>
-          </div>
-          <div className="w-36">
-            <label>Type</label>
+          </ToolField>
+          <ToolField label="Type">
             <select value={type} onChange={(e) => handleTypeChange(e.target.value)}>
               <option value="">All</option>
-              {TYPES.map((t) => (
-                <option key={t} value={t}>
-                  {labelize(t)}
-                </option>
-              ))}
+              {TYPES.map((x) => <option key={x} value={x}>{labelize(x)}</option>)}
             </select>
-          </div>
-          <div className="w-36">
-            <label>Inventory</label>
+          </ToolField>
+          <ToolField label="Inventory">
             <select value={segment} onChange={(e) => { setSegment(e.target.value as Segment); setPage(1); }}>
               {SEGMENTS.map((sg) => (
                 <option key={sg.key} value={sg.key}>
@@ -513,13 +496,20 @@ export function IngredientsClient({
                 </option>
               ))}
             </select>
-          </div>
+          </ToolField>
+          <button
+            type="button"
+            className="m-reset"
+            onClick={() => { setQ(""); setFamily(""); setNote(""); setType(""); setSegment("all"); setPage(1); }}
+          >
+            Reset
+          </button>
         </div>
 
         {rows.length === 0 ? (
           <Empty>No materials match. Adjust the filters, or add one.</Empty>
         ) : (
-          <TableWrap>
+          <TableWrap fit tableClassName="!min-w-[860px]">
             <thead>
               <tr>
                 {selecting && (
@@ -560,15 +550,12 @@ export function IngredientsClient({
                   Material
                 </SortTh>
                 <SortTh k="family" sort={sort} desc={desc} onSort={toggleSort}>Family</SortTh>
-                <SortTh k="note" sort={sort} desc={desc} onSort={toggleSort}>Note</SortTh>
-                <SortTh k="impact" sort={sort} desc={desc} onSort={toggleSort} align="right">Impact</SortTh>
-                <SortTh k="dilution" sort={sort} desc={desc} onSort={toggleSort} align="right">Dil %</SortTh>
-                <Th align="right">IFRA %</Th>
-                <SortTh k="pricePerG" sort={sort} desc={desc} onSort={toggleSort} align="right">AED/g</SortTh>
-                <SortTh k="stockG" sort={sort} desc={desc} onSort={toggleSort} align="right">Stock</SortTh>
-                <Th>Level</Th>
                 <SortTh k="maker" sort={sort} desc={desc} onSort={toggleSort}>Maker</SortTh>
-                <Th>Supplier</Th>
+                <SortTh k="note" sort={sort} desc={desc} onSort={toggleSort}>Note</SortTh>
+                <SortTh k="stockG" sort={sort} desc={desc} onSort={toggleSort}>Stock level</SortTh>
+                <SortTh k="dilution" sort={sort} desc={desc} onSort={toggleSort} align="right">Dilution</SortTh>
+                <SortTh k="impact" sort={sort} desc={desc} onSort={toggleSort} align="right">Impact</SortTh>
+                <SortTh k="pricePerG" sort={sort} desc={desc} onSort={toggleSort} align="right">Price / g</SortTh>
               </tr>
             </thead>
             <tbody>
@@ -595,78 +582,54 @@ export function IngredientsClient({
                         />
                       </Td>
                     )}
-                    <Td>
-                      <div className="flex items-center gap-2.5">
+                    <Td className="max-w-[340px]">
+                      <div className="flex items-center gap-3">
                         <FamilyTile family={i.family} />
-                        <span className={`text-[14.5px] font-medium ${i.owned ? "text-bright" : "text-mute"}`}>
-                          {i.name}
-                        </span>
-                        {!i.owned && (
-                          <span className="rounded border border-ink-600 bg-ink-800 px-1 text-[11px] text-mute">
-                            wishlist
-                          </span>
-                        )}
+                        <div className="min-w-0">
+                          <div className={`truncate text-[14.5px] font-medium leading-[1.3] ${i.owned ? "text-bright" : "text-mute"}`}>
+                            {i.name}
+                            {!i.owned && <span className="ml-2 rounded border border-ink-600 bg-ink-800 px-1 text-[11px] font-normal text-mute">wishlist</span>}
+                          </div>
+                          {compact && <div className="num truncate text-[11.5px] leading-[1.3] text-mute">{[i.cas, i.type.replace(/-/g, " ")].filter(Boolean).join(" · ")}</div>}
+                          {!compact && (i.synonym || i.cas) && (
+                            <div className="truncate text-[11.5px] text-mute">{[i.synonym, i.cas && `CAS ${i.cas}`].filter(Boolean).join(" · ")}</div>
+                          )}
+                          {!compact && (
+                            <div className="truncate text-[11.5px] text-mute">
+                              {/* A limit is a fact about the material, not a warning. Zero means none is set. */}
+                              {i.ifraLimit ? `IFRA ${n1(i.ifraLimit)}%` : "No IFRA limit"} · {i.supplier ?? "No supplier"}
+                              {i.suppliers.length > 1 && ` +${i.suppliers.length - 1}`}
+                            </div>
+                          )}
+                          {!compact && i.descriptors.length > 0 && (
+                            <div className="mt-1 flex flex-wrap gap-1">
+                              {i.descriptors.slice(0, 4).map((d) => (
+                                <Tag key={d}>{d}</Tag>
+                              ))}
+                            </div>
+                          )}
+                        </div>
                       </div>
-                      {!compact && (i.synonym || i.cas) && (
-                        <div className="text-[11px] text-mute">
-                          {[
-                            i.synonym,
-                            i.cas ? <span key="cas" className="num">CAS {i.cas}</span> : null,
-                          ]
-                            .filter(Boolean)
-                            .map((part, idx) => (
-                              <span key={idx}>
-                                {idx > 0 && " · "}
-                                {part}
-                              </span>
-                            ))}
-                        </div>
-                      )}
-                      {!compact && i.descriptors.length > 0 && (
-                        <div className="mt-0.5 flex flex-wrap gap-1">
-                          {i.descriptors.slice(0, 4).map((d) => (
-                            <Tag key={d}>{d}</Tag>
-                          ))}
-                        </div>
-                      )}
                     </Td>
-                    <Td className="text-dim">
-                      <span className="inline-flex items-center gap-1.5 whitespace-nowrap">
-                        <span className="atlas-swatch !h-2.5 !w-2.5" style={{ "--c": `var(--color-fam-${i.family}, var(--color-mute))` } as React.CSSProperties} aria-hidden />
-                        {labelize(i.family)}
-                      </span>
-                    </Td>
-                    <Td>
-                      <NoteTag note={i.note} />
-                    </Td>
-                    <Td align="right" mono>{i.impact}</Td>
-                    <Td align="right" mono>{n1(i.dilution)}</Td>
-                    {/* A limit is a fact about the material, not a warning; the warning
-                        belongs to a formula that breaches it. Zero means none is set. */}
-                    <Td align="right" mono className={i.ifraLimit ? "" : "text-mute"}>
-                      {i.ifraLimit ? n1(i.ifraLimit) : "—"}
-                    </Td>
-                    <Td align="right" mono>{isPriced(i) ? amount(i.pricePerG, 2) : <span className="text-mute">— <span className="font-sans text-[11px]">unpriced</span></span>}</Td>
+                    <Td className="text-[13px] text-dim">{labelize(i.family)}</Td>
+                    <Td className={`text-[13px] ${i.maker ? "text-dim" : "text-mute"}`}>{i.maker ?? "—"}</Td>
+                    <Td><NoteTag note={i.note} /></Td>
                     {/* The buttons swallow their clicks; the cell still opens the row. */}
-                    <Td align="right" onClick={(e) => e.stopPropagation()}>
-                      <StockCell material={i} onMoved={handleStockMoved} />
+                    <Td className="w-[210px]" onClick={(e) => e.stopPropagation()}>
+                      <div className="mb-1.5 flex items-center justify-between gap-2">
+                        <StockCell material={i} onMoved={handleStockMoved} />
+                        <span className="num text-[11.5px] text-mute">min {levelOf(i, lowStockFloorG)} g</span>
+                      </div>
+                      <div className="m-bar h-1.5 overflow-hidden rounded-full bg-ink-800">
+                        <div
+                          className={`h-full rounded-full ${low ? "m-glow-pip" : "bg-dim"}`}
+                          style={{ width: `${Math.min(100, (i.stockG / Math.max(levelOf(i, lowStockFloorG) * 2, 1)) * 100)}%` }}
+                        />
+                      </div>
                     </Td>
-                    <Td className="w-24">
-                      <Meter
-                        value={i.stockG}
-                        max={Math.max(i.reorderG * 3, i.stockG, 1)}
-                        tone={low ? "warn" : "jade"}
-                      />
-                    </Td>
-                    <Td className={i.maker ? "text-dim" : "text-mute"}>{i.maker ?? "—"}</Td>
-                    <Td className="text-dim">
-                      {i.supplier ?? "—"}
-                      {i.suppliers.length > 1 && (
-                        <span className="num ml-1 text-[11px] text-mute">
-                          +{i.suppliers.length - 1}
-                        </span>
-                      )}
-                    </Td>
+                    <Td align="right" mono className="text-[12px]">{i.dilution >= 100 ? "Neat" : `${n1(i.dilution)}%`}</Td>
+                    <Td align="right" mono className="text-[12px]">{i.impact}/10</Td>
+                    <Td align="right" mono className="text-[12.5px]">{isPriced(i) ? `AED ${amount(i.pricePerG, 2)}` : <span className="text-mute">unpriced</span>}</Td>
                   </Tr>
                 );
               })}
@@ -698,7 +661,7 @@ export function IngredientsClient({
           </span>
           <span>All figures in AED.</span>
         </div>
-      </Panel>
+      </section>
 
       
       {enrichingProgress && (

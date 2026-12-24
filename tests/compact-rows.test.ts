@@ -10,17 +10,17 @@ const memory = new Map<string, string>();
   setItem: (k: string, v: string) => void memory.set(k, v),
 };
 
-test("compact rows is off by default, toggles, and tells its listeners", async () => {
+test("compact rows is on by default, toggles, and tells its listeners", async () => {
   const store = await import("../src/components/compact-rows-store");
-  assert.equal(store.getServerSnapshot(), false, "the server always renders detailed rows");
-  assert.equal(store.getSnapshot(), false, "off until someone turns it on");
+  assert.equal(store.getServerSnapshot(), true, "the server always renders compact rows");
+  assert.equal(store.getSnapshot(), true, "on until someone turns it off");
   let calls = 0;
   const stop = store.subscribe(() => calls++);
   store.toggleCompactRows();
-  assert.equal(store.getSnapshot(), true);
+  assert.equal(store.getSnapshot(), false);
   assert.equal(calls, 1);
   store.toggleCompactRows();
-  assert.equal(store.getSnapshot(), false);
+  assert.equal(store.getSnapshot(), true);
   stop();
   store.toggleCompactRows();
   assert.equal(calls, 2, "no calls after unsubscribing");
@@ -34,7 +34,7 @@ test("a browser that blocks storage still works, just without remembering", asyn
     getItem: () => { throw new Error("blocked"); },
     setItem: () => { throw new Error("blocked"); },
   };
-  assert.equal(store.getSnapshot(), false);
+  assert.equal(store.getSnapshot(), true);
   assert.doesNotThrow(() => store.toggleCompactRows());
   (globalThis as Record<string, unknown>).localStorage = real;
 });

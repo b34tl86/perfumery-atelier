@@ -62,7 +62,7 @@ export function ExportMenu<T>({
         aria-haspopup="menu"
         aria-expanded={open}
         disabled={rows.length === 0}
-        className="rounded-md border border-ink-600 bg-ink-800 px-3 py-1.5 text-xs font-medium text-dim transition-colors hover:border-ink-500 hover:text-bright disabled:opacity-40"
+        className="m-btn m-bevel-raised m-btn-sec rounded-full px-3 py-1.5 text-xs font-medium text-bright disabled:opacity-40"
       >
         {label}
         <span className="num ml-1 text-mute">{rows.length}</span>

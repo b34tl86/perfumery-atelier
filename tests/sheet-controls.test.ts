@@ -46,10 +46,10 @@ test("the add-a-line row is the same on both sheets", () => {
   }
 });
 
-test("the toolbar is one row", () => {
+test("the toolbar is one wrapping block: find and order, then the batch", () => {
   const bar = read("SheetControls.tsx");
   const root = bar.slice(bar.indexOf("  return (")).match(/<div className="([^"]*)">/)![1].split(" ");
-  assert.ok(root.includes("flex") && root.includes("flex-wrap") && !root.includes("space-y-2"), "one flex row that may wrap only when it must");
+  assert.ok(root.includes("flex") && root.includes("flex-wrap") && !root.includes("space-y-2"), "one flex box, so a phone can wrap it");
 });
 
 test("the batch is one field that takes any amount and offers the usual sizes", () => {

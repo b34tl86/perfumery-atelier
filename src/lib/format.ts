@@ -64,3 +64,13 @@ export type MaterialView = (typeof MATERIAL_VIEWS)[number]["key"];
 
 export const materialView = (value: unknown): MaterialView =>
   MATERIAL_VIEWS.some((v) => v.key === value) ? (value as MaterialView) : "all";
+
+/** How long since, in one unit: 12m, 4h, 5d, then months and years. */
+export const ago = (then: Date, now = Date.now()) => {
+  const m = Math.max(0, Math.floor((now - then.getTime()) / 60_000));
+  if (m < 1) return "just now";
+  if (m < 60) return `${m}m ago`;
+  if (m < 1440) return `${Math.floor(m / 60)}h ago`;
+  const d = Math.floor(m / 1440);
+  return d < 60 ? `${d}d ago` : d < 730 ? `${Math.floor(d / 30)}mo ago` : `${Math.floor(d / 365)}y ago`;
+};

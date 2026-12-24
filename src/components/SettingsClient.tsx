@@ -16,7 +16,7 @@ import { Tooltip } from "@/components/Tooltip";
 import { BackupPanel } from "@/components/BackupPanel";
 import { MATERIAL_VIEWS } from "@/lib/format";
 import { LABEL_FORMATS, labelFormat } from "@/lib/labels";
-import { SCHEMES, THEME_COOKIE, type Scheme } from "@/lib/theme";
+import { ACCENT_COOKIE, ACCENTS, SCHEMES, THEME_COOKIE, type Accent, type Scheme } from "@/lib/theme";
 import { clearRateOverride, saveSettings, saveManualRate } from "@/app/actions";
 import { changePassword, signOut } from "@/app/login/actions";
 import { deleteBrandAsset, uploadBrandAsset } from "@/app/actions/labels";
@@ -63,10 +63,13 @@ export function SettingsClient({
   account,
   ingredients = [],
   scheme = "dark",
+  accent = "periwinkle",
   brandAssets = [],
 }: {
   /** The colour scheme in use, read from its cookie on the server. */
   scheme?: Scheme;
+  /** The signal accent in use, from its own cookie. */
+  accent?: Accent;
   /** The signed-in account, for the Account panel. */
   account?: { email: string; name: string };
   settings: SettingsRecord;
@@ -156,7 +159,7 @@ export function SettingsClient({
   };
 
   const tabs = [
-    { id: "bench", label: "Atelier & Bench", badge: "Core" },
+    { id: "bench", label: "Atelier & Bench" },
     { id: "safety", label: "Quick-Add Materials" },
     { id: "materials", label: "Materials & Inventory" },
     { id: "costing", label: "Costing & Currencies" },
@@ -164,61 +167,39 @@ export function SettingsClient({
   ];
 
   return (
-    <div className="max-w-5xl mx-auto pb-16">
-      <div className="mb-8 border-b border-ink-800 pb-5">
-        <PageHeader
-          title="Settings"
-          actions={
-            settings.houseName ? (
-              <div className="rounded border border-ink-800 bg-ink-900/60 px-3 py-1.5 text-right">
-                <span className="block text-[11px] text-mute">House</span>
-                <span className="text-xs font-medium text-dim">{String(settings.houseName)}</span>
-              </div>
-            ) : undefined
-          }
-        />
-        <p className="mt-1 text-xs text-mute max-w-xl leading-relaxed">
-          Precision compounding standards, safety thresholds, inventory intelligence, and atelier identity.
-        </p>
-      </div>
-
-      <div className="flex flex-col md:flex-row gap-8 items-start">
-        {/* Navigation Sidebar */}
-        <nav className="w-full md:w-52 shrink-0 flex flex-row md:flex-col gap-1 overflow-x-auto pb-2 md:pb-0">
-          {tabs.map((tab) => {
+    <div className="space-y-[18px] pb-16">
+      <PageHeader
+        title="Settings"
+        meta="Appearance, accent signal & laboratory bench defaults"
+        actions={
+          <nav aria-label="Settings sections" className="m-seg max-w-full overflow-x-auto">
+            {tabs.map((tab) => {
             const isActive = activeTab === tab.id;
             return (
               <button
                 key={tab.id}
+                type="button"
+                aria-pressed={isActive}
                 onClick={() => setActiveTab(tab.id)}
-                className={`flex items-center justify-between text-left px-3.5 py-2.5 rounded text-[11px] transition-colors whitespace-nowrap ${
-                  isActive
-                    ? "bg-ink-800 text-bright font-medium border-l-2 border-jade shadow-sm"
-                    : "text-dim hover:text-bright hover:bg-ink-900/80"
-                }`}
+                className={`whitespace-nowrap ${isActive ? "m-bevel-raised font-medium !text-bright" : ""}`}
               >
-                <span>{tab.label}</span>
-                {tab.badge && (
-                  <span
-                    className={`ml-2 text-[11px] px-1.5 py-0.5 rounded font-mono ${
-                      isActive ? "bg-ink-700 text-bright" : "bg-ink-900 text-mute"
-                    }`}
-                  >
-                    {tab.badge}
-                  </span>
-                )}
+                {tab.label}
               </button>
             );
-          })}
-        </nav>
+            })}
+          </nav>
+        }
+      />
 
+      <div>
         {/* Workspace Panes */}
-        <div className="flex-1 min-w-0 flex flex-col gap-6 w-full">
+        <div className="min-w-0">
           
           {/* TAB 1: ATELIER & BENCH */}
           {activeTab === "bench" && (
-            <div className="flex flex-col gap-6">
-              <ThemePicker initial={scheme} />
+            <div className="m-settings">
+              <div>
+              <ThemePicker scheme={scheme} accent={accent} />
               <Panel title="Compounding & Laboratory Precision">
                 <form action={handleSave} className="flex flex-col gap-5 p-4">
                   <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
@@ -323,6 +304,8 @@ export function SettingsClient({
                 </form>
               </Panel>
 
+              </div>
+              <div>
               <Panel title="Lot & Batch Identification">
                 <form action={handleSave} className="flex flex-col gap-5 p-4">
                   <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
@@ -436,12 +419,14 @@ export function SettingsClient({
                   </form>
                 </div>
               </Panel>
+              </div>
             </div>
           )}
 
           {/* TAB 2: SAFETY & IFRA */}
           {activeTab === "safety" && (
-            <div className="flex flex-col gap-6">
+            <div className="m-settings">
+              <div>
               <Panel title="Fixatives & Modifiers Quick-Add Library">
                 <form action={handleSave} className="flex flex-col gap-4 p-4">
                   <Field
@@ -516,12 +501,14 @@ export function SettingsClient({
                   </div>
                 </form>
               </Panel>
+              </div>
             </div>
           )}
 
           {/* TAB 3: MATERIALS & INVENTORY */}
           {activeTab === "materials" && (
-            <div className="flex flex-col gap-6">
+            <div className="m-settings">
+              <div>
               <Panel title="Raw Material Stability & Re-Evaluation Alerts">
                 <form action={handleSave} className="flex flex-col gap-5 p-4">
                   <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
@@ -562,6 +549,8 @@ export function SettingsClient({
                 </form>
               </Panel>
 
+              </div>
+              <div>
               <Panel title="Catalog Density & Bench Display">
                 <form action={handleSave} className="flex flex-col gap-5 p-4">
                   <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
@@ -609,12 +598,14 @@ export function SettingsClient({
                   </div>
                 </form>
               </Panel>
+              </div>
             </div>
           )}
 
           {/* TAB 4: COSTING & CURRENCIES */}
           {activeTab === "costing" && (
-            <div className="flex flex-col gap-6">
+            <div className="m-settings">
+              <div>
               <Panel title="Compounding & Packaging Costing Defaults">
                 <form action={handleSave} className="flex flex-col gap-5 p-4">
                   <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
@@ -702,17 +693,6 @@ export function SettingsClient({
                 </form>
               </Panel>
 
-              <Panel title="Valuation Currency">
-                <div className="p-4 flex flex-col gap-2">
-                  <div className="rounded border border-ink-700 bg-ink-950 px-3.5 py-2.5 text-xs text-bright w-full max-w-sm font-medium">
-                    AED — United Arab Emirates Dirham
-                  </div>
-                  <p className="text-[11px] text-mute leading-relaxed">
-                    All ingredient inventory prices, compounding batches, and bottle costs are converted and stored in AED.
-                  </p>
-                </div>
-              </Panel>
-
               <Panel title="Currency Exchange Rates (AED per 1 Unit)">
                 <TableWrap>
                   <thead>
@@ -764,12 +744,26 @@ export function SettingsClient({
                   </tbody>
                 </TableWrap>
               </Panel>
+              </div>
+              <div>
+              <Panel title="Valuation Currency">
+                <div className="p-4 flex flex-col gap-2">
+                  <div className="rounded border border-ink-700 bg-ink-950 px-3.5 py-2.5 text-xs text-bright w-full max-w-sm font-medium">
+                    AED — United Arab Emirates Dirham
+                  </div>
+                  <p className="text-[11px] text-mute leading-relaxed">
+                    All ingredient inventory prices, compounding batches, and bottle costs are converted and stored in AED.
+                  </p>
+                </div>
+              </Panel>
+              </div>
             </div>
           )}
 
           {/* TAB 5: AI & SYSTEM */}
           {activeTab === "intelligence" && (
-            <div className="flex flex-col gap-6">
+            <div className="m-settings">
+              <div>
               <Panel title="Olfactory AI Intelligence">
                 <form action={handleSave} className="flex flex-col gap-5 p-4">
                   <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
@@ -803,7 +797,7 @@ export function SettingsClient({
                       />
                       {hasGoogleKey && (
                         <label className="mt-1.5 flex items-center gap-1.5 text-[11px] text-mute">
-                          <input type="checkbox" name="clearGoogleApiKey" value="1" />
+                          <input type="checkbox" name="clearGoogleApiKey" value="1" className="w-auto" />
                           Remove the saved key
                         </label>
                       )}
@@ -820,7 +814,7 @@ export function SettingsClient({
                       />
                       {hasOpenaiKey && (
                         <label className="mt-1.5 flex items-center gap-1.5 text-[11px] text-mute">
-                          <input type="checkbox" name="clearOpenaiApiKey" value="1" />
+                          <input type="checkbox" name="clearOpenaiApiKey" value="1" className="w-auto" />
                           Remove the saved key
                         </label>
                       )}
@@ -835,6 +829,8 @@ export function SettingsClient({
                 </form>
               </Panel>
 
+              </div>
+              <div>
               <Panel title="Security & Confidentiality">
                 <div className="flex items-center justify-between p-4">
                   <div>
@@ -929,6 +925,7 @@ export function SettingsClient({
                   </div>
                 </div>
               </Panel>
+              </div>
             </div>
           )}
 
@@ -944,33 +941,56 @@ export function SettingsClient({
     </div>
   );
 }
-/** Built-in colour schemes. The choice applies at once and is kept in a cookie for a year. */
-function ThemePicker({ initial }: { initial: Scheme }) {
-  const [scheme, setScheme] = useState(initial);
-  const choose = (id: Scheme) => {
+const keep = (name: string, value: string) => {
+  document.cookie = `${name}=${value}; path=/; max-age=31536000; samesite=lax`;
+};
+
+/** Colour scheme and signal accent. A choice applies at once and is kept in a cookie for a year. */
+function ThemePicker({ scheme: savedScheme, accent: savedAccent }: { scheme: Scheme; accent: Accent }) {
+  const [scheme, setScheme] = useState(savedScheme);
+  const [accent, setAccent] = useState(savedAccent);
+  const chooseScheme = (id: Scheme) => {
     setScheme(id);
     document.documentElement.dataset.scheme = id;
-    document.cookie = `${THEME_COOKIE}=${id}; path=/; max-age=31536000; samesite=lax`;
+    keep(THEME_COOKIE, id);
+  };
+  const chooseAccent = (id: Accent) => {
+    setAccent(id);
+    document.documentElement.dataset.accent = id;
+    keep(ACCENT_COOKIE, id);
   };
   return (
-    <Panel title="Appearance">
-      <fieldset className="grid grid-cols-1 gap-3 p-4 sm:grid-cols-3">
-        <legend className="sr-only">Colour scheme</legend>
-        {SCHEMES.map((s) => (
-          <label
-            key={s.id}
-            className={`m-0 flex cursor-pointer flex-col gap-1 rounded-md border p-3 transition-colors ${
-              scheme === s.id ? "border-jade bg-jade-muted" : "border-ink-700 hover:border-ink-500"
-            }`}
-          >
-            <span className="flex items-center gap-2 text-[13px] font-semibold text-bright">
-              <input type="radio" name="scheme" value={s.id} checked={scheme === s.id} onChange={() => choose(s.id)} className="w-auto" />
-              {s.label}
-            </span>
-            <span className="text-[12px] font-normal text-dim">{s.note}</span>
-          </label>
-        ))}
-      </fieldset>
+    <Panel title="Theme & accent">
+      <div className="flex flex-col gap-[18px] pb-[22px] pt-2">
+        <div role="group" aria-labelledby="scheme-label">
+          <div id="scheme-label" className="m-cap mb-2 text-[11px]">Surface theme</div>
+          <div className="m-seg is-wide max-w-full overflow-x-auto">
+            {SCHEMES.map((s) => (
+              <button
+                key={s.id}
+                type="button"
+                aria-pressed={scheme === s.id}
+                onClick={() => chooseScheme(s.id)}
+                className={`whitespace-nowrap ${scheme === s.id ? "m-bevel-raised font-medium !text-bright" : ""}`}
+              >
+                {s.label}
+              </button>
+            ))}
+          </div>
+        </div>
+        <div role="group" aria-labelledby="accent-label">
+          <div id="accent-label" className="m-cap mb-2 text-[11px]">Signal accent</div>
+          <div className="flex flex-wrap gap-2.5">
+            {ACCENTS.map((a) => (
+              <button key={a.id} type="button" aria-pressed={accent === a.id} onClick={() => chooseAccent(a.id)} className="m-accent-pick">
+                <i aria-hidden style={{ background: a.hex, boxShadow: `0 0 10px -1px ${a.hex}` }} />
+                {a.label}
+                <span className="num text-[11px] font-normal text-mute">{a.hex}</span>
+              </button>
+            ))}
+          </div>
+        </div>
+      </div>
     </Panel>
   );
 }

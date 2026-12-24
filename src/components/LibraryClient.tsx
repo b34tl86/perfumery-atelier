@@ -1,6 +1,6 @@
 "use client";
 
-import { Icon } from "@/components/icons";
+import { FamilyTile, Icon } from "@/components/icons";
 import { useState, useMemo, useEffect, useRef } from "react";
 import { useBenchPrefs } from "./bench-prefs";
 import { printBrand } from "@/lib/brandAssets";
@@ -16,21 +16,24 @@ import {
   Button,
   DeleteConfirmModal,
   Empty,
+  IdTag,
+  IfraChip,
   LinkButton,
-  Panel,
+  PageHeader,
   PyramidBar,
   SearchInput,
   SelectionCheck,
-  StatusTag,
+  SortField,
+  SortTh,
+  Stat,
   TableWrap,
   Td,
   Th,
-  SortTh,
+  ToolField,
   Tr,
   UndoToastBottom,
-  PageHeader,
 } from "./ui";
-import { CLASSIFICATIONS, FAMILIES, STATUSES, labelize, n1 } from "@/lib/format";
+import { CLASSIFICATIONS, FAMILIES, STATUSES, ago, labelize, n1 } from "@/lib/format";
 import { costMoney } from "@/lib/currency";
 
 type Tab = "all" | "formulas" | "accords" | "inspired";
@@ -53,6 +56,34 @@ interface LibraryItem {
   updatedAt: Date; deletedAt?: Date | null;
   raw: FormulaSummary | Accord;
   analysis: ReturnType<typeof analyseFormula>;
+}
+
+/** Lines whose material is out of stock or no longer exists. */
+const missingOf = (r: LibraryItem) =>
+  r.analysis.lines.filter((l) => l.ingredient.stockG <= 0).length + r.analysis.unresolved.length;
+/** The tightest IFRA limit it meets, as a share of that limit. */
+const ratioOf = (r: LibraryItem) => (r.analysis.ifra.length ? Math.max(...r.analysis.ifra.map((x) => x.ratio)) : null);
+
+function FormulaFigures({ items, summary }: { items: LibraryItem[]; summary?: { newThisMonth: number; macerating: number; nextReadyDays: number | null } }) {
+  const ratios = items.map(ratioOf);
+  const over = ratios.filter((x) => x !== null && x > 1).length;
+  const unchecked = ratios.filter((x) => x === null).length;
+  const priced = items.filter((i) => i.analysis.unpriced === 0 && i.analysis.costPerGCompound > 0);
+  const average = priced.reduce((s, i) => s + i.analysis.costPerGCompound, 0) / (priced.length || 1);
+  return (
+    <div className="m-kpis">
+      <Stat label="Live formulas" value={items.length} sub={summary && `${summary.newThisMonth} new this month`} />
+      <Stat
+        label="Within IFRA"
+        value={<>{items.length - over - unchecked}<span className="text-[20px] text-mute"> / {items.length}</span></>}
+        sub={over ? <span className="text-danger">{over} over a limit</span> : unchecked ? `${unchecked} not checked` : "all checked"}
+      />
+      <Stat label="Avg cost / g" value={priced.length ? average.toFixed(2) : "—"} sub={`AED, over the ${priced.length} fully priced`} />
+      {summary && (
+        <Stat label="In maceration" value={summary.macerating} sub={summary.nextReadyDays === null ? "nothing resting" : `next ready in ${summary.nextReadyDays}d`} />
+      )}
+    </div>
+  );
 }
 
 function DeleteItem({ item, onDelete }: { item: LibraryItem; onDelete: () => void }) {
@@ -104,6 +135,7 @@ export function LibraryClient({
   initialTab = "all",
   startNew = false,
   tableRowsPerPage = 25,
+  summary,
 }: {
   formulas: FormulaSummary[];
   accords: Accord[];
@@ -113,6 +145,8 @@ export function LibraryClient({
   initialTab?: Tab;
   tableRowsPerPage?: number;
   startNew?: boolean;
+  /** What the page read from the clock and the batches, for the figures over the formulas. */
+  summary?: { newThisMonth: number; macerating: number; nextReadyDays: number | null };
 }) {
   const prefs = useBenchPrefs();
   const [tab] = useState<Tab>(initialTab);
@@ -123,7 +157,7 @@ export function LibraryClient({
   const [family, setFamily] = useState("");
   const [status, setStatus] = useState("");
   const [availability, setAvailability] = useState("");
-  const [viewMode, setViewMode] = useState<"list" | "cards">("list");
+  const [viewMode, setViewMode] = useState<"list" | "cards">(initialTab === "accords" ? "cards" : "list");
   const [importing, setImporting] = useState(false);
   const [creating, setCreating] = useState<"formula" | "accord" | null>(startNew ? (initialTab === "accords" ? "accord" : "formula") : null);
   const [previewItem, setPreviewItem] = useState<LibraryItem | null>(null);
@@ -155,9 +189,9 @@ export function LibraryClient({
     if (cascadeTimer.current) clearTimeout(cascadeTimer.current);
   }, []);
 
-  type SortKey = "name" | "status" | "version" | "concentration" | "lines" | "cost" | "ifra" | "updatedAt";
-  const [sort, setSort] = useState<SortKey>("updatedAt");
-  const [desc, setDesc] = useState(true);
+  type SortKey = "name" | "family" | "status" | "version" | "concentration" | "lines" | "cost" | "ifra" | "updatedAt";
+  const [sort, setSort] = useState<SortKey>(initialTab === "accords" ? "name" : "updatedAt");
+  const [desc, setDesc] = useState(initialTab !== "accords");
 
   const toggleSort = (k: SortKey) => {
     if (sort === k) setDesc(!desc);
@@ -302,15 +336,11 @@ export function LibraryClient({
       let cmp = 0;
       switch (sort) {
         case "name": cmp = a.name.localeCompare(b.name); break;
+        case "family": cmp = (a.family || "").localeCompare(b.family || ""); break;
         case "status": cmp = (a.status || "").localeCompare(b.status || ""); break;
         case "version": cmp = (a.version || 0) - (b.version || 0); break;
         case "concentration": cmp = (a.concentration || 0) - (b.concentration || 0); break;
-        case "lines": {
-          const aMissing = a.analysis.lines.filter(l => l.ingredient && l.ingredient.stockG <= 0).length + (a.analysis.unresolved?.length || 0);
-          const bMissing = b.analysis.lines.filter(l => l.ingredient && l.ingredient.stockG <= 0).length + (b.analysis.unresolved?.length || 0);
-          cmp = -(aMissing - bMissing) || a.analysis.lines.length - b.analysis.lines.length;
-          break;
-        }
+        case "lines": cmp = missingOf(a) - missingOf(b) || a.analysis.lines.length - b.analysis.lines.length; break;
         case "cost": cmp = a.analysis.costPerGCompound - b.analysis.costPerGCompound; break;
         case "ifra": 
           cmp = a.analysis.ifra.filter(x => x.ratio > 1).length - b.analysis.ifra.filter(x => x.ratio > 1).length; 
@@ -412,13 +442,21 @@ export function LibraryClient({
     cascadeTimer.current = setTimeout(() => setCascadingSelection(false), 700);
   };
 
-  const filtering = Boolean(search || classification || status);
+  const shownItems = items.filter((i) => !i.deletedAt && (tab === "all" || `${i.type}s` === tab));
+  const noun = tab === "accords" ? "accord" : "formula";
+  const sorts: Partial<Record<SortKey, string>> = {
+    name: "Name", cost: "Cost / g", ...(tab === "accords" ? { family: "Family" } : { concentration: "Concentration" }),
+    updatedAt: "Updated", status: "Status", version: "Version", lines: "Missing materials", ifra: "Over IFRA",
+  };
+  const resetFilters = () => {
+    setSearch(""); setClassification(""); setFamily(""); setStatus(""); setAvailability(""); setPage(1);
+  };
 
   return (
-    <div className="space-y-4">
+    <div className="space-y-[18px]">
       <PageHeader
         title={tab === "accords" ? "Accords" : tab === "formulas" ? "Formulas" : "Library"}
-        meta={filtering ? `${filtered.length} matching` : filtered.length}
+        meta={`${filtered.length} of ${shownItems.length} ${tab === "accords" ? "accords" : tab === "formulas" ? "formulas" : "items"}`}
         actions={
           <>
             {selecting && (
@@ -446,6 +484,14 @@ export function LibraryClient({
                 <button onClick={() => runExport("pdf")} className="text-left px-3 py-1.5 text-[11px] hover:bg-ink-800 text-ink-300 hover:text-bright">To PDF</button>
               </div>
             </div>
+            <LinkButton href={`/${noun}s/compare`}>Compare</LinkButton>
+            <div className="m-seg" role="group" aria-label="View mode">
+              {(["cards", "list"] as const).map((v) => (
+                <button key={v} type="button" aria-pressed={viewMode === v} onClick={() => setViewMode(v)} className={viewMode === v ? "m-bevel-raised font-medium !text-bright" : ""}>
+                  {v === "cards" ? "Cards" : "List"}
+                </button>
+              ))}
+            </div>
             <Button
               variant="primary"
               size="md"
@@ -456,11 +502,15 @@ export function LibraryClient({
           </>
         }
       />
-      <Panel>
-        <div className="m-toolbar-well m-3 flex flex-wrap items-end gap-2.5 p-3">
-          <div className="min-w-[180px] flex-1">
-            <label>Search</label>
+
+      {tab === "formulas" && <FormulaFigures items={shownItems} summary={summary} />}
+
+      {/* An accord's filters stand over its cards; a table's are part of its card. */}
+      <div className={viewMode === "list" ? "ov-card m-section min-w-0" : "min-w-0 space-y-[18px]"}>
+        <div className="m-toolbar">
+          <ToolField label="Search" className="min-w-[180px] flex-1">
             <SearchInput
+              showIcon={false}
               value={search}
               onChange={(e) => {
                 setSearch(e.target.value);
@@ -470,135 +520,88 @@ export function LibraryClient({
                 setSearch("");
                 setPage(1);
               }}
-              placeholder={`Search ${tab}...`}
+              placeholder={`Search ${tab}…`}
             />
-          </div>
-          {tab === "formulas" && (
-            <div className="w-32">
-              <label>Classes</label>
-              <select value={classification} onChange={(e) => {
-                setClassification(e.target.value);
-                setPage(1);
-              }}>
-                <option value="">All</option>
-                {CLASSIFICATIONS.map((c) => <option key={c} value={c}>{c}</option>)}
-              </select>
-            </div>
-          )}
+          </ToolField>
+          <ToolField label="Classes">
+            <select value={classification} onChange={(e) => { setClassification(e.target.value); setPage(1); }}>
+              <option value="">All</option>
+              {CLASSIFICATIONS.map((c) => <option key={c} value={c}>{c}</option>)}
+            </select>
+          </ToolField>
           {tab === "accords" && (
-            <>
-              <div className="w-32">
-                <label>Classes</label>
-                <select value={classification} onChange={(e) => {
-                  setClassification(e.target.value);
-                  setPage(1);
-                }}>
-                  <option value="">All</option>
-                  {CLASSIFICATIONS.map((c) => <option key={c} value={c}>{c}</option>)}
-                </select>
-              </div>
-              <div className="w-32">
-                <label>Families</label>
-                <select value={family} onChange={(e) => {
-                  setFamily(e.target.value);
-                  setPage(1);
-                }}>
-                  <option value="">All</option>
-                  {FAMILIES.map((f) => <option key={f} value={f}>{labelize(f)}</option>)}
-                </select>
-              </div>
-            </>
+          <ToolField label="Families">
+            <select value={family} onChange={(e) => { setFamily(e.target.value); setPage(1); }}>
+              <option value="">All</option>
+              {FAMILIES.map((f) => <option key={f} value={f}>{labelize(f)}</option>)}
+            </select>
+          </ToolField>
           )}
-          <div className="w-32">
-            <label>Status</label>
-            <select value={status} onChange={(e) => {
-              setStatus(e.target.value);
-              setPage(1);
-            }}>
+          <ToolField label="Status">
+            <select value={status} onChange={(e) => { setStatus(e.target.value); setPage(1); }}>
               <option value="">All</option>
               {STATUSES.map((s) => <option key={s} value={s}>{labelize(s)}</option>)}
             </select>
-          </div>
-          <div className="w-36">
-            <label>Availability</label>
-            <select value={availability} onChange={(e) => {
-              setAvailability(e.target.value);
-              setPage(1);
-            }}>
+          </ToolField>
+          <ToolField label="Availability">
+            <select value={availability} onChange={(e) => { setAvailability(e.target.value); setPage(1); }}>
               <option value="">All</option>
               <option value="ready">Ready</option>
               <option value="missing">Missing materials</option>
               <option value="partial">Partial availability</option>
             </select>
-          </div>
-          <div className="m-seg ml-auto" role="group" aria-label="View mode">
-            <button
-              type="button"
-              aria-pressed={viewMode === "list"}
-              onClick={() => setViewMode("list")}
-              className={viewMode === "list" ? "m-bevel-raised font-medium !text-bright" : ""}
-            >
-              List
-            </button>
-            <button
-              type="button"
-              aria-pressed={viewMode === "cards"}
-              onClick={() => setViewMode("cards")}
-              className={viewMode === "cards" ? "m-bevel-raised font-medium !text-bright" : ""}
-            >
-              Cards
-            </button>
-          </div>
-
+          </ToolField>
+          <SortField options={sorts} sort={sort} desc={desc} onSort={toggleSort} onFlip={() => setDesc(!desc)} />
+          <button type="button" onClick={resetFilters} className="m-reset">Reset</button>
         </div>
 
-        
         {creating && renderCreateForm()}
 
         {filtered.length === 0 ? (
           <Empty>No items match your criteria.</Empty>
         ) : viewMode === "cards" ? (
-          <div className="grid grid-cols-1 gap-3.5 p-4 sm:grid-cols-2 xl:grid-cols-3">
+          <div className="m-cards">
             {paginatedRows.map((r) => {
               const breaches = r.analysis.ifra.filter((x) => x.ratio > 1).length;
+              // The materials that make up most of it, by share.
+              const members = [...r.analysis.lines].sort((a, b) => b.pct - a.pct);
               return (
                 <article
                   key={r.id}
                   onClick={() => setPreviewItem(r)}
-                  className="ov-card cursor-pointer space-y-3 p-5 transition-transform duration-150 hover:-translate-y-0.5"
+                  className="ov-card m-section min-w-0 cursor-pointer !gap-4 transition-transform duration-150 hover:-translate-y-0.5"
                 >
-                  <div className="flex items-start justify-between gap-2.5">
-                    <div className="flex min-w-0 items-center gap-3">
-                      <span className="m-bevel-raised grid h-[34px] w-[34px] shrink-0 place-items-center rounded-[12px] text-dim">
-                        <Icon name={r.type === "formula" ? "formulas" : "accords"} />
-                      </span>
-                      <div className="min-w-0">
-                        <Link
-                          href={`/${r.type}s/${r.id}`}
-                          onClick={(e) => e.stopPropagation()}
-                          className="block truncate text-[15px] font-medium text-bright hover:text-jade"
-                        >
+                  <div className="flex items-center justify-between gap-3">
+                    <div className="flex min-w-0 items-center gap-2.5">
+                      {r.family ? <FamilyTile family={r.family} /> : (
+                        <span className="m-bevel-raised grid h-[34px] w-[34px] shrink-0 place-items-center rounded-[12px] text-dim">
+                          <Icon name={r.type === "formula" ? "formulas" : "accords"} />
+                        </span>
+                      )}
+                      <h2 className="min-w-0 truncate text-[18px] font-medium tracking-[-0.01em]" title={r.brief || r.notes || r.name}>
+                        <Link href={`/${r.type}s/${r.id}`} onClick={(e) => e.stopPropagation()} className="text-bright hover:text-jade">
                           {r.name}
                         </Link>
-                        <div className="num text-[11px] text-mute">
-                          {r.version ? `v${r.version} · ` : ""}
-                          {r.analysis.lines.length} lines
-                          {r.concentration ? ` · ${n1(r.concentration)}%` : ""}
-                        </div>
-                      </div>
+                      </h2>
                     </div>
-                    {r.status && <StatusTag status={r.status} />}
+                    <IdTag>{costMoney(r.analysis.costPerGCompound, r.analysis.unpriced, { decimals: 2 })}/g</IdTag>
                   </div>
-                  {(r.brief || r.notes) && (
-                    <p className="line-clamp-2 text-[12.5px] leading-snug text-dim">{r.brief || r.notes}</p>
-                  )}
-                  <PyramidBar pyramid={r.analysis.pyramid} height={5} />
-                  <div className="flex items-center justify-between gap-2 pt-0.5 text-[11.5px]">
-                    <span className="num text-bright">
-                      {costMoney(r.analysis.costPerGCompound, r.analysis.unpriced, { decimals: 3 })}/g
+                  <PyramidBar pyramid={r.analysis.pyramid} height={6} />
+                  <div className="flex flex-wrap gap-1.5">
+                    {members.slice(0, 4).map((l, i) => (
+                      <span key={i} className="num inline-flex h-[26px] max-w-full items-center truncate rounded-full border border-ink-700 bg-ink-850 px-2.5 text-[11.5px] text-bright">
+                        {l.ingredient.name}{l.dilution < 100 ? ` (${l.dilution}%)` : ""}
+                      </span>
+                    ))}
+                    {members.length > 4 && <span className="num inline-flex h-[26px] items-center px-1 text-[11.5px] text-mute">+{members.length - 4} more</span>}
+                  </div>
+                  <div className="mt-auto flex items-center justify-between gap-2">
+                    <span className="num text-[11.5px] text-mute">
+                      {[r.version && `v${r.version}`, r.status && labelize(r.status)].filter(Boolean).join(" · ")}
+                      {breaches > 0 && <span className="text-danger"> · {breaches} over IFRA</span>}
                     </span>
-                    <span className={breaches > 0 ? "num text-danger" : "text-mute"}>
-                      {breaches > 0 ? `${breaches} IFRA over` : new Date(r.updatedAt).toISOString().split("T")[0]}
+                    <span className="shrink-0 whitespace-nowrap" onClick={(e) => e.stopPropagation()}>
+                      <LinkButton href={`/${r.type}s/${r.id}`}>{r.type === "accord" ? "Open builder →" : "Open sheet →"}</LinkButton>
                     </span>
                   </div>
                 </article>
@@ -606,7 +609,7 @@ export function LibraryClient({
             })}
           </div>
         ) : (
-          <TableWrap>
+          <TableWrap fit tableClassName="!min-w-[760px]">
             <thead>
               <tr>
                 {selecting && (
@@ -646,20 +649,23 @@ export function LibraryClient({
                 >
                   {tab === "accords" ? "Accord" : tab === "formulas" ? "Formula" : "Item"}
                 </SortTh>
-                <SortTh k="status" sort={sort} desc={desc} onSort={toggleSort}>Status</SortTh>
-                <SortTh k="version" sort={sort} desc={desc} onSort={toggleSort} align="right">Ver</SortTh>
-                <SortTh k="concentration" sort={sort} desc={desc} onSort={toggleSort} align="right">Conc %</SortTh>
-                <SortTh k="lines" sort={sort} desc={desc} onSort={toggleSort} align="right">Lines</SortTh>
-                <Th>Structure T / H / B</Th>
-                <SortTh k="cost" sort={sort} desc={desc} onSort={toggleSort} align="right">AED/g cpd</SortTh>
-                <SortTh k="ifra" sort={sort} desc={desc} onSort={toggleSort} align="right">IFRA</SortTh>
-                <SortTh k="updatedAt" sort={sort} desc={desc} onSort={toggleSort}>Updated</SortTh>
+                {tab === "accords" ? (
+                  <>
+                    <SortTh k="family" sort={sort} desc={desc} onSort={toggleSort}>Family</SortTh>
+                    <Th>Members</Th>
+                  </>
+                ) : (
+                  <SortTh k="concentration" sort={sort} desc={desc} onSort={toggleSort}>Conc.</SortTh>
+                )}
+                <Th>Volatility</Th>
+                <SortTh k="cost" sort={sort} desc={desc} onSort={toggleSort} align="right">Cost / g</SortTh>
+                <SortTh k="updatedAt" sort={sort} desc={desc} onSort={toggleSort} align="right">Updated</SortTh>
+                <SortTh k="ifra" sort={sort} desc={desc} onSort={toggleSort} align="right">Safety</SortTh>
                 <Th />
               </tr>
             </thead>
             <tbody>
               {paginatedRows.map((r, index) => {
-                const breaches = r.analysis.ifra.filter((x) => x.ratio > 1).length;
                 return (
                   <Tr 
                     key={r.id}
@@ -678,71 +684,38 @@ export function LibraryClient({
                     )}
                     <Td className="max-w-[320px]">
                       <div className="flex items-center gap-3">
-                      <span className="m-bevel-raised grid h-[34px] w-[34px] shrink-0 place-items-center rounded-[12px] text-dim"><Icon name={r.type === "formula" ? "formulas" : "accords"} /></span>
-                      <div className="flex min-w-0 flex-col">
-                        <div className="flex items-center gap-2">
+                        {r.family ? <FamilyTile family={r.family} /> : (
+                          <span className="m-bevel-raised grid h-[34px] w-[34px] shrink-0 place-items-center rounded-[12px] text-dim"><Icon name={r.type === "formula" ? "formulas" : "accords"} /></span>
+                        )}
+                        <div className="min-w-0">
                           <Link
                             href={`/${r.type}s/${r.id}`}
-                            className="font-medium text-bright hover:text-jade transition-colors truncate"
+                            title={r.brief || r.notes || undefined}
+                            className="block truncate text-[14.5px] font-medium leading-[1.3] text-bright transition-colors hover:text-jade"
                           >
                             {r.name}
                           </Link>
-                          {r.code && <span className="num text-[11px] text-mute">{r.code}</span>}
-                          {tab === "all" && (
-                            <span className={`text-[11px] px-1 py-0.5 rounded border font-medium ${r.type === 'formula' ? 'text-jade border-jade-dim bg-jade-muted' : 'text-top border-top/30 bg-top/10'}`}>
-                              {r.type === 'formula' ? 'F' : 'A'}
-                            </span>
-                          )}
-                        </div>
-                        {(r.brief || r.notes) && (
-                          <div className="text-[11px] text-mute truncate mt-0.5 leading-snug">
-                            {r.brief || r.notes}
+                          <div className="num truncate text-[11.5px] leading-[1.3] text-mute">
+                            {[r.code, r.version && `v${r.version}`, `${r.analysis.lines.length + r.analysis.unresolved.length} lines`, r.status && labelize(r.status)].filter(Boolean).join(" · ")}
+                            {missingOf(r) > 0 && <span className="text-danger"> · {missingOf(r)} missing</span>}
                           </div>
-                        )}
-                      </div>
-                      </div>
-                    </Td>
-                    <Td>
-                      {r.status ? <StatusTag status={r.status} /> : <span className="text-mute">—</span>}
-                    </Td>
-                    <Td align="right" mono className="text-bright">{r.version || <span className="text-mute">—</span>}</Td>
-                    <Td align="right" mono className="text-bright">{r.concentration ? n1(r.concentration) : <span className="text-mute">—</span>}</Td>
-                    <Td align="right" mono className="text-bright">
-                      {r.analysis.lines.length + (r.analysis.unresolved?.length || 0)}
-                      {(() => {
-                        const missing = r.analysis.lines.filter(l => l.ingredient && l.ingredient.stockG <= 0).length + (r.analysis.unresolved?.length || 0);
-                        return missing > 0 ? (
-                          <><span className="text-mute/50">/</span><span className="text-danger">{missing}</span></>
-                        ) : (
-                          <span className="text-mute/50">/0</span>
-                        );
-                      })()}
-                    </Td>
-                    <Td className="w-40">
-                      <div className="flex flex-col gap-1">
-                        <PyramidBar pyramid={r.analysis.pyramid} height={4} />
-                        <div className="num flex gap-1.5 text-[11px] text-mute">
-                          <span>{n1(r.analysis.pyramid.top)}</span>
-                          <span className="text-mute/40">/</span>
-                          <span>{n1(r.analysis.pyramid.heart)}</span>
-                          <span className="text-mute/40">/</span>
-                          <span>{n1(r.analysis.pyramid.base)}</span>
                         </div>
                       </div>
                     </Td>
-                    <Td align="right" mono>
-                      <span className="text-bright">{costMoney(r.analysis.costPerGCompound, r.analysis.unpriced, { decimals: 3 })}</span>
+                    {tab === "accords" ? (
+                      <>
+                        <Td className="text-[13px] text-dim">{r.family ? labelize(r.family) : "—"}</Td>
+                        <Td className="max-w-[240px] truncate text-[12px] text-mute">{r.analysis.lines.map((l) => l.ingredient.name).join(", ")}</Td>
+                      </>
+                    ) : (
+                      <Td mono className="text-[12.5px] text-bright">{r.concentration ? `${n1(r.concentration)}%` : <span className="text-mute">—</span>}</Td>
+                    )}
+                    <Td className="w-40"><PyramidBar pyramid={r.analysis.pyramid} height={6} /></Td>
+                    <Td align="right" mono className="text-[12.5px] text-bright">{costMoney(r.analysis.costPerGCompound, r.analysis.unpriced, { decimals: 2 })}</Td>
+                    <Td align="right" mono className="text-[12px] text-mute">
+                      <time dateTime={r.updatedAt.toISOString()} title={r.updatedAt.toISOString().split("T")[0]} suppressHydrationWarning>{ago(r.updatedAt)}</time>
                     </Td>
-                    <Td align="right">
-                      {breaches > 0 ? (
-                        <span className="num text-danger text-[11px]">{breaches} over</span>
-                      ) : (
-                        <span className="text-mute">—</span>
-                      )}
-                    </Td>
-                    <Td className="num text-[11px] text-mute">
-                      {new Date(r.updatedAt).toISOString().split('T')[0]}
-                    </Td>
+                    <Td align="right"><IfraChip ratio={ratioOf(r)} /></Td>
                     <Td align="right">
                       <DeleteItem item={r} onDelete={() => setDeleteIds([r.id])} />
                     </Td>
@@ -765,7 +738,7 @@ export function LibraryClient({
             </div>
           </div>
         )}
-      </Panel>
+      </div>
 
       {undoToast && (
         <UndoToastBottom

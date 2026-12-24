@@ -4,13 +4,14 @@ import { BASE, CURRENCIES, FALLBACK_RATES } from "@/lib/currency";
 import { getRates, listRates } from "@/lib/fx";
 import { cookies } from "next/headers";
 import { SettingsClient } from "@/components/SettingsClient";
-import { schemeOf, THEME_COOKIE } from "@/lib/theme";
+import { ACCENT_COOKIE, accentOf, schemeOf, THEME_COOKIE } from "@/lib/theme";
 
 export const dynamic = "force-dynamic";
 export const metadata = { title: "Settings — Atelier" };
 
 export default async function SettingsPage() {
   const account = await requireSession();
+  const jar = await cookies();
   const [settings, rates, rows, ingredients, brandAssets] = await Promise.all([getSettings(), getRates(), listRates(), listIngredients(), listBrandAssets()]);
   const cached = new Map(rows.map((r) => [r.code, r]));
   const entries = CURRENCIES.filter((c) => c.code !== BASE).map((c) => {
@@ -41,7 +42,8 @@ export default async function SettingsPage() {
       aiGatewayConnected={aiGatewayConnected}
       ingredients={ingredients}
       brandAssets={brandAssets}
-      scheme={schemeOf((await cookies()).get(THEME_COOKIE)?.value)}
+      scheme={schemeOf(jar.get(THEME_COOKIE)?.value)}
+      accent={accentOf(jar.get(ACCENT_COOKIE)?.value)}
     />
   );
 }

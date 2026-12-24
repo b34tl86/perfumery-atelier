@@ -10,9 +10,8 @@ import { SearchInput } from "./ui";
  * alignments; this is the one both use now. It only lays the controls out:
  * every change is handed back to the sheet, which does exactly what it did.
  *
- * One row, read left to right: find and order the lines, then how the batch
- * is made. Where a row cannot fit, as on a phone, it wraps between the two
- * halves and never inside the batch controls.
+ * Two rows: find and order the lines, then how the batch is made. On a phone
+ * the first may wrap; the batch controls stay together.
  */
 export function SheetControls({
   noun,
@@ -52,14 +51,13 @@ export function SheetControls({
   /** What only one sheet has, such as a formula's concentration. */
   extra?: ReactNode;
 }) {
-  const select = "shrink-0 rounded-[10px] border border-ink-700/70 bg-ink-900 px-2.5 py-1 text-xs outline-none transition-colors hover:border-ink-600 focus:border-jade-dim";
   const segment = (on: boolean) =>
     `rounded-[8px] px-2.5 py-1 text-[11px] font-medium transition-all ${
       on ? "m-bevel-raised text-bright" : "border border-transparent text-mute hover:text-bright"
     }`;
 
   return (
-    <div className="m-toolbar-well mx-4 my-3 flex flex-wrap items-center gap-x-2 gap-y-2 px-3 py-2.5 text-xs sm:px-3.5">
+    <div className="m-toolbar mx-[18px] mb-2 mt-1 flex flex-wrap items-center text-xs">
       {/* Find and order the lines. */}
       <SearchInput
         id={`${noun}-search`}
@@ -67,9 +65,10 @@ export function SheetControls({
         onChange={(e) => onSearch(e.target.value)}
         onClear={() => onSearch("")}
         placeholder="Filter materials..."
+        showIcon={false}
         containerClassName="min-w-[7rem] flex-1 basis-28"
       />
-      <select value={filter} onChange={(e) => onFilter(e.target.value)} className={`${select} w-[6.25rem]`} aria-label={`Filter the ${noun}`}>
+      <select value={filter} onChange={(e) => onFilter(e.target.value)} className="shrink-0" aria-label={`Filter the ${noun}`}>
         <option value="">No filter</option>
         <optgroup label="Pyramid">
           <option value="note:top">Top Note</option>
@@ -88,7 +87,7 @@ export function SheetControls({
           <option value="stock:missing">Missing / To buy</option>
         </optgroup>
       </select>
-      <select value={sort} onChange={(e) => onSort(e.target.value)} disabled={sortDisabled} className={`${select} w-[7.25rem]`} aria-label={`Sort the ${noun}`}>
+      <select value={sort} onChange={(e) => onSort(e.target.value)} disabled={sortDisabled} className="shrink-0" aria-label={`Sort the ${noun}`}>
         <option value="">Sort by…</option>
         <option value="mass">Mixing order</option>
         <option value="alpha">Alphabetical</option>
@@ -96,7 +95,7 @@ export function SheetControls({
         <option value="tenacity">Tenacity</option>
         <option value="cost">Cost contribution</option>
       </select>
-      <select value={norm} onChange={(e) => onNorm(e.target.value)} disabled={normDisabled} className={`${select} w-[6.25rem]`} aria-label="Normalise the parts">
+      <select value={norm} onChange={(e) => onNorm(e.target.value)} disabled={normDisabled} className="shrink-0" aria-label="Normalise the parts">
         <option value="">Normalise…</option>
         <option value="1000">to 1000 parts</option>
         <option value="100">to 100%</option>
@@ -104,8 +103,7 @@ export function SheetControls({
       </select>
 
       {/* How the batch is made: kept together, so a wrap never splits it. */}
-      <div className="flex items-center gap-2">
-        <span className="hidden h-5 w-px bg-ink-700 sm:block" aria-hidden="true" />
+      <div className="flex basis-full flex-wrap items-center gap-x-2.5 gap-y-2">
         <div className="m-well flex items-center rounded-[11px] p-0.5" role="group" aria-label="When a dilution changes, keep">
           <button
             type="button"

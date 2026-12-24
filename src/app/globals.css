@@ -26,7 +26,7 @@
   --color-jade:        #131416;
   --color-jade-dim:    #7c8de6;
   --color-jade-muted:  #e3e8ff;
-  --color-accent:      #b9c6ff;
+  --color-accent:      var(--m-accent);
   --color-scrim:       #131416;
 
   /* Note positions: one volatility scale, top → base. */
@@ -260,7 +260,6 @@
   --color-jade:       #f2f3f5;
   --color-jade-dim:   #8494e8;
   --color-jade-muted: #24293d;
-  --color-accent:     #b9c6ff;
   --color-top:   #4cc9e8;
   --color-heart: #e8749b;
   --color-base:  #e0a458;
@@ -308,6 +307,18 @@
   --m-graphite-item-bot: #3c3f45;
   --m-ember: #ff5b3d;
   --m-ember-halo: rgba(255, 91, 61, 0.16);
+}
+/* ── Signal accent, chosen in Settings (periwinkle is the default) ── */
+[data-accent="lime"]  { --m-accent: #d4f54a; }
+[data-accent="mint"]  { --m-accent: #9be8c8; }
+[data-accent="amber"] { --m-accent: #ffc46b; }
+/* The selected tint and its edge follow the accent; Atlas keeps its indigo. */
+:root:is([data-accent="lime"], [data-accent="mint"], [data-accent="amber"]):not([data-scheme="atlas"]) {
+  --color-jade-dim: color-mix(in srgb, var(--m-accent) 55%, var(--color-mute));
+  --color-jade-muted: color-mix(in srgb, var(--m-accent) 14%, var(--color-ink-900));
+}
+:root[data-scheme="light"]:is([data-accent="lime"], [data-accent="mint"], [data-accent="amber"]) {
+  --color-jade-muted: color-mix(in srgb, var(--m-accent) 35%, #ffffff);
 }
 /* Family colours are earth tones made for paper; lift them on charcoal. */
 [data-scheme="dark"] :is(.atlas-cell, .atlas-swatch) { filter: brightness(1.55) saturate(0.9); }
@@ -725,6 +736,11 @@ body.privacy-mode .obfuscated {
   box-shadow: none;
 }
 
+/* The frame: sidebar and page together, at most 1760px and centred. The
+ * sidebar is fixed, so it finds the frame's left edge for itself. */
+.app-frame { max-width: 1760px; margin-inline: auto; }
+.app-side { left: calc(max(0px, (100% - 1760px) / 2) + 14px); }
+@media (width <= 760px) { .m-stage-pane.m-stage-pane { border-radius: 24px; } }
 .m-stage-pane {
   border-radius: 32px;
   background: linear-gradient(180deg, var(--m-stage) 0%, var(--m-stage-end) 100%);
@@ -874,6 +890,108 @@ body.privacy-mode .obfuscated {
   &[data-scheme="dark"] .m-glass { background: rgba(255, 255, 255, 0.04); }
 }
 
+/* ── Page layout, shared by every list ──────────────────────────────── */
+.page-actions { min-width: 0; max-width: 100%; }
+.page-actions .m-btn { display: inline-flex; align-items: center; justify-content: center; height: 40px; padding: 0 18px; font-size: 14px; white-space: nowrap; }
+.m-section { display: flex; flex-direction: column; gap: 14px; padding: 22px 24px; }
+.m-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 8px;
+  padding: 12px 14px;
+  border-radius: 18px;
+  background: var(--m-panel);
+  box-shadow: inset 0 0 0 1px var(--m-line);
+}
+.m-field { display: flex; flex-direction: column; gap: 4px; min-width: 0; margin: 0; }
+.m-field > span { padding-left: 2px; color: var(--color-mute); font-weight: 400; }
+:root:not([data-scheme="atlas"]) .m-field > span { font-family: var(--font-mono); letter-spacing: 0.1em; text-transform: uppercase; }
+.m-toolbar select, .m-select {
+  width: auto;
+  max-width: 190px;
+  height: 34px;
+  padding: 0 26px 0 10px;
+  font-weight: 500;
+  appearance: none;
+  cursor: pointer;
+  background: linear-gradient(45deg, transparent 50%, var(--color-mute) 50%) calc(100% - 14px) 14px / 5px 5px no-repeat,
+    linear-gradient(135deg, var(--color-mute) 50%, transparent 50%) calc(100% - 9px) 14px / 5px 5px no-repeat, var(--m-raised);
+  box-shadow: inset 0 1px 0 var(--m-rim-top);
+}
+.m-toolbar .field-box { height: 34px; background: var(--m-raised); }
+.m-toolbar .m-btn, .m-reset { height: 34px; border-radius: 10px; }
+:root:not([data-scheme="atlas"]) .m-select { border-radius: 10px; }
+.m-select.is-mini { height: 26px; padding: 0 22px 0 8px; font-size: 11px; background-position: calc(100% - 12px) 11px, calc(100% - 8px) 11px, 0 0; background-size: 4px 4px, 4px 4px, auto; }
+.m-toolbar input[type="number"] { height: 28px; padding: 0 8px; border-radius: 10px; background: var(--m-raised); appearance: textfield; }
+.m-toolbar input[type="number"]::-webkit-inner-spin-button { display: none; }
+.m-seg.is-mini { padding: 2px; border-radius: 11px; }
+.m-seg.is-mini button { min-height: 24px; padding: 0 9px; border-radius: 9px; font-size: 11px; }
+/* A card inside a window, and its rows of label and value. */
+.m-box { border: 1px solid var(--m-line); border-radius: 16px; background: var(--m-panel); }
+.m-accent-text { color: var(--m-accent); }
+:root:not([data-scheme="dark"]) .m-accent-text { color: var(--color-bright); }
+.m-ledger { display: flex; flex-direction: column; font-size: 12.5px; }
+.m-ledger > div { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 2px 12px; padding: 6px 0; border-top: 1px solid var(--m-line); }
+.m-ledger > div > :last-child:not(:first-child) { text-align: right; }
+.m-window .ov-card { border-radius: 16px; box-shadow: none; }
+.m-window .ov-card > header { padding: 12px 14px 8px; }
+.m-window .ov-card > header h2 { font-size: 13.5px; }
+.m-window table :is(th, td) { padding-inline: 5px; background: transparent; }
+.bench-side table :is(th, td) { padding-inline: 4px; background: transparent; }
+.bench-side table :is(th, td):first-child { padding-left: 16px; }
+.bench-side table :is(th, td):last-child { padding-right: 16px; }
+.bench-side .ov-card > header h2 { font-size: 14.5px; }
+.bench-side .ov-card { border-radius: 24px; }
+[data-scheme="atlas"] :is(.m-box, .m-window, .m-window .ov-card, .bench-side .ov-card, .m-select) { border-radius: 2px; }
+/* A sheet line: the family's mark, then the name with its note, then its facts. */
+.sheet-line { display: flex; align-items: center; gap: 9px; }
+@media (width >= 40rem) {
+  .sheet-wrap { padding-inline: 18px; }
+  .sheet :is(th, td) { padding: 8px 5px; border-color: var(--m-line); background: transparent; }
+  .sheet :is(th, td):first-child { padding-left: 0; }
+  .sheet :is(th, td):last-child { padding-right: 0; }
+  .sheet .sheet-name { min-width: 186px; }
+  .sheet td.sheet-name { font-size: 13px; }
+  .sheet .sheet-name .m-tag { padding: 0 7px; }
+  .sheet .sheet-name .truncate { max-width: none; white-space: normal; }
+  .sheet input[type="number"] { width: 58px; height: 28px; border-radius: 8px; appearance: textfield; }
+  .sheet input[type="number"]::-webkit-inner-spin-button { display: none; }
+  .sheet .sheet-dil select { width: 66px; height: 28px; border-radius: 8px; background-position: calc(100% - 12px) 12px, calc(100% - 8px) 12px, 0 0; }
+  .sheet .sheet-share { width: 44px; }
+  .sheet .sheet-comment { min-width: 0; }
+  .sheet .sheet-comment input { width: 100%; min-width: 64px; height: 26px; border-color: transparent; background: transparent; }
+  .sheet .sheet-comment input:is(:hover, :focus) { border-color: var(--m-line); background: var(--m-raised); }
+}
+.m-lot select { height: 34px; border-radius: 10px; background: var(--m-raised); }
+.m-lot .m-btn { display: inline-flex; align-items: center; border: 1px solid transparent; }
+.m-section :is(.m-lot, td, article) .m-btn, article.m-section .m-btn { height: 34px; padding: 0 14px; font-size: 13px; }
+.m-reset { padding: 0 11px; border: 1px dashed var(--color-ink-500); font-size: 12px; font-weight: 500; color: var(--color-dim); }
+.m-reset:hover { color: var(--color-bright); border-color: var(--color-bright); }
+.m-arr { font-size: 0.8em; color: var(--m-accent); }
+.m-section th:has(.m-arr) button { color: var(--color-bright); font-weight: 500; }
+:root:not([data-scheme="atlas"]) .m-toolbar input::placeholder { font-family: var(--font-mono); }
+:root:not([data-scheme="dark"]) .m-arr { color: var(--color-bright); }
+.m-section th { position: static; padding: 8px 10px 10px 0; background: transparent; border-color: var(--m-line); color: var(--color-mute); font-weight: 400; }
+.m-section td { padding: 11px 10px 11px 0; border-color: var(--m-line); }
+.m-section :is(th, td).text-right { padding-right: 0; padding-left: 10px; }
+.m-section tbody tr:last-child td { border-bottom: 0; }
+.m-section th:has([aria-sort], button) button { white-space: nowrap; }
+.m-kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 210px), 1fr)); gap: 14px; }
+.m-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 320px), 1fr)); gap: 16px; }
+/* Settings: a wide column and a narrow one, each card as tall as it needs. */
+.m-settings, .m-settings > div { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
+@media (width > 1200px) {
+  .m-settings { display: grid; grid-template-columns: minmax(0, 1.62fr) minmax(300px, 0.88fr); align-items: start; }
+  .m-settings > div:nth-child(2) form .grid { grid-template-columns: minmax(0, 1fr); }
+}
+.m-toolbar.m-compare { align-items: flex-start; }
+.m-compare select { width: 100%; max-width: none; }
+/* One lot, order or task as a row-wide card; hatched once it only has to be waited for. */
+.m-lot { display: flex; flex-direction: column; gap: 12px; padding: 15px 16px; border-radius: 20px; }
+.m-lot.is-waiting { box-shadow: inset 0 0 0 1px var(--m-line); }
+[data-scheme="atlas"] :is(.m-toolbar, .m-lot) { border-radius: 2px; }
+
 /* An odour family's mark on a wash of its colour. */
 .fam-tile {
   display: inline-grid;
@@ -937,6 +1055,31 @@ a.m-tile:hover { background: var(--m-raised); }
   color: var(--color-dim);
 }
 .m-seg button:hover { color: var(--color-bright); }
+/* Settings cards keep the preview's 24px inner margin, title and body alike. */
+.m-settings > div > .ov-card > header { padding: 22px 24px 6px; }
+.m-settings > div > .ov-card > header ~ * { padding-inline: 24px; }
+.m-settings > div > .ov-card > header ~ :has(> table) { padding-inline: 10px; }
+.m-settings button { white-space: nowrap; }
+.m-seg.is-wide button { min-height: 32px; padding: 0 14px; font-size: 13.5px; }
+.m-accent-pick {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 14px;
+  border-radius: 999px;
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--color-dim);
+  background: var(--m-soft);
+  box-shadow: inset 0 0 0 1px var(--m-line);
+}
+.m-accent-pick:hover { color: var(--color-bright); }
+.m-accent-pick[aria-pressed="true"] {
+  color: var(--color-bright);
+  background: var(--m-raised);
+  box-shadow: inset 0 0 0 1.5px var(--color-bright);
+}
+.m-accent-pick i { width: 14px; height: 14px; border-radius: 999px; }
 .m-insight {
   border-radius: 20px;
   background: var(--m-raised);

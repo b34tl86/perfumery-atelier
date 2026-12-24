@@ -18,6 +18,8 @@ export function Modal({
   open,
   onClose,
   title,
+  eyebrow,
+  icon,
   subtitle,
   children,
   footer,
@@ -28,10 +30,14 @@ export function Modal({
   open: boolean;
   onClose: () => void;
   title: React.ReactNode;
+  /** A small line above the title, such as a code. */
+  eyebrow?: React.ReactNode;
+  /** A mark beside the title. */
+  icon?: React.ReactNode;
   subtitle?: React.ReactNode;
   children: React.ReactNode;
   footer?: React.ReactNode;
-  width?: "sm" | "md" | "lg" | "xl";
+  width?: "sm" | "card" | "md" | "lg" | "wide" | "xl";
   maxHeight?: string;
   requireExplicitClose?: boolean;
 }) {
@@ -101,7 +107,9 @@ export function Modal({
 
   if (!open || typeof document === "undefined") return null;
 
-  const max = { sm: "max-w-md", md: "max-w-2xl", lg: "max-w-4xl", xl: "max-w-6xl" }[width];
+  const max = { sm: "max-w-md", card: "max-w-[560px]", md: "max-w-2xl", lg: "max-w-4xl", wide: "max-w-[960px]", xl: "max-w-6xl" }[width];
+
+  const pad = width === "card" || width === "wide" ? "px-4 sm:px-6" : "px-4";
 
   return createPortal(
     <div
@@ -126,19 +134,21 @@ export function Modal({
         aria-modal="true"
         aria-labelledby={titleId}
         tabIndex={-1}
-        className={`relative my-auto w-full ${max} overflow-hidden rounded-xl border border-ink-600 bg-ink-900 shadow-2xl outline-none motion-safe:animate-[pop_140ms_ease-out]`}
+        className={`relative my-auto w-full ${max} m-window overflow-hidden rounded-[24px] border border-ink-700 bg-ink-900 shadow-2xl outline-none motion-safe:animate-[pop_140ms_ease-out]`}
       >
-        <header className="flex items-start gap-3 border-b border-ink-700 px-4 py-3">
+        <header className={`flex items-center gap-3 pb-2 pt-[22px] ${pad}`}>
+          {icon}
           <div className="min-w-0 flex-1">
-            <h2 id={titleId} className="truncate text-base font-semibold text-bright">
+            {eyebrow && <div className="m-cap num mb-1 text-[11px] text-mute">{eyebrow}</div>}
+            <h2 id={titleId} className="truncate text-[22px] font-normal tracking-[-0.02em] text-bright">
               {title}
             </h2>
-            {subtitle && <div className="mt-0.5 text-[11px] text-mute">{subtitle}</div>}
+            {subtitle && <div className="mt-0.5 text-[12.5px] text-dim">{subtitle}</div>}
           </div>
           <button
             onClick={onClose}
             aria-label="Close dialog"
-            className="shrink-0 rounded border border-ink-600 bg-ink-800 p-1.5 text-mute transition-colors hover:text-bright"
+            className="m-bevel-raised grid h-9 w-9 shrink-0 place-items-center rounded-full text-dim transition-colors hover:text-bright"
           >
             <Icon name="close" />
           </button>
@@ -147,7 +157,7 @@ export function Modal({
         <div className={`${maxHeight} overflow-y-auto`}>{children}</div>
 
         {footer && (
-          <footer className="flex flex-wrap items-center gap-2 border-t border-ink-700 px-4 py-3">
+          <footer className={`flex flex-wrap items-center gap-2 border-t border-ink-700 py-3.5 ${pad}`}>
             {footer}
           </footer>
         )}

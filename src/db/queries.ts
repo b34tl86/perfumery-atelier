@@ -2,7 +2,7 @@ import "server-only";
 import { cache } from "react";
 import { asc, desc, eq, gte, sql, isNull, isNotNull, and, getTableColumns } from "drizzle-orm";
 import { getDb } from "./index";
-import { needsBuying } from "@/lib/benchCounts";
+import { needsBuying, isOutOfStock } from "@/lib/benchCounts";
 import { parseLayout, parsePaper, type LabelTemplate } from "@/lib/labelTemplate";
 import {
   accords,
@@ -288,6 +288,7 @@ export async function getNavCounts(lowStockFloorG = 0) {
     formulas: forms.length,
     inspiredOils: oils.length,
     toBuy: mats.filter((m) => needsBuying(m, lowStockFloorG)).length,
+    outOfStock: mats.filter(isOutOfStock).length,
   };
 }
 
