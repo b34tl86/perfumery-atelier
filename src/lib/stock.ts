@@ -1,5 +1,5 @@
-import { eq, sql } from "drizzle-orm";
-import { getDb, uid } from "@/db";
+import { eq, sql, type SQL } from "drizzle-orm";
+import { getDb } from "@/db";
 import { accords, batches, formulas, ingredients, stockTransactions } from "@/db/schema";
 import { analyseFormula, scaleToMass } from "./calc";
 import { findAlcoholIngredient, type StockIngredientLike } from "./inspiredOilStock";
@@ -59,57 +59,57 @@ export async function computeBatchDraw(
   return withAlcohol(moves, alcoholG, allIngredients);
 }
 
+type MoveMeta = { type?: string; refType?: string; refId?: string; note?: string };
+type MovedRow = { id: string; stock_g: number; moved: number };
+
 /**
- * Applies movements to stock. `sign` is -1 to consume, +1 to give back.
- * Stock stops at zero, so each move comes back with the grams that really moved
- * as `takenG`, and giving back returns those rather than the grams asked for.
+ * The statement that moves stock and writes the stock history for it, together
+ * or not at all. `sign` is -1 to consume, +1 to give back; `when` holds it back
+ * unless the condition is true. Stock stops at zero.
  *
  * Done as one statement: a formula of 18 materials would otherwise be 36
  * sequential round-trips, which took four seconds against a remote database.
  */
-export async function applyStockMovements(
-  moves: Movement[],
-  sign: 1 | -1,
-  meta?: { type?: string; refType?: string; refId?: string; note?: string },
-): Promise<Movement[]> {
-  if (moves.length === 0) return [];
-  const db = getDb();
-
+export function moveStockSql(moves: Movement[], sign: 1 | -1, meta?: MoveMeta, when: SQL = sql`true`): SQL<MovedRow> {
   const values = sql.join(
     moves.map((m) => sql`(${m.ingredientId}, ${sign * (sign === 1 ? (m.takenG ?? m.grams) : m.grams)}::double precision)`),
     sql`, `,
   );
+  return sql`
+    WITH moved AS (
+      UPDATE ${ingredients} AS i
+         SET stock_g   = GREATEST(0, b.stock_g + b.delta),
+             -- A draw is a use; a reversal gives stock back but the use still happened.
+             last_used_at = CASE WHEN b.delta < 0 THEN now() ELSE i.last_used_at END,
+             updated_at = now()
+        FROM (SELECT o.id, o.stock_g, v.delta
+                FROM ${ingredients} AS o
+                JOIN (VALUES ${values}) AS v(id, delta) ON o.id = v.id
+               WHERE ${when}
+                 FOR UPDATE OF o) AS b
+       WHERE i.id = b.id
+      RETURNING i.id, i.stock_g, i.stock_g - b.stock_g AS moved
+    ), logged AS (
+      INSERT INTO ${stockTransactions} (id, ingredient_id, type, delta_g, balance_after_g, ref_type, ref_id, note)
+      SELECT gen_random_uuid()::text, id, ${meta?.type ?? (sign === -1 ? "batch_draw" : "reversal")}::text, moved, stock_g,
+             ${meta?.refType ?? "batch"}::text, ${meta?.refId ?? null}::text, ${meta?.note ?? null}::text
+        FROM moved
+    )
+    SELECT id, stock_g, moved FROM moved
+  `;
+}
 
-  const res = await db.execute<{ id: string; stock_g: number; moved: number }>(sql`
-    UPDATE ${ingredients} AS i
-       SET stock_g   = GREATEST(0, b.stock_g + b.delta),
-           -- A draw is a use; a reversal gives stock back but the use still happened.
-           last_used_at = CASE WHEN b.delta < 0 THEN now() ELSE i.last_used_at END,
-           updated_at = now()
-      FROM (SELECT o.id, o.stock_g, v.delta
-              FROM ${ingredients} AS o
-              JOIN (VALUES ${values}) AS v(id, delta) ON o.id = v.id
-               FOR UPDATE OF o) AS b
-     WHERE i.id = b.id
-    RETURNING i.id, i.stock_g, i.stock_g - b.stock_g AS moved
-  `);
-
-  if (res.rows && res.rows.length > 0) {
-    const txs = res.rows.map((r) => ({
-      id: uid(),
-      ingredientId: r.id,
-      type: meta?.type ?? (sign === -1 ? "batch_draw" : "reversal"),
-      deltaG: Number(r.moved),
-      balanceAfterG: Number(r.stock_g),
-      refType: meta?.refType ?? "batch",
-      refId: meta?.refId ?? null,
-      note: meta?.note ?? null,
-    }));
-    await db.insert(stockTransactions).values(txs);
-  }
-
-  const moved = new Map(res.rows.map((r) => [r.id, Math.abs(Number(r.moved))]));
+/** Each move with the grams that really moved as `takenG`, so giving back returns those and not the grams asked for. */
+export function withTaken(moves: Movement[], rows: MovedRow[]): Movement[] {
+  const moved = new Map(rows.map((r) => [r.id, Math.abs(Number(r.moved))]));
   return moves.map((m) => ({ ...m, takenG: moved.get(m.ingredientId) ?? 0 }));
+}
+
+/** Applies movements to stock and returns what each really moved. */
+export async function applyStockMovements(moves: Movement[], sign: 1 | -1, meta?: MoveMeta): Promise<Movement[]> {
+  if (moves.length === 0) return [];
+  const res = await getDb().execute<MovedRow>(moveStockSql(moves, sign, meta));
+  return withTaken(moves, res.rows);
 }
 
 /** Takes a recorded batch's materials from stock and keeps on the batch what each really gave. */

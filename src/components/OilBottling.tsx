@@ -17,7 +17,7 @@ export type OilRun = {
   deductions: { ingredientId: string }[];
 };
 
-const FAILED = "That did not save. Check your connection and try again.";
+const FAILED = "No answer from the server. Reload the page and check the bottling runs before trying again.";
 
 /** Records bottles filled from an oil, shows what they take from stock, and undoes them. */
 export function OilBottling({
@@ -180,7 +180,7 @@ export function OilBottling({
       )}
 
       {!problem && !skipStock && draw.shortCount > 0 && (
-        <label className="!mb-0 flex cursor-pointer items-center gap-2 rounded-[10px] border border-warn/30 bg-warn/10 px-2.5 py-2 text-[12px] text-bright">
+        <label className="!mb-3 flex cursor-pointer items-center gap-2 rounded-[10px] border border-warn/30 bg-warn/10 px-2.5 py-2 text-[12px] text-bright">
           <input type="checkbox" checked={!needsYes} onChange={(e) => setAcceptedFor(e.target.checked ? runKey : "")} className="h-4 w-4 shrink-0" />
           Set the {draw.shortCount} short to zero
         </label>

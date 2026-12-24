@@ -13,12 +13,15 @@ let oil: Oil;
 let stock: Record<string, number>;
 let runs: Map<string, Record<string, unknown>>;
 let writes: string[];
+/** A statement matching this is refused, as when the connection drops there. */
+let dropAt: RegExp | null;
 
 beforeEach(() => {
   oil = { id: "oil1", name: "Elysium", quantity: 100, usedQuantity: 80, concentrateOnly: false, deletedAt: null };
   stock = { fix: 10, eth: 500 };
   runs = new Map();
   writes = [];
+  dropAt = null;
 });
 
 /** A row as the driver sends it: values in column order, everything as text. */
@@ -28,15 +31,33 @@ const row = (table: PgTable, values: Record<string, unknown>) =>
     return v == null ? null : typeof v === "object" ? JSON.stringify(v) : typeof v === "boolean" ? (v ? "t" : "f") : String(v);
   });
 const material = (id: string, name: string, type: string) => row(ingredients, { id, name, type, owned: true, stockG: stock[id], pricePerG: 1 });
+let lastMoved: Record<string, number> = {};
 const byColumn = Object.fromEntries(Object.entries(getTableColumns(inspiredOilRuns)).map(([key, c]) => [c.name, key]));
 
+type Statement = { query: string; params: string[] };
+
+/** One request. Several statements sent together are one transaction: a refusal puts everything back. */
 neonConfig.fetchFunction = async (_url: string, init: { body: string }) => {
-  const { query, params } = JSON.parse(init.body) as { query: string; params: string[] };
+  const body = JSON.parse(init.body) as Statement & { queries?: Statement[] };
+  const before = structuredClone({ oil, stock, runs });
+  try {
+    return new Response(JSON.stringify(body.queries ? { results: body.queries.map(answer) } : answer(body)));
+  } catch (e) {
+    ({ oil, stock, runs } = before);
+    return new Response(JSON.stringify({ message: (e as Error).message }), { status: 400 });
+  }
+};
+
+function answer({ query, params }: Statement) {
+  if (dropAt?.test(query)) throw new Error("connection lost");
+  // A statement that depends on the run does nothing once the run is gone.
+  if (/EXISTS/.test(query) && !params.some((p) => runs.has(p))) return { fields: [], rows: [], command: "SELECT", rowCount: 0 };
   if (!/^\s*select/i.test(query)) writes.push(query);
   let rows: unknown[][] = [];
   let names: string[] = [];
   if (/^select .* from "inspired_oils"/.test(query)) rows = params[0] === oil.id ? [row(inspiredOils, oil)] : [];
   else if (/^select .* from "ingredients"/.test(query)) rows = [material("fix", "Fixateur 505", "aroma-chemical"), material("eth", "Ethanol 96°", "solvent")];
+  else if (/^select .* from "inspired_oil_runs"/.test(query)) rows = runs.has(params[0]) ? [row(inspiredOilRuns, runs.get(params[0])!)] : [];
   else if (/^insert into "inspired_oil_runs"/.test(query)) {
     const columns = [...query.match(/\(([^)]*)\) values/)![1].matchAll(/"(\w+)"/g)].map((m) => m[1]);
     const values = query.match(/values \((.*)\)$/)![1].split(", ");
@@ -53,20 +74,27 @@ neonConfig.fetchFunction = async (_url: string, init: { body: string }) => {
     const before = oil.usedQuantity;
     oil.usedQuantity = Math.max(before, Math.min(oil.quantity, before + Number(params[0])));
     [names, rows] = [["taken"], [[oil.usedQuantity - before]]];
+    const run = runs.get(params[params.length - 1]);
+    if (run) run.takenOilMl = oil.usedQuantity - before;
+  } else if (/jsonb_array_elements/.test(query)) {
+    const planned = JSON.parse(params.find((p) => p.startsWith("["))!) as { ingredientId: string }[];
+    runs.get(params[params.length - 1])!.deductions = planned.map((m) => ({ ...m, takenG: lastMoved[m.ingredientId] ?? 0 }));
   } else if (/UPDATE "inspired_oils"/.test(query)) oil.usedQuantity = Math.max(0, oil.usedQuantity - Number(params[0]));
   else if (/^update "inspired_oils"/.test(query)) oil.usedQuantity = oil.quantity - Number(params[0]);
   else if (/UPDATE "ingredients"/.test(query)) {
     names = ["id", "stock_g", "moved"];
-    for (let i = 0; i + 1 < params.length; i += 2) {
+    lastMoved = {};
+    for (let i = 0; i + 1 < params.length && params[i] in stock; i += 2) {
       const before = stock[params[i]];
       stock[params[i]] = Math.max(0, before + Number(params[i + 1]));
+      lastMoved[params[i]] = before - stock[params[i]];
       rows.push([params[i], stock[params[i]], stock[params[i]] - before]);
     }
   }
   const width = rows[0]?.length ?? 0;
   const fields = Array.from({ length: width }, (_, i) => ({ name: names[i] ?? `c${i}`, dataTypeID: names[i] && names[i] !== "id" ? 701 : /^[tf]$/.test(String(rows[0][i])) ? 16 : 25 }));
-  return new Response(JSON.stringify({ fields, rows, command: "SELECT", rowCount: rows.length }));
-};
+  return { fields, rows, command: "SELECT", rowCount: rows.length };
+}
 
 const lib = () => import("../src/lib/oilRuns");
 const near = (a: number, b: number, message?: string) => assert.ok(Math.abs(a - b) < 1e-9, message ?? `${a} is not ${b}`);
@@ -117,6 +145,31 @@ test("undoing twice returns stock once", async () => {
   near(stock.fix, 10);
   near(stock.eth, 500);
 });
+
+for (const [where, at] of [
+  ["the oil", /UPDATE "inspired_oils"/],
+  ["the materials", /UPDATE "ingredients"/],
+  ["the stock history", /insert into "?stock_transactions/i],
+] as const) {
+  test(`a connection lost at ${where} leaves a run all done or not done at all`, async () => {
+    const { recordOilRun, undoOilRun } = await lib();
+    dropAt = at;
+    await assert.rejects(recordOilRun(input()));
+    assert.deepEqual([oil.usedQuantity, stock, runs.size], [80, { fix: 10, eth: 500 }, 0], "a failed run took nothing");
+
+    dropAt = null;
+    const res = await record();
+    dropAt = at;
+    await assert.rejects(undoOilRun(res.id));
+    assert.equal(runs.size, 1, "a failed undo keeps the run, so it can be tried again");
+    near(oil.usedQuantity, 95);
+    dropAt = null;
+    assert.deepEqual(await undoOilRun(res.id), { ok: true });
+    near(oil.usedQuantity, 80);
+    near(stock.fix, 10);
+    near(stock.eth, 500);
+  });
+}
 
 test("an oil edited below what was used takes nothing and loses nothing", async () => {
   oil.quantity = 50;
