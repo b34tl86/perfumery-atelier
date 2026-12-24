@@ -675,13 +675,27 @@ export function SelectionBar({ count, onClear, onDelete, children }: { count: nu
 
 export type ViewMode = "cards" | "list";
 
-/** Cards or a table, for a library page. */
-export function ViewSwitch({ view, onChange }: { view: ViewMode; onChange: (v: ViewMode) => void }) {
+/** Cards or a table, for a library page. With `onCompact` the table comes in two sizes, each its own choice. */
+export function ViewSwitch({ view, onChange, compact, onCompact }: { view: ViewMode; onChange: (v: ViewMode) => void; compact?: boolean; onCompact?: (compact: boolean) => void }) {
+  const list = view === "list";
+  const pick = (isCompact: boolean) => () => {
+    onCompact?.(isCompact);
+    onChange("list");
+  };
+  const options = [
+    { label: "Cards", on: !list, choose: () => onChange("cards") },
+    ...(onCompact
+      ? [
+          { label: "Compact", title: "List, one short row per material", on: list && !!compact, choose: pick(true) },
+          { label: "Detailed", title: "List, with synonym, CAS and descriptors", on: list && !compact, choose: pick(false) },
+        ]
+      : [{ label: "List", on: list, choose: () => onChange("list") }]),
+  ] as { label: string; title?: string; on: boolean; choose: () => void }[];
   return (
     <div className="m-seg" role="group" aria-label="View mode">
-      {(["cards", "list"] as const).map((v) => (
-        <button key={v} type="button" aria-pressed={view === v} onClick={() => onChange(v)} className={view === v ? "m-bevel-raised font-medium !text-bright" : ""}>
-          {v === "cards" ? "Cards" : "List"}
+      {options.map((o) => (
+        <button key={o.label} type="button" title={o.title} aria-pressed={o.on} onClick={o.choose} className={o.on ? "m-bevel-raised font-medium !text-bright" : ""}>
+          {o.label}
         </button>
       ))}
     </div>

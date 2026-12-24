@@ -18,9 +18,9 @@ function read(): boolean {
   }
 }
 
-export function toggleCompactRows() {
+export function setCompactRows(compact: boolean) {
   try {
-    localStorage.setItem(KEY, read() ? "0" : "1");
+    localStorage.setItem(KEY, compact ? "1" : "0");
   } catch {
     /* ignore — the switch simply will not persist */
   }

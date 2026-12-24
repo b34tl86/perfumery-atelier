@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState, useTransition, useSyncExternalStore } from "react";
-import { getServerSnapshot, getSnapshot, subscribe, toggleCompactRows } from "./compact-rows-store";
+import { getServerSnapshot, getSnapshot, setCompactRows, subscribe } from "./compact-rows-store";
 import { useBenchPrefs } from "./bench-prefs";
 import { FamilyTile } from "./icons";
 import type { Ingredient } from "@/db/schema";
@@ -510,17 +510,7 @@ export function IngredientsClient({
             Reset
           </button>
           <div className="m-view">
-            {view === "list" && (
-              <Button
-                size="md"
-                aria-pressed={compact}
-                onClick={toggleCompactRows}
-                title="Show one line per material, or the synonym, CAS and descriptors as well"
-              >
-                {compact ? "Detailed rows" : "Compact rows"}
-              </Button>
-            )}
-            <ViewSwitch view={view} onChange={setView} />
+            <ViewSwitch view={view} onChange={setView} compact={compact} onCompact={setCompactRows} />
           </div>
         </div>
 

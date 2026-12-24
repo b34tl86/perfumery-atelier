@@ -10,21 +10,21 @@ const memory = new Map<string, string>();
   setItem: (k: string, v: string) => void memory.set(k, v),
 };
 
-test("compact rows is on by default, toggles, and tells its listeners", async () => {
+test("compact rows is on by default, can be set, and tells its listeners", async () => {
   const store = await import("../src/components/compact-rows-store");
   assert.equal(store.getServerSnapshot(), true, "the server always renders compact rows");
   assert.equal(store.getSnapshot(), true, "on until someone turns it off");
   let calls = 0;
   const stop = store.subscribe(() => calls++);
-  store.toggleCompactRows();
+  store.setCompactRows(false);
   assert.equal(store.getSnapshot(), false);
   assert.equal(calls, 1);
-  store.toggleCompactRows();
+  store.setCompactRows(true);
   assert.equal(store.getSnapshot(), true);
   stop();
-  store.toggleCompactRows();
+  store.setCompactRows(false);
   assert.equal(calls, 2, "no calls after unsubscribing");
-  store.toggleCompactRows();
+  store.setCompactRows(true);
 });
 
 test("a browser that blocks storage still works, just without remembering", async () => {
@@ -35,14 +35,13 @@ test("a browser that blocks storage still works, just without remembering", asyn
     setItem: () => { throw new Error("blocked"); },
   };
   assert.equal(store.getSnapshot(), true);
-  assert.doesNotThrow(() => store.toggleCompactRows());
+  assert.doesNotThrow(() => store.setCompactRows(false));
   (globalThis as Record<string, unknown>).localStorage = real;
 });
 
 test("Materials offers the switch and hides the second and third lines when compact", () => {
   const src = fs.readFileSync(path.join(__dirname, "..", "src", "components", "IngredientsClient.tsx"), "utf8");
-  assert.ok(src.includes("toggleCompactRows"), "the page has the switch");
-  assert.ok(src.includes("aria-pressed={compact}"), "the switch says whether it is on");
+  assert.match(src, /<ViewSwitch view=\{view\} onChange=\{setView\} compact=\{compact\} onCompact=\{setCompactRows\} \/>/, "Cards, Compact and Detailed are one switch");
   assert.match(src, /!compact && \(i\.synonym \|\| i\.cas\)/, "synonym and CAS line is hidden when compact");
   assert.match(src, /!compact && i\.descriptors\.length > 0/, "descriptor tags are hidden when compact");
 });
