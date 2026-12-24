@@ -12,6 +12,7 @@ import { costNote, ifraStatus, unpricedCount } from "@/lib/formulaHealth";
 import { useBenchPrefs } from "./bench-prefs";
 import { BrandPrintHead } from "./BrandPrintHead";
 import { MaterialHover } from "./MaterialHover";
+import { FamilyTile } from "./icons";
 import { MaterialModal } from "./MaterialModal";
 import { AttachmentPanel } from "./AttachmentPanel";
 import { calculateMaterialPurchase, calculateMaterialShortfall } from "@/lib/material-costing";
@@ -546,9 +547,9 @@ export function AccordBench({
     <div className="space-y-3">
       <BrandPrintHead fontId={printFontId} logoId={printLogoId} />
       {/* ---------------------------------------------------------- header */}
-      <div className="flex flex-wrap items-center relative z-20 gap-3 rounded-lg border border-ink-800 bg-ink-900/80 p-3.5 shadow-sm backdrop-blur-sm">
+      <div className="ov-card relative z-20 flex flex-wrap items-center justify-between gap-3 p-5">
         <div className="flex flex-wrap items-baseline gap-2.5">
-          <h1 className="font-display text-[26px] font-medium leading-tight text-bright">{accord.name}</h1>
+          <h1 className="font-display text-[28px] font-medium leading-tight tracking-[-0.025em] text-bright">{accord.name}</h1>
           <span className="rounded border border-ink-700 bg-ink-850 px-2 py-0.5 font-mono text-xs text-mute">
             v{accord.version}
           </span>
@@ -599,7 +600,7 @@ export function AccordBench({
       </div>
 
       {/* ----------------------------------------------------------- stats */}
-      <MetricStrip label="Accord figures">
+      <MetricStrip cols={3} label="Accord figures">
         <Stat
           variant="cell"
           label="Materials"
@@ -1002,7 +1003,8 @@ export function AccordBench({
                             </Td>
                           )}
                           <Td dense className="sheet-name">
-                            <div className="flex items-center gap-1.5">
+                            <div className="flex items-center gap-2">
+                              {ing && <FamilyTile family={ing.family} size="sm" />}
                               {c.kind === "accord" && (
                                 <span className="rounded border border-jade-dim bg-jade-muted px-1 text-[11px] text-jade">
                                   Accord

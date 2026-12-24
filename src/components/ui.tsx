@@ -1,7 +1,9 @@
 "use client";
 
 import Link from "next/link";
+import { usePathname } from "next/navigation";
 import React, { type ReactNode } from "react";
+import { useBenchPrefs } from "./bench-prefs";
 
 export interface SearchInputProps
   extends Omit<React.InputHTMLAttributes<HTMLInputElement>, "size"> {
@@ -98,9 +100,16 @@ export function SearchInput({
   );
 }
 
+/** The part of the bench a page belongs to, shown over its title. */
+const SECTIONS: Record<string, string> = {
+  "": "Bench", ingredients: "Library", "inspired-oils": "Library", shopping: "Restock", formulas: "Formulas",
+  accords: "Accords", evaluations: "Blotter log", production: "Make", labels: "Make",
+  import: "System", feeds: "System", deleted: "System", settings: "System",
+};
+
 /**
- * The top of a page: its one main heading, the count that describes what is
- * listed, and the actions that apply to the whole page. Every page opens the
+ * The top of a page: where it is, its one main heading, a line that describes
+ * what is listed, and the actions that apply to the whole page. Every page opens the
  * same way, so the title is always where the eye and a screen reader expect it.
  */
 export function PageHeader({
@@ -109,15 +118,18 @@ export function PageHeader({
   actions,
 }: {
   title: ReactNode;
-  /** A short qualifier shown beside the title, e.g. "360 of 538". */
+  /** A short line under the title, e.g. "360 of 538". */
   meta?: ReactNode;
   actions?: ReactNode;
 }) {
+  const { houseName } = useBenchPrefs();
+  const section = SECTIONS[(usePathname() ?? "/").split("/")[1]];
   return (
     <header className="flex flex-wrap items-end justify-between gap-x-4 gap-y-3 pb-1">
-      <div className="flex min-w-0 flex-wrap items-baseline gap-x-3 gap-y-1">
+      <div className="min-w-0">
+        {section && <p className="m-cap mb-2.5 text-[11px] text-mute">{houseName ? `${houseName} / ${section}` : section}</p>}
         <h1 className="font-display text-[36px] font-normal leading-none tracking-[-0.025em] text-bright sm:text-[44px]">{title}</h1>
-        {meta != null && <span className="num text-[12px] text-mute">{meta}</span>}
+        {meta != null && <p className="mt-2 text-[15px] text-dim">{meta}</p>}
       </div>
       {actions != null && <div className="flex flex-wrap items-center gap-2">{actions}</div>}
     </header>
@@ -182,11 +194,11 @@ export function Panel({
       {title && (
         <header className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 border-b border-ink-700/70 px-5 py-4">
           {typeof title === "string" ? (
-            <h2 className="min-w-0 text-[16px] font-medium tracking-[-0.01em] text-bright">
+            <h2 className="min-w-0 text-[18px] font-medium tracking-[-0.01em] text-bright">
               {title}
             </h2>
           ) : (
-            <div className="min-w-0 text-[16px] font-medium tracking-[-0.01em] text-bright">
+            <div className="min-w-0 text-[18px] font-medium tracking-[-0.01em] text-bright">
               {title}
             </div>
           )}
@@ -227,10 +239,10 @@ export function Stat({
           : "ov-card min-w-0 px-5 py-4"
       }
     >
-      <div className="num text-[11px] font-medium tracking-[0.04em] text-mute">{label}</div>
+      <div className="m-cap num text-[11px] font-medium tracking-[0.04em] text-mute">{label}</div>
       {/* Figures line up in Outfit light for Mullion poise; words stay medium weight. */}
       <div
-        className={`${cell ? "mt-2.5 text-[34px] font-light tracking-[-0.04em]" : "mt-2 text-[32px] font-light tracking-[-0.035em]"} leading-none ${
+        className={`${cell ? "mt-2.5 text-[clamp(24px,2.3vw,38px)] font-light tracking-[-0.04em]" : "mt-2 text-[clamp(24px,2.2vw,36px)] font-light tracking-[-0.035em]"} leading-none ${
           typeof value === "string" && !/\d/.test(value) ? "text-[22px] font-medium tracking-[-0.01em]" : "tabular-nums"
         } ${toneClass}`}
       >
@@ -244,9 +256,18 @@ export function Stat({
 /**
  * A row of figures read together, floating as individual Mullion bevel cards.
  */
-export function MetricStrip({ label, children }: { label: string; children: ReactNode }) {
+export function MetricStrip({
+  label,
+  cols = 4,
+  children,
+}: {
+  label: string;
+  cols?: 3 | 4;
+  children: ReactNode;
+}) {
+  const grid = cols === 3 ? "grid-cols-2 gap-3.5 lg:grid-cols-3" : "grid-cols-2 gap-3.5 lg:grid-cols-4";
   return (
-    <section aria-label={label} className="grid grid-cols-2 gap-3.5 lg:grid-cols-4">
+    <section aria-label={label} className={`grid ${grid}`}>
       {children}
     </section>
   );
@@ -363,7 +384,8 @@ const NOTE_CLASS: Record<string, string> = {
 export function NoteTag({ note }: { note: string }) {
   return (
     <span
-      className={`inline-flex items-center rounded-full border px-2.5 py-0.5 text-[11px] font-medium capitalize ${
+      data-tone={note}
+      className={`m-tag inline-flex items-center rounded-full border px-2.5 py-0.5 text-[11px] font-medium capitalize ${
         NOTE_CLASS[note] ?? "border-ink-600 bg-ink-800 text-dim"
       }`}
     >
@@ -383,7 +405,8 @@ const STATUS_CLASS: Record<string, string> = {
 export function StatusTag({ status }: { status: string }) {
   return (
     <span
-      className={`inline-flex items-center rounded-full border px-2.5 py-0.5 text-[11px] font-medium capitalize ${
+      data-tone={status}
+      className={`m-tag inline-flex items-center rounded-full border px-2.5 py-0.5 text-[11px] font-medium capitalize ${
         STATUS_CLASS[status] ?? STATUS_CLASS.concept
       }`}
     >
@@ -410,7 +433,7 @@ export function PyramidBar({
 }) {
   return (
     <div
-      className="flex w-full gap-px overflow-hidden rounded-full bg-ink-800"
+      className="m-bar m-pyr flex w-full gap-px overflow-hidden rounded-full bg-ink-800"
       style={{ height }}
       title={`top ${pyramid.top.toFixed(1)}% · heart ${pyramid.heart.toFixed(
         1,
@@ -506,14 +529,14 @@ export function Meter({
 }) {
   const pct = max > 0 ? Math.min(100, (value / max) * 100) : 0;
   const color = {
-    jade:   "var(--color-dim)",
+    jade:   undefined, // bg-dim, or the Mullion ink from globals.css
     ok:     "var(--color-ok)",
     warn:   "var(--color-warn)",
     danger: "var(--color-danger)",
   }[tone];
   return (
-    <div className="h-1.5 w-full overflow-hidden rounded-full bg-ink-800">
-      <div style={{ width: `${pct}%`, background: color }} className="h-full rounded-full transition-[width] duration-300" />
+    <div className="m-bar h-1.5 w-full overflow-hidden rounded-full bg-ink-800">
+      <div style={{ width: `${pct}%`, background: color }} className="h-full bg-dim rounded-full transition-[width] duration-300" />
     </div>
   );
 }
@@ -536,7 +559,7 @@ export function Button({
   ref?: React.Ref<HTMLButtonElement>;
 }) {
   const v = {
-    default: "m-bevel-raised border-transparent text-bright hover:brightness-105",
+    default: "m-bevel-raised m-btn-sec border-transparent text-bright hover:brightness-105",
     primary: "m-btn-pill-primary bg-jade border-transparent font-medium",
     danger:  "border-danger/30 bg-danger/10 text-danger hover:bg-danger/15",
   }[variant];
@@ -575,7 +598,7 @@ export function LinkButton({
       className={`tap inline-flex items-center rounded-full border px-3.5 py-1.5 text-[12px] font-medium transition-all duration-150 active:translate-y-px active:scale-[0.985] ${
         variant === "primary"
           ? "m-btn-pill-primary border-transparent"
-          : "m-bevel-raised border-transparent text-bright hover:brightness-105"
+          : "m-bevel-raised m-btn-sec border-transparent text-bright hover:brightness-105"
       }`}
     >
       {children}
@@ -627,7 +650,7 @@ export function Th({
   return (
     <th
       aria-sort={ariaSort}
-      className={`sticky top-0 z-10 whitespace-nowrap border-b border-ink-700 bg-ink-850 ${
+      className={`m-cap sticky top-0 z-10 whitespace-nowrap border-b border-ink-700 bg-ink-850 ${
         dense ? "px-2.5 py-1.5 text-[11px]" : "px-3.5 py-2 text-[11px]"
       } font-medium text-dim ${ALIGN[align]} ${className}`}
     >

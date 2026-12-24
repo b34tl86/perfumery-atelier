@@ -21,6 +21,7 @@ import {
 } from "./ui";
 import { grams } from "@/lib/format";
 import { ExportMenu } from "./ExportMenu";
+import { FamilyTile } from "./icons";
 import { amount, costMoney, money } from "@/lib/currency";
 import { calculateMaterialPurchase, calculatePlannedShortfall, preferredOffer } from "@/lib/material-costing";
 import { levelOf, live, needsBuying, toBuyList } from "@/lib/benchCounts";
@@ -1004,11 +1005,11 @@ export function ShoppingClient({
       </div>
 
       {/* ── Batch plan panel ── */}
-      <div className="rounded border border-ink-800 bg-ink-950">
+      <div className="ov-card">
         {/* Panel header */}
-        <div className="flex items-center justify-between px-3 py-2 border-b border-ink-800">
+        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-ink-700/70 px-5 py-3">
           <div className="flex items-center gap-2">
-            <span className="text-[11px] font-medium text-bright">Batch plan</span>
+            <span className="text-[16px] font-medium tracking-[-0.01em] text-bright">Batch plan</span>
             {source === "plan" && (
               <span className="rounded bg-jade-muted px-1.5 py-0.5 text-[11px] font-semibold text-jade">
                 Custom plan only
@@ -1033,21 +1034,17 @@ export function ShoppingClient({
             </select>
 
             {/* Add to plan button */}
-            <button
-              type="button"
-              onClick={() => setBatchPickerOpen(true)}
-              className="flex items-center gap-1.5 rounded border border-jade bg-ink-900 px-2.5 py-1 text-[11px] font-semibold text-jade hover:bg-jade hover:text-ink-950 transition-colors"
-            >
+            <Button type="button" onClick={() => setBatchPickerOpen(true)} className="flex items-center gap-1.5">
               <svg width="10" height="10" viewBox="0 0 12 12" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round">
                 <path d="M6 2v8M2 6h8" />
               </svg>
               Add formula, accord or material
-            </button>
+            </Button>
           </div>
         </div>
 
         {/* Selected pills */}
-        <div className="px-3 py-2.5 min-h-[44px]">
+        <div className="px-5 py-3 min-h-[44px]">
           {plannedItems.length === 0 ? (
             <p className="text-[11px] text-mute italic">
               No items planned yet — add formulas, accords or materials above.
@@ -1477,14 +1474,8 @@ export function ShoppingClient({
 
                     {/* Material Name + meta */}
                     <Td>
-                      <div className="flex items-center gap-2">
-                        <span
-                          className="w-2.5 h-3.5 shrink-0"
-                          style={{
-                            backgroundColor: barColor,
-                            opacity: isSkipped ? 0.3 : 0.85,
-                          }}
-                        />
+                      <div className="flex items-center gap-2.5">
+                        <FamilyTile family={n.ingredient.family} size="sm" />
                         <button
                           type="button"
                           onClick={(e) => {
@@ -1495,7 +1486,7 @@ export function ShoppingClient({
                               setEditingMaterial(n.ingredient);
                             }
                           }}
-                          className={`font-display text-[14px] italic text-left leading-tight transition-colors truncate max-w-md ${
+                          className={`text-[14px] font-medium text-left leading-tight transition-colors truncate max-w-md ${
                             isSkipped ? "line-through text-mute" : "text-bright hover:text-jade"
                           }`}
                         >

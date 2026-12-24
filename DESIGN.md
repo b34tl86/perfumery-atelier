@@ -194,7 +194,7 @@ Status, used only when a value needs action.
 - **Headline** (600, 17px, 1.3): glass card headings on the Bench.
 - **Title** (600, 14px, -0.01em): panel headings.
 - **Body** (400, 12px, 1.55): the compact base size for everything else. `text-sm` is 13px and `text-xs` is 11.5px.
-- **Label** (500, 11px): field labels, column headers, tags and sidebar items. Labels are sentence case and never uppercase-transformed. Note and status tags are the exception as categorical labels, and they are capitalised.
+- **Label** (500, 11px): field labels, column headers, tags and sidebar items. In Frost and Graphite, column headers, sidebar groups and figure labels are small mono capitals (`m-cap`), and note and status tags are neutral pills with a coloured dot (`m-tag`). In Atlas they stay sentence case and tinted. Field labels are sentence case everywhere.
 - **Figure** (DM Mono 400, 22px): stat values. Inline figures run at body size in DM Mono.
 
 ### Named Rules
@@ -279,5 +279,5 @@ The sidebar groups are Library, Formulation, Make and System, with 11px items, a
 - **Don't** make it look like a generic SaaS admin: no blue primary buttons, white cards or template dashboards.
 - **Don't** introduce a brand hue or recolour status to decorate.
 - **Don't** add ambient drop shadows to cards.
-- **Don't** uppercase-transform labels. Only note and status tags are categorical.
+- **Don't** uppercase a label by hand. Use `m-cap`, which leaves Atlas and field labels in sentence case.
 - **Don't** hand-tune the `mark-*` chart colours without revalidating them.

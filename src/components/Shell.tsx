@@ -4,7 +4,7 @@ import { useSyncExternalStore } from "react";
 import { getServerSnapshot, getSnapshot, subscribe } from "./nav-store";
 
 /**
- * Offsets the page by either the expanded floating sidebar (228px) or the
+ * Offsets the page by either the expanded floating sidebar (264px) or the
  * minimized anodized icon rail (72px). Both read the same collapse store.
  */
 export function Shell({ children }: { children: React.ReactNode }) {
@@ -12,7 +12,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
   return (
     <div
       className={`min-h-dvh p-2.5 transition-[padding] duration-200 ease-out lg:p-3 ${
-        collapsed ? "lg:pl-[96px]" : "lg:pl-[252px]"
+        collapsed ? "lg:pl-[96px]" : "lg:pl-[288px]"
       }`}
     >
       <main

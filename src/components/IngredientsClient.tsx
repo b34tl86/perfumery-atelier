@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useRef, useState, useTransition, useSyncExternalStore } from "react";
 import { getServerSnapshot, getSnapshot, subscribe, toggleCompactRows } from "./compact-rows-store";
 import { useBenchPrefs } from "./bench-prefs";
+import { FamilyTile } from "./icons";
 import type { Ingredient } from "@/db/schema";
 import { MaterialModal } from "./MaterialModal";
 import { MaterialImport } from "./MaterialImport";
@@ -595,8 +596,9 @@ export function IngredientsClient({
                       </Td>
                     )}
                     <Td>
-                      <div className="flex items-center gap-1.5">
-                        <span className={`font-display text-[14px] italic ${i.owned ? "text-bright" : "text-mute"}`}>
+                      <div className="flex items-center gap-2.5">
+                        <FamilyTile family={i.family} />
+                        <span className={`text-[14.5px] font-medium ${i.owned ? "text-bright" : "text-mute"}`}>
                           {i.name}
                         </span>
                         {!i.owned && (

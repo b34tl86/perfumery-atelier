@@ -5,6 +5,7 @@ import type { Ingredient, StockTransaction } from "@/db/schema";
 import type { WhereUsed } from "@/db/queries";
 import { deleteIngredient, lookupWhereUsed, saveIngredient, receiveOrder, adjustStock, lookupStockTransactions } from "@/app/actions";
 import { Modal } from "./Modal";
+import { FamilyTile } from "./icons";
 import { MaterialEditor, useMaterialEditor } from "./MaterialEditor";
 import { UsedIn } from "./UsedIn";
 import { Button, DeleteConfirmModal, NoteTag, Tag } from "./ui";
@@ -955,7 +956,16 @@ export function MaterialModal({
       open={open}
       onClose={() => leave("close")}
       width="xl"
-      title={i ? i.name : "New material"}
+      title={
+        i ? (
+          <span className="inline-flex items-center gap-2.5">
+            <FamilyTile family={i.family} />
+            <span>{i.name}</span>
+          </span>
+        ) : (
+          "New material"
+        )
+      }
       subtitle={
         i
           ? [i.cas ? `CAS ${i.cas}` : null, i.maker, i.origin, labelize(i.family)]

@@ -1,6 +1,6 @@
 import "server-only";
 import { cache } from "react";
-import { asc, desc, eq, sql, isNull, isNotNull, and, getTableColumns } from "drizzle-orm";
+import { asc, desc, eq, gte, sql, isNull, isNotNull, and, getTableColumns } from "drizzle-orm";
 import { getDb } from "./index";
 import { needsBuying } from "@/lib/benchCounts";
 import { parseLayout, parsePaper, type LabelTemplate } from "@/lib/labelTemplate";
@@ -338,6 +338,15 @@ export async function listStockTransactions(ingredientId: string, limit = 50) {
     .where(eq(stockTransactions.ingredientId, ingredientId))
     .orderBy(desc(stockTransactions.createdAt))
     .limit(limit);
+}
+
+/** When stock last moved, for the Bench's activity chart. */
+export async function listStockMoveTimes(since: Date) {
+  const rows = await getDb()
+    .select({ at: stockTransactions.createdAt })
+    .from(stockTransactions)
+    .where(gte(stockTransactions.createdAt, since));
+  return rows.map((r) => r.at);
 }
 
 /**

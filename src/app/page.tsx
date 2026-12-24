@@ -1,29 +1,24 @@
 import { requireSession } from "@/lib/auth";
-import Link from "next/link";
-import {
-  LinkButton,
-  PageHeader,
-  Panel,
-  TableWrap,
-  Td,
-  Th,
-  Tr,
-} from "@/components/ui";
+import { LinkButton, Panel } from "@/components/ui";
 import { BenchDashboard } from "@/components/BenchDashboard";
-import { getBenchData, listBatches, listEvaluations } from "@/db/queries";
-import { n1 } from "@/lib/format";
+import { getBenchData, listBatches, listEvaluations, listStockMoveTimes } from "@/db/queries";
+import type { ActivityEvent } from "@/lib/activity";
 import { live, reorderList } from "@/lib/benchCounts";
 import { toBenchPrefs } from "@/lib/benchPrefs";
+import { readyOn } from "@/lib/labels";
 
 export const dynamic = "force-dynamic";
 
 export default async function Dashboard() {
   await requireSession();
-  const [{ ingredients, accords, formulas, settings }, evaluations, batches] =
+  // A day more than the chart's longest period, so no time zone falls short.
+  const since = new Date(new Date().getTime() - 31 * 86_400_000);
+  const [{ ingredients, accords, formulas, settings }, evaluations, batches, stockMoves] =
     await Promise.all([
       getBenchData(),
       listEvaluations(),
       listBatches(),
+      listStockMoveTimes(since),
     ]);
 
   // Deleted records are loaded so a formula still resolves a material or accord
@@ -36,10 +31,20 @@ export default async function Dashboard() {
 
   // What is owned and running out, most urgent first. Materials never bought
   // are a shopping decision, not a reorder, and are counted on the Shopping page.
-  const { lowStockFloorG, houseName, retestWindowDays } = toBenchPrefs(settings);
+  const { lowStockFloorG, retestWindowDays } = toBenchPrefs(settings);
   const lowStock = reorderList(ingredients, lowStockFloorG);
 
-  const recentEvals = evaluations.slice(0, 8);
+  // A formula keeps only its last edit, so it counts once, plus once for being created.
+  const events: ActivityEvent[] = [
+    ...stockMoves.map((at) => [at.getTime(), "stock"] as const),
+    ...liveFormulas.flatMap((f) => {
+      const made = f.createdAt.getTime(), edited = f.updatedAt.getTime();
+      return (edited - made > 60_000 ? [made, edited] : [made]).map((at) => [at, "formula"] as const);
+    }),
+    ...[...batches, ...evaluations].map((r) => [r.createdAt.getTime(), "work"] as const),
+  ].filter(([at]) => at >= since.getTime());
+  const today = new Date().toISOString().slice(0, 10);
+  const readyLots = batches.filter((b) => readyOn(b.date, settings.maturationDays, settings.macerationDays) <= today).length;
 
   const empty =
     liveIngredients.length === 0 && liveFormulas.length === 0 && liveAccords.length === 0;
@@ -63,109 +68,17 @@ export default async function Dashboard() {
     );
   }
 
-  const assessmentsPanel = recentEvals.length > 0 && (
-        <Panel
-          title="Recent assessments"
-          right={<LinkButton href="/evaluations">All evaluations</LinkButton>}
-        >
-            <TableWrap fit>
-              <thead>
-                <tr>
-                  <Th dense>Date</Th>
-                  <Th dense>Formula</Th>
-                  <Th dense align="right">+h</Th>
-                  <Th dense align="right">Rating</Th>
-                  <Th dense>Impression</Th>
-                </tr>
-              </thead>
-              <tbody>
-                {recentEvals.map((e) => {
-                  const f = formulas.find((x) => x.id === e.formulaId);
-                  return (
-                    <Tr key={e.id}>
-                      <Td dense mono className="text-dim whitespace-nowrap">{e.date}</Td>
-                      <Td dense className="min-w-0 max-w-[120px] sm:max-w-none">
-                        {f ? (
-                          <Link href={`/formulas/${f.id}`} className="text-bright hover:text-jade truncate block">
-                            {f.name}
-                          </Link>
-                        ) : (
-                          <span className="text-danger">· deleted ·</span>
-                        )}
-                      </Td>
-                      <Td dense align="right" mono className="whitespace-nowrap">{e.timepoint}</Td>
-                      <Td
-                        dense
-                        align="right"
-                        mono
-                        className={`whitespace-nowrap ${e.rating >= 8 ? "text-ok" : e.rating <= 4 ? "text-danger" : ""}`}
-                      >
-                        {e.rating}
-                      </Td>
-                      <Td dense className="truncate max-w-[180px] sm:max-w-[280px]">{e.impression}</Td>
-                    </Tr>
-                  );
-                })}
-              </tbody>
-            </TableWrap>
-        </Panel>
-  );
-
-  const productionPanel = batches.length > 0 && (
-        <Panel title="Production" right={<LinkButton href="/production">Batches</LinkButton>}>
-            <TableWrap fit>
-              <thead>
-                <tr>
-                  <Th dense>Batch</Th>
-                  <Th dense>Date</Th>
-                  <Th dense align="right">Units</Th>
-                  <Th dense align="right">Vol</Th>
-                </tr>
-              </thead>
-              <tbody>
-                {batches.slice(0, 8).map((b) => (
-                  <Tr key={b.id}>
-                    <Td dense mono className="text-bright whitespace-nowrap">{b.code}</Td>
-                    <Td dense mono className="text-mute whitespace-nowrap">{b.date}</Td>
-                    <Td dense align="right" mono className="whitespace-nowrap">{b.units}</Td>
-                    <Td dense align="right" mono className="whitespace-nowrap">{n1(b.volumeMl)} ml</Td>
-                  </Tr>
-                ))}
-              </tbody>
-            </TableWrap>
-        </Panel>
-  );
-
   return (
-    <div className="space-y-4">
-      <PageHeader
-        title={houseName}
-        meta="Bench"
-        actions={
-          <>
-            <LinkButton href="/ingredients?new=1">New material</LinkButton>
-            <LinkButton href="/accords?new=1">New accord</LinkButton>
-            <LinkButton href="/formulas?new=1" variant="primary">New formula</LinkButton>
-          </>
-        }
-      />
-      <BenchDashboard
-        ingredients={ingredients}
-        accords={accords}
-        formulas={formulas}
-        alcoholPricePerG={settings.alcoholPricePerG}
-        low={lowStock}
-        lowStockFloorG={lowStockFloorG}
-        retestWindowDays={retestWindowDays}
-      />
-
-      {/* The record of work, once there is some. The lists themselves are on their own pages. */}
-      {(assessmentsPanel || productionPanel) && (
-        <div className={`grid grid-cols-1 gap-4 ${assessmentsPanel && productionPanel ? "lg:grid-cols-2" : ""}`}>
-          {assessmentsPanel && <div className="min-w-0">{assessmentsPanel}</div>}
-          {productionPanel && <div className="min-w-0">{productionPanel}</div>}
-        </div>
-      )}
-    </div>
+    <BenchDashboard
+      ingredients={ingredients}
+      accords={accords}
+      formulas={formulas}
+      alcoholPricePerG={settings.alcoholPricePerG}
+      low={lowStock}
+      lowStockFloorG={lowStockFloorG}
+      retestWindowDays={retestWindowDays}
+      events={events}
+      readyLots={readyLots}
+    />
   );
 }

@@ -59,7 +59,7 @@ export function SheetControls({
     }`;
 
   return (
-    <div className="flex flex-wrap items-center gap-x-2 gap-y-2 border-b border-ink-700/70 bg-ink-850/60 px-3 py-2.5 text-xs sm:px-4">
+    <div className="m-toolbar-well mx-4 my-3 flex flex-wrap items-center gap-x-2 gap-y-2 px-3 py-2.5 text-xs sm:px-3.5">
       {/* Find and order the lines. */}
       <SearchInput
         id={`${noun}-search`}

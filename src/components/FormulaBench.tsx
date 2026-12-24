@@ -11,6 +11,7 @@ import { WeighMode, type WeighLine } from "./WeighMode";
 import { useBenchPrefs } from "./bench-prefs";
 import { BrandPrintHead } from "./BrandPrintHead";
 import { MaterialHover } from "./MaterialHover";
+import { FamilyTile } from "./icons";
 import { MaterialModal } from "./MaterialModal";
 import { PutBackButton } from "./PutBackButton";
 import { AttachmentPanel } from "./AttachmentPanel";
@@ -679,9 +680,9 @@ export function FormulaBench({
     <div className="space-y-3.5">
       <BrandPrintHead fontId={printFontId} logoId={printLogoId} />
       {/* ---------------------------------------------------------- atelier header */}
-      <div className="flex flex-wrap items-center relative z-20 justify-between gap-3 rounded-lg border border-ink-800 bg-ink-900/80 p-3.5 backdrop-blur-sm shadow-sm">
+      <div className="ov-card relative z-20 flex flex-wrap items-center justify-between gap-3 p-5">
         <div className="flex flex-wrap items-baseline gap-2.5">
-          <h1 className="font-display text-[26px] font-medium leading-tight text-bright">{formula.name}</h1>
+          <h1 className="font-display text-[28px] font-medium leading-tight tracking-[-0.025em] text-bright">{formula.name}</h1>
           <span className="rounded border border-ink-700 bg-ink-850 px-2 py-0.5 font-mono text-xs text-mute">
             v{formula.version}
           </span>
@@ -771,7 +772,7 @@ export function FormulaBench({
       </div>
 
       {/* ----------------------------------------------------------- laboratory ledger stats */}
-      <MetricStrip label="Formula figures">
+      <MetricStrip cols={3} label="Formula figures">
         <Stat
           variant="cell"
           label="Materials"
@@ -1300,7 +1301,8 @@ export function FormulaBench({
                             </Td>
                           )}
                           <Td dense className="sheet-name min-w-[130px] sm:min-w-[180px]">
-                            <div className="flex items-center gap-1.5 min-w-0">
+                            <div className="flex items-center gap-2 min-w-0">
+                              {ing && <FamilyTile family={ing.family} size="sm" />}
                               {c.kind === "accord" && (
                                 <span className="rounded border border-jade-dim bg-jade-muted px-1 text-[11px] text-jade shrink-0">
                                   Accord
@@ -1830,7 +1832,8 @@ export function FormulaBench({
                     return (
                       <Tr key={s.ingredient.id}>
                         <Td dense className="text-bright">
-                          <div>
+                          <div className="flex items-center gap-2">
+                            <FamilyTile family={s.ingredient.family} size="sm" />
                             <MaterialHover material={s.ingredient} library={ingredients}>
                               {s.ingredient.name}
                             </MaterialHover>

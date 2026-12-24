@@ -123,7 +123,7 @@ export function Sidebar({ counts }: { counts: NavCounts }) {
       {GROUPS.map((g, gi) => (
         <div key={g.title ?? `g${gi}`} className="flex flex-col gap-0.5">
           {g.title && (
-            <div className="px-3 pb-1 text-[11px] font-medium tracking-[0.02em] text-mute">
+            <div className="m-cap px-3 pb-1 text-[11px] font-medium tracking-[0.02em] text-mute">
               {g.title}
             </div>
           )}
@@ -334,14 +334,14 @@ export function Sidebar({ counts }: { counts: NavCounts }) {
         </aside>
       )}
 
-      {/* ──────────────────────────────────────── desktop expanded floating sidebar (228px) */}
+      {/* ──────────────────────────────────────── desktop expanded floating sidebar (264px) */}
       {!collapsed && (
         <aside
           data-theme="rail"
-          className="m-bevel-panel fixed inset-y-3 left-3 z-30 hidden w-[228px] flex-col gap-3 rounded-[32px] p-3.5 transition-all duration-200 ease-out lg:flex"
+          className="m-bevel-panel fixed inset-y-3 left-3 z-30 hidden w-[264px] flex-col gap-3 rounded-[32px] p-3.5 transition-all duration-200 ease-out lg:flex"
         >
           {/* Workspace header card */}
-          <div className="flex items-center gap-2.5 rounded-[18px] bg-ink-900/55 p-2 shadow-[inset_0_0_0_1px_rgba(128,128,128,0.08)]">
+          <div className="m-glass flex items-center gap-2.5 rounded-[18px] bg-ink-900/55 p-2 shadow-[inset_0_0_0_1px_rgba(128,128,128,0.08)]">
             <Link href="/" className="flex min-w-0 flex-1 items-center gap-2.5" title="Atelier bench">
               <span className="m-rail-capsule flex h-9 w-9 shrink-0 items-center justify-center rounded-[12px] text-[#f4f5f6]">
                 <FlaskMark size={16} />

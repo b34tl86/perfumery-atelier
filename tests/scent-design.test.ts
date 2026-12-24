@@ -38,7 +38,7 @@ test("names are set in the display face, and formulas and accords carry their sc
     assert.ok(/<h1 className="font-display/.test(t), `${f} title`);
     assert.ok(t.includes("<ScentStrip pyramid={analysis.pyramid} />"), `${f} strip`);
   }
-  assert.ok(read("app", "page.tsx").includes("<PageHeader"), "the dashboard has the same header as every page");
+  assert.ok(read("components", "BenchOverview.tsx").includes("<PageHeader"), "the dashboard has the same header as every page");
 });
 
 test("no decoration that is not information", () => {

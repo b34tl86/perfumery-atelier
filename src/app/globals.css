@@ -94,6 +94,11 @@
   --m-btn-p-bot: #111214;
   --m-btn-p-text: #ffffff;
   --m-btn-p-hi: rgba(255, 255, 255, 0.22);
+  --m-btn-s-top: #ffffff;
+  --m-btn-s-bot: #f3f4f6;
+  --m-btn-s-edge: rgba(19, 20, 22, 0.105);
+  --m-soft: #e8eaed;
+  --m-line: rgba(19, 20, 22, 0.078);
   --m-graphite-top: #34363b;
   --m-graphite-mid: #1c1d20;
   --m-graphite-bot: #141517;
@@ -291,6 +296,11 @@
   --m-btn-p-bot: #d5d8dc;
   --m-btn-p-text: #131416;
   --m-btn-p-hi: rgba(255, 255, 255, 0.72);
+  --m-btn-s-top: #34373c;
+  --m-btn-s-bot: #2a2d32;
+  --m-btn-s-edge: rgba(255, 255, 255, 0.105);
+  --m-soft: #26292d;
+  --m-line: rgba(255, 255, 255, 0.078);
   --m-graphite-top: #3a3d43;
   --m-graphite-mid: #26282c;
   --m-graphite-bot: #1f2124;
@@ -330,6 +340,8 @@
   --color-warn:   #8a5700;
   --color-danger: #a1221b;
   --m-well: #e9e2d2;
+  --m-soft: #f0eadc;
+  --m-line: #ddd5c4;
   /* The machined surfaces, in paper and sand rather than Frost's greys. */
   --m-ground-end: #ebe4d4;
   --m-stage: #f0eadc;
@@ -796,6 +808,142 @@ body.privacy-mode .obfuscated {
   background: var(--m-ember);
   box-shadow: 0 0 0 3px var(--m-ember-halo);
 }
+
+/* ── Mullion details ──────────────────────────────────────────────── *
+ * Frost and Graphite only. In Atlas these classes do nothing, so it keeps
+ * its sentence-case labels, tinted tags and ruled buttons. */
+:root:not([data-scheme="atlas"]) {
+  /* Mullion exact body scale for Frost & Graphite (Atlas keeps its own). */
+  body { font-size: 14px; line-height: 1.4; }
+  /* Column, group and figure labels: small mono capitals. */
+  .m-cap {
+    font-family: var(--font-mono);
+    font-weight: 400;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    color: var(--color-mute);
+  }
+  /* Tighter in tables, where every column counts. */
+  th.m-cap { letter-spacing: 0.02em; }
+  .m-cap button { text-transform: inherit; letter-spacing: inherit; }
+
+  .m-btn-sec {
+    background: linear-gradient(180deg, var(--m-btn-s-top) 0%, var(--m-btn-s-bot) 100%) border-box;
+    box-shadow: inset 0 1px 0 var(--m-rim-top), inset 0 0 0 1px var(--m-btn-s-edge), 0 8px 12px -10px var(--m-shadow-soft);
+  }
+
+  /* Tags are neutral pills; the hue sits in a dot. */
+  .m-tag {
+    gap: 6px;
+    font-family: var(--font-mono);
+    font-weight: 400;
+    color: var(--color-dim);
+    border-color: var(--m-line);
+    background: var(--m-soft);
+  }
+  .m-tag::before {
+    content: "";
+    width: 6px;
+    height: 6px;
+    flex: none;
+    border-radius: 99px;
+    background: var(--nc, var(--color-mute));
+  }
+  .m-tag[data-tone="top"] { --nc: var(--color-mark-top); }
+  .m-tag[data-tone="heart"] { --nc: var(--color-mark-heart); }
+  .m-tag[data-tone="base"] { --nc: var(--color-mark-base); }
+  .m-tag[data-tone="trial"] { --nc: var(--color-top); }
+  .m-tag[data-tone="refining"] { --nc: var(--color-warn); }
+  .m-tag[data-tone="approved"] { --nc: var(--color-ok); }
+  /* Not started yet: a hollow square, as in the queue. */
+  .m-tag[data-tone="concept"]::before { border-radius: 2px; border: 1.2px solid var(--color-dim); background: transparent; }
+
+  /* Bars run in a recessed track; a plain level is drawn in ink. */
+  .m-bar { background: var(--m-well); }
+  .m-bar > .bg-dim { background: var(--color-bright); }
+  .m-pyr { gap: 1.5px; }
+  .m-pyr > * { border-radius: 99px; }
+
+  /* Small controls and dialogs written with a bare 4px corner join the radius ladder. */
+  .rounded:not(.h-4) { border-radius: var(--radius-sm); } /* .h-4: tick boxes stay square */
+
+  .m-glass {
+    background: rgba(255, 255, 255, 0.52);
+    box-shadow: inset 0 0 0 1px var(--m-line), inset 0 1px 0 var(--m-rim-top);
+  }
+  &[data-scheme="dark"] .m-glass { background: rgba(255, 255, 255, 0.04); }
+}
+
+/* An odour family's mark on a wash of its colour. */
+.fam-tile {
+  display: inline-grid;
+  flex: none;
+  width: 30px;
+  height: 30px;
+  place-items: center;
+  border-radius: 10px;
+  color: var(--c);
+  background: color-mix(in srgb, var(--c) 14%, transparent);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--c) 34%, transparent);
+}
+.fam-tile.sm {
+  width: 24px;
+  height: 24px;
+  border-radius: 8px;
+}
+.fam-tile.sm svg {
+  width: 13px;
+  height: 13px;
+}
+[data-scheme="dark"] .fam-tile { filter: brightness(1.45); }
+[data-scheme="atlas"] .fam-tile { border-radius: 2px; }
+
+/* Bench overview: the top card, its chart and its queue. */
+.bench-hero { display: grid; gap: 16px; }
+.bench-split { display: grid; gap: 16px; align-items: start; }
+@media (width >= 80rem) {
+  .bench-hero { grid-template-columns: 190px minmax(0, 1.55fr) minmax(248px, 0.8fr); }
+  .bench-split { grid-template-columns: minmax(0, 1.22fr) minmax(380px, 0.9fr); }
+}
+.m-inset {
+  border-radius: 18px;
+  background: var(--m-panel);
+  box-shadow: inset 0 0 0 1px var(--m-line);
+}
+.m-tile { border-radius: 12px; background: var(--m-card); box-shadow: inset 0 0 0 1px var(--m-line); }
+a.m-tile:hover { background: var(--m-raised); }
+/* What a mark in the activity chart stands for, by fill as well as colour. */
+.bench-key { display: block; width: 7px; height: 7px; flex: none; border-radius: 99px; background: var(--color-bright); }
+.bench-key[data-k="formula"] { background: transparent; border: 1.5px solid var(--color-bright); }
+.bench-key[data-k="work"] { background: var(--m-accent); box-shadow: 0 0 8px var(--m-accent), inset 0 0 0 1px rgba(19, 20, 22, 0.4); }
+/* On a phone the name keeps the room: the second column, and a material's price, are on its own page. */
+@media (max-width: 40rem) {
+  .bench-formulas :is(th, td):nth-child(2), .bench-materials :is(th, td):is(:nth-child(2), :nth-child(4)) { display: none; }
+}
+.bench-dot { width: 8px; height: 8px; }
+.bench-plot {
+  background-image: radial-gradient(var(--m-line) 1px, transparent 1.2px);
+  background-size: 20px 20px;
+}
+.m-seg { display: inline-flex; gap: 2px; padding: 4px; border-radius: 14px; background: var(--m-well); }
+.m-seg button {
+  display: inline-flex;
+  align-items: center;
+  min-height: 30px;
+  padding: 0 12px;
+  border: 1px solid transparent;
+  border-radius: 10px;
+  font-size: 13px;
+  color: var(--color-dim);
+}
+.m-seg button:hover { color: var(--color-bright); }
+.m-insight {
+  border-radius: 20px;
+  background: var(--m-raised);
+  box-shadow: inset 0 1px 0 var(--m-rim-top), inset 0 0 0 1px var(--m-line);
+}
+.m-queued { border-radius: 20px; box-shadow: inset 0 0 0 1px var(--m-line); }
+[data-scheme="atlas"] :is(.m-inset, .m-tile, .m-insight, .m-queued) { border-radius: 2px; }
 
 .m-btn-pill-primary {
   color: var(--m-btn-p-text);

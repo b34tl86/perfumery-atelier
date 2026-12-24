@@ -1,5 +1,6 @@
 "use client";
 
+import { Icon } from "@/components/icons";
 import { useState, useMemo, useEffect, useRef } from "react";
 import { useBenchPrefs } from "./bench-prefs";
 import { printBrand } from "@/lib/brandAssets";
@@ -122,6 +123,7 @@ export function LibraryClient({
   const [family, setFamily] = useState("");
   const [status, setStatus] = useState("");
   const [availability, setAvailability] = useState("");
+  const [viewMode, setViewMode] = useState<"list" | "cards">("list");
   const [importing, setImporting] = useState(false);
   const [creating, setCreating] = useState<"formula" | "accord" | null>(startNew ? (initialTab === "accords" ? "accord" : "formula") : null);
   const [previewItem, setPreviewItem] = useState<LibraryItem | null>(null);
@@ -529,6 +531,24 @@ export function LibraryClient({
               <option value="partial">Partial availability</option>
             </select>
           </div>
+          <div className="m-seg ml-auto" role="group" aria-label="View mode">
+            <button
+              type="button"
+              aria-pressed={viewMode === "list"}
+              onClick={() => setViewMode("list")}
+              className={viewMode === "list" ? "m-bevel-raised font-medium !text-bright" : ""}
+            >
+              List
+            </button>
+            <button
+              type="button"
+              aria-pressed={viewMode === "cards"}
+              onClick={() => setViewMode("cards")}
+              className={viewMode === "cards" ? "m-bevel-raised font-medium !text-bright" : ""}
+            >
+              Cards
+            </button>
+          </div>
 
         </div>
 
@@ -537,6 +557,54 @@ export function LibraryClient({
 
         {filtered.length === 0 ? (
           <Empty>No items match your criteria.</Empty>
+        ) : viewMode === "cards" ? (
+          <div className="grid grid-cols-1 gap-3.5 p-4 sm:grid-cols-2 xl:grid-cols-3">
+            {paginatedRows.map((r) => {
+              const breaches = r.analysis.ifra.filter((x) => x.ratio > 1).length;
+              return (
+                <article
+                  key={r.id}
+                  onClick={() => setPreviewItem(r)}
+                  className="ov-card cursor-pointer space-y-3 p-5 transition-transform duration-150 hover:-translate-y-0.5"
+                >
+                  <div className="flex items-start justify-between gap-2.5">
+                    <div className="flex min-w-0 items-center gap-3">
+                      <span className="m-bevel-raised grid h-[34px] w-[34px] shrink-0 place-items-center rounded-[12px] text-dim">
+                        <Icon name={r.type === "formula" ? "formulas" : "accords"} />
+                      </span>
+                      <div className="min-w-0">
+                        <Link
+                          href={`/${r.type}s/${r.id}`}
+                          onClick={(e) => e.stopPropagation()}
+                          className="block truncate text-[15px] font-medium text-bright hover:text-jade"
+                        >
+                          {r.name}
+                        </Link>
+                        <div className="num text-[11px] text-mute">
+                          {r.version ? `v${r.version} · ` : ""}
+                          {r.analysis.lines.length} lines
+                          {r.concentration ? ` · ${n1(r.concentration)}%` : ""}
+                        </div>
+                      </div>
+                    </div>
+                    {r.status && <StatusTag status={r.status} />}
+                  </div>
+                  {(r.brief || r.notes) && (
+                    <p className="line-clamp-2 text-[12.5px] leading-snug text-dim">{r.brief || r.notes}</p>
+                  )}
+                  <PyramidBar pyramid={r.analysis.pyramid} height={5} />
+                  <div className="flex items-center justify-between gap-2 pt-0.5 text-[11.5px]">
+                    <span className="num text-bright">
+                      {costMoney(r.analysis.costPerGCompound, r.analysis.unpriced, { decimals: 3 })}/g
+                    </span>
+                    <span className={breaches > 0 ? "num text-danger" : "text-mute"}>
+                      {breaches > 0 ? `${breaches} IFRA over` : new Date(r.updatedAt).toISOString().split("T")[0]}
+                    </span>
+                  </div>
+                </article>
+              );
+            })}
+          </div>
         ) : (
           <TableWrap>
             <thead>
@@ -609,7 +677,9 @@ export function LibraryClient({
                       </Td>
                     )}
                     <Td className="max-w-[320px]">
-                      <div className="flex flex-col">
+                      <div className="flex items-center gap-3">
+                      <span className="m-bevel-raised grid h-[34px] w-[34px] shrink-0 place-items-center rounded-[12px] text-dim"><Icon name={r.type === "formula" ? "formulas" : "accords"} /></span>
+                      <div className="flex min-w-0 flex-col">
                         <div className="flex items-center gap-2">
                           <Link
                             href={`/${r.type}s/${r.id}`}
@@ -629,6 +699,7 @@ export function LibraryClient({
                             {r.brief || r.notes}
                           </div>
                         )}
+                      </div>
                       </div>
                     </Td>
                     <Td>
