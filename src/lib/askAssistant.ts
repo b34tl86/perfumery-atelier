@@ -14,7 +14,11 @@ const RULES = `You advise an experienced perfumer on the formula below.
 - Say so when you are unsure. Your advice is a starting point for a trial on a blotter.`;
 
 const NO_CREDIT = "Your AI account is out of credit or over its limit. Check it with the provider, then try again.";
-const TOO_LONG = "The AI took too long. Try again, or ask a shorter question.";
+const TOO_LONG = "The AI took too long. It may be busy: try again in a few minutes.";
+const BUSY = "The AI is very busy right now. Try again in a few minutes.";
+
+const isBusy = (err: unknown, message: string) =>
+  [503, 529].includes((err as { statusCode?: number } | null)?.statusCode ?? 0) || /high demand|overloaded/i.test(message);
 
 const outOfCredit = (err: unknown, message: string) =>
   [402, 429].includes((err as { statusCode?: number } | null)?.statusCode ?? 0) ||
@@ -56,12 +60,14 @@ export async function askAssistant(
     } catch (err) {
       const message = err instanceof Error ? err.message : String(err);
       // Ask the signal, not the error: libraries wrap aborts in their own types.
-      const plain = signal.aborted ? TOO_LONG : outOfCredit(err, message) ? NO_CREDIT : undefined;
-      const shown = plain === TOO_LONG ? TOO_LONG : redact(message);
+      const plain = signal.aborted ? TOO_LONG : isBusy(err, message) ? BUSY : outOfCredit(err, message) ? NO_CREDIT : undefined;
+      const shown = plain === TOO_LONG || plain === BUSY ? plain : redact(message);
       failures.push({ text: `${label}: ${shown}`, plain });
     }
   }
 
+  // A busy service either says so or hangs, so together they mean busy.
+  if (failures.some((f) => f.plain === BUSY) && failures.every((f) => f.plain === BUSY || f.plain === TOO_LONG)) return { ok: false, error: BUSY };
   const plain = failures[0]?.plain;
   if (plain && failures.every((f) => f.plain === plain)) return { ok: false, error: plain };
   if (!failures.length) return { ok: false, error: TOO_LONG };

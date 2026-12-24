@@ -82,6 +82,9 @@ export function getAICandidates(
     : null;
   const openai = openaiKey ? { model: createOpenAI({ apiKey: openaiKey })(gptId), label: gptId } : null;
   for (const c of useOpenAIFirst ? [openai, google] : [google, openai]) if (c) out.push(c);
+  // One model can be overloaded while another still answers on the same key.
+  const backup = "gemini-3.5-flash";
+  if (googleKey && geminiId !== backup) out.push({ model: createGoogleGenerativeAI({ apiKey: googleKey })(backup), label: backup });
   return out;
 }
 

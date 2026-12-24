@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { MockLanguageModelV4 } from "ai/test";
-import type { AICandidate } from "../src/lib/aiWrapper";
+import { getAICandidates, type AICandidate } from "../src/lib/aiWrapper";
 import { askAssistant } from "../src/lib/askAssistant";
 import type { Turn } from "../src/lib/formulaAssistant";
 
@@ -43,7 +43,8 @@ const errorOf = async (...args: Parameters<typeof askAssistant>) => {
 };
 
 const NO_CREDIT = "Your AI account is out of credit or over its limit. Check it with the provider, then try again.";
-const TOO_LONG = "The AI took too long. Try again, or ask a shorter question.";
+const TOO_LONG = "The AI took too long. It may be busy: try again in a few minutes.";
+const BUSY = "The AI is very busy right now. Try again in a few minutes.";
 
 test("the first provider that answers is used and named", async () => {
   const result = await askAssistant([mock("one", fails("quota exceeded")), mock("two", good)], "SHEET", ask);
@@ -61,6 +62,31 @@ test("no key says where to add one", async () => {
 
 test("running out of credit is said plainly", async () => {
   assert.equal(await errorOf([mock("one", fails("quota exceeded"))], "SHEET", ask), NO_CREDIT);
+});
+
+test("a busy provider is said plainly", async () => {
+  const busy = fails("This model is currently experiencing high demand. Please try again later.");
+  assert.equal(await errorOf([mock("one", busy), mock("two", busy)], "SHEET", ask), BUSY);
+  assert.equal(await errorOf([mock("one", busy), mock("two", fails("boom"))], "SHEET", ask), `The AI could not answer. one: ${BUSY} · two: boom`);
+});
+
+test("one busy and one slow provider still give one plain message", async () => {
+  const error = await errorOf([mock("one", fails("high demand")), mock("two", hangs)], "SHEET", ask, { eachMs: 30, totalMs: 60 });
+  assert.equal(error, BUSY);
+});
+
+test("a second Gemini model stands by when the first is busy, after any other provider", () => {
+  const saved = { ...process.env };
+  for (const k of ["OMNIROUTE_API_KEY", "GOOGLE_GENERATIVE_AI_API_KEY", "OPENAI_API_KEY"]) delete process.env[k];
+  try {
+    const labels = (model: string, keys: Parameters<typeof getAICandidates>[1]) => getAICandidates(model, keys).map((c) => c.label);
+    assert.deepEqual(labels("gemini-3.8-flash", { googleKey: "g" }), ["gemini-3.8-flash", "gemini-3.5-flash"]);
+    assert.deepEqual(labels("gemini-3.8-flash", { googleKey: "g", openaiKey: "o" }), ["gemini-3.8-flash", "gpt-4o-mini", "gemini-3.5-flash"]);
+    assert.deepEqual(labels("gemini-3.5-flash", { googleKey: "g" }), ["gemini-3.5-flash"]);
+    assert.deepEqual(labels("gpt-4o", { openaiKey: "o" }), ["gpt-4o"]);
+  } finally {
+    Object.assign(process.env, saved);
+  }
 });
 
 test("a provider that hangs is given up on", async () => {
