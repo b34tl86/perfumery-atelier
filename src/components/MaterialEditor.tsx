@@ -1,9 +1,9 @@
 "use client";
 
-import { useCallback, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { Ingredient, SupplierOffer } from "@/db/schema";
 import type { WhereUsed } from "@/db/queries";
-import { enrichMaterial, lookupMaterialOnline, type EnrichResult } from "@/app/actions/enrich";
+import { enrichMaterial, lookupGoodScents, lookupMaterialOnline, type EnrichResult } from "@/app/actions/enrich";
 import { CURRENCIES, auditNote, convertToAed } from "@/lib/currency";
 import { FAMILIES, NOTES, TYPES, grams, labelize } from "@/lib/format";
 import {
@@ -30,7 +30,6 @@ import {
 } from "@/lib/materialSpec";
 import { allergenNames, withAllergens } from "@/lib/materialFill";
 import type { SuggestedMaterial } from "@/lib/materialLookup";
-import { goodScentsTerm, openGoodScents } from "@/lib/goodScents";
 import { isValidCas } from "@/lib/onlineLookup";
 import { LookupSources } from "./LookupSources";
 import { AllergenChecklist, Field, IssueText, NumberInput, ScaleInput, TagInput } from "./MaterialFields";
@@ -42,7 +41,7 @@ import { useAIChoices, useBenchPrefs } from "./bench-prefs";
 
 /* ------------------------------------------------------------------ state */
 
-export type EnrichSource = "ai" | "online";
+export type EnrichSource = "find" | "ai" | "online";
 
 /**
  * Everything the editor knows: the draft, what it started as, what is wrong
@@ -61,6 +60,15 @@ export function useMaterialEditor(material: Ingredient | null, startSection: Sec
   const [enrichError, setEnrichError] = useState<string | null>(null);
   const [enrichSource, setEnrichSource] = useState<string | null>(null);
   const [enrichFrom, setEnrichFrom] = useState<Pick<EnrichResult, "sources" | "fromMemory">>({});
+  /** The boxes the last "Find and fill in" put a value in. Null when it was not used. */
+  const [filled, setFilled] = useState<string[] | null>(null);
+  /** Counts lookups, so an answer that comes back after the editor moved on is dropped. */
+  const lookup = useRef(0);
+  /** The draft as it is now, since boxes can be typed in while a lookup runs. */
+  const latest = useRef(draft);
+  useEffect(() => {
+    latest.current = draft;
+  }, [draft]);
   /** The AI picked for the next lookup. Blank tries each in turn. */
   const [ai, setAi] = useState("");
   const [sourceUrl, setSourceUrl] = useState(
@@ -102,6 +110,9 @@ export function useMaterialEditor(material: Ingredient | null, startSection: Sec
     setSuggestion(null);
     setEnrichError(null);
     setEnrichFrom({});
+    setFilled(null);
+    setEnriching(false);
+    lookup.current++;
     setSourceUrl(fresh.suppliers.find((offer) => offer.preferred && offer.url)?.url ?? fresh.suppliers.find((offer) => offer.url)?.url ?? "");
     if (at) setSection(at);
   }, []);
@@ -120,20 +131,38 @@ export function useMaterialEditor(material: Ingredient | null, startSection: Sec
 
   const runEnrich = useCallback(
     async (source: EnrichSource, name = draft.name, hint = draft.synonym, productUrl = sourceUrl) => {
+      const turn = ++lookup.current;
       setEnriching(true);
       setEnrichError(null);
       setSuggestion(null);
+      setFilled(null);
       const supplierUrl = productUrl || draft.suppliers.find((offer) => offer.preferred && offer.url)?.url || draft.suppliers.find((offer) => offer.url)?.url;
-      const res = source === "online" ? await lookupMaterialOnline(name) : await enrichMaterial(name, hint || undefined, supplierUrl || undefined, ai || undefined);
+      let res: EnrichResult;
+      if (source === "find") {
+        res = await lookupGoodScents({ name, synonym: hint, cas: draft.cas });
+        if (!res.ok && turn === lookup.current) {
+          const missed = res.error;
+          res = await enrichMaterial(name, hint || undefined, undefined, ai || undefined);
+          if (res.suggestion) res.suggestion.notesForUser = [missed, res.suggestion.notesForUser].filter(Boolean).join(" ");
+          else res.error = [missed, res.error].filter(Boolean).join(" ");
+        }
+      } else res = source === "online" ? await lookupMaterialOnline(name) : await enrichMaterial(name, hint || undefined, supplierUrl || undefined, ai || undefined);
+      if (turn !== lookup.current) return;
       if (!res.ok) setEnrichError(res.error ?? "Lookup failed.");
       else {
         setSuggestion(res.suggestion ?? null);
         setEnrichSource(res.model ?? null);
         setEnrichFrom({ sources: res.sources, fromMemory: res.fromMemory });
+        // A doubtful match or an AI's memory is shown, but left for the person to accept.
+        if (source === "find" && res.suggestion && res.suggestion.confidence !== "low" && !res.fromMemory) {
+          const blanks = blanksIn(res.suggestion, latest.current, initial, !material);
+          setFilled(blanks.map((o) => o.label));
+          patch(Object.assign({}, ...blanks.map((o) => o.change)) as Partial<MaterialDraft>);
+        }
       }
       setEnriching(false);
     },
-    [ai, draft.name, draft.synonym, draft.suppliers, sourceUrl],
+    [ai, draft.name, draft.synonym, draft.cas, draft.suppliers, sourceUrl, initial, material, patch],
   );
 
   return {
@@ -148,7 +177,7 @@ export function useMaterialEditor(material: Ingredient | null, startSection: Sec
     setSection,
     reset,
     checkForSave,
-    enrich: { suggestion, enriching, error: enrichError, source: enrichSource, from: enrichFrom, ai, setAi, sourceUrl, setSourceUrl, run: runEnrich },
+    enrich: { suggestion, enriching, error: enrichError, source: enrichSource, from: enrichFrom, filled, ai, setAi, sourceUrl, setSourceUrl, run: runEnrich },
   };
 }
 
@@ -201,6 +230,26 @@ const SUGGESTABLE: {
   { key: "flashC", label: "Flash point, °C", patch: (s) => (s.flashC != null ? { flashC: String(s.flashC) } : null) },
   { key: "allergens", label: "Allergens", patch: (s, d) => (s.allergens.length ? { allergens: withAllergens(d.allergens, s.allergens) } : null) },
 ];
+
+type Offer = (typeof SUGGESTABLE)[number] & { change: Partial<MaterialDraft>; value: unknown };
+
+const offersIn = (s: SuggestedMaterial, d: MaterialDraft): Offer[] =>
+  SUGGESTABLE.flatMap((o) => {
+    const change = o.patch(s, d);
+    return change ? [{ ...o, change, value: s[o.key] }] : [];
+  });
+
+/** What the material holds now, so a suggestion never replaces it unseen. A new material's defaults count as blank. */
+function currentValue({ key, change }: Offer, d: MaterialDraft, dirty: Set<DraftField>, isNew: boolean): string {
+  const k = (key in change ? key : Object.keys(change)[0]) as DraftField;
+  return isNew && !dirty.has(k) ? "" : shown(k, d[k]);
+}
+
+/** The suggestions whose box is empty. An IFRA limit is never among them: it is always accepted by hand. */
+const blanksIn = (s: SuggestedMaterial, d: MaterialDraft, initial: MaterialDraft, isNew: boolean) => {
+  const dirty = new Set(dirtyFields(initial, d));
+  return offersIn(s, d).filter((o) => o.key !== "ifraLimit" && !currentValue(o, d, dirty, isNew).trim());
+};
 
 const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
 
@@ -299,18 +348,8 @@ export function MaterialEditor({
     setSuppliers(suppliers.map((o, k) => (k === idx ? { ...o, ...next } : o)));
   const preferred = suppliers.find((o) => o.preferred) ?? suppliers[0];
 
-  const offered = enrich.suggestion
-    ? SUGGESTABLE.flatMap((s) => {
-        const p = s.patch(enrich.suggestion!, d);
-        return p ? [{ ...s, change: p, value: enrich.suggestion![s.key] }] : [];
-      })
-    : [];
-  /** What the material holds now, so a suggestion never replaces it unseen. A new material's defaults count as blank. */
-  const current = (key: string, change: Partial<MaterialDraft>) => {
-    const k = (key in change ? key : Object.keys(change)[0]) as DraftField;
-    return !material && !dirty.has(k) ? "" : shown(k, d[k]);
-  };
-  const blanks = offered.filter((o) => o.key !== "ifraLimit" && !current(o.key, o.change).trim());
+  const offered = enrich.suggestion ? offersIn(enrich.suggestion, d) : [];
+  const blanks = offered.filter((o) => o.key !== "ifraLimit" && !currentValue(o, d, dirty, !material).trim());
   const isAccepted = (change: Partial<MaterialDraft>) =>
     (Object.keys(change) as DraftField[]).every((k) => same(d[k], change[k]));
 
@@ -493,6 +532,14 @@ export function MaterialEditor({
           </div>
 
           <Group title="Fill in from a lookup">
+            <div className="mb-3 flex flex-wrap items-center gap-2">
+              <Button type="button" onClick={() => enrich.run("find")} disabled={enrich.enriching || !d.name.trim()}>
+                {enrich.enriching ? "Looking up…" : "Find and fill in"}
+              </Button>
+              <span className="min-w-[200px] flex-1 text-[11px] text-mute">
+                Finds “{d.name.trim() || "this material"}” on The Good Scents Company, or else on other websites with AI, and fills the empty boxes. Nothing is saved until you save.
+              </span>
+            </div>
             <div className="mb-2">
               <label htmlFor="material-source-url" className="mb-1 block text-[11px] font-medium text-dim">
                 Supplier or manufacturer product page (optional)
@@ -512,7 +559,7 @@ export function MaterialEditor({
                 ))}
               </datalist>
               <p className="mt-1 text-[11px] text-mute">
-                With a page here the AI reads only that page. Leave it blank and it searches the web. To use The Good Scents Company, open it below, find the material, then copy its page address here. Supported sites also include Givaudan, Symrise, Perfumer’s World, Perfumer’s Apprentice, and Fraterworks.
+                With a page here the AI reads only that page. Leave it blank and it searches the web. Supported sites include The Good Scents Company, Givaudan, Symrise, Perfumer’s World, Perfumer’s Apprentice, and Fraterworks.
               </p>
             </div>
             <div className="flex flex-wrap items-center gap-2">
@@ -532,12 +579,7 @@ export function MaterialEditor({
               <Button type="button" onClick={() => enrich.run("online")} disabled={enrich.enriching || !d.name.trim()}>
                 Search online (PubChem)
               </Button>
-              <Button type="button" title="Opens their search in a new tab" onClick={() => openGoodScents(goodScentsTerm(d))} disabled={!d.name.trim()}>
-                Good Scents Company ↗
-              </Button>
-              <span className="min-w-[200px] flex-1 text-[11px] text-mute">
-                Suggests values for “{d.name.trim() || "this material"}”. Nothing changes until you accept it.
-              </span>
+              <span className="min-w-[200px] flex-1 text-[11px] text-mute">These two only suggest values. Nothing changes until you accept it.</span>
             </div>
 
             {enrich.error && (
@@ -574,6 +616,11 @@ export function MaterialEditor({
                     </Button>
                   )}
                 </div>
+                {enrich.filled && (
+                  <p role="status" className="border-b border-ink-700 px-3 py-1.5 text-[11px] text-dim">
+                    {enrich.filled.length ? `Filled in: ${enrich.filled.join(", ")}. Check them, then save.` : "No empty boxes to fill. Press Use to replace a value you have."}
+                  </p>
+                )}
                 {(enrich.from.fromMemory || !!enrich.from.sources?.length) && (
                   <div className="border-b border-ink-700 px-3 py-1.5">
                     <LookupSources sources={enrich.from.sources ?? []} fromMemory={!!enrich.from.fromMemory} />
@@ -587,7 +634,7 @@ export function MaterialEditor({
                 <ul className="divide-y divide-ink-800">
                   {offered.map((o) => {
                     const done = isAccepted(o.change);
-                    const now = current(o.key, o.change);
+                    const now = currentValue(o, d, dirty, !material);
                     return (
                       <li key={o.key} className="flex items-start gap-2 px-3 py-1.5">
                         <span className="w-24 shrink-0 text-[11px] font-medium text-mute">{o.label}</span>

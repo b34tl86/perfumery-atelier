@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { lookupOnline } from "../src/lib/onlineLookup";
+import { lookupOnline, typeFrom } from "../src/lib/onlineLookup";
 
 /** Wikipedia offers one article; PubChem knows nothing. */
 async function lookupWith(name: string, title: string) {
@@ -46,4 +46,10 @@ test("a busy PubChem is asked again, and what is still missing is said", async (
   } finally {
     globalThis.fetch = real;
   }
+});
+
+test("an aroma chemical whose name ends in alcohol is not a solvent", () => {
+  assert.equal(typeFrom("Phenethyl Alcohol", true), "aroma-chemical");
+  assert.equal(typeFrom("Cinnamic alcohol", true), "aroma-chemical");
+  for (const name of ["Alcohol 96%", "Perfumer's Alcohol", "Ethanol", "DPG"]) assert.equal(typeFrom(name, true), "solvent", name);
 });

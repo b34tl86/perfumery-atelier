@@ -115,6 +115,12 @@ async function substanceCas(name: string): Promise<string | null> {
   return best;
 }
 
+/** The CAS number PubChem has for a name, if it knows the name at all. */
+export async function casByName(name: string): Promise<string | null> {
+  const cid = await pubchemCid(name);
+  return cid ? ((await pubchemSynonyms(cid)).find(isValidCas) ?? null) : substanceCas(name);
+}
+
 async function pubchemDescription(cid: number): Promise<string | null> {
   const j = (await getJson(`${PUG}/compound/cid/${cid}/description/JSON`)) as {
     InformationList?: { Information?: { Description?: string }[] };
@@ -234,7 +240,7 @@ export function typeFrom(name: string, isCompound: boolean): (typeof TYPES)[numb
   if (/\babsolute\b|\babs\.?\b/.test(n)) return "absolute";
   if (/\bresinoid\b/.test(n)) return "resinoid";
   if (/\btincture\b/.test(n)) return "tincture";
-  if (/\b(ethanol|alcohol|dipropylene glycol|dpg|ipm|isopropyl myristate|triethyl citrate)\b/.test(n))
+  if (/^(ethyl |perfumer'?s |denatured )?alcohol\b|\b(ethanol|dipropylene glycol|dpg|ipm|isopropyl myristate|triethyl citrate)\b/.test(n))
     return "solvent";
   if (/\b(essential )?oil\b|\bconcrete\b/.test(n)) return "essential-oil";
   return isCompound ? "aroma-chemical" : null;

@@ -6,8 +6,9 @@ import { getAICandidates, savedKeys } from "@/lib/aiWrapper";
 import { ASK_LIMITS, askEach } from "@/lib/askAssistant";
 import { requireSession } from "@/lib/auth";
 import { askAboutMaterial, Suggested, type Source, type SuggestedMaterial } from "@/lib/materialLookup";
-import { lookupOnline } from "@/lib/onlineLookup";
-import { fetchSupplierPage } from "@/lib/supplierSource";
+import { findOnGoodScents, GOOD_SCENTS } from "@/lib/goodScents";
+import { casByName, lookupOnline } from "@/lib/onlineLookup";
+import { fetchSupplierHtml, fetchSupplierPage } from "@/lib/supplierSource";
 
 export interface EnrichResult {
   ok: boolean;
@@ -52,6 +53,30 @@ export async function enrichMaterial(name: string, hint?: string, sourceUrl?: st
 
   const online = await lookupMaterialOnline(subject);
   return online.ok ? online : { ok: false, error: `${asked.error} ${online.error ?? ""}`.trim() };
+}
+
+const LIST_KEPT_SECONDS = 7 * 24 * 60 * 60;
+
+/** Finds the material's page on The Good Scents Company and reads its values; no AI involved. */
+export async function lookupGoodScents(material: { name: string; synonym: string; cas: string }): Promise<EnrichResult> {
+  await requireSession();
+  if (!material.name.trim()) return { ok: false, error: "Enter a material name first." };
+  try {
+    const found = await findOnGoodScents(
+      material,
+      async (path) => (await fetchSupplierHtml(GOOD_SCENTS + path, path.startsWith("/allproc-") ? LIST_KEPT_SECONDS : 0)).html,
+      casByName,
+    );
+    if (!found) return { ok: false, error: `The Good Scents Company has no page we could match to “${material.name.trim()}”.` };
+    return {
+      ok: true,
+      suggestion: found.suggestion,
+      model: "The Good Scents Company",
+      sources: [{ title: `The Good Scents Company: ${found.title}`, url: GOOD_SCENTS + found.path }],
+    };
+  } catch (err) {
+    return { ok: false, error: `The Good Scents Company could not be read: ${err instanceof Error ? err.message : String(err)}` };
+  }
 }
 
 /** Keyless lookup from PubChem and Wikipedia; no AI involved. */

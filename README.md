@@ -122,6 +122,12 @@ one with a key is tried in turn. Claude needs an Anthropic API key, with web sea
 allowed in the Anthropic console. The `settings.anthropic_api_key` column must exist
 before this version is deployed (`npm run db:push`).
 
+Material **Find and fill in** looks the material up on The Good Scents Company by its
+CAS number (or by the number PubChem has for its name), reads that one page without
+AI and fills the empty boxes; values already there are only offered. It goes through
+the site's public CAS lists, kept for a week, because the site asks programs not to
+use its search. When it has no page, the AI web search is used instead.
+
 Material **Extract material info** can also use a supplier or manufacturer product
 page: paste its URL (or select a saved supplier product link) in the material
 editor. The page text is provided to AI as the primary evidence and its citation

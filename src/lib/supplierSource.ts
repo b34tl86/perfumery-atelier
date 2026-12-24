@@ -2,6 +2,7 @@ import "server-only";
 
 import { lookup } from "node:dns/promises";
 import { isIP } from "node:net";
+import { decodeEntities } from "./goodScents";
 
 export interface SupplierPage {
   title: string;
@@ -112,16 +113,6 @@ async function readBounded(response: Response): Promise<string> {
   return new TextDecoder().decode(content);
 }
 
-function decodeEntities(text: string): string {
-  return text.replace(/&(#x[\da-f]+|#\d+|amp|lt|gt|quot|apos|nbsp);/gi, (entity, code: string) => {
-    if (code[0] === "#") {
-      const number = code[1]?.toLowerCase() === "x" ? Number.parseInt(code.slice(2), 16) : Number(code.slice(1));
-      return Number.isInteger(number) && number >= 0 && number <= 0x10ffff ? String.fromCodePoint(number) : entity;
-    }
-    return ({ amp: "&", lt: "<", gt: ">", quot: '"', apos: "'", nbsp: " " })[code.toLowerCase()] ?? entity;
-  });
-}
-
 function pageText(html: string): { title: string; text: string } {
   const title = decodeEntities(html.match(/<title[^>]*>([\s\S]*?)<\/title>/i)?.[1] ?? "")
     .replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim();
@@ -134,14 +125,15 @@ function pageText(html: string): { title: string; text: string } {
   return { title: title || "Supplier product page", text: text.slice(0, MAX_PAGE_TEXT) };
 }
 
-export async function fetchSupplierPage(sourceUrl: string): Promise<SupplierPage> {
+/** The raw page behind an address on a supported site. `keepSeconds` lets a page that rarely changes be reused. */
+export async function fetchSupplierHtml(sourceUrl: string, keepSeconds = 0): Promise<{ html: string; url: string }> {
   let current = sourceUrl;
   for (let redirect = 0; redirect <= 3; redirect++) {
     const url = await checkedUrl(current);
     const response = await fetch(url, {
       signal: AbortSignal.timeout(10_000),
       headers: { Accept: "text/html,application/xhtml+xml", "User-Agent": "perfumery-atelier/1.0" },
-      cache: "no-store",
+      ...(keepSeconds ? { next: { revalidate: keepSeconds } } : { cache: "no-store" as const }),
       redirect: "manual",
     });
     if (response.status >= 300 && response.status < 400) {
@@ -155,9 +147,14 @@ export async function fetchSupplierPage(sourceUrl: string): Promise<SupplierPage
     if (!/text\/html|application\/xhtml\+xml/i.test(contentType)) {
       throw new Error("The selected source is not an HTML product page.");
     }
-    const extracted = pageText(await readBounded(response));
-    if (extracted.text.length < 80) throw new Error("Could not extract enough readable text from that product page.");
-    return { ...extracted, url: url.toString() };
+    return { html: await readBounded(response), url: url.toString() };
   }
   throw new Error("Could not load the supplier page.");
+}
+
+export async function fetchSupplierPage(sourceUrl: string): Promise<SupplierPage> {
+  const { html, url } = await fetchSupplierHtml(sourceUrl);
+  const extracted = pageText(html);
+  if (extracted.text.length < 80) throw new Error("Could not extract enough readable text from that product page.");
+  return { ...extracted, url };
 }
