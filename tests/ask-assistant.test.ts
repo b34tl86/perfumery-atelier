@@ -1,5 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
+import { createGoogleGenerativeAI } from "@ai-sdk/google";
+import { createOpenAI } from "@ai-sdk/openai";
 import { MockLanguageModelV4 } from "ai/test";
 import type { AICandidate } from "../src/lib/aiWrapper";
 import { askAssistant } from "../src/lib/askAssistant";
@@ -51,7 +53,7 @@ test("the first provider that answers is used and named", async () => {
 });
 
 test("an answer in the wrong shape moves on to the next provider", async () => {
-  const result = await askAssistant([mock("one", says("not json")), mock("two", good)], "SHEET", ask);
+  const result = await askAssistant([mock("one", says('{"reply":1}')), mock("two", good)], "SHEET", ask);
   assert.equal(result.ok && result.model, "two");
 });
 
@@ -66,6 +68,16 @@ test("running out of credit is said plainly", async () => {
 test("a provider that hangs is given up on", async () => {
   const limits = { eachMs: 30, totalMs: 60 };
   assert.equal(await errorOf([mock("one", hangs)], "SHEET", ask, limits), TOO_LONG);
+});
+
+test("a provider that hangs leaves time for the next one", async () => {
+  const result = await askAssistant([mock("one", hangs), mock("two", good)], "SHEET", ask, { eachMs: 30, totalMs: 1000 });
+  assert.equal(result.ok && result.model, "two");
+});
+
+test("a timeout among other failures is said plainly too", async () => {
+  const error = await errorOf([mock("one", hangs), mock("two", fails("boom"))], "SHEET", ask, { eachMs: 30, totalMs: 1000 });
+  assert.equal(error, `The AI could not answer. one: ${TOO_LONG} · two: boom`);
 });
 
 test("once the total time is used up no other provider is started", async () => {
@@ -84,6 +96,24 @@ test("an API key never reaches the error text", async () => {
   const error = await errorOf([mock("one", fails(message))], "SHEET", ask);
   assert.doesNotMatch(error, /sk-proj|xyz|AIza|FAKE/);
   assert.match(error, /Incorrect API key/);
+});
+
+test("a bearer token is cut whatever its capitals", async () => {
+  assert.doesNotMatch(await errorOf([mock("one", fails("header was bearer tok.FAKE"))], "SHEET", ask), /FAKE/);
+});
+
+test("the candidate's own key is cut even when nothing marks it as one", async () => {
+  // The stand-in fetch quotes the key back, so no request leaves the machine.
+  const echo = (key: string) => async () => {
+    throw new Error(`rejected ${key} here`);
+  };
+  const candidates: AICandidate[] = [
+    { label: "openai", model: createOpenAI({ apiKey: "plain-one-123", fetch: echo("plain-one-123") }).chat("m") },
+    { label: "google", model: createGoogleGenerativeAI({ apiKey: "plain-two-456", fetch: echo("plain-two-456") })("m") },
+  ];
+  const error = await errorOf(candidates, "SHEET", ask);
+  assert.doesNotMatch(error, /plain-(one|two)/);
+  assert.match(error, /rejected \[hidden\] here/);
 });
 
 test("the question and the earlier turns reach the model", async () => {
