@@ -915,6 +915,14 @@ function CostingDashboard({
                     <span className="text-mute">Batch vol</span>
                     <div className="text-bright">{n2(quantity)} ml</div>
                   </div>
+                  {oil.id && canBottle({ id: oil.id, concentrateOnly: oil.concentrateOnly }) && (
+                    <div>
+                      <span className="text-mute">Remaining</span>
+                      <div className={remainingOilMl(oil) <= 0 ? "text-danger" : remainingOilMl(oil) <= oil.quantity * 0.25 ? "text-warn" : "text-bright"}>
+                        {n2(remainingOilMl(oil))} ml
+                      </div>
+                    </div>
+                  )}
                   <div>
                     <span className="text-mute">Batch cost</span>
                     <div className="text-bright">{money(price)}</div>

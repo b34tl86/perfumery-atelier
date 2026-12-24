@@ -32,3 +32,12 @@ test("the card says what will not be taken", () => {
 test("bottling draws are coloured like batch draws in a material's history", () => {
   assert.match(component("MaterialModal.tsx"), /t\.type === "batch_draw" \|\| t\.type === "bottling_draw"/);
 });
+
+test("the identity card shows what is left, only for an oil whose bottling is counted", () => {
+  assert.match(client, /Batch vol<\/span>[\s\S]{0,300}canBottle\([^)]*\) && \([\s\S]{0,120}Remaining<\/span>[\s\S]{0,300}n2\(remainingOilMl\(oil\)\)\} ml/);
+});
+
+test("a material's history says in full what it was used for", () => {
+  const note = component("MaterialModal.tsx").match(/<td className="([^"]*)"[^>]*>\s*\{t\.note \|\|/);
+  assert.ok(note && !/truncate|nowrap/.test(note[1]), "the note is not cut off");
+});

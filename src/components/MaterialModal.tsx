@@ -737,7 +737,7 @@ function MaterialView({
 
                   return (
                     <tr key={t.id} className="hover:bg-ink-850/40 transition-colors">
-                      <td className="px-3 py-2 text-mute font-mono text-[11px] whitespace-nowrap">
+                      <td className="px-3 py-2 text-mute font-mono text-[11px]">
                         {dateStr}
                       </td>
                       <td className="px-3 py-2 whitespace-nowrap">
@@ -768,7 +768,7 @@ function MaterialView({
                       <td className="px-3 py-2 text-right font-mono text-bright whitespace-nowrap">
                         {grams(t.balanceAfterG)}
                       </td>
-                      <td className="px-3 py-2 text-dim truncate max-w-[200px]" title={t.note ?? ""}>
+                      <td className="min-w-[150px] px-3 py-2 text-dim">
                         {t.note || (t.refId ? `${t.refType}: ${t.refId}` : "—")}
                       </td>
                     </tr>
