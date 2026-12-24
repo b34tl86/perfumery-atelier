@@ -13,9 +13,11 @@ stub("../src/db/queries", {
     throw new Error("Failed query: select * from formulas");
   },
 });
-// Required, not imported: an import would load the action before the stand-ins are in place.
+// Required, not imported: an import would load the module before the stand-ins are in place.
 // eslint-disable-next-line @typescript-eslint/no-require-imports
-const { askAboutFormula } = require("../src/app/actions/assistant") as typeof import("../src/app/actions/assistant");
+const { askAboutFormula } = require("../src/lib/askAboutFormula") as typeof import("../src/lib/askAboutFormula");
+// eslint-disable-next-line @typescript-eslint/no-require-imports
+const route = require("../src/app/api/assistant/route") as typeof import("../src/app/api/assistant/route");
 
 const good = { formulaId: "f1", components: [], concentration: 20, turns: [{ role: "user" as const, text: "Why?" }] };
 const line = { kind: "ingredient" as const, refId: "a", parts: 1 };
@@ -25,8 +27,9 @@ const errorOf = async (input: Parameters<typeof askAboutFormula>[0]) => {
   return result.ok ? "" : result.error;
 };
 
-test("the action asks for a session first and never writes", () => {
-  const source = readFileSync(new URL("../src/app/actions/assistant.ts", import.meta.url), "utf8");
+test("the question asks for a session first and never writes", () => {
+  const source = readFileSync(new URL("../src/lib/askAboutFormula.ts", import.meta.url), "utf8");
+  assert.doesNotMatch(source, /"use server"/, "a server action would hold up Save while the AI thinks");
   const session = source.indexOf("await requireSession()");
   assert.ok(session >= 0 && session < source.indexOf("safeParse"));
   assert.doesNotMatch(source, /\.(insert|update|delete)\(|revalidate/);
@@ -46,4 +49,19 @@ test("database text is logged, not shown", async (t) => {
   const log = t.mock.method(console, "error", () => {});
   assert.equal(await errorOf(good), "Could not read the formula. Try again in a minute.");
   assert.deepEqual(log.mock.calls[0].arguments, ["Failed query: select * from formulas"]);
+});
+
+const post = async (body: string) => (await route.POST(new Request("http://x.test/api/assistant", { method: "POST", body }))).json();
+
+test("the route answers a POST only, within the time the server allows", () => {
+  assert.equal(route.maxDuration, 60);
+  assert.equal("GET" in route, false);
+});
+
+test("the route passes the question on, and refuses a body that is not JSON", async () => {
+  assert.deepEqual(await post("not json"), { ok: false, error: refused });
+  assert.deepEqual(await post(JSON.stringify({ ...good, components: [line, { ...line, parts: -1 }] })), {
+    ok: false,
+    error: "Line 2 has parts or a strength the assistant cannot use. Correct it and ask again.",
+  });
 });

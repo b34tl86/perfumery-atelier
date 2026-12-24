@@ -140,3 +140,9 @@ test("the effect names what goes over its IFRA limit, and counts missing prices"
   assert.equal(empty.fadeHour, 0);
   assert.equal(empty.costPerG, 0);
 });
+
+test("a strength that cannot be dosed is never offered", () => {
+  const input = sheet({ components: [], ingredients: [mat("a", { dilution: 10, dilutions: [0, -5, 150, Number.NaN, 1] })] });
+  assert.match(describeSheet(input).text, /strengths 100, 10, 1%/);
+  assert.deepEqual(check([raw("add", "M1", 1, 150)], input), { changes: [], leftOut: 1 });
+});

@@ -184,6 +184,11 @@ export function FormulaBench({
    * the same aromatic dose in a larger volume of solution.
    */
   const [holdNeat, setHoldNeat] = useState(false);
+  /** The sheet as it is now, for a save that finishes after further edits. */
+  const latest = useRef({ components, concentration });
+  useEffect(() => {
+    latest.current = { components, concentration };
+  }, [components, concentration]);
 
   useEffect(() => {
     const saved = localStorage.getItem("perfumery_hold_neat");
@@ -694,7 +699,8 @@ export function FormulaBench({
     fd.set("components", JSON.stringify(components));
     for (const [k, v] of Object.entries(extra ?? {})) fd.set(k, v);
     await saveFormula(fd);
-    setDirty(false);
+    // Edited while saving: those edits were not sent, so the sheet stays unsaved.
+    if (latest.current.components === components && latest.current.concentration === concentration) setDirty(false);
     setSaving(false);
   }
 
@@ -1739,6 +1745,7 @@ export function FormulaBench({
               alcoholPricePerG={alcoholPricePerG}
               ingredients={ingredients}
               accords={accords}
+              dirty={dirty}
               onChange={(next) => {
                 setComponents(next);
                 setDirty(true);

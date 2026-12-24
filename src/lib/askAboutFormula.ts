@@ -1,5 +1,3 @@
-"use server";
-
 import { getBenchData, getFormula, getSettings, listEvaluations } from "@/db/queries";
 import type { Component } from "@/db/schema";
 import { getAICandidates } from "@/lib/aiWrapper";

@@ -17,6 +17,8 @@ test("nothing is ticked, saved or applied by itself", () => {
   assert.doesNotMatch(panel, /saveFormula|persist\(/);
   assert.match(panel, /useState<Set<number>>\(new Set\(\)\)/);
   assert.doesNotMatch(panel, /useEffect/, "nothing runs without a press");
+  assert.equal(panel.match(/setTicked\(new Set\(\)\)/g)?.length, 1);
+  assert.match(panel, /if \(reply\.ok\) \{[\s\S]{0,300}?setTicked\(new Set\(\)\)/, "a failed question keeps the ticks");
 });
 
 test("Ask AI is a grey button and the panel stays mounted", () => {
@@ -27,4 +29,36 @@ test("Ask AI is a grey button and the panel stays mounted", () => {
   assert.doesNotMatch(button!, /variant=/);
   assert.ok(bench.indexOf(button!) < bench.indexOf('"Save formula"'));
   assert.match(bench, /hidden=\{!assistantOpen\}[^>]*>\s*<FormulaAssistant/);
+});
+
+test("the question does not queue behind Save, and a signed-out owner is told", () => {
+  const panel = src("FormulaAssistant.tsx");
+  assert.match(panel, /fetch\("\/api\/assistant"/);
+  assert.doesNotMatch(panel, /@\/app\/actions/);
+  assert.match(panel, /redirect: "manual"/);
+  assert.match(panel, /res\.status === 401 \|\| res\.type === "opaqueredirect"/);
+  assert.match(panel, /You are signed out\. Sign in and ask again\./);
+});
+
+test("the applied line knows about saving, and about a newer answer", () => {
+  const panel = src("FormulaAssistant.tsx");
+  assert.match(panel, /Applied to the sheet\.\{dirty \? " Not saved yet\." : ""\}/);
+  assert.match(panel, /applied\?\.answer === answer \? "Undo" : "Undo last apply"/);
+  assert.match(src("FormulaBench.tsx"), /<FormulaAssistant[^>]*?dirty=\{dirty\}/);
+});
+
+test("keyboard focus follows Apply and Undo, and only words are announced", () => {
+  const panel = src("FormulaAssistant.tsx");
+  assert.match(panel, /undoRef\.current\?\.focus\(\)/);
+  assert.match(panel, /applyRef\.current/);
+  for (const region of panel.split('<div aria-live="polite"').slice(1)) {
+    assert.doesNotMatch(region.split("</div>")[0], /<ul|<TableWrap|<Button/);
+  }
+  assert.equal(panel.match(/aria-live/g)?.length, 2);
+});
+
+test("an edit made while saving stays unsaved", () => {
+  const bench = src("FormulaBench.tsx");
+  assert.match(bench, /await saveFormula\(fd\);[\s\S]{0,300}latest\.current\.components === components && latest\.current\.concentration === concentration\) setDirty\(false\)/);
+  assert.match(bench, /useEffect\(\(\) => \{\s*latest\.current = \{ components, concentration \};/);
 });

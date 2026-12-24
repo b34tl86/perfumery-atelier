@@ -1,8 +1,8 @@
 "use client";
 
-import { useState } from "react";
+import { useRef, useState } from "react";
+import { flushSync } from "react-dom";
 import type { Accord, Component, Ingredient } from "@/db/schema";
-import { askAboutFormula } from "@/app/actions/assistant";
 import { analyseFormula } from "@/lib/calc";
 import { costMoney } from "@/lib/currency";
 import { n1 } from "@/lib/format";
@@ -30,6 +30,7 @@ export function FormulaAssistant({
   alcoholPricePerG,
   ingredients,
   accords,
+  dirty,
   onChange,
   onClose,
 }: {
@@ -39,6 +40,8 @@ export function FormulaAssistant({
   alcoholPricePerG: number;
   ingredients: Ingredient[];
   accords: Accord[];
+  /** The sheet has edits that are not saved. */
+  dirty: boolean;
   onChange: (next: Component[]) => void;
   onClose: () => void;
 }) {
@@ -48,7 +51,10 @@ export function FormulaAssistant({
   const [history, setHistory] = useState<Turn[]>([]);
   const [answer, setAnswer] = useState<Answer | null>(null);
   const [ticked, setTicked] = useState<Set<number>>(new Set());
-  const [applied, setApplied] = useState<{ before: Component[]; after: Component[] } | null>(null);
+  const [applied, setApplied] = useState<{ before: Component[]; after: Component[]; answer: Answer } | null>(null);
+  const questionRef = useRef<HTMLTextAreaElement>(null);
+  const applyRef = useRef<HTMLButtonElement>(null);
+  const undoRef = useRef<HTMLButtonElement>(null);
 
   // Compared by reference: every edit to the sheet makes a new array.
   const asked = answer?.asked;
@@ -62,27 +68,48 @@ export function FormulaAssistant({
     if (!question || busy) return;
     setBusy(true);
     setError("");
-    setTicked(new Set());
     try {
-      const res = await askAboutFormula({ formulaId, components, concentration, turns: [...history.slice(-6), { role: "user", text: question }] });
-      if (res.ok) {
-        const said = [res.reply, ...res.changes.map((c) => parts(c).join(" ").trim())].join("\n").slice(0, 4000);
-        setAnswer({ ...res, question, asked: components });
-        setHistory((h) => [...h, { role: "user", text: question }, { role: "assistant", text: said }]);
-        // Only the question that was sent: more may have been typed while waiting.
-        setDraft((d) => (d.trim() === question ? "" : d));
-      } else setError(res.error);
+      const res = await fetch("/api/assistant", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ formulaId, components, concentration, turns: [...history.slice(-6), { role: "user", text: question }] }),
+        redirect: "manual",
+      });
+      // Signed out: the proxy answers 401, requireSession redirects to /login.
+      if (res.status === 401 || res.type === "opaqueredirect") setError("You are signed out. Sign in and ask again.");
+      else {
+        const reply: AssistantReply = await res.json();
+        if (reply.ok) {
+          const said = [reply.reply, ...reply.changes.map((c) => parts(c).join(" ").trim())].join("\n").slice(0, 4000);
+          setAnswer({ ...reply, question, asked: components });
+          setTicked(new Set());
+          setHistory((h) => [...h, { role: "user", text: question }, { role: "assistant", text: said }]);
+          // Only the question that was sent: more may have been typed while waiting.
+          setDraft((d) => (d.trim() === question ? "" : d));
+        } else setError(reply.error);
+      }
     } catch {
       setError("No answer from the server. Check your connection and ask again.");
     }
     setBusy(false);
   }
 
+  // Apply and Undo remove or disable the button just pressed, so focus moves to its opposite.
   function apply() {
-    if (!asked) return;
-    const after = applyChanges(asked, chosen);
-    setApplied({ before: asked, after });
-    onChange(after);
+    if (!answer) return;
+    const after = applyChanges(answer.asked, chosen);
+    flushSync(() => {
+      setApplied({ before: answer.asked, after, answer });
+      onChange(after);
+    });
+    undoRef.current?.focus();
+  }
+
+  function undo() {
+    if (!applied) return;
+    flushSync(() => onChange(applied.before));
+    const button = applyRef.current;
+    (button && !button.disabled ? button : questionRef.current)?.focus();
   }
 
   // Worked out from the sheet the suggestions were made for, by the app, never the AI.
@@ -126,6 +153,7 @@ export function FormulaAssistant({
 
         <div className="space-y-2">
           <textarea
+            ref={questionRef}
             aria-label="Your question"
             placeholder="Ask about this formula"
             rows={3}
@@ -146,14 +174,20 @@ export function FormulaAssistant({
           </Button>
         </div>
 
+        {/* Only words are announced: the tick list, table and buttons stay outside. */}
         <div aria-live="polite" className="space-y-3">
           {busy && <p className="text-dim">Thinking…</p>}
           {error && <p className="text-danger">{error}</p>}
+        </div>
 
+        {answer && <p className="break-words border-t border-ink-700 pt-3 text-[11px] text-mute">{answer.question}</p>}
+        <div aria-live="polite">
+          {answer && <p className="whitespace-pre-wrap break-words text-bright">{answer.reply}</p>}
+        </div>
+
+        <div className="space-y-3">
           {answer && (
-            <div className="space-y-3 border-t border-ink-700 pt-3">
-              <p className="break-words text-[11px] text-mute">{answer.question}</p>
-              <p className="whitespace-pre-wrap break-words text-bright">{answer.reply}</p>
+            <div className="space-y-3">
               <p className="text-[11px] text-mute">Answered by {answer.model}</p>
               {answer.leftOut > 0 && (
                 <p className="text-[11px] text-warn">
@@ -225,7 +259,7 @@ export function FormulaAssistant({
                   <Button type="button" className="tap" disabled={stale || busy} onClick={() => setTicked(new Set(changes.map((_, i) => i)))}>
                     Tick all
                   </Button>
-                  <Button type="button" className="tap" onClick={apply} disabled={stale || busy || ticked.size === 0}>
+                  <Button type="button" ref={applyRef} className="tap" onClick={apply} disabled={stale || busy || ticked.size === 0}>
                     Apply {ticked.size || ""} {ticked.size === 1 ? "change" : "changes"}
                   </Button>
                 </div>
@@ -235,9 +269,9 @@ export function FormulaAssistant({
 
           {appliedNow && (
             <div className="flex flex-wrap items-center gap-2">
-              <p className="text-dim">Applied to the sheet. Not saved yet.</p>
-              <Button type="button" size="sm" className="tap" onClick={() => applied && onChange(applied.before)}>
-                Undo
+              <p className="text-dim">Applied to the sheet.{dirty ? " Not saved yet." : ""}</p>
+              <Button type="button" size="sm" ref={undoRef} className="tap" onClick={undo}>
+                {applied?.answer === answer ? "Undo" : "Undo last apply"}
               </Button>
             </div>
           )}

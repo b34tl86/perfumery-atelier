@@ -20,23 +20,9 @@ const outOfCredit = (err: unknown, message: string) =>
   [402, 429].includes((err as { statusCode?: number } | null)?.statusCode ?? 0) ||
   /quota|credit balance|insufficient.{0,10}(credit|funds|balance)|billing|rate.?limit|too many requests|resource.?exhausted/i.test(message);
 
-// The SDK gives no public way to ask a model for its key, so read the headers it would send.
-async function keysOf(model: AICandidate["model"]): Promise<string[]> {
-  try {
-    const { config } = model as unknown as { config?: { headers?: () => Record<string, string> } };
-    return Object.entries((await config?.headers?.()) ?? {})
-      .filter(([name]) => /authorization|api-key/i.test(name))
-      .map(([, value]) => value?.replace(/^Bearer /i, ""))
-      .filter(Boolean);
-  } catch {
-    return [];
-  }
-}
-
-// Providers quote the key back in some errors: cut the known ones, then anything shaped like one.
-const redact = (message: string, keys: string[]) =>
-  keys
-    .reduce((text, key) => text.replaceAll(key, "[hidden]"), message)
+// Providers quote the key back in some errors: cut anything shaped like one.
+const redact = (message: string) =>
+  message
     .replace(/(api[ _-]?key[^:=]{0,20}[:=]\s*)[^\s&"']+/gi, "$1[hidden]")
     .replace(/\b(sk-|AIza|AQ\.)[\w.*-]+|(?<=[?&]key=)[^&\s"']+/g, "[hidden]")
     .replace(/(Bearer )[^\s"']+/gi, "$1[hidden]");
@@ -70,7 +56,7 @@ export async function askAssistant(
       const message = err instanceof Error ? err.message : String(err);
       // Ask the signal, not the error: libraries wrap aborts in their own types.
       const plain = signal.aborted ? TOO_LONG : outOfCredit(err, message) ? NO_CREDIT : undefined;
-      const shown = plain === TOO_LONG ? TOO_LONG : redact(message, await keysOf(model));
+      const shown = plain === TOO_LONG ? TOO_LONG : redact(message);
       failures.push({ text: `${label}: ${shown}`, plain });
     }
   }

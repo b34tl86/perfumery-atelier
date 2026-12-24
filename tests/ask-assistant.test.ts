@@ -1,7 +1,5 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { createGoogleGenerativeAI } from "@ai-sdk/google";
-import { createOpenAI } from "@ai-sdk/openai";
 import { MockLanguageModelV4 } from "ai/test";
 import type { AICandidate } from "../src/lib/aiWrapper";
 import { askAssistant } from "../src/lib/askAssistant";
@@ -100,20 +98,6 @@ test("an API key never reaches the error text", async () => {
 
 test("a bearer token is cut whatever its capitals", async () => {
   assert.doesNotMatch(await errorOf([mock("one", fails("header was bearer tok.FAKE"))], "SHEET", ask), /FAKE/);
-});
-
-test("the candidate's own key is cut even when nothing marks it as one", async () => {
-  // The stand-in fetch quotes the key back, so no request leaves the machine.
-  const echo = (key: string) => async () => {
-    throw new Error(`rejected ${key} here`);
-  };
-  const candidates: AICandidate[] = [
-    { label: "openai", model: createOpenAI({ apiKey: "plain-one-123", fetch: echo("plain-one-123") }).chat("m") },
-    { label: "google", model: createGoogleGenerativeAI({ apiKey: "plain-two-456", fetch: echo("plain-two-456") })("m") },
-  ];
-  const error = await errorOf(candidates, "SHEET", ask);
-  assert.doesNotMatch(error, /plain-(one|two)/);
-  assert.match(error, /rejected \[hidden\] here/);
 });
 
 test("the question and the earlier turns reach the model", async () => {

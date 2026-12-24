@@ -49,7 +49,7 @@ const ComponentShape = z.object({
   comment: z.string().optional(),
 });
 
-/** What the browser sends to the server action. */
+/** What the browser sends to /api/assistant. */
 export const AskInput = z.object({
   formulaId: z.string().min(1).max(200),
   // Checked, not rebuilt, so a line keeps any field the shape does not name.
@@ -81,7 +81,7 @@ export type Effect = {
 };
 
 const round = (n: number) => Number(n.toFixed(3));
-const strengths = (m: Ingredient) => [...new Set([100, m.dilution, ...m.dilutions])];
+const strengths = (m: Ingredient) => [...new Set([100, m.dilution, ...m.dilutions])].filter((d) => Number.isFinite(d) && d > 0 && d <= 100);
 const price = (m: Ingredient) => (isPriced(m) ? `AED ${round(m.pricePerG)}/g` : "no price");
 // Null or zero means nobody entered one, which is not the same as no limit.
 const limit = (m: Ingredient) => (m.ifraLimit ? `IFRA limit ${m.ifraLimit}%` : "IFRA: no limit recorded");
