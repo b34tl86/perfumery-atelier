@@ -15,6 +15,7 @@ import { FamilyTile } from "./icons";
 import { MaterialModal } from "./MaterialModal";
 import { PutBackButton } from "./PutBackButton";
 import { AttachmentPanel } from "./AttachmentPanel";
+import { FormulaAssistant } from "./FormulaAssistant";
 import { ComponentPicker } from "./ComponentPicker";
 import { SheetControls } from "./SheetControls";
 import { LINE_FLAG_LABEL, costNote, ifraStatus, unpricedCount, lineFlags, liveCopyOf } from "@/lib/formulaHealth";
@@ -217,6 +218,16 @@ export function FormulaBench({
    * when the size stops being one of the buttons.
    */
   const [saving, setSaving] = useState(false);
+  const [assistantOpen, setAssistantOpen] = useState(false);
+  const assistantRef = useRef<HTMLDivElement>(null);
+  const askButtonRef = useRef<HTMLButtonElement>(null);
+  // On a phone the side column sits below the sheet, so opening goes to it.
+  useEffect(() => {
+    if (!assistantOpen) return;
+    const still = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    assistantRef.current?.scrollIntoView({ behavior: still ? "auto" : "smooth", block: "start" });
+    assistantRef.current?.querySelector("textarea")?.focus({ preventScroll: true });
+  }, [assistantOpen]);
   /**
    * Read through an external store rather than an effect: the server renders
    * the per-gram default, the client picks up the saved quantity after
@@ -738,6 +749,9 @@ export function FormulaBench({
               )}
             </div>
           )}
+          <Button type="button" ref={askButtonRef} aria-expanded={assistantOpen} onClick={() => setAssistantOpen(!assistantOpen)}>
+            Ask AI
+          </Button>
           <LinkButton href={`/production?formula=${formula.id}`}>Record batch</LinkButton>
           <MoreMenu>
             <form action={branchFormula}>
@@ -1717,6 +1731,24 @@ export function FormulaBench({
 
         {/* ------------------------------------------------------- inspector */}
         <div className={`bench-side min-w-0 space-y-3 ${fullWidthSheet ? "" : "xl:sticky xl:top-5 xl:max-h-[calc(100dvh-2.5rem)] xl:self-start xl:overflow-y-auto"}`}>
+          <div ref={assistantRef} className="scroll-mt-16 print:hidden" hidden={!assistantOpen}>
+            <FormulaAssistant
+              formulaId={formula.id}
+              components={components}
+              concentration={concentration}
+              alcoholPricePerG={alcoholPricePerG}
+              ingredients={ingredients}
+              accords={accords}
+              onChange={(next) => {
+                setComponents(next);
+                setDirty(true);
+              }}
+              onClose={() => {
+                setAssistantOpen(false);
+                askButtonRef.current?.focus();
+              }}
+            />
+          </div>
           <InspectorTabs
             label="Formula inspector"
             tabs={[
