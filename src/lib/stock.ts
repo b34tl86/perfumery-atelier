@@ -2,6 +2,7 @@ import { eq, sql } from "drizzle-orm";
 import { getDb, uid } from "@/db";
 import { accords, batches, formulas, ingredients, stockTransactions } from "@/db/schema";
 import { analyseFormula, scaleToMass } from "./calc";
+import { findAlcoholIngredient, type StockIngredientLike } from "./inspiredOilStock";
 
 /**
  * Inventory movement, kept free of framework imports so it can be exercised
@@ -12,11 +13,24 @@ import { analyseFormula, scaleToMass } from "./calc";
 /** `grams` is what the batch used; `takenG` is what stock had to give, less when it ran out. */
 export type Movement = { ingredientId: string; grams: number; takenG?: number; cost?: number };
 
-/** Neat grams of each material a compound of `compoundG` consumes. */
+/**
+ * Adds the alcohol that fills a batch's bottles. It carries no cost: what a
+ * draw costs becomes the price of the oil the batch made, and costing that oil
+ * adds its alcohol again.
+ */
+export function withAlcohol(moves: Movement[], alcoholG: number, library: readonly StockIngredientLike[]): Movement[] {
+  const alcohol = alcoholG > 0 ? findAlcoholIngredient(library) : null;
+  if (!alcohol) return moves;
+  if (!moves.some((m) => m.ingredientId === alcohol.id)) return [...moves, { ingredientId: alcohol.id, grams: alcoholG }];
+  return moves.map((m) => (m.ingredientId === alcohol.id ? { ...m, grams: m.grams + alcoholG } : m));
+}
+
+/** Neat grams of each material a compound of `compoundG` consumes, and `alcoholG` of alcohol for its bottles. */
 export async function computeBatchDraw(
   formulaId: string,
   compoundG: number,
   alcoholPricePerG: number,
+  alcoholG = 0,
 ): Promise<Movement[]> {
   const db = getDb();
   const [[formula], allIngredients, allAccords] = await Promise.all([
@@ -37,11 +51,12 @@ export async function computeBatchDraw(
     draw.set(line.ingredient.id, (draw.get(line.ingredient.id) ?? 0) + neat);
   }
   const priceByIngredient = new Map(allIngredients.map((ingredient) => [ingredient.id, ingredient.pricePerG]));
-  return [...draw.entries()].map(([ingredientId, grams]) => ({
+  const moves = [...draw.entries()].map(([ingredientId, grams]) => ({
     ingredientId,
     grams,
     cost: grams * (priceByIngredient.get(ingredientId) ?? 0),
   }));
+  return withAlcohol(moves, alcoholG, allIngredients);
 }
 
 /**

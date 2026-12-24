@@ -1,0 +1,159 @@
+import assert from "node:assert/strict";
+import test, { beforeEach } from "node:test";
+import { neonConfig } from "@neondatabase/serverless";
+import { getTableColumns } from "drizzle-orm";
+import type { PgTable } from "drizzle-orm/pg-core";
+import { ingredients, inspiredOilRuns, inspiredOils } from "../src/db/schema";
+
+process.env.DATABASE_URL = "postgresql://u:p@db.test/x";
+
+/** Stands in for the database: one oil, two materials and the runs, moved the way the real statements move them. */
+type Oil = { id: string; name: string; quantity: number; usedQuantity: number; concentrateOnly: boolean; deletedAt: string | null };
+let oil: Oil;
+let stock: Record<string, number>;
+let runs: Map<string, Record<string, unknown>>;
+let writes: string[];
+
+beforeEach(() => {
+  oil = { id: "oil1", name: "Elysium", quantity: 100, usedQuantity: 80, concentrateOnly: false, deletedAt: null };
+  stock = { fix: 10, eth: 500 };
+  runs = new Map();
+  writes = [];
+});
+
+/** A row as the driver sends it: values in column order, everything as text. */
+const row = (table: PgTable, values: Record<string, unknown>) =>
+  Object.keys(getTableColumns(table)).map((k) => {
+    const v = values[k];
+    return v == null ? null : typeof v === "object" ? JSON.stringify(v) : typeof v === "boolean" ? (v ? "t" : "f") : String(v);
+  });
+const material = (id: string, name: string, type: string) => row(ingredients, { id, name, type, owned: true, stockG: stock[id], pricePerG: 1 });
+const byColumn = Object.fromEntries(Object.entries(getTableColumns(inspiredOilRuns)).map(([key, c]) => [c.name, key]));
+
+neonConfig.fetchFunction = async (_url: string, init: { body: string }) => {
+  const { query, params } = JSON.parse(init.body) as { query: string; params: string[] };
+  if (!/^\s*select/i.test(query)) writes.push(query);
+  let rows: unknown[][] = [];
+  let names: string[] = [];
+  if (/^select .* from "inspired_oils"/.test(query)) rows = params[0] === oil.id ? [row(inspiredOils, oil)] : [];
+  else if (/^select .* from "ingredients"/.test(query)) rows = [material("fix", "Fixateur 505", "aroma-chemical"), material("eth", "Ethanol 96°", "solvent")];
+  else if (/^insert into "inspired_oil_runs"/.test(query)) {
+    const columns = [...query.match(/\(([^)]*)\) values/)![1].matchAll(/"(\w+)"/g)].map((m) => m[1]);
+    const values = query.match(/values \((.*)\)$/)![1].split(", ");
+    const run = Object.fromEntries(columns.map((c, i) => [byColumn[c], values[i].startsWith("$") ? params[Number(values[i].slice(1)) - 1] : null]));
+    runs.set(String(run.id), { ...run, createdAt: "2026-12-24 00:00:00+00" });
+  } else if (/^update "inspired_oil_runs"/.test(query)) {
+    const run = runs.get(params[params.length - 1])!;
+    for (const m of query.matchAll(/"(\w+)" = \$(\d+)/g)) if (byColumn[m[1]] !== "id") run[byColumn[m[1]]] = params[Number(m[2]) - 1];
+  } else if (/^delete from "inspired_oil_runs"/.test(query)) {
+    const run = runs.get(params[0]);
+    runs.delete(params[0]);
+    rows = run ? [row(inspiredOilRuns, run)] : [];
+  } else if (/taken/.test(query) && /UPDATE "inspired_oils"/.test(query)) {
+    const before = oil.usedQuantity;
+    oil.usedQuantity = Math.max(before, Math.min(oil.quantity, before + Number(params[0])));
+    [names, rows] = [["taken"], [[oil.usedQuantity - before]]];
+  } else if (/UPDATE "inspired_oils"/.test(query)) oil.usedQuantity = Math.max(0, oil.usedQuantity - Number(params[0]));
+  else if (/^update "inspired_oils"/.test(query)) oil.usedQuantity = oil.quantity - Number(params[0]);
+  else if (/UPDATE "ingredients"/.test(query)) {
+    names = ["id", "stock_g", "moved"];
+    for (let i = 0; i + 1 < params.length; i += 2) {
+      const before = stock[params[i]];
+      stock[params[i]] = Math.max(0, before + Number(params[i + 1]));
+      rows.push([params[i], stock[params[i]], stock[params[i]] - before]);
+    }
+  }
+  const width = rows[0]?.length ?? 0;
+  const fields = Array.from({ length: width }, (_, i) => ({ name: names[i] ?? `c${i}`, dataTypeID: names[i] && names[i] !== "id" ? 701 : /^[tf]$/.test(String(rows[0][i])) ? 16 : 25 }));
+  return new Response(JSON.stringify({ fields, rows, command: "SELECT", rowCount: rows.length }));
+};
+
+const lib = () => import("../src/lib/oilRuns");
+const near = (a: number, b: number, message?: string) => assert.ok(Math.abs(a - b) < 1e-9, message ?? `${a} is not ${b}`);
+const input = (over = {}) => ({
+  inspiredOilId: "oil1",
+  units: 1,
+  volumeMl: 50,
+  concentratePercent: 30,
+  additives: [{ ingredientId: "fix", percentage: 2 }],
+  ...over,
+});
+/** Records a run that has to succeed. */
+const record = async (over = {}) => {
+  const res = await (await lib()).recordOilRun(input(over));
+  assert.ok(res.ok, res.ok ? "" : res.error);
+  return res;
+};
+
+test("a run takes oil, additives and alcohol, and undo gives the same back", async () => {
+  const { undoOilRun } = await lib();
+  const res = await record();
+  near(oil.usedQuantity, 95);
+  near(stock.fix, 9);
+  near(stock.eth, 500 - 34 * 0.81);
+  assert.equal(Number(runs.get(res.id)!.takenOilMl), 15, "the run keeps what the oil gave");
+  assert.deepEqual(await undoOilRun(res.id), { ok: true });
+  near(oil.usedQuantity, 80);
+  near(stock.fix, 10);
+  near(stock.eth, 500);
+  assert.equal(runs.size, 0);
+});
+
+test("a run that empties the oil gives back only what it took", async () => {
+  const { undoOilRun } = await lib();
+  const res = await record({ units: 2 });
+  assert.equal(res.takenOilMl, 20, "30 ml needed, 20 ml left");
+  assert.equal(oil.usedQuantity, 100);
+  await undoOilRun(res.id);
+  assert.equal(oil.usedQuantity, 80);
+});
+
+test("undoing twice returns stock once", async () => {
+  const { undoOilRun } = await lib();
+  const res = await record();
+  const both = await Promise.all([undoOilRun(res.id), undoOilRun(res.id)]);
+  assert.deepEqual(both.filter((r) => !r.ok), [{ ok: false, error: "This run was already undone." }]);
+  near(oil.usedQuantity, 80);
+  near(stock.fix, 10);
+  near(stock.eth, 500);
+});
+
+test("an oil edited below what was used takes nothing and loses nothing", async () => {
+  oil.quantity = 50;
+  const res = await record();
+  assert.equal(res.takenOilMl, 0);
+  assert.equal(oil.usedQuantity, 80);
+  assert.ok(writes.some((q) => /GREATEST\(o\.used_quantity, LEAST\(o\.quantity, o\.used_quantity \+ \$1/.test(q)), "the statement itself holds the floor");
+});
+
+test("skipping stock records the run and moves nothing", async () => {
+  const res = await record({ skipStock: true });
+  assert.deepEqual([res.takenOilMl, res.deductions, runs.size, oil.usedQuantity], [0, [], 1, 80]);
+  assert.ok(!writes.some((q) => /UPDATE "ingredients"/.test(q)));
+});
+
+test("setting what is left changes only what was used", async () => {
+  const { setOilLeft } = await lib();
+  assert.deepEqual(await setOilLeft("oil1", 35), { ok: true });
+  assert.deepEqual([oil.usedQuantity, oil.quantity], [65, 100]);
+  writes = [];
+  for (const bad of [-1, 101, NaN]) assert.deepEqual(await setOilLeft("oil1", bad), { ok: false, error: "Enter an amount from 0 to 100 ml." });
+  assert.deepEqual(writes, []);
+});
+
+test("a weighed batch's oil can be bottled", async () => {
+  Object.assign(oil, { id: "batch-1", concentrateOnly: true });
+  await record({ inspiredOilId: "batch-1" });
+});
+
+test("a refused run writes nothing", async () => {
+  const { recordOilRun } = await lib();
+  const refused = async (over: object, error: string) => assert.deepEqual(await recordOilRun(input(over)), { ok: false, error });
+  await refused({ concentratePercent: 99 }, "Oil and additives come to more than 100%.");
+  await refused({ inspiredOilId: "nope" }, "Inspired oil not found.");
+  oil.deletedAt = "2026-12-01 00:00:00+00";
+  await refused({}, "Inspired oil not found.");
+  Object.assign(oil, { id: "batch-1", deletedAt: null });
+  await refused({ inspiredOilId: "batch-1" }, "A batch's bottles are recorded in Production.");
+  assert.deepEqual(writes, []);
+});

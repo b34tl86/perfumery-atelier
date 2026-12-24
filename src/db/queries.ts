@@ -14,6 +14,7 @@ import {
   formulas,
   ingredients,
   inspiredOils,
+  inspiredOilRuns,
   brandAssets,
   labelTemplates,
   settings,
@@ -330,6 +331,18 @@ export async function listLabelTemplates(): Promise<LabelTemplate[]> {
 export async function listInspiredOils(includeDeleted = false) {
   if (includeDeleted) return getDb().select().from(inspiredOils).orderBy(desc(inspiredOils.updatedAt));
   return getDb().select().from(inspiredOils).where(isNull(inspiredOils.deletedAt)).orderBy(desc(inspiredOils.updatedAt));
+}
+
+export async function listInspiredOilRuns(inspiredOilId?: string) {
+  const db = getDb();
+  if (inspiredOilId) {
+    return db
+      .select()
+      .from(inspiredOilRuns)
+      .where(eq(inspiredOilRuns.inspiredOilId, inspiredOilId))
+      .orderBy(desc(inspiredOilRuns.createdAt));
+  }
+  return db.select().from(inspiredOilRuns).orderBy(desc(inspiredOilRuns.createdAt));
 }
 
 export async function listStockTransactions(ingredientId: string, limit = 50) {

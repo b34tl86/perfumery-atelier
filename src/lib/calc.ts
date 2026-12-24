@@ -270,12 +270,17 @@ export function scaleToMass(
  * on two lines, or again through an accord, draws on one bottle, so it is one
  * row: checked line by line, each could pass while together they run out.
  */
-export function stockDraw(analysis: FormulaAnalysis, compoundG: number) {
+export function stockDraw(analysis: FormulaAnalysis, compoundG: number, alcohol?: { ingredient: Ingredient; grams: number }) {
   const byId = new Map<string, { ingredient: Ingredient; needed: number }>();
   for (const { line, grams } of scaleToMass(analysis, compoundG)) {
     const row = byId.get(line.ingredient.id) ?? { ingredient: line.ingredient, needed: 0 };
     row.needed += (grams * line.dilution) / 100;
     byId.set(line.ingredient.id, row);
+  }
+  if (alcohol) {
+    const row = byId.get(alcohol.ingredient.id) ?? { ingredient: alcohol.ingredient, needed: 0 };
+    row.needed += alcohol.grams;
+    byId.set(alcohol.ingredient.id, row);
   }
   return [...byId.values()]
     .map((r) => ({ ...r, after: r.ingredient.stockG - r.needed, short: r.needed > r.ingredient.stockG }))

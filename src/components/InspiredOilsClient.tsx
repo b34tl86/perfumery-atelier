@@ -2,6 +2,8 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import { saveInspiredOil, saveOilInternalName, bulkDelete, restoreItems } from "@/app/actions";
+import { canBottle, remainingOilMl } from "@/lib/inspiredOilStock";
+import { OilBottling, type OilRun } from "./OilBottling";
 import {
   Button,
   DeleteConfirmModal,
@@ -36,6 +38,8 @@ type IngredientLike = {
   type?: string;
   name: string;
   family?: string;
+  owned?: boolean;
+  stockG?: number | null;
   pricePerG?: number | null;
   supplier?: string | null;
 };
@@ -72,6 +76,8 @@ type InspiredOil = {
   /** Bought on, or made on for an oil a batch made. */
   date?: Date | string;
   quantity: number;
+  usedQuantity?: number;
+  concentrateOnly?: boolean;
   price: number;
   targetVolume?: number;
   concentratePercent?: number;
@@ -156,6 +162,7 @@ type OilSort = "name" | "supplier" | "batch" | "cost";
 
 export function InspiredOilsClient({
   oils,
+  runs = [],
   ingredients,
   formulas,
   settings,
@@ -164,6 +171,7 @@ export function InspiredOilsClient({
   oilBatches,
 }: {
   oils: InspiredOil[];
+  runs?: OilRun[];
   ingredients: IngredientLike[];
   /** Live formulas, sorted by name, with their cost per gram. */
   formulas: FormulaChoice[];
@@ -174,7 +182,9 @@ export function InspiredOilsClient({
   /** The batch that made an oil, by the oil's id. */
   oilBatches: Record<string, { code: string; date: string }>;
 }) {
-  const [selectedOil, setSelectedOil] = useState<InspiredOil | null>(null);
+  const [selectedOilId, setSelectedOilId] = useState<string | null>(null);
+  // Read from the list each time, so an open window shows what a bottling run just left.
+  const selectedOil = selectedOilId === null ? null : (oils.find((o) => o.id === selectedOilId) ?? null);
   const [creating, setCreating] = useState(false);
   const [labelOil, setLabelOil] = useState<InspiredOil | null>(null);
   const [search, setSearch] = useState("");
@@ -439,7 +449,7 @@ export function InspiredOilsClient({
                     if (selecting && oil.id) {
                       selectRow(oil.id, event.shiftKey);
                     } else if (!selecting) {
-                      setSelectedOil(oil);
+                      setSelectedOilId(oil.id ?? null);
                     }
                   }}
                 >
@@ -480,7 +490,17 @@ export function InspiredOilsClient({
                     </div>
                   </Td>
                   <Td><IdTag>{oil.supplier || "Unknown"}</IdTag></Td>
-                  <Td align="right" mono className="text-[12.5px] text-bright">{oil.quantity} ml</Td>
+                  <Td align="right" mono className="text-[12.5px] text-bright">
+                    <div>{oil.quantity} ml</div>
+                    {(oil.usedQuantity ?? 0) > 0 && (() => {
+                      const left = remainingOilMl(oil);
+                      return (
+                        <div className={`text-[11px] ${left <= 0 ? "text-danger" : left <= oil.quantity * 0.25 ? "text-warn" : "text-mute"}`}>
+                          {n2(left)} ml left
+                        </div>
+                      );
+                    })()}
+                  </Td>
                   <Td align="right" mono className="text-bright">
                     {money(oil.quantity > 0 ? oil.price / oil.quantity : 0)}
                   </Td>
@@ -589,7 +609,7 @@ export function InspiredOilsClient({
         })}
       </div>
       {/* Creation Modal */}
-      {(creating || (selectedOil && !selectedOil.id)) && (
+      {creating && (
         <Modal open={true} title="Add Inspired Oil" onClose={() => setCreating(false)}>
           <form action={async (fd) => {
             await saveInspiredOil(fd);
@@ -655,18 +675,19 @@ export function InspiredOilsClient({
       {selectedOil && selectedOil.id && (
         <CostingDashboard 
           oil={selectedOil} 
+          runs={runs.filter((r) => r.inspiredOilId === selectedOil.id)}
           ingredients={ingredients}
           formulas={formulas}
           alcoholPrice={alcoholPrice}
           settings={settings}
-          onClose={() => setSelectedOil(null)}
+          onClose={() => setSelectedOilId(null)}
           // Swaps panels rather than stacking dialogs, so one Escape never closes both.
           onPrintLabel={() => {
             setLabelOil(selectedOil);
-            setSelectedOil(null);
+            setSelectedOilId(null);
           }}
           onDelete={async (id: string) => {
-            setSelectedOil(null);
+            setSelectedOilId(null);
             setDeleteIds([id]);
           }}
         />
@@ -677,6 +698,7 @@ export function InspiredOilsClient({
 
 function CostingDashboard({
   oil,
+  runs,
   ingredients,
   formulas,
   alcoholPrice,
@@ -686,6 +708,7 @@ function CostingDashboard({
   settings,
 }: {
   oil: InspiredOil;
+  runs: OilRun[];
   formulas: FormulaChoice[];
   onDelete: (id: string) => Promise<void>;
   onPrintLabel: () => void;
@@ -1140,6 +1163,19 @@ function CostingDashboard({
                   </Tr>
                 </tbody>
               </TableWrap>
+
+              {oil.id && canBottle({ id: oil.id, concentrateOnly: oil.concentrateOnly }) ? (
+                <OilBottling
+                  oil={{ id: oil.id, name: oil.name, quantity: oil.quantity, usedQuantity: oil.usedQuantity }}
+                  runs={runs}
+                  ingredients={ingredients.map((i) => ({ ...i, stockG: i.stockG ?? 0, pricePerG: i.pricePerG ?? 0 }))}
+                  volumeMl={targetVolume}
+                  concentratePercent={concentratePercent}
+                  additives={additives}
+                />
+              ) : (
+                <p className="text-[12px] text-mute">The batch that made this oil already took its materials from stock.</p>
+              )}
             </div>
           </Panel>
         </div>

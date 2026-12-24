@@ -6,6 +6,7 @@ import { useEffect, useMemo, useState, type ReactNode } from "react";
 import Link from "next/link";
 import type { Accord, Batch, Ingredient, Settings, FormulaSummary } from "@/db/schema";
 import { analyseFormula, costBatch, stockDraw } from "@/lib/calc";
+import { findAlcoholIngredient } from "@/lib/inspiredOilStock";
 import { deleteBatch, deleteBatchDirect, restoreBatch, saveBatch, saveBatchInternalName } from "@/app/actions";
 import {
   Button,
@@ -437,7 +438,10 @@ function BatchForm({
   const [skipStock, setSkipStock] = useState(false);
 
   const formula = formulas.find((f) => f.id === formulaId);
-  const compoundG = ((volumeMl * density * concentration) / 100) * units;
+  const totalBatchG = volumeMl * density * units;
+  const compoundG = (totalBatchG * concentration) / 100;
+  const alcoholG = Math.max(0, totalBatchG - compoundG);
+  const alcohol = findAlcoholIngredient(ingredients);
 
   const draw = useMemo(() => {
     if (!formula) return [];
@@ -445,8 +449,8 @@ function BatchForm({
       concentration,
       alcoholPricePerG: settings.alcoholPricePerG,
     });
-    return stockDraw(analysis, compoundG);
-  }, [formula, ingredients, accords, concentration, compoundG, settings.alcoholPricePerG]);
+    return stockDraw(analysis, compoundG, alcohol && alcoholG > 0 ? { ingredient: alcohol, grams: alcoholG } : undefined);
+  }, [formula, ingredients, accords, concentration, compoundG, alcohol, alcoholG, settings.alcoholPricePerG]);
 
   const shortages = draw.filter((d) => d.short);
   const short = skipStock ? 0 : shortages.length;
@@ -613,6 +617,9 @@ function BatchForm({
               </tbody>
             </TableWrap>
           </div>
+          {!alcohol && alcoholG > 0 && (
+            <p className="mt-2 text-[11px] text-mute">No alcohol in Materials, so {grams(alcoholG)} of alcohol is not taken from stock.</p>
+          )}
         </div>
       )}
 

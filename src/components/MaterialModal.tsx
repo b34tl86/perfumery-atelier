@@ -745,7 +745,7 @@ function MaterialView({
                           className={`rounded px-1.5 py-0.5 text-[11px] font-medium font-mono ${
                             t.type === "delivery"
                               ? "bg-jade-muted text-jade border border-jade-dim"
-                              : t.type === "batch_draw"
+                              : t.type === "batch_draw" || t.type === "bottling_draw"
                               ? "bg-warn/10 text-warn border border-warn/30"
                               : t.type === "reversal"
                               ? "bg-top/10 text-top border border-top/30"

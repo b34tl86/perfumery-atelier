@@ -1,5 +1,5 @@
 import { requireSession } from "@/lib/auth";
-import { listInspiredOils, getBenchData, listLabelTemplates, listBrandAssets, listBatches } from "@/db/queries";
+import { listInspiredOils, listInspiredOilRuns, getBenchData, listLabelTemplates, listBrandAssets, listBatches } from "@/db/queries";
 import { analyseFormula } from "@/lib/calc";
 import { InspiredOilsClient } from "@/components/InspiredOilsClient";
 
@@ -9,8 +9,9 @@ export const metadata = { title: "Inspired Oils — Atelier" };
 export default async function InspiredOilsPage() {
   await requireSession();
   // The Bench's own read: deleted materials and accords still resolve, so a recreation's cost/g matches it there.
-  const [oils, { ingredients, accords, formulas, settings }, templates, assets, batches] = await Promise.all([
+  const [oils, oilRuns, { ingredients, accords, formulas, settings }, templates, assets, batches] = await Promise.all([
     listInspiredOils(),
+    listInspiredOilRuns(),
     getBenchData(),
     listLabelTemplates(),
     listBrandAssets(),
@@ -34,6 +35,7 @@ export default async function InspiredOilsPage() {
   return (
     <InspiredOilsClient
       oils={oils}
+      runs={oilRuns}
       ingredients={ingredients.filter((i) => !i.deletedAt)}
       formulas={recreations}
       settings={settings}

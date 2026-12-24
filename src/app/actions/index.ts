@@ -5,6 +5,7 @@ import { requireSession } from "@/lib/auth";
 
 
 import { inspiredOils } from "@/db/schema";
+import { recordOilRun, setOilLeft, undoOilRun, type OilRunInput } from "@/lib/oilRuns";
 import { randomUUID as uuid } from "node:crypto";
 import { z } from "zod";
 
@@ -56,6 +57,30 @@ export async function deleteInspiredOil(id: string) {
   await requireSession();
   await getDb().update(inspiredOils).set({ deletedAt: new Date() }).where(eq(inspiredOils.id, id));
   revalidateAll();
+}
+
+/** Records a bottling run and takes its oil, additives and alcohol from stock. */
+export async function recordOilBottlingRun(input: OilRunInput) {
+  await requireSession();
+  const res = await recordOilRun(input);
+  revalidateAll();
+  return res;
+}
+
+/** Undoes a bottling run and gives back what it took. */
+export async function deleteOilBottlingRun(runId: string) {
+  await requireSession();
+  const res = await undoOilRun(runId);
+  revalidateAll();
+  return res;
+}
+
+/** Corrects how many ml of an oil are left, without touching what was bought. */
+export async function saveOilLeft(oilId: string, leftMl: number) {
+  await requireSession();
+  const res = await setOilLeft(oilId, leftMl);
+  revalidateAll();
+  return res;
 }
 
 import { revalidatePath } from "next/cache";
@@ -802,7 +827,7 @@ export async function saveBatch(formData: FormData) {
   const deductions =
     str(formData.get("skipStock")) === "1"
       ? []
-      : await computeBatchDraw(formulaId, compoundG, appSettings.alcoholPricePerG);
+      : await computeBatchDraw(formulaId, compoundG, appSettings.alcoholPricePerG, Math.max(0, volumeMl * density * units - compoundG));
 
   const row = {
     id,
@@ -1086,7 +1111,11 @@ export async function recordWeighBatch(data: WeighRecordInput) {
     compoundG: data.actualG,
     materialCost: price,
   });
-  await db.insert(inspiredOils).values(oil.insert).onConflictDoUpdate({ target: inspiredOils.id, set: oil.update });
+  // Only the concentrate was weighed: its bottling, and the alcohol for it, is recorded on the oil.
+  await db
+    .insert(inspiredOils)
+    .values({ ...oil.insert, concentrateOnly: true })
+    .onConflictDoUpdate({ target: inspiredOils.id, set: { ...oil.update, concentrateOnly: true } });
 
   await drawBatch(id, deductions, `Weigh bench batch ${code}`);
 
