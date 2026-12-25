@@ -17,7 +17,6 @@ type Stocked = Deletable & { owned: boolean; stockG: number; reorderG: number };
 export const live = <T extends Deletable>(rows: T[]): T[] => rows.filter((r) => !r.deletedAt);
 
 export const isOnHand = (i: Stocked) => i.owned && i.stockG > 0;
-export const isOutOfStock = (i: Stocked) => i.owned && i.stockG <= 0;
 /**
  * The level a material is held against: its own reorder level, or, when it has
  * none, the bench-wide low-stock floor from Settings. A floor of 0 means none.

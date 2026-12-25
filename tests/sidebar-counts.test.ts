@@ -14,6 +14,12 @@ test("every library in the sidebar shows how many items it holds", () => {
   assert.match(sidebar, /inspiredOils: number;/, "the count is part of what the sidebar receives");
 });
 
+test("Shopping shows the number to buy as a plain count, with no highlight", () => {
+  const sidebar = read("components", "Sidebar.tsx");
+  assert.match(sidebar, /href: "\/shopping",[^}]*count: "toBuy" \}/);
+  assert.doesNotMatch(sidebar, /m-glow-badge|outOfStock/);
+});
+
 test("the sidebar's inspired oils count leaves out deleted oils, as the page does", () => {
   const queries = read("db", "queries.ts");
   const nav = queries.slice(queries.indexOf("export async function getNavCounts"), queries.indexOf("/** Everything the dashboard"));

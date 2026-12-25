@@ -56,7 +56,7 @@ export const viewport: Viewport = {
   initialScale: 1,
 };
 
-const EMPTY_COUNTS: NavCounts = { materials: 0, accords: 0, formulas: 0, inspiredOils: 0, toBuy: 0, outOfStock: 0 };
+const EMPTY_COUNTS: NavCounts = { materials: 0, accords: 0, formulas: 0, inspiredOils: 0, toBuy: 0 };
 
 export default async function RootLayout({ children }: { children: React.ReactNode }) {
   // The shell must render even if the database is briefly unreachable.

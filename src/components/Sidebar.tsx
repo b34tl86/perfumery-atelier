@@ -20,8 +20,6 @@ export interface NavCounts {
   inspiredOils: number;
   /** Owned materials below their level: the list Shopping opens on. The wishlist is counted there, not here. */
   toBuy: number;
-  /** Owned materials with nothing left. Only these light the Shopping row. */
-  outOfStock: number;
 }
 
 interface Item {
@@ -31,8 +29,6 @@ interface Item {
   /** Matches child routes; the bench matches only itself. */
   exact?: boolean;
   count?: keyof NavCounts;
-  /** Glows in place of the plain count while it is above zero. */
-  badge?: keyof NavCounts;
 }
 
 const GROUPS: { title: string | null; items: Item[] }[] = [
@@ -41,7 +37,7 @@ const GROUPS: { title: string | null; items: Item[] }[] = [
     title: "Library",
     items: [
       { href: "/ingredients", label: "Materials", icon: "materials", count: "materials" },
-      { href: "/shopping", label: "Shopping", icon: "shopping", count: "toBuy", badge: "outOfStock" },
+      { href: "/shopping", label: "Shopping", icon: "shopping", count: "toBuy" },
       { href: "/inspired-oils", label: "Inspired Oils", icon: "oils", count: "inspiredOils" },
     ],
   },
@@ -166,7 +162,6 @@ export function Sidebar({ counts, user }: { counts: NavCounts; /** The signed-in
           {g.items.map((it) => {
             const active = isActive(pathname, it);
             const count = it.count ? counts[it.count] : undefined;
-            const badge = it.badge ? counts[it.badge] : undefined;
             return (
               <Link
                 key={it.href}
@@ -183,14 +178,8 @@ export function Sidebar({ counts, user }: { counts: NavCounts; /** The signed-in
                   <Icon name={it.icon} />
                 </span>
                 <span className="flex-1 truncate">{it.label}</span>
-                {count !== undefined && !badge && (
+                {count !== undefined && (
                   <span className="num text-[11px] tabular-nums text-mute">{count}</span>
-                )}
-                {!!badge && (
-                  <span title={`${badge} out of stock, ${count} to buy`} className="m-glow-badge num inline-flex h-5 min-w-5 items-center justify-center rounded-full px-1.5 text-[11px] font-medium">
-                    {badge}
-                    <span className="sr-only"> out of stock</span>
-                  </span>
                 )}
               </Link>
             );
@@ -295,7 +284,6 @@ export function Sidebar({ counts, user }: { counts: NavCounts; /** The signed-in
                 {gi > 0 && <span className="my-1 [@media(max-height:740px)]:my-0.5 block h-px w-6 bg-white/10" aria-hidden />}
                 {g.items.map((it) => {
                   const active = isActive(pathname, it);
-                  const hasAlert = it.badge && counts[it.badge] > 0;
                   return (
                     <Link
                       key={it.href}
@@ -317,12 +305,6 @@ export function Sidebar({ counts, user }: { counts: NavCounts; /** The signed-in
                         }`}
                       />
                       <Icon name={it.icon} width={17} height={17} />
-                      {hasAlert && (
-                        <span
-                          aria-hidden
-                          className="m-glow-pip absolute right-1.5 top-1.5 h-1.5 w-1.5 rounded-full"
-                        />
-                      )}
                       <span className="pointer-events-none absolute left-[calc(100%+20px)] z-50 whitespace-nowrap rounded-[10px] bg-(--m-graphite-mid) px-2.5 py-1 text-[11px] font-medium text-white opacity-0 shadow-lg transition-all duration-150 -translate-x-1 group-hover:translate-x-0 group-hover:opacity-100">
                         {it.label}
                       </span>
