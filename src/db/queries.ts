@@ -1,11 +1,12 @@
 import "server-only";
 import { cache } from "react";
-import { asc, desc, eq, gte, sql, isNull, isNotNull, and, getTableColumns } from "drizzle-orm";
+import { asc, desc, eq, gte, sql, isNull, isNotNull, and, like, getTableColumns } from "drizzle-orm";
 import { getDb } from "./index";
 import { needsBuying } from "@/lib/benchCounts";
 import { parseLayout, parsePaper, type LabelTemplate } from "@/lib/labelTemplate";
 import {
   accords,
+  attachments,
   batches,
   feedItems,
   feeds,
@@ -95,6 +96,15 @@ export async function listBrandAssets() {
 export async function listIngredients(includeDeleted = false) {
   if (includeDeleted) return getDb().select().from(ingredients).orderBy(asc(ingredients.name));
   return getDb().select().from(ingredients).where(isNull(ingredients.deletedAt)).orderBy(asc(ingredients.name));
+}
+
+/** Which materials have a photo, and its version. The photos themselves are loaded one by one, as they come into view. */
+export async function listPhotoVersions(): Promise<Record<string, number>> {
+  const rows = await getDb()
+    .select({ id: attachments.parentId, at: attachments.createdAt })
+    .from(attachments)
+    .where(and(like(attachments.id, "photo-%"), isNotNull(attachments.dataUrl)));
+  return Object.fromEntries(rows.map((r) => [r.id, r.at.getTime()]));
 }
 
 export async function listAccords(includeDeleted = false) {

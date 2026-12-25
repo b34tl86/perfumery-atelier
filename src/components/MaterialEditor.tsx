@@ -34,6 +34,7 @@ import { isValidCas } from "@/lib/onlineLookup";
 import { shopProduct } from "@/lib/shopPrice";
 import { LookupSources } from "./LookupSources";
 import { AllergenChecklist, Field, IssueText, NumberInput, ScaleInput, TagInput } from "./MaterialFields";
+import { type MaterialPhotoState, PhotoEdit } from "./MaterialPhoto";
 import { PyramidPicker } from "./PyramidPicker";
 import { ShopPrice } from "./ShopPrice";
 import { Tooltip } from "./Tooltip";
@@ -320,8 +321,15 @@ export function MaterialEditor({
   usedLoading,
   rates,
   nameRef,
+  photo,
+  onFind,
+  onFindPhoto,
 }: {
   editor: MaterialEditorState;
+  photo: MaterialPhotoState;
+  /** "Find and fill in": the details, then a photo if there is none. */
+  onFind: () => void;
+  onFindPhoto: () => void;
   material: Ingredient | null;
   library: Ingredient[];
   used: WhereUsed | null;
@@ -477,7 +485,7 @@ export function MaterialEditor({
                   if (e.key !== "Enter") return;
                   // Enter here looks the page up. It must not save the form.
                   e.preventDefault();
-                  if (!enrich.enriching && d.name.trim()) enrich.run("find");
+                  if (!enrich.enriching && d.name.trim()) onFind();
                 }}
                 placeholder="Product page link, if you have one"
                 className="min-w-[200px] flex-1"
@@ -487,7 +495,7 @@ export function MaterialEditor({
                   <option key={`${offer.name}-${index}`} value={offer.url}>{offer.name}</option>
                 ))}
               </datalist>
-              <Button type="button" variant="primary" onClick={() => enrich.run("find")} disabled={enrich.enriching || !d.name.trim()}>
+              <Button type="button" variant="primary" onClick={onFind} disabled={enrich.enriching || !d.name.trim()}>
                 {enrich.enriching ? "Looking up…" : "Find and fill in"}
               </Button>
             </div>
@@ -596,6 +604,8 @@ export function MaterialEditor({
               </div>
             )}
           </section>
+
+          <PhotoEdit photo={photo} onFind={onFindPhoto} />
 
           <div className={GRID}>
             <Field label="Material name" span={2} help="As you refer to it at the bench." {...f("name")}>

@@ -1,6 +1,6 @@
 import { requireSession } from "@/lib/auth";
 import { IngredientsClient } from "@/components/IngredientsClient";
-import { listIngredients, getSettings } from "@/db/queries";
+import { listIngredients, listPhotoVersions, getSettings } from "@/db/queries";
 import { getRates } from "@/lib/fx";
 import { materialView } from "@/lib/format";
 
@@ -13,8 +13,9 @@ export default async function IngredientsPage({
   searchParams: Promise<{ open?: string; new?: string; own?: string }>;
 }) {
   await requireSession();
-  const [ingredients, settings, rates, { open, new: isNew, own }] = await Promise.all([
+  const [ingredients, photos, settings, rates, { open, new: isNew, own }] = await Promise.all([
     listIngredients(),
+    listPhotoVersions(),
     getSettings(),
     getRates(),
     searchParams,
@@ -24,6 +25,7 @@ export default async function IngredientsPage({
   return (
     <IngredientsClient
       ingredients={ingredients}
+      photos={photos}
       openId={open}
       startNew={isNew === "1"}
       startOwnership={own ?? ""}

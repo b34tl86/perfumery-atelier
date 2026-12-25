@@ -7,6 +7,7 @@ import { deleteIngredient, lookupWhereUsed, saveIngredient, receiveOrder, adjust
 import { Modal } from "./Modal";
 import { FamilyTile } from "./icons";
 import { MaterialEditor, useMaterialEditor } from "./MaterialEditor";
+import { type MaterialPhotoState, PhotoView, useMaterialPhoto } from "./MaterialPhoto";
 import { UsedIn } from "./UsedIn";
 import { DilutionBottles } from "./DilutionBottles";
 import { Button, DeleteConfirmModal, NoteTag, Tag, NumberInput } from "./ui";
@@ -17,13 +18,14 @@ import { EU_ALLERGENS, readSpec } from "@/lib/materialSpec";
 import { AttachmentPanel } from "./AttachmentPanel";
 import { PutBackButton } from "./PutBackButton";
 import { liveCopyOf } from "@/lib/formulaHealth";
+import { photoPages } from "@/lib/shopPhoto";
 
 /** One of the few figures that lead the window. */
 function Stat({ label, value, note, tone = "text-bright" }: { label: string; value: string; note: string; tone?: string }) {
   return (
-    <div className="m-box min-w-0 px-3.5 py-3">
+    <div className="m-box flex min-w-0 flex-col justify-center px-4 py-3">
       <div className="text-[11.5px] text-mute">{label}</div>
-      <div className={`mt-0.5 truncate text-[19px] tabular-nums ${tone}`}>{value}</div>
+      <div className={`mt-0.5 truncate text-[22px] tabular-nums ${tone}`}>{value}</div>
       <div className="truncate text-[11.5px] text-mute" title={note}>
         {note}
       </div>
@@ -54,8 +56,12 @@ function MaterialView({
   onEdit,
   onEnrich,
   rates,
+  photo,
+  onFindPhoto,
 }: {
   i: Ingredient;
+  onFindPhoto: () => void;
+  photo: MaterialPhotoState;
   library: Ingredient[];
   used: WhereUsed | null;
   usedLoading: boolean;
@@ -200,8 +206,16 @@ function MaterialView({
 
       {viewTab === "profile" ? (
         <>
+          <div className="grid gap-3 sm:grid-cols-[248px_minmax(0,1fr)]">
+          <PhotoView
+            photo={photo}
+            name={i.name}
+            hasLink={photoPages(i.suppliers.map((o) => o.url ?? "")).length > 0}
+            onFind={onFindPhoto}
+            onAddLink={() => onEdit("inventory")}
+          />
           {/* What decides whether and how much to use: read these first. */}
-          <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+          <div className="grid grid-cols-2 gap-3">
             <Stat
               label="In stock"
               value={effectiveOwned ? grams(effectiveStock) : "Wishlist"}
@@ -225,6 +239,7 @@ function MaterialView({
               value={i.dilution >= 100 ? "Neat" : `${trim(i.dilution)} %`}
               note={i.dilution >= 100 ? "Dosed undiluted" : `in ${i.solvent || "unnamed solvent"}`}
             />
+          </div>
           </div>
 
       {/* Delivery intake feedback notification */}
@@ -701,6 +716,7 @@ export function MaterialModal({
   // A new material has nothing to view, so it opens ready to fill in.
   const [mode, setMode] = useState<Mode>(shoppingMode ? "edit" : (material ? "view" : "edit"));
   const editor = useMaterialEditor(material, defaultTab === "purchasing" ? "inventory" : "identity");
+  const photo = useMaterialPhoto(i?.id ?? null, open);
   const nameRef = useRef<HTMLInputElement>(null);
   const editRef = useRef<HTMLButtonElement>(null);
   /** True once this material has been edited, so focus knows where to return. */
@@ -719,7 +735,7 @@ export function MaterialModal({
   const editing = mode === "edit";
   /** The live record a deleted one was replaced by, if there is one. */
   const liveCopy = i ? liveCopyOf(i, library) : null;
-  const dirtyCount = editor.dirty.size;
+  const dirtyCount = editor.dirty.size + (photo.changed ? 1 : 0);
   const hasUnsaved = editing && dirtyCount > 0;
 
   useEffect(() => {
@@ -784,6 +800,7 @@ export function MaterialModal({
     cameFromEdit.current = true;
     // Start from the record as it stands now: stock may have moved since it was opened.
     editor.reset(i, section);
+    photo.reset();
     setSaveError(null);
     setMode("edit");
   }
@@ -797,6 +814,7 @@ export function MaterialModal({
       return;
     }
     editor.reset(i);
+    photo.reset();
     setMode("view");
   }
 
@@ -806,15 +824,28 @@ export function MaterialModal({
     else discard(to);
   }
 
+  const findPhoto = () =>
+    photo.find([editor.enrich.sourceUrl, ...editor.draft.suppliers.map((o) => o.url ?? "")], `${editor.draft.name} ${editor.draft.synonym}`);
+
+  /** The details first, then a photo when there is none yet, so a shop is not asked for both at once. */
+  async function find(name?: string, hint?: string, m?: Ingredient) {
+    await editor.enrich.run("find", name, hint);
+    if (photo.current || photo.found) return;
+    if (m) await photo.find(m.suppliers.map((o) => o.url ?? ""), `${m.name} ${m.synonym ?? ""}`);
+    else await findPhoto();
+  }
+
   async function save() {
     if (saving || !editor.checkForSave()) return;
     const sent = editor.draft;
     setSaving(true);
     setSaveError(null);
     try {
-      const record = await saveIngredient(toFormData(sent, i?.id ?? null));
+      // A new photo alone leaves the material itself as it is.
+      const record = i && editor.dirty.size === 0 ? i : await saveIngredient(toFormData(sent, i?.id ?? null));
       setSaved(record);
       editor.saved(record, sent);
+      await photo.commit(record.id).catch(() => setSaveError("The details are saved, but the photo is not. Save again to retry it."));
     } catch {
       setSaveError("Not saved. The server did not accept the change. Check your connection and save again.");
     } finally {
@@ -951,10 +982,15 @@ export function MaterialModal({
             used={used}
             usedLoading={usedLoading}
             rates={rates}
+            photo={photo}
+            onFindPhoto={() => {
+              startEditing();
+              void photo.find(i.suppliers.map((o) => o.url ?? ""), `${i.name} ${i.synonym ?? ""}`);
+            }}
             onEdit={startEditing}
             onEnrich={() => {
               startEditing();
-              editor.enrich.run("find", i.name, i.synonym ?? "");
+              void find(i.name, i.synonym ?? "", i);
             }}
           />
         </>
@@ -1008,6 +1044,9 @@ export function MaterialModal({
           )}
 
           <MaterialEditor
+            photo={photo}
+            onFind={() => void find()}
+            onFindPhoto={() => void findPhoto()}
             editor={editor}
             material={i}
             library={library}

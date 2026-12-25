@@ -6,6 +6,7 @@ import { useBenchPrefs } from "./bench-prefs";
 import { FamilyTile } from "./icons";
 import type { Ingredient } from "@/db/schema";
 import { MaterialModal } from "./MaterialModal";
+import { photoSrc } from "./MaterialPhoto";
 import { MaterialImport } from "./MaterialImport";
 import { DilutionCalculator } from "./DilutionCalculator";
 import { adjustStock, bulkDelete, restoreItems } from "@/app/actions";
@@ -151,6 +152,7 @@ const segmentsFor = (
 
 export function IngredientsClient({
   ingredients,
+  photos,
   openId,
   startNew = false,
   startOwnership = "",
@@ -159,6 +161,8 @@ export function IngredientsClient({
   rates,
 }: {
   ingredients: Ingredient[];
+  /** Photo version by material, for those that have one. */
+  photos: Record<string, number>;
   /** Deep link from the dashboard: open this material's editor on arrival. */
   openId?: string;
   /** Deep link: ?new=1 opens a blank material form. */
@@ -517,6 +521,10 @@ export function IngredientsClient({
                   }}
                   className="ov-card m-section min-w-0 cursor-pointer !gap-4 transition-transform duration-150 hover:-translate-y-0.5"
                 >
+                  {photos[i.id] && (
+                    // eslint-disable-next-line @next/next/no-img-element -- small stored photo behind sign-in
+                    <img src={photoSrc(i.id, photos[i.id])} alt="" loading="lazy" className="h-32 w-full rounded-[14px] object-cover" />
+                  )}
                   <div className="flex items-center justify-between gap-3">
                     <div className="flex min-w-0 items-center gap-2.5">
                       {selecting && (
@@ -630,7 +638,12 @@ export function IngredientsClient({
                     )}
                     <Td className="max-w-[340px]">
                       <div className="flex items-center gap-3">
-                        <FamilyTile family={i.family} />
+                        {photos[i.id] ? (
+                          // eslint-disable-next-line @next/next/no-img-element -- small stored photo behind sign-in
+                          <img src={photoSrc(i.id, photos[i.id])} alt="" loading="lazy" className="h-[30px] w-[30px] shrink-0 rounded-[9px] object-cover" />
+                        ) : (
+                          <FamilyTile family={i.family} />
+                        )}
                         <div className="min-w-0">
                           <div className={`truncate text-[14.5px] font-medium leading-[1.3] ${i.owned ? "text-bright" : "text-mute"}`}>
                             {i.name}

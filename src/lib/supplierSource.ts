@@ -62,7 +62,7 @@ export function isPublicAddress(address: string): boolean {
   return false;
 }
 
-async function checkedUrl(rawUrl: string): Promise<URL> {
+async function checkedUrl(rawUrl: string, domains = ALLOWED_DOMAINS): Promise<URL> {
   let url: URL;
   try {
     url = new URL(rawUrl);
@@ -71,7 +71,7 @@ async function checkedUrl(rawUrl: string): Promise<URL> {
   }
 
   const hostname = url.hostname.toLowerCase().replace(/\.$/, "");
-  const allowed = ALLOWED_DOMAINS.some((domain) => hostname === domain || hostname.endsWith(`.${domain}`));
+  const allowed = domains.some((domain) => hostname === domain || hostname.endsWith(`.${domain}`));
   if (url.protocol !== "https:" || !allowed || url.username || url.password || url.port) {
     throw new Error("For safety, source pages must use HTTPS on a supported perfumery supplier or manufacturer domain.");
   }
@@ -84,10 +84,10 @@ async function checkedUrl(rawUrl: string): Promise<URL> {
   return url;
 }
 
-async function readBounded(response: Response): Promise<string> {
+async function readBounded(response: Response): Promise<Uint8Array<ArrayBuffer>> {
   const contentLength = Number(response.headers.get("content-length") ?? 0);
   if (contentLength > MAX_PAGE_BYTES) throw new Error("The supplier page is too large to read safely.");
-  if (!response.body) return "";
+  if (!response.body) return new Uint8Array();
 
   const reader = response.body.getReader();
   const chunks: Uint8Array[] = [];
@@ -112,7 +112,7 @@ async function readBounded(response: Response): Promise<string> {
     content.set(chunk, offset);
     offset += chunk.byteLength;
   }
-  return new TextDecoder().decode(content);
+  return content;
 }
 
 function pageText(html: string): { title: string; text: string } {
@@ -151,7 +151,7 @@ export async function fetchSupplierHtml(sourceUrl: string, keepSeconds = 0, json
     if (!(json ? /json|javascript/i : /text\/html|application\/xhtml\+xml/i).test(contentType)) {
       throw new Error("The selected source is not an HTML product page.");
     }
-    return { html: await readBounded(response), url: url.toString() };
+    return { html: new TextDecoder().decode(await readBounded(response)), url: url.toString() };
   }
   throw new Error("Could not load the supplier page.");
 }
@@ -161,4 +161,17 @@ export async function fetchSupplierPage(sourceUrl: string): Promise<SupplierPage
   const extracted = pageText(html);
   if (extracted.text.length < 80) throw new Error("Could not extract enough readable text from that product page.");
   return { ...extracted, url };
+}
+
+/** A product photo from a supported shop or from where the Shopify shops keep theirs. */
+export async function fetchSupplierImage(address: string): Promise<Uint8Array<ArrayBuffer>> {
+  const url = await checkedUrl(address, [...ALLOWED_DOMAINS, "cdn.shopify.com"]);
+  const response = await fetch(url, {
+    signal: AbortSignal.timeout(10_000),
+    headers: { Accept: "image/jpeg,image/png,image/webp", "User-Agent": "perfumery-atelier/1.0" },
+    cache: "no-store",
+    redirect: "error",
+  });
+  if (!response.ok) throw new Error(`Supplier page returned HTTP ${response.status}.`);
+  return readBounded(response);
 }

@@ -1,6 +1,6 @@
 "use server";
 
-import { eq, and } from "drizzle-orm";
+import { eq, and, like, not } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
 import { requireSession } from "@/lib/auth";
 import { getDb } from "@/db";
@@ -93,6 +93,8 @@ export async function listAttachments(
       and(
         eq(attachments.parentType, parentType),
         eq(attachments.parentId, parentId),
+        // A material's photo is kept here too, but it has its own place in the window.
+        not(like(attachments.id, "photo-%")),
       ),
     )
     .orderBy(attachments.createdAt);

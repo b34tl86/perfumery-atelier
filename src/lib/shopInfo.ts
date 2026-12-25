@@ -3,6 +3,7 @@ import { decodeEntities, formFrom } from "./goodScents";
 import { Suggested, type SuggestedMaterial } from "./materialLookup";
 import { allergenForCas } from "./materialSpec";
 import { descriptorsFrom, familyFrom, isValidCas, typeFrom } from "./onlineLookup";
+import { namesAgree } from "./shopPhoto";
 
 /** The page as lines of text, from its main part on. */
 const linesOf = (html: string) =>
@@ -17,9 +18,6 @@ const linesOf = (html: string) =>
     .split("\n")
     .map((l) => l.replace(/\s+/g, " ").trim())
     .filter((l) => l && l !== "-->");
-
-const words = (text: string) => text.toLowerCase().match(/[a-z]{3,}/g) ?? [];
-const COMMON = new Set(["oil", "essential", "absolute", "natural", "alcohol", "acid", "extract", "crystals", "synthetic", "pure", "accord", "base", "the"]);
 
 /** Odour words a text claims, leaving out what it says the material is without. */
 const odourIn = (texts: string[]) => descriptorsFrom(texts.map((t) => t.replace(/\b(?:without|minimi[sz]ing|avoid\w*|rather than|none of|less)\b[^,.;]*/gi, " ")));
@@ -86,8 +84,7 @@ export function readShopInfo(shop: string, html: string, product: unknown, mater
 
   const mine = material.cas.trim();
   const conflict = isValidCas(mine) && cas && mine !== cas;
-  const known = new Set(words(`${material.name} ${material.synonym}`).filter((w) => !COMMON.has(w)));
-  const named = known.size === 0 || words(`${title} ${other.join(" ")}`).some((w) => known.has(w));
+  const named = namesAgree(`${material.name} ${material.synonym}`, `${title} ${other.join(" ")}`);
   return Suggested.parse({
     synonym,
     maker: shop === "Bulkaroma" && !NOT_A_MAKER.test(vendor) ? vendor : null,
