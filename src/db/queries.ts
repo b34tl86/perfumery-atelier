@@ -395,3 +395,16 @@ export async function listDeleted() {
   ]);
   return { materials: mats, formulas: forms, accords: accs, inspiredOils: oils };
 }
+
+/** Every place a material can be used, for deciding whether a deleted one may be erased. */
+export async function listMaterialUses() {
+  const db = getDb();
+  const [forms, accs, oils, made, runs] = await Promise.all([
+    db.select({ id: formulas.id, name: formulas.name, deletedAt: formulas.deletedAt, components: formulas.components }).from(formulas),
+    db.select({ id: accords.id, name: accords.name, deletedAt: accords.deletedAt, components: accords.components }).from(accords),
+    db.select({ name: inspiredOils.name, deletedAt: inspiredOils.deletedAt, additives: inspiredOils.additives }).from(inspiredOils),
+    db.select({ code: batches.code, deductions: batches.deductions }).from(batches),
+    db.select({ code: inspiredOilRuns.code, deductions: inspiredOilRuns.deductions }).from(inspiredOilRuns),
+  ]);
+  return { formulas: forms, accords: accs, oils, made: [...made, ...runs] };
+}

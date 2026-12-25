@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import fs from "node:fs";
 import path from "node:path";
-import { toDeletedRows } from "../src/lib/deletedItems";
+import { clickRow, materialUse, toDeletedRows } from "../src/lib/deletedItems";
 
 const at = (iso: string) => new Date(iso);
 const input = {
@@ -51,4 +51,39 @@ test("the page is behind sign-in, lists only deleted records, and is in the side
   const client = read("components", "DeletedClient.tsx");
   assert.ok(/finally \{\s*setBusy\(null\)/.test(client), "a failed restore does not leave every button disabled");
   assert.ok(client.includes('role="alert"'), "and says that it failed");
+});
+
+test("a material is needed by anything live or made, and only missed by what is deleted", () => {
+  const gone = at("2026-10-01T10:00:00Z");
+  const ref = (...ids: string[]) => ids.map((refId) => ({ refId }));
+  const use = materialUse({
+    formulas: [
+      { id: "f1", name: "Live", deletedAt: null, components: ref("m1", "a1") },
+      { id: "f2", name: "Old", deletedAt: gone, components: ref("m2", "m1") },
+    ],
+    accords: [
+      { id: "a1", name: "Deleted accord in Live", deletedAt: gone, components: ref("m3", "a2") },
+      { id: "a2", name: "Inside it", deletedAt: gone, components: ref("m4") },
+      { id: "a3", name: "Unused accord", deletedAt: gone, components: ref("m5") },
+    ],
+    oils: [{ name: "Oil", deletedAt: null, additives: [{ ingredientId: "m6" }] }],
+    made: [{ code: "B-1", deductions: [{ ingredientId: "m7" }] }],
+  });
+  const needed = (id: string) => [...(use.get(id)?.neededBy ?? [])];
+  assert.deepEqual(["m1", "m3", "m4", "m6", "m7"].map(needed), [["Live"], ["Deleted accord in Live"], ["Inside it"], ["Oil"], ["batch B-1"]]);
+  assert.deepEqual([needed("m2"), needed("m5"), needed("m8")], [[], [], []]);
+  assert.deepEqual([...use.get("m2")!.missedBy], ["Old"]);
+  const [row] = toDeletedRows({ ...input, materials: [input.materials[0]], formulas: [], accords: [], inspiredOils: [] }, use);
+  assert.deepEqual([row.neededBy, row.missedBy], [["Live"], ["Old"]]);
+});
+
+test("a click turns one row on or off, and Shift adds the rows in between, either way up", () => {
+  const keys = ["a", "b", "c", "d", "e"];
+  const pick = (picked: string[], key: string, last: string | null, shift: boolean) => [...clickRow(keys, new Set(picked), key, last, shift)].sort().join("");
+  assert.equal(pick(["a"], "c", "a", false), "ac");
+  assert.equal(pick(["a", "c"], "c", "c", false), "a");
+  assert.equal(pick(["b"], "d", "b", true), "bcd");
+  assert.equal(pick(["a", "d"], "b", "d", true), "abcd", "upwards, keeping what was already selected");
+  assert.equal(pick([], "c", null, true), "c", "nothing to start from");
+  assert.equal(pick([], "c", "gone", true), "c", "the start is hidden by a search");
 });

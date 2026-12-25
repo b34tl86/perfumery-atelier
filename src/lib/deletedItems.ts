@@ -18,6 +18,41 @@ export interface DeletedRow {
   /** Enough to tell this one from another with the same name. */
   detail: string;
   deletedAt: Date | null;
+  /** What still needs a deleted material. While there is anything here it cannot be erased. */
+  neededBy?: string[];
+  /** Deleted formulas, accords and oils that would come back without this material. */
+  missedBy?: string[];
+}
+
+type Refs = { id: string; name: string; deletedAt: Date | null; components: { refId: string }[] };
+type Drawn = { code: string; deductions: { ingredientId: string }[] };
+
+export interface MaterialUses {
+  formulas: Refs[];
+  accords: Refs[];
+  oils: { name: string; deletedAt: Date | null; additives: { ingredientId: string }[] }[];
+  /** Batches and bottling runs: undoing one returns its materials to the shelf, so it needs them to exist. */
+  made: Drawn[];
+}
+
+/** Where each material is used, split by whether erasing it would break something or only something already deleted. */
+export function materialUse({ formulas, accords, oils, made }: MaterialUses): Map<string, { neededBy: Set<string>; missedBy: Set<string> }> {
+  const use = new Map<string, { neededBy: Set<string>; missedBy: Set<string> }>();
+  const note = (id: string, needed: boolean, name: string) => {
+    if (!use.has(id)) use.set(id, { neededBy: new Set(), missedBy: new Set() });
+    use.get(id)![needed ? "neededBy" : "missedBy"].add(name);
+  };
+  // A deleted accord still counts while something live is built on it.
+  const recipes = [...formulas, ...accords];
+  const needed = new Set(recipes.filter((r) => !r.deletedAt).map((r) => r.id));
+  for (let before = -1; before !== needed.size; ) {
+    before = needed.size;
+    for (const r of recipes) if (needed.has(r.id)) for (const c of r.components) if (accords.some((a) => a.id === c.refId)) needed.add(c.refId);
+  }
+  for (const r of recipes) for (const c of r.components) note(c.refId, needed.has(r.id), r.name);
+  for (const o of oils) for (const a of o.additives) note(a.ingredientId, !o.deletedAt, o.name);
+  for (const m of made) for (const d of m.deductions) note(d.ingredientId, true, `batch ${m.code}`);
+  return use;
 }
 
 export const KIND_LABEL: Record<DeletedKind, string> = {
@@ -34,7 +69,7 @@ export function toDeletedRows(input: {
   formulas: { id: string; name: string; deletedAt: Date | null; version: number; components: unknown[] }[];
   accords: { id: string; name: string; deletedAt: Date | null; components: unknown[] }[];
   inspiredOils: { id: string; name: string; deletedAt: Date | null; supplier: string | null }[];
-}): DeletedRow[] {
+}, use: ReturnType<typeof materialUse> = new Map()): DeletedRow[] {
   const row = (kind: DeletedKind, r: { id: string; name: string; deletedAt: Date | null }, detail: string): DeletedRow => ({
     kind,
     id: r.id,
@@ -45,9 +80,23 @@ export function toDeletedRows(input: {
   });
 
   return [
-    ...input.materials.map((m) => row("ingredients", m, m.owned ? `Owned, ${grams(m.stockG)} in stock` : "Wishlist")),
+    ...input.materials.map((m) => ({
+      ...row("ingredients", m, m.owned ? `Owned, ${grams(m.stockG)} in stock` : "Wishlist"),
+      neededBy: [...(use.get(m.id)?.neededBy ?? [])],
+      missedBy: [...(use.get(m.id)?.missedBy ?? [])],
+    })),
     ...input.formulas.map((f) => row("formulas", f, `v${f.version}, ${lines(f.components.length)}`)),
     ...input.accords.map((a) => row("accords", a, lines(a.components.length))),
     ...input.inspiredOils.map((o) => row("inspiredOils", o, o.supplier ?? "")),
   ].sort((a, b) => (b.deletedAt?.getTime() ?? 0) - (a.deletedAt?.getTime() ?? 0));
+}
+
+/** The selection after a click on one row. With Shift it adds every row from the last one clicked; otherwise it turns that row on or off. */
+export function clickRow(keys: string[], picked: ReadonlySet<string>, key: string, last: string | null, shift: boolean): Set<string> {
+  const next = new Set(picked);
+  const from = shift && last ? keys.indexOf(last) : -1;
+  const to = keys.indexOf(key);
+  if (from >= 0 && to >= 0) for (const k of keys.slice(Math.min(from, to), Math.max(from, to) + 1)) next.add(k);
+  else if (!next.delete(key)) next.add(key);
+  return next;
 }

@@ -2,9 +2,10 @@
 
 import { formulaMetaPatch } from "@/lib/formulaMeta";
 import { requireSession } from "@/lib/auth";
+import { materialUse } from "@/lib/deletedItems";
 
 
-import { inspiredOils } from "@/db/schema";
+import { attachments, inspiredOils } from "@/db/schema";
 import { recordOilRun, setOilLeft, undoOilRun, type OilRunInput } from "@/lib/oilRuns";
 import { randomUUID as uuid } from "node:crypto";
 import { z } from "zod";
@@ -116,7 +117,7 @@ export async function saveOilLeft(oilId: string, leftMl: number) {
 
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
-import { and, eq, isNull } from "drizzle-orm";
+import { and, eq, inArray, isNotNull, isNull, notInArray } from "drizzle-orm";
 import { getDb, uid } from "@/db";
 import {
   accords,
@@ -130,7 +131,7 @@ import {
   type Component,
   type SupplierOffer,
 } from "@/db/schema";
-import { getSettings, listStockTransactions, whereUsed as whereUsedQuery } from "@/db/queries";
+import { getSettings, listMaterialUses, listStockTransactions, whereUsed as whereUsedQuery } from "@/db/queries";
 import type { ImportRow } from "@/lib/importMaterials";
 import {
   applyStockMovements,
@@ -1321,6 +1322,29 @@ export async function bulkDelete(type: "ingredients" | "formulas" | "accords" | 
     for (const id of ids) await db.update(inspiredOils).set({ deletedAt: new Date() }).where(eq(inspiredOils.id, id));
   }
   revalidateAll();
+}
+
+/**
+ * Erases deleted materials for good, with their stock history, diluted bottles
+ * and documents. One that anything still needs is left alone, and so is one
+ * that has been restored since the page was opened.
+ */
+export async function eraseMaterials(ids: string[]): Promise<{ erased: number }> {
+  await requireSession();
+  IdList.parse(ids);
+  const use = materialUse(await listMaterialUses());
+  const free = ids.filter((id) => !use.get(id)?.neededBy.size);
+  if (free.length === 0) return { erased: 0 };
+  const db = getDb();
+  const [gone] = await db.batch([
+    db.delete(ingredients).where(and(inArray(ingredients.id, free), isNotNull(ingredients.deletedAt))).returning({ id: ingredients.id }),
+    // Documents have no link the database can follow, so those left without their material go too.
+    db.delete(attachments).where(
+      and(eq(attachments.parentType, "ingredient"), inArray(attachments.parentId, free), notInArray(attachments.parentId, db.select({ id: ingredients.id }).from(ingredients))),
+    ),
+  ]);
+  revalidateAll();
+  return { erased: gone.length };
 }
 
 export async function restoreItems(type: "ingredients" | "formulas" | "accords" | "inspiredOils", ids: string[]) {

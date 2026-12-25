@@ -38,9 +38,14 @@ test("opening a material that is not in the library says so before anything is e
   assert.ok(modal.indexOf("{i?.deletedAt && (") < modal.indexOf("{!editing && i ? ("), "shown in view and edit alike, above both");
 });
 
-test("nothing in the app erases a material, so a formula can never lose one", () => {
-  const erasers = walk(src).filter((f) => /\.delete\(\s*ingredients\s*\)/.test(fs.readFileSync(f, "utf8")));
-  assert.deepEqual(erasers, [], "materials are only ever hidden");
+test("only one action erases a material, and never one a formula needs", () => {
+  const erasers = walk(src).flatMap((f) => fs.readFileSync(f, "utf8").match(/\.delete\(\s*ingredients\s*\)/g) ?? []);
+  assert.equal(erasers.length, 1, "everything else only hides them");
+  const actions = read("app", "actions", "index.ts");
+  const erase = actions.slice(actions.indexOf("export async function eraseMaterials("), actions.indexOf("export async function restoreItems("));
+  assert.ok(erase.includes("await requireSession();"), "only for someone signed in");
+  assert.ok(erase.indexOf("neededBy.size") > -1 && erase.indexOf("neededBy.size") < erase.indexOf(".delete(ingredients)"), "use is checked on the server first");
+  assert.ok(erase.includes("isNotNull(ingredients.deletedAt)"), "and only an already deleted one goes");
 });
 
 import { liveCopyOf } from "../src/lib/formulaHealth";

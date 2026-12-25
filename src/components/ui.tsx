@@ -681,7 +681,7 @@ export function SortField<T extends string>({ options, sort, desc, onSort, onFli
 }
 
 /** What can be done with the ticked rows. Delete stands apart from the rest. */
-export function SelectionBar({ count, onClear, onDelete, children }: { count: number; onClear: () => void; onDelete: () => void; children?: ReactNode }) {
+export function SelectionBar({ count, onClear, onDelete, deleteLabel = "Delete", children }: { count: number; onClear: () => void; /** Left out when nothing selected can be deleted. */ onDelete?: () => void; deleteLabel?: string; children?: ReactNode }) {
   return (
     <div role="group" aria-label="Selected rows" className="fixed bottom-6 left-1/2 z-50 flex w-max max-w-[calc(100vw-1.5rem)] -translate-x-1/2 flex-wrap items-center justify-center gap-x-2 gap-y-2 rounded-[26px] sm:gap-x-4 border border-ink-700 bg-ink-900 px-5 py-3 shadow-xl">
       <span className="text-sm font-medium text-bright">{count} selected</span>
@@ -689,9 +689,11 @@ export function SelectionBar({ count, onClear, onDelete, children }: { count: nu
         {children}
         <button type="button" onClick={onClear} className="tap relative px-2 py-1.5 text-xs text-dim hover:text-bright">Clear</button>
       </div>
-      <span className="border-l border-ink-600 pl-4">
-        <Button variant="danger" onClick={onDelete}>Delete</Button>
-      </span>
+      {onDelete && (
+        <span className="border-l border-ink-600 pl-4">
+          <Button variant="danger" onClick={onDelete}>{deleteLabel}</Button>
+        </span>
+      )}
     </div>
   );
 }
