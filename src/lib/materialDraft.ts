@@ -71,10 +71,10 @@ export type DraftField = keyof MaterialDraft;
 
 export const SECTIONS = [
   { key: "identity", label: "Identity" },
+  { key: "inventory", label: "Inventory" },
   { key: "olfactory", label: "Olfactory" },
   { key: "safety", label: "Safety" },
   { key: "physical", label: "Physical" },
-  { key: "inventory", label: "Inventory" },
 ] as const;
 export type SectionKey = (typeof SECTIONS)[number]["key"];
 

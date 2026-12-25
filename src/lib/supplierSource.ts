@@ -11,8 +11,10 @@ export interface SupplierPage {
 }
 
 const ALLOWED_DOMAINS = [
+  "aromology.com",
   "basf.com",
   "bedoukian.com",
+  "bulkaroma.com",
   "creatingperfume.com",
   "dsm-firmenich.com",
   "edenbotanicals.com",
@@ -116,7 +118,9 @@ async function readBounded(response: Response): Promise<string> {
 function pageText(html: string): { title: string; text: string } {
   const title = decodeEntities(html.match(/<title[^>]*>([\s\S]*?)<\/title>/i)?.[1] ?? "")
     .replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim();
+  // Menus and banners before the main part would use up the room the product needs.
   const visible = html
+    .slice(Math.max(0, html.search(/<main\b/i)))
     .replace(/<(script|style|svg|noscript|nav|footer|header)\b[^>]*>[\s\S]*?<\/\1\s*>/gi, " ")
     .replace(/<!--([\s\S]*?)-->/g, " ")
     .replace(/<\/(p|div|li|h[1-6]|tr|section|article)\s*>/gi, "\n")
@@ -125,14 +129,14 @@ function pageText(html: string): { title: string; text: string } {
   return { title: title || "Supplier product page", text: text.slice(0, MAX_PAGE_TEXT) };
 }
 
-/** The raw page behind an address on a supported site. `keepSeconds` lets a page that rarely changes be reused. */
-export async function fetchSupplierHtml(sourceUrl: string, keepSeconds = 0): Promise<{ html: string; url: string }> {
+/** The raw page behind an address on a supported site. `keepSeconds` lets a page that rarely changes be reused; `json` reads a shop's product data instead of a page. */
+export async function fetchSupplierHtml(sourceUrl: string, keepSeconds = 0, json = false): Promise<{ html: string; url: string }> {
   let current = sourceUrl;
   for (let redirect = 0; redirect <= 3; redirect++) {
     const url = await checkedUrl(current);
     const response = await fetch(url, {
       signal: AbortSignal.timeout(10_000),
-      headers: { Accept: "text/html,application/xhtml+xml", "User-Agent": "perfumery-atelier/1.0" },
+      headers: { Accept: json ? "application/json" : "text/html,application/xhtml+xml", "User-Agent": "perfumery-atelier/1.0" },
       ...(keepSeconds ? { next: { revalidate: keepSeconds } } : { cache: "no-store" as const }),
       redirect: "manual",
     });
@@ -144,7 +148,7 @@ export async function fetchSupplierHtml(sourceUrl: string, keepSeconds = 0): Pro
     }
     if (!response.ok) throw new Error(`Supplier page returned HTTP ${response.status}.`);
     const contentType = response.headers.get("content-type") ?? "";
-    if (!/text\/html|application\/xhtml\+xml/i.test(contentType)) {
+    if (!(json ? /json|javascript/i : /text\/html|application\/xhtml\+xml/i).test(contentType)) {
       throw new Error("The selected source is not an HTML product page.");
     }
     return { html: await readBounded(response), url: url.toString() };

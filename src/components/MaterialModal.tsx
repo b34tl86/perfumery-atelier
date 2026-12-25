@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import type { Ingredient, StockTransaction } from "@/db/schema";
+import type { Ingredient, StockTransaction, SupplierOffer } from "@/db/schema";
 import type { WhereUsed } from "@/db/queries";
 import { deleteIngredient, lookupWhereUsed, saveIngredient, receiveOrder, adjustStock, lookupStockTransactions } from "@/app/actions";
 import { Modal } from "./Modal";
@@ -10,13 +10,37 @@ import { MaterialEditor, useMaterialEditor } from "./MaterialEditor";
 import { UsedIn } from "./UsedIn";
 import { DilutionBottles } from "./DilutionBottles";
 import { Button, DeleteConfirmModal, NoteTag, Tag, NumberInput } from "./ui";
-import { grams, labelize, n1 } from "@/lib/format";
-import { auditNote, costMoney } from "@/lib/currency";
+import { grams, labelize } from "@/lib/format";
+import { auditNote, convertToAed, costMoney } from "@/lib/currency";
 import { type SectionKey, toFormData, trim } from "@/lib/materialDraft";
 import { EU_ALLERGENS, readSpec } from "@/lib/materialSpec";
 import { AttachmentPanel } from "./AttachmentPanel";
 import { PutBackButton } from "./PutBackButton";
 import { liveCopyOf } from "@/lib/formulaHealth";
+
+/** One of the few figures that lead the window. */
+function Stat({ label, value, note, tone = "text-bright" }: { label: string; value: string; note: string; tone?: string }) {
+  return (
+    <div className="m-box min-w-0 px-3.5 py-3">
+      <div className="text-[11.5px] text-mute">{label}</div>
+      <div className={`mt-0.5 truncate text-[19px] tabular-nums ${tone}`}>{value}</div>
+      <div className="truncate text-[11.5px] text-mute" title={note}>
+        {note}
+      </div>
+    </div>
+  );
+}
+
+/** A label and its value. A fact nobody has recorded takes no room. */
+function Line({ label, children }: { label: string; children: React.ReactNode }) {
+  if (!children) return null;
+  return (
+    <div>
+      <span className="text-mute">{label}</span>
+      <span className="min-w-0 text-dim">{children}</span>
+    </div>
+  );
+}
 
 /**
  * The material as information: labels and values, no controls. Everything a
@@ -39,23 +63,11 @@ function MaterialView({
   onEnrich: () => void;
   rates?: Record<string, number>;
 }) {
-  const preferredRaw = i.suppliers.find((o) => o.preferred) ?? i.suppliers[0];
-  const preferred = preferredRaw ? (() => {
-    const raw = preferredRaw.sourceAmount ?? preferredRaw.pricePerG;
-    const cur = preferredRaw.sourceCurrency || "AED";
-    let aed = raw;
-    if (rates && cur !== "AED" && rates[cur]) {
-      aed = raw * rates[cur];
-    }
-    return {
-      ...preferredRaw,
-      pricePerG: (preferredRaw.packSizeG && preferredRaw.packSizeG > 0)
-        ? (aed / preferredRaw.packSizeG)
-        : aed
-    };
-  })() : undefined;
-
-  const costPerG = preferred?.pricePerG || i.pricePerG;
+  const preferred = i.suppliers.find((o) => o.preferred) ?? i.suppliers[0];
+  /** A supplier's price in AED for one gram, at today's rate when the rates are here. */
+  const perGram = (o: SupplierOffer) =>
+    rates && o.sourceAmount != null ? convertToAed(o.sourceAmount, o.sourceCurrency || "AED", rates).aed / (o.packSizeG || 1) : o.pricePerG;
+  const costPerG = (preferred && perGram(preferred)) || i.pricePerG;
   const [receivingDelivery, setReceivingDelivery] = useState(false);
   const [deliveryG, setDeliveryG] = useState(
     preferred?.packSizeG && preferred.packSizeG > 0
@@ -63,7 +75,8 @@ function MaterialView({
       : Math.max(10, i.reorderG > i.stockG ? i.reorderG - i.stockG : 25)
   );
   const [submittingDelivery, setSubmittingDelivery] = useState(false);
-  const [stockDelta, setStockDelta] = useState(0);
+  /** Stock after a delivery or correction made here, as the server reported it. */
+  const [stockNow, setStockNow] = useState<number | null>(null);
   const [deliveryFeedback, setDeliveryFeedback] = useState<string | null>(null);
 
   const [viewTab, setViewTab] = useState<"profile" | "ledger" | "documents">("profile");
@@ -99,7 +112,7 @@ function MaterialView({
       fd.set("type", val > 0 ? "manual_adjust" : "correction");
       const res = await adjustStock(fd);
       if (res?.ok) {
-        setStockDelta((d) => d + val);
+        setStockNow(res.stockG);
         setAdjustDelta("");
         setAdjustNote("");
         setQuickAdjustOpen(false);
@@ -115,8 +128,8 @@ function MaterialView({
     }
   }
 
-  const effectiveStock = i.stockG + stockDelta;
-  const effectiveOwned = i.owned || stockDelta > 0;
+  const effectiveStock = stockNow ?? i.stockG;
+  const effectiveOwned = i.owned || (stockNow ?? 0) > 0;
   const effectiveLowStock = effectiveOwned && effectiveStock <= i.reorderG;
   const isExpired = i.expiryDate ? new Date(i.expiryDate) < new Date() : false;
   const spec = readSpec(i.tags);
@@ -124,6 +137,7 @@ function MaterialView({
   const ifraLimit = i.ifraLimit != null && i.ifraLimit > 0 ? i.ifraLimit : null;
   const ifraStatus = spec.ifraStatus ?? (ifraLimit != null ? "restricted" : "unrestricted");
   const allergens = EU_ALLERGENS.filter((a) => spec.allergens.includes(a.key));
+  const ifraKnown = spec.ifraStatus != null || ifraLimit != null;
   const isMissingSafety = !i.cas || (spec.ifraStatus == null && i.ifraLimit == null);
   const formulaCount = (used?.formulas?.length ?? 0) + (used?.accords?.length ?? 0);
   const audit = auditNote(i.priceOriginal, i.priceCurrency);
@@ -142,7 +156,7 @@ function MaterialView({
                 : "text-mute hover:text-dim"
             }`}
           >
-            Profile & Safety
+            Overview
           </button>
           <button
             type="button"
@@ -153,7 +167,7 @@ function MaterialView({
                 : "text-mute hover:text-dim"
             }`}
           >
-            <span>Stock Ledger</span>
+            <span>Stock history</span>
             {transactions.length > 0 && (
               <span className="font-mono text-[11px] px-1 rounded bg-ink-700 text-dim">
                 {transactions.length}
@@ -186,87 +200,32 @@ function MaterialView({
 
       {viewTab === "profile" ? (
         <>
-          {/* ----------------- 4 BIGGEST NUMBERS: TELEMETRY BELT ----------------- */}
-          <div className="grid grid-cols-2 gap-2">
-        {/* KPI 1: STOCK ON HAND */}
-        <div className={`flex flex-col justify-between m-box p-2.5 transition-colors ${
-          !effectiveOwned
-            ? "border-warn/30 bg-warn/5"
-            : effectiveLowStock
-              ? "border-warn/40 bg-warn/10"
-              : ""
-        }`}>
-          <div className="flex items-center justify-between text-[11px] font-medium text-mute">
-            <span className="m-cap num">Stock on hand</span>
-            <span className={`h-1.5 w-1.5 rounded-full ${
-              !effectiveOwned ? "bg-warn" : effectiveLowStock ? "bg-warn animate-pulse" : "bg-jade"
-            }`} />
+          {/* What decides whether and how much to use: read these first. */}
+          <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+            <Stat
+              label="In stock"
+              value={effectiveOwned ? grams(effectiveStock) : "Wishlist"}
+              note={!effectiveOwned ? "Not bought yet" : i.reorderG > 0 ? `Reorder at ${grams(i.reorderG)}` : "No reorder level"}
+              tone={!effectiveOwned || effectiveLowStock ? "text-warn" : undefined}
+            />
+            <Stat
+              label="Price per gram"
+              value={costPerG > 0 ? costMoney(costPerG, 0, { decimals: 2 }) : "No price"}
+              note={preferred ? [preferred.name, preferred.packSizeG && `${preferred.packSizeG} g pack`].filter(Boolean).join(" · ") : costPerG > 0 ? "Typed in, no supplier" : "Add a supplier"}
+              tone={costPerG > 0 ? undefined : "text-warn"}
+            />
+            <Stat
+              label="IFRA limit"
+              value={ifraStatus === "prohibited" ? "Prohibited" : ifraLimit != null ? `${trim(ifraLimit)} %` : ifraKnown ? labelize(ifraStatus) : "Not checked"}
+              note="Fine fragrance, category 4"
+              tone={ifraStatus === "prohibited" ? "text-danger" : ifraLimit != null || !ifraKnown ? "text-warn" : undefined}
+            />
+            <Stat
+              label="Working strength"
+              value={i.dilution >= 100 ? "Neat" : `${trim(i.dilution)} %`}
+              note={i.dilution >= 100 ? "Dosed undiluted" : `in ${i.solvent || "unnamed solvent"}`}
+            />
           </div>
-          <div className="mt-1 flex items-baseline gap-1">
-            <span className={`text-[19px] font-normal tabular-nums ${
-              !effectiveOwned ? "text-warn" : effectiveLowStock ? "text-warn" : "text-bright"
-            }`}>
-              {effectiveOwned ? grams(effectiveStock) : "Wishlist"}
-            </span>
-          </div>
-          <span className="text-[11px] text-mute">
-            {effectiveOwned ? `Reorder threshold: ${grams(i.reorderG)}` : "Zero lab stock recorded"}
-          </span>
-        </div>
-
-        {/* KPI 2: COST BASIS */}
-        <div className="flex flex-col justify-between m-box p-2.5">
-          <div className="flex items-center justify-between text-[11px] font-medium text-mute">
-            <span className="m-cap num">Unit cost (AED)</span>
-            <span className="text-[11px] text-dim">{preferred?.name ? preferred.name.slice(0, 12) : "Basis"}</span>
-          </div>
-          <div className="mt-1 flex items-baseline gap-1">
-            <span className="text-[19px] font-normal tabular-nums text-bright">
-              {costMoney(costPerG, costPerG > 0 ? 0 : 1, { decimals: 2 })}
-            </span>
-            <span className="text-[11px] text-mute">/ g</span>
-          </div>
-          <span className="text-[11px] text-mute truncate" title={preferred?.name || "Direct recorded price"}>
-            {preferred?.packSizeG ? `${preferred.packSizeG}g pack size` : "Standard pack"}
-          </span>
-        </div>
-
-        {/* KPI 3: WORKING DILUTION */}
-        <div className="flex flex-col justify-between m-box p-2.5">
-          <div className="flex items-center justify-between text-[11px] font-medium text-mute">
-            <span className="m-cap num">Working solution</span>
-            <span className="text-[11px] text-dim">{i.solvent || "Neat"}</span>
-          </div>
-          <div className="mt-1 flex items-baseline gap-1">
-            <span className="text-[19px] font-normal tabular-nums text-bright">
-              {n1(i.dilution)}
-            </span>
-            <span className="text-[11px] text-mute">%</span>
-          </div>
-          <span className="text-[11px] text-mute">
-            {i.dilutions.length > 0 ? `${i.dilutions.length} standing strengths` : "Standing bench dilution"}
-          </span>
-        </div>
-
-        {/* KPI 4: PRODUCTION DEPENDENCE */}
-        <div className="flex flex-col justify-between m-box p-2.5">
-          <div className="flex items-center justify-between text-[11px] font-medium text-mute">
-            <span className="m-cap num">Formulation active</span>
-            <span className="text-[11px] text-jade font-mono">{usedLoading ? "…" : formulaCount}</span>
-          </div>
-          <div className="mt-1 flex items-baseline gap-1">
-            <span className="text-[19px] font-normal tabular-nums text-bright">
-              {usedLoading ? "…" : formulaCount}
-            </span>
-            <span className="text-[11px] text-mute">recipes</span>
-          </div>
-          <span className="text-[11px] text-mute">
-            {used?.formulas?.length ?? 0} formulas · {used?.accords?.length ?? 0} accords
-          </span>
-        </div>
-      </div>
-
-      <DilutionBottles material={i} />
 
       {/* Delivery intake feedback notification */}
       {deliveryFeedback && (
@@ -286,7 +245,7 @@ function MaterialView({
       )}
 
       {/* ----------------- WHAT NEEDS ATTENTION? (DYNAMIC ALERT STRIP) ----------------- */}
-      {(!effectiveOwned || effectiveLowStock || isExpired || isMissingSafety) ? (
+      {(!effectiveOwned || effectiveLowStock || isExpired || isMissingSafety) && (
         <div className="flex flex-col gap-2 rounded border border-warn/30 bg-warn/5 px-3 py-2 text-[11px]">
           <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-2.5">
             <div className="flex items-start gap-2">
@@ -296,28 +255,28 @@ function MaterialView({
               <div>
                 <span className="font-medium text-bright">
                   {!effectiveOwned
-                    ? "Wishlist item not in laboratory inventory."
+                    ? "You have not bought this yet."
                     : effectiveLowStock
-                      ? `Stock below reorder threshold (${grams(effectiveStock)} remaining).`
+                      ? `Running low: ${grams(effectiveStock)} left.`
                       : isExpired
-                        ? `Batch expired on ${i.expiryDate}. Requires bench odour re-evaluation.`
-                        : "Regulatory & CAS profile incomplete."}
+                        ? `Expired on ${i.expiryDate}.`
+                        : !i.cas ? "CAS number missing." : "IFRA not checked."}
                 </span>
                 <p className="text-[11px] text-mute mt-0.5">
                   {!effectiveOwned
-                    ? "Assign a supplier quote or intake a delivery to enable formulation batch costing."
+                    ? "Record a delivery when it arrives."
                     : effectiveLowStock
-                      ? `Active in ${formulaCount} formulation(s). Place an order before compounding.`
+                      ? `Used in ${formulaCount} ${formulaCount === 1 ? "recipe" : "recipes"}. Order before you weigh the next batch.`
                       : isExpired
-                        ? "Check organ for oxidation, colour shift, or precipitation before dosing."
-                        : "CAS registry or IFRA ceiling not recorded. Run auto-enrichment to verify."}
+                        ? "Smell it and check the colour before you use it."
+                        : "Find information can fill what is missing."}
                 </p>
               </div>
             </div>
             <div className="flex items-center gap-1.5 shrink-0 self-end sm:self-auto">
               {isMissingSafety && (
                 <Button type="button" variant="default" className="!py-1 !text-[11px]" onClick={onEnrich}>
-                  Auto-enrich
+                  Find information
                 </Button>
               )}
               {(!effectiveOwned || effectiveLowStock) && (
@@ -329,14 +288,6 @@ function MaterialView({
                   {receivingDelivery ? "Cancel" : "Receive delivery"}
                 </Button>
               )}
-              <Button
-                type="button"
-                variant="default"
-                className="!py-1 !text-[11px]"
-                onClick={() => onEdit()}
-              >
-                Edit details
-              </Button>
             </div>
           </div>
 
@@ -362,8 +313,8 @@ function MaterialView({
                   try {
                     const res = await receiveOrder(i.id, deliveryG);
                     if (res.ok) {
-                      setStockDelta((prev) => prev + deliveryG);
-                      setDeliveryFeedback(`Received ${grams(deliveryG)}! Laboratory stock updated to ${grams(res.newStock ?? (effectiveStock + deliveryG))}.`);
+                      setStockNow(res.newStock ?? effectiveStock + deliveryG);
+                      setDeliveryFeedback(`Received ${grams(deliveryG)}. You now have ${grams(res.newStock ?? (effectiveStock + deliveryG))}.`);
                       setReceivingDelivery(false);
                       setTimeout(() => setDeliveryFeedback(null), 5000);
                     }
@@ -372,7 +323,7 @@ function MaterialView({
                   }
                 }}
               >
-                {submittingDelivery ? "Crediting stock…" : "Confirm Received"}
+                {submittingDelivery ? "Saving…" : "Confirm received"}
               </Button>
               <button
                 type="button"
@@ -384,230 +335,156 @@ function MaterialView({
             </div>
           )}
         </div>
-      ) : (
-        <div className="flex items-center justify-between rounded border border-ink-800 bg-ink-900/30 px-3 py-1.5 text-[11px]">
-          <div className="flex items-center gap-2">
-            <span className="h-1.5 w-1.5 rounded-full bg-jade" />
-            <span className="text-dim">
-              Stock nominal & verified · Location: <strong className="text-bright font-medium">{i.organLocation || "Organ Bench"}</strong>
-            </span>
-          </div>
-          {i.lastUsedAt && (
-            <span className="text-[11px] text-mute">
-              Last dosed: <span className="font-mono text-dim">{new Date(i.lastUsedAt).toISOString().slice(0, 10)}</span>
-            </span>
-          )}
-        </div>
       )}
 
-      {/* ----------------- SPLIT DECISION DECKS ----------------- */}
-      <div className="grid grid-cols-1 gap-3">
-        {/* DECK 1: OLFACTIVE & FORMULATION PROFILE */}
-        <div className="m-box p-3.5 flex flex-col justify-between">
-          <div>
-            <div className="flex items-center justify-between mb-2">
-              <h4 className="text-[13.5px] font-medium text-bright">Olfactive & Formulation Profile</h4>
+      <div className="grid items-start gap-3 md:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
+        <div className="min-w-0 space-y-3">
+          <section className="m-box p-4">
+            <div className="mb-2 flex items-center justify-between gap-2">
+              <h3 className="text-[14px] font-medium text-bright">Smell</h3>
               <NoteTag note={i.note} />
             </div>
-
-            <div className="m-ledger">
-              <div className="flex items-center justify-between">
-                <span className="text-mute">Odour family</span>
-                <span className="font-medium text-bright">{labelize(i.family)}</span>
-              </div>
-              <div className="flex items-center justify-between">
-                <span className="text-mute">Category</span>
-                <span className="text-dim">{labelize(i.type)}</span>
-              </div>
-              <div className="flex items-center justify-between">
-                <span className="text-mute">Impact strength</span>
-                <div className="flex items-center gap-1.5 font-mono">
-                  <span className="text-bright">{i.impact}</span>
-                  <span className="text-[11px] text-mute">/ 10</span>
-                  <div className="h-1.5 w-12 rounded-full bg-ink-800 overflow-hidden ml-1">
-                    <div className="h-full bg-jade" style={{ width: `${Math.min(100, (i.impact / 10) * 100)}%` }} />
-                  </div>
-                </div>
-              </div>
-              <div className="flex items-center justify-between">
-                <span className="text-mute">Tenacity on blotter</span>
-                <span className="font-mono text-dim">{n1(i.tenacity)} h</span>
-              </div>
-              <div className="flex items-center justify-between">
-                <span className="text-mute">IFRA limit</span>
-                <span
-                  className={`font-mono ${
-                    ifraStatus === "prohibited" ? "text-danger" : ifraLimit == null ? "text-mute" : "text-warn"
-                  }`}
-                >
-                  {ifraStatus === "prohibited"
-                    ? "Prohibited"
-                    : ifraLimit == null
-                      ? labelize(ifraStatus)
-                      : `${n1(ifraLimit)} %`}
-                </span>
-              </div>
-            </div>
-
-            {/* Odour descriptors */}
-            <div className="mt-3 pt-2.5 border-t border-ink-800">
-              <span className="text-[11px] font-medium text-mute block mb-1.5">Odour descriptors:</span>
-              {i.descriptors.length > 0 ? (
-                <div className="flex flex-wrap gap-1">
-                  {i.descriptors.map((d) => (
-                    <Tag key={d}>{d}</Tag>
-                  ))}
-                </div>
-              ) : (
-                <span className="text-[11px] text-mute italic">No odour tags recorded</span>
-              )}
-            </div>
-          </div>
-
-          {i.description && (
-            <p className="mt-3 pt-2 border-t border-ink-800 text-[11px] text-dim leading-relaxed italic">
-              “{i.description}”
-            </p>
-          )}
-        </div>
-
-        {/* DECK 2: PROCUREMENT & LAB TRACE */}
-        <div className="m-box p-3.5 flex flex-col justify-between">
-          <div>
-            <div className="flex items-center justify-between mb-2">
-              <h4 className="text-[13.5px] font-medium text-bright">Procurement & Traceability</h4>
-              <span className="font-mono text-[11px] text-dim">CAS: {i.cas || "Unassigned"}</span>
-            </div>
-
-            <div className="m-ledger">
-              <div className="flex items-center justify-between">
-                <span className="text-mute">Preferred vendor</span>
-                <span className="font-medium text-bright truncate max-w-[160px]" title={preferred?.name || i.supplier || "—"}>
-                  {preferred?.name || i.supplier || "—"}
-                </span>
-              </div>
-              <div className="flex items-center justify-between">
-                <span className="text-mute">Lead time</span>
-                <span className="font-mono text-dim">{preferred?.leadTimeDays ? `${preferred.leadTimeDays} days` : "—"}</span>
-              </div>
-              <div className="flex items-center justify-between">
-                <span className="text-mute">Current lot number</span>
-                <span className="font-mono text-bright">{i.lotNumber || "—"}</span>
-              </div>
-              <div className="flex items-center justify-between">
-                <span className="text-mute">Batch expiration</span>
-                <span className={`font-mono ${isExpired ? "text-danger font-semibold" : "text-dim"}`}>
-                  {i.expiryDate ? `${i.expiryDate}${isExpired ? " (Expired)" : ""}` : "Not tracked"}
-                </span>
-              </div>
-              <div className="flex items-center justify-between">
-                <span className="text-mute">Bench storage</span>
-                <span className="text-dim">{i.organLocation || "Lab shelf"}</span>
-              </div>
-            </div>
-
-            {audit && (
-              <div className="mt-2.5 rounded bg-ink-950/60 p-2 text-[11px] text-mute border border-ink-800/80">
-                {audit}
+            {i.description ? (
+              <p className="max-w-[68ch] text-[13.5px] leading-relaxed text-bright">{i.description}</p>
+            ) : (
+              <button type="button" onClick={onEnrich} className="text-left text-[12.5px] font-medium text-jade hover:underline">
+                No description yet. Find information
+              </button>
+            )}
+            {i.descriptors.length > 0 && (
+              <div className="mt-3 flex flex-wrap gap-1">
+                {i.descriptors.map((d) => (
+                  <Tag key={d}>{d}</Tag>
+                ))}
               </div>
             )}
-          </div>
-
-          <div className="mt-3 pt-2.5 border-t border-ink-800 flex items-center justify-between">
-            <span className="text-[11px] text-mute">
-              {i.suppliers.length} vendor quote{i.suppliers.length === 1 ? "" : "s"} on file
-            </span>
-            <button
-              type="button"
-              onClick={() => onEdit("inventory")}
-              className="text-[11px] font-medium text-jade hover:underline"
-            >
-              Compare quotes
-            </button>
-          </div>
-        </div>
-      </div>
-
-      {/* ----------------- SAFETY & PHYSICAL DATA ----------------- */}
-      <div className="m-box p-3.5">
-        <div className="mb-2 flex items-center justify-between">
-          <h4 className="text-[13.5px] font-medium text-bright">Safety and physical data</h4>
-          <button
-            type="button"
-            onClick={() => onEdit("safety")}
-            className="text-[11px] font-medium text-jade hover:underline"
-          >
-            Edit safety data
-          </button>
-        </div>
-        <dl className="grid grid-cols-2 gap-x-4 gap-y-2 text-[12px]">
-          {(
-            [
-              ["IFRA status", labelize(ifraStatus), ifraStatus === "prohibited" ? "text-danger" : ifraStatus === "unrestricted" ? "text-dim" : "text-warn"],
-              ["Max skin use", spec.skinLimit != null ? `${trim(spec.skinLimit)} %` : null, "text-dim"],
-              ["FEMA", spec.fema, "text-dim"],
-              ["Sub-family", spec.subFamily, "text-dim"],
-              ["Physical form", spec.form ? labelize(spec.form) : null, "text-dim"],
-              ["Specific gravity", spec.sg != null ? trim(spec.sg) : null, "text-dim"],
-              ["Refractive index", spec.ri != null ? trim(spec.ri) : null, "text-dim"],
-              [
-                "Flash point",
-                spec.flashC != null ? `${trim(spec.flashC)} °C` : null,
-                spec.flashC != null && spec.flashC < 60 ? "text-warn" : "text-dim",
-              ],
-            ] as const
-          ).map(([label, value, tone]) => (
-            <div key={label} className="min-w-0">
-              <dt className="text-mute">{label}</dt>
-              <dd className={`num mt-0.5 truncate ${value ? tone : "text-mute"}`}>{value ?? "Not recorded"}</dd>
+            <div className="m-ledger mt-3">
+              <Line label="Family">{[labelize(i.family), spec.subFamily].filter(Boolean).join(", ")}</Line>
+              <Line label="Strength">
+                <span className="flex items-center gap-2">
+                  <span className="h-1.5 w-16 overflow-hidden rounded-full bg-ink-800" aria-hidden>
+                    <span className="block h-full bg-jade" style={{ width: `${Math.min(100, i.impact * 10)}%` }} />
+                  </span>
+                  <span className="num">{i.impact} / 10</span>
+                </span>
+              </Line>
+              <Line label="Lasts on a blotter">
+                <span className="num">{trim(i.tenacity)} hours</span>
+              </Line>
             </div>
-          ))}
-        </dl>
-        <div className="mt-3 flex flex-wrap items-center gap-1.5 border-t border-ink-800 pt-2.5">
-          <span className="mr-1 text-[11px] text-mute">EU allergens</span>
-          {allergens.length === 0 ? (
-            <span className="text-[11px] text-mute">None declared</span>
-          ) : (
-            allergens.map((a) => (
-              <span
-                key={a.key}
-                className={`rounded border px-1.5 py-px text-[10.5px] ${
-                  a.banned ? "border-danger/40 bg-danger/10 text-danger" : "border-warn/40 bg-warn/10 text-warn"
-                }`}
-              >
-                {a.name}
-              </span>
-            ))
-          )}
-          {spec.sdsUrl && (
-            <a
-              href={spec.sdsUrl}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="ml-auto text-[11px] font-medium text-jade hover:underline"
-            >
-              Open safety data sheet
-            </a>
-          )}
-        </div>
-        {i.safetyNotes && <p className="mt-2 text-[11px] leading-relaxed text-dim">{i.safetyNotes}</p>}
-      </div>
+          </section>
 
-      {/* ----------------- WHERE USED FORMULATIONS ----------------- */}
-      <div className="m-box p-3.5">
-        <div className="flex items-center justify-between mb-2">
-          <span className="text-[13.5px] font-medium text-bright">Active Formulations & Accords</span>
-          <span className="text-[11px] text-mute">
-            {formulaCount === 0 ? "Not yet dosed in library" : `Dosed in ${formulaCount} composition(s)`}
-          </span>
+          {(i.usageNotes || i.notes) && (
+            <section className="m-box space-y-2 p-4 text-[12.5px] leading-relaxed text-dim">
+              <h3 className="text-[14px] font-medium text-bright">How to use it</h3>
+              {i.usageNotes && <p className="max-w-[68ch]">{i.usageNotes}</p>}
+              {i.notes && (
+                <p className="max-w-[68ch]">
+                  <span className="text-mute">Your notes: </span>
+                  {i.notes}
+                </p>
+              )}
+            </section>
+          )}
+
+          <section className="m-box p-4">
+            <h3 className="text-[14px] font-medium text-bright">Used in</h3>
+            <div className="-mx-4 -mb-3">
+              <UsedIn used={used} material={i} library={library} loading={usedLoading} />
+            </div>
+          </section>
         </div>
-        <UsedIn used={used} material={i} library={library} loading={usedLoading} />
+
+        <div className="min-w-0 space-y-3">
+          <section className="m-box p-4">
+            <div className="mb-2 flex items-center justify-between gap-2">
+              <h3 className="text-[14px] font-medium text-bright">Suppliers and prices</h3>
+              <button type="button" onClick={() => onEdit("inventory")} className="text-[11.5px] font-medium text-jade hover:underline">
+                {i.suppliers.length ? "Update prices" : "Add supplier"}
+              </button>
+            </div>
+            {i.suppliers.length === 0 ? (
+              <p className="text-[12px] text-mute">No supplier yet.</p>
+            ) : (
+              <ul className="divide-y divide-ink-800 text-[12.5px]">
+                {i.suppliers.map((o, k) => {
+                  const each = perGram(o);
+                  return (
+                    <li key={k} className="flex items-start justify-between gap-3 py-2">
+                      <div className="min-w-0">
+                        <div className="flex flex-wrap items-center gap-x-2">
+                          {o.url && /^https?:/i.test(o.url) ? (
+                            <a href={o.url} target="_blank" rel="noopener noreferrer" className="truncate text-bright underline-offset-2 hover:underline">
+                              {o.name || "Unnamed supplier"} <span aria-hidden>↗</span>
+                            </a>
+                          ) : (
+                            <span className="truncate text-bright">{o.name || "Unnamed supplier"}</span>
+                          )}
+                          {o === preferred && i.suppliers.length > 1 && <span className="text-[11px] text-jade">Primary</span>}
+                        </div>
+                        {o.leadTimeDays ? <div className="text-[11.5px] text-mute">Arrives in {o.leadTimeDays} days</div> : null}
+                      </div>
+                      <div className="num shrink-0 text-right">
+                        <div className="text-bright">{each > 0 ? `${costMoney(each, 0, { decimals: 2 })}/g` : "No price"}</div>
+                        {each > 0 && (o.sourceAmount ?? 0) > 0 && (
+                          <div className="text-[11.5px] text-mute">
+                            {o.sourceAmount} {o.sourceCurrency || "AED"} / {o.packSizeG || 1} g
+                          </div>
+                        )}
+                      </div>
+                    </li>
+                  );
+                })}
+              </ul>
+            )}
+            <div className="m-ledger mt-1">
+              <Line label="Kept in">{i.organLocation}</Line>
+              <Line label="Lot">{i.lotNumber && <span className="num">{i.lotNumber}</span>}</Line>
+              <Line label="Expires">{i.expiryDate && <span className={`num ${isExpired ? "text-danger" : ""}`}>{i.expiryDate}</span>}</Line>
+              <Line label="Last used">{i.lastUsedAt && <span className="num">{new Date(i.lastUsedAt).toISOString().slice(0, 10)}</span>}</Line>
+            </div>
+            {audit && <p className="mt-2 text-[11px] text-mute">{audit}</p>}
+          </section>
+
+          <DilutionBottles material={i} />
+
+          <section className="m-box p-4">
+            <div className="mb-2 flex items-center justify-between gap-2">
+              <h3 className="text-[14px] font-medium text-bright">Safety and data</h3>
+              <button type="button" onClick={() => onEdit("safety")} className="text-[11.5px] font-medium text-jade hover:underline">
+                Edit
+              </button>
+            </div>
+            {i.safetyNotes && <p className="mb-2 text-[12px] leading-relaxed text-dim">{i.safetyNotes}</p>}
+            <div className="m-ledger">
+              <Line label="CAS">{i.cas ? <span className="num">{i.cas}</span> : <span className="text-warn">Missing</span>}</Line>
+              <Line label="Allergens">
+                {allergens.length ? <span className={allergens.some((a) => a.banned) ? "text-danger" : "text-warn"}>{allergens.map((a) => a.name).join(", ")}</span> : null}
+              </Line>
+              <Line label="Max skin use">{spec.skinLimit != null && <span className="num">{trim(spec.skinLimit)} %</span>}</Line>
+              <Line label="Type">{labelize(i.type)}</Line>
+              <Line label="Appearance">{i.colour || (spec.form && labelize(spec.form))}</Line>
+              <Line label="Dissolves in">{i.solubility}</Line>
+              <Line label="Flash point">
+                {spec.flashC != null && <span className={`num ${spec.flashC < 60 ? "text-warn" : ""}`}>{trim(spec.flashC)} °C</span>}
+              </Line>
+              <Line label="Specific gravity">{spec.sg != null && <span className="num">{trim(spec.sg)}</span>}</Line>
+              <Line label="Refractive index">{spec.ri != null && <span className="num">{trim(spec.ri)}</span>}</Line>
+              <Line label="FEMA">{spec.fema && <span className="num">{spec.fema}</span>}</Line>
+            </div>
+            {spec.sdsUrl && (
+              <a href={spec.sdsUrl} target="_blank" rel="noopener noreferrer" className="mt-2 inline-block text-[11.5px] font-medium text-jade hover:underline">
+                Open safety data sheet
+              </a>
+            )}
+          </section>
+        </div>
       </div>
     </>
   ) : viewTab === "ledger" ? (
     <div className="space-y-3">
       {/* Top inventory status telemetry */}
-      <div className="grid grid-cols-2 gap-2">
+      <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
         <div className="m-box p-2.5">
           <span className="m-cap num text-[11px] text-mute block">Current on-hand</span>
           <span className="mt-1 text-[18px] font-normal tabular-nums text-bright block">
@@ -815,7 +692,12 @@ export function MaterialModal({
   shoppingMode?: boolean;
   rates?: Record<string, number>;
 }) {
-  const i = material;
+  /** What the last save here wrote. The window stays open, so it has to move on from the record it was opened with. */
+  const [saved, setSaved] = useState<Ingredient | null>(null);
+  const opened = saved ?? material;
+  /** The library is refreshed after every change, so its copy wins unless a save here is newer. */
+  const listed = opened && library.find((m) => m.id === opened.id);
+  const i = listed && !(saved && new Date(listed.updatedAt) < new Date(saved.updatedAt)) ? listed : opened;
   // A new material has nothing to view, so it opens ready to fill in.
   const [mode, setMode] = useState<Mode>(shoppingMode ? "edit" : (material ? "view" : "edit"));
   const editor = useMaterialEditor(material, defaultTab === "purchasing" ? "inventory" : "identity");
@@ -926,13 +808,16 @@ export function MaterialModal({
 
   async function save() {
     if (saving || !editor.checkForSave()) return;
+    const sent = editor.draft;
     setSaving(true);
     setSaveError(null);
     try {
-      await saveIngredient(toFormData(editor.draft, i?.id ?? null));
-      onClose();
+      const record = await saveIngredient(toFormData(sent, i?.id ?? null));
+      setSaved(record);
+      editor.saved(record, sent);
     } catch {
       setSaveError("Not saved. The server did not accept the change. Check your connection and save again.");
+    } finally {
       setSaving(false);
     }
   }
@@ -948,6 +833,8 @@ export function MaterialModal({
       <span className="h-1.5 w-1.5 rounded-full bg-jade" />
       Unsaved changes in {dirtyCount} {dirtyCount === 1 ? "field" : "fields"}
     </span>
+  ) : saved ? (
+    <span role="status" className="text-[11px] font-medium text-ok">✓ Saved</span>
   ) : (
     <span className="text-[11px] text-mute">{i ? "No changes" : "Nothing entered yet"}</span>
   );
@@ -956,7 +843,8 @@ export function MaterialModal({
     <Modal
       open={open}
       onClose={() => leave("close")}
-      width={i && !editing ? "card" : "xl"}
+      width="wide"
+      steady
       eyebrow={i ? [i.cas ? `CAS ${i.cas}` : null, labelize(i.family)].filter(Boolean).join(" · ") : undefined}
       title={
         i ? i.name : "New material"
@@ -964,7 +852,7 @@ export function MaterialModal({
       icon={i && <FamilyTile family={i.family} />}
       subtitle={
         i
-          ? [i.maker, i.origin].filter(Boolean).join(" · ")
+          ? <span className="line-clamp-1" title={[i.maker, i.origin].filter(Boolean).join(" · ")}>{[i.maker, i.origin].filter(Boolean).join(" · ")}</span>
           : "Add a raw material to the library"
       }
       /*
@@ -1026,7 +914,7 @@ export function MaterialModal({
             )}
             {status}
             <Button type="button" className="ml-auto" onClick={() => leave(i ? "view" : "close")} disabled={saving}>
-              Cancel
+              {saved && dirtyCount === 0 ? "Done" : "Cancel"}
             </Button>
             <Button
               type="submit"
@@ -1066,7 +954,7 @@ export function MaterialModal({
             onEdit={startEditing}
             onEnrich={() => {
               startEditing();
-              editor.enrich.run("ai", i.name, i.synonym ?? "");
+              editor.enrich.run("find", i.name, i.synonym ?? "");
             }}
           />
         </>

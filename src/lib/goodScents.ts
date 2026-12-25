@@ -33,6 +33,10 @@ const sameName = (a: string, b: string) => words(a).join(" ") === words(b).join(
 
 const STRENGTH: Record<string, number> = { low: 3, medium: 5, high: 8, "very high": 10 };
 
+/** The physical form an appearance such as "colorless clear liquid" describes. */
+export const formFrom = (appearance: string | null) =>
+  !appearance ? null : /viscous/i.test(appearance) ? "viscous-liquid" : (["liquid", "crystals", "powder", "paste", "solid"].find((f) => appearance.toLowerCase().includes(f)) ?? null);
+
 /** The facts on a material page. The site has two layouts; both keep one labelled fact to a table row. */
 export function readGoodScents(html: string, name: string): SuggestedMaterial {
   const rows = html.split(/<\/(?:tr|h1|h2|div)\s*>/i).map(plain);
@@ -80,7 +84,7 @@ export function readGoodScents(html: string, name: string): SuggestedMaterial {
     family,
     note: hours ? (hours <= 24 ? "top" : hours <= 120 ? "heart" : "base") : null,
     colour: appearance,
-    form: appearance && (/viscous/i.test(appearance) ? "viscous-liquid" : (["liquid", "crystals", "powder", "paste", "solid"].find((f) => appearance.toLowerCase().includes(f)) ?? null)),
+    form: formFrom(appearance),
     solubility: solvents.filter((s) => !/^water\b/i.test(s)).join("; ") || solvents[0] || null,
     description: descriptors.length
       ? `${odourType ? `${odourType[0].toUpperCase()}${odourType.slice(1)} odour` : "Odour"}${strength ? `, ${strength} strength` : ""}: ${descriptors.join(", ")}.${hours ? ` Lasts about ${hours} hours on a blotter.` : ""}`

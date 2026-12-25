@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useId, useRef } from "react";
+import { useCallback, useEffect, useId, useRef, useSyncExternalStore } from "react";
 import { createPortal } from "react-dom";
 import { Icon } from "./icons";
 
@@ -26,6 +26,7 @@ export function Modal({
   width = "lg",
   maxHeight = "max-h-[85vh]",
   requireExplicitClose = false,
+  steady = false,
 }: {
   open: boolean;
   onClose: () => void;
@@ -40,10 +41,14 @@ export function Modal({
   width?: "sm" | "card" | "md" | "lg" | "wide" | "xl";
   maxHeight?: string;
   requireExplicitClose?: boolean;
+  /** One height that always fits the screen, whatever is inside, so the footer stays in view and nothing jumps between tabs. */
+  steady?: boolean;
 }) {
   const panel = useRef<HTMLDivElement>(null);
   const returnTo = useRef<HTMLElement | null>(null);
   const titleId = useId();
+  /** False on the server and for the browser's first match against it, since a dialog only exists in the browser. */
+  const inBrowser = useSyncExternalStore(() => () => {}, () => true, () => false);
   /*
    * The latest onClose, read at the moment it is needed. Callers often pass a
    * fresh function each render; if the effect below depended on it, every
@@ -105,7 +110,7 @@ export function Modal({
     };
   }, [open, onKeyDown]);
 
-  if (!open || typeof document === "undefined") return null;
+  if (!open || !inBrowser) return null;
 
   const max = { sm: "max-w-md", card: "max-w-[560px]", md: "max-w-2xl", lg: "max-w-4xl", wide: "max-w-[960px]", xl: "max-w-6xl" }[width];
 
@@ -134,9 +139,9 @@ export function Modal({
         aria-modal="true"
         aria-labelledby={titleId}
         tabIndex={-1}
-        className={`relative my-auto w-full ${max} m-window overflow-hidden rounded-[24px] border border-ink-700 bg-ink-900 shadow-2xl outline-none motion-safe:animate-[pop_140ms_ease-out]`}
+        className={`relative my-auto w-full ${max} m-window overflow-hidden rounded-[24px] border border-ink-700 bg-ink-900 shadow-2xl outline-none motion-safe:animate-[pop_140ms_ease-out] ${steady ? "flex h-[calc(100dvh-1.5rem)] flex-col sm:h-[min(820px,calc(100dvh-3rem))]" : ""}`}
       >
-        <header className={`flex items-center gap-3 pb-2 pt-[22px] ${pad}`}>
+        <header className={`flex shrink-0 items-center gap-3 ${steady ? "pb-3 pt-4" : "pb-2 pt-[22px]"} ${pad}`}>
           {icon}
           <div className="min-w-0 flex-1">
             {eyebrow && <div className="m-cap num mb-1 text-[11px] text-mute">{eyebrow}</div>}
@@ -154,10 +159,10 @@ export function Modal({
           </button>
         </header>
 
-        <div className={`${maxHeight} overflow-y-auto`}>{children}</div>
+        <div className={`${steady ? "min-h-0 flex-1" : maxHeight} overflow-y-auto`}>{children}</div>
 
         {footer && (
-          <footer className={`flex flex-wrap items-center gap-2 border-t border-ink-700 py-3.5 ${pad}`}>
+          <footer className={`flex shrink-0 flex-wrap items-center gap-2 border-t border-ink-700 py-3.5 ${pad}`}>
             {footer}
           </footer>
         )}

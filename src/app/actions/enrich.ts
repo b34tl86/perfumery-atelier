@@ -7,7 +7,9 @@ import { ASK_LIMITS, askEach } from "@/lib/askAssistant";
 import { requireSession } from "@/lib/auth";
 import { askAboutMaterial, Suggested, type Source, type SuggestedMaterial } from "@/lib/materialLookup";
 import { findOnGoodScents, GOOD_SCENTS } from "@/lib/goodScents";
-import { casByName, lookupOnline } from "@/lib/onlineLookup";
+import { casByName, isValidCas, lookupOnline } from "@/lib/onlineLookup";
+import { mergeSuggestions, readShopInfo } from "@/lib/shopInfo";
+import { pageCurrency, readPacks, shopProduct, type ShopPack } from "@/lib/shopPrice";
 import { fetchSupplierHtml, fetchSupplierPage } from "@/lib/supplierSource";
 
 export interface EnrichResult {
@@ -76,6 +78,83 @@ export async function lookupGoodScents(material: { name: string; synonym: string
     };
   } catch (err) {
     return { ok: false, error: `The Good Scents Company could not be read: ${err instanceof Error ? err.message : String(err)}` };
+  }
+}
+
+/** A shop's product page and its product data. */
+async function readShop({ shop, page }: { shop: string; page: string }) {
+  // A shop may send the app to another region's page, with other prices, so the data is read from wherever it landed.
+  const landed = await fetchSupplierHtml(page);
+  // Shops are asked at most once a second.
+  await new Promise((done) => setTimeout(done, 1000));
+  const data = await fetchSupplierHtml(`${shopProduct(landed.url)?.page ?? page}.js`, 0, true);
+  return { shop, url: landed.url, html: landed.html, product: JSON.parse(data.html) as unknown };
+}
+
+function shopFailure(shop: string, err: unknown, instead: string): string {
+  const status = err instanceof Error ? err.message.match(/HTTP (\d+)/)?.[1] : undefined;
+  if (status === "404") return `${shop} no longer has this page. Check the link.`;
+  if (status === "403" || status === "429") return `${shop} is not letting the app read its page right now. ${instead}`;
+  return `${shop}'s page could not be read. ${instead}`;
+}
+
+/**
+ * Everything that can be read about a material without AI: its shop page, when
+ * the link is for one we know, and The Good Scents Company for what the shop
+ * leaves out. The shop's CAS number also helps to find the right page there.
+ */
+export async function lookupMaterialInfo(material: { name: string; synonym: string; cas: string; link: string }): Promise<EnrichResult> {
+  await requireSession();
+  if (!material.name.trim()) return { ok: false, error: "Enter a material name first." };
+  const product = shopProduct(String(material.link));
+  if (!product) return lookupGoodScents(material);
+
+  let shop: EnrichResult;
+  try {
+    const read = await readShop(product);
+    const suggestion = readShopInfo(read.shop, read.html, read.product, material);
+    shop = { ok: true, suggestion, model: read.shop, sources: [{ title: `${read.shop}: ${String((read.product as { title?: unknown }).title ?? material.name)}`, url: read.url }] };
+  } catch (err) {
+    const missed = shopFailure(product.shop, err, "");
+    const other = await lookupGoodScents(material);
+    if (other.suggestion) other.suggestion.notesForUser = [missed.trim(), other.suggestion.notesForUser].filter(Boolean).join(" ");
+    return other.ok ? other : { ok: false, error: `${missed.trim()} ${other.error ?? ""}`.trim() };
+  }
+  // A page that may be another material must not lead to a second wrong one.
+  if (!shop.suggestion || shop.suggestion.confidence === "low") return shop;
+  const cas = isValidCas(material.cas.trim()) ? material.cas : (shop.suggestion.cas ?? "");
+  const scents = await lookupGoodScents({ ...material, cas });
+  if (!scents.suggestion || scents.suggestion.confidence === "low") return shop;
+  return {
+    ok: true,
+    suggestion: mergeSuggestions(shop.suggestion, scents.suggestion),
+    model: `${shop.model} and The Good Scents Company`,
+    sources: [...shop.sources!, ...scents.sources!],
+  };
+}
+
+export interface ShopPriceResult {
+  shop?: string;
+  packs: ShopPack[];
+  /** Blank when the page was not clear, for the owner to choose. */
+  currency: string;
+  error?: string;
+}
+
+/** The packs and prices on a supplier's product page. Reads only; nothing is saved. */
+export async function getShopPrice(link: string): Promise<ShopPriceResult> {
+  await requireSession();
+  const product = shopProduct(String(link));
+  const failed = (error: string): ShopPriceResult => ({ packs: [], currency: "", error });
+  if (!product) return failed("Paste a Bulkaroma, Aromology or Fraterworks product link.");
+  const { shop } = product;
+  try {
+    const read = await readShop(product);
+    const packs = readPacks(read.product);
+    if (packs.length === 0) return failed(`${shop}'s page does not say how many grams a pack holds. Type the price instead.`);
+    return { shop, packs, currency: pageCurrency(read.html, packs) };
+  } catch (err) {
+    return failed(shopFailure(shop, err, "Open the page and type the price."));
   }
 }
 

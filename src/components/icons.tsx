@@ -28,6 +28,7 @@ export type IconName =
   | "deleted"
   | "feeds"
   | "settings"
+  | "safety"
   | "menu"
   | "close"
   | "chevron";
@@ -136,6 +137,13 @@ export function Icon({ name, ...rest }: { name: IconName } & SVGProps<SVGSVGElem
         <svg {...p}>
           <circle cx="12" cy="12" r="3" />
           <path d="M19.4 15a1.6 1.6 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.6 1.6 0 0 0-2.7 1.1V21a2 2 0 1 1-4 0v-.1A1.6 1.6 0 0 0 7.5 19.4l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1A1.6 1.6 0 0 0 3 14.6a2 2 0 1 1 0-4 1.6 1.6 0 0 0 1.7-1.2l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1A1.6 1.6 0 0 0 10 4.6V4a2 2 0 1 1 4 0v.6a1.6 1.6 0 0 0 2.7 1.1l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.6 1.6 0 0 0 1.1 2.7H21a2 2 0 1 1 0 4h-.6a1.6 1.6 0 0 0-1 .8z" />
+        </svg>
+      );
+    case "safety":
+      return (
+        <svg {...p}>
+          <path d="M12 3 5 6v6c0 4.5 3 7.8 7 9 4-1.2 7-4.5 7-9V6l-7-3z" />
+          <path d="m9 12 2 2 4-4" />
         </svg>
       );
     case "menu":

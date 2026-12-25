@@ -305,11 +305,13 @@ export async function saveIngredient(formData: FormData) {
     updatedAt: new Date(),
   };
 
-  await getDb()
+  const [saved] = await getDb()
     .insert(ingredients)
     .values(row)
-    .onConflictDoUpdate({ target: ingredients.id, set: row });
+    .onConflictDoUpdate({ target: ingredients.id, set: row })
+    .returning();
   revalidateAll();
+  return saved;
 }
 
 /**

@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { Ingredient, SupplierOffer } from "@/db/schema";
 import type { WhereUsed } from "@/db/queries";
-import { enrichMaterial, lookupGoodScents, lookupMaterialOnline, type EnrichResult } from "@/app/actions/enrich";
+import { enrichMaterial, lookupMaterialInfo, lookupMaterialOnline, type EnrichResult } from "@/app/actions/enrich";
 import { CURRENCIES, auditNote, convertToAed } from "@/lib/currency";
 import { FAMILIES, NOTES, TYPES, grams, labelize } from "@/lib/format";
 import {
@@ -31,10 +31,13 @@ import {
 import { allergenNames, withAllergens } from "@/lib/materialFill";
 import type { SuggestedMaterial } from "@/lib/materialLookup";
 import { isValidCas } from "@/lib/onlineLookup";
+import { shopProduct } from "@/lib/shopPrice";
 import { LookupSources } from "./LookupSources";
 import { AllergenChecklist, Field, IssueText, NumberInput, ScaleInput, TagInput } from "./MaterialFields";
 import { PyramidPicker } from "./PyramidPicker";
+import { ShopPrice } from "./ShopPrice";
 import { Tooltip } from "./Tooltip";
+import { Icon, type IconName } from "./icons";
 import { UsedIn } from "./UsedIn";
 import { Button, NumberInput as NumberBox } from "./ui";
 import { useAIChoices, useBenchPrefs } from "./bench-prefs";
@@ -117,6 +120,14 @@ export function useMaterialEditor(material: Ingredient | null, startSection: Sec
     if (at) setSection(at);
   }, []);
 
+  /** Carry on from what was just saved. A box typed in while the save ran keeps what was typed. */
+  const saved = useCallback((record: Ingredient, sent: MaterialDraft) => {
+    const fresh = toDraft(record);
+    setInitial(fresh);
+    setDraft((now) => Object.fromEntries((Object.keys(fresh) as DraftField[]).map((k) => [k, same(now[k], sent[k]) ? fresh[k] : now[k]])) as unknown as MaterialDraft);
+    setAttempted(false);
+  }, []);
+
   /**
    * Checks the whole draft before a save. On failure it opens the first
    * section with an error so the reason is on screen, not behind a tab.
@@ -139,12 +150,16 @@ export function useMaterialEditor(material: Ingredient | null, startSection: Sec
       const supplierUrl = productUrl || draft.suppliers.find((offer) => offer.preferred && offer.url)?.url || draft.suppliers.find((offer) => offer.url)?.url;
       let res: EnrichResult;
       if (source === "find") {
-        res = await lookupGoodScents({ name, synonym: hint, cas: draft.cas });
+        // A page the reader does not know is left to the AI.
+        const otherPage = productUrl.trim() && !shopProduct(productUrl) ? productUrl.trim() : undefined;
+        res = await lookupMaterialInfo({ name, synonym: hint, cas: draft.cas, link: productUrl });
         if (!res.ok && turn === lookup.current) {
           const missed = res.error;
-          res = await enrichMaterial(name, hint || undefined, undefined, ai || undefined);
+          res = await enrichMaterial(name, hint || undefined, otherPage, ai || undefined);
           if (res.suggestion) res.suggestion.notesForUser = [missed, res.suggestion.notesForUser].filter(Boolean).join(" ");
           else res.error = [missed, res.error].filter(Boolean).join(" ");
+        } else if (otherPage && res.suggestion) {
+          res.suggestion.notesForUser = ["Your link was not read: use “Ask AI” under Other ways for that page.", res.suggestion.notesForUser].filter(Boolean).join(" ");
         }
       } else res = source === "online" ? await lookupMaterialOnline(name) : await enrichMaterial(name, hint || undefined, supplierUrl || undefined, ai || undefined);
       if (turn !== lookup.current) return;
@@ -176,6 +191,7 @@ export function useMaterialEditor(material: Ingredient | null, startSection: Sec
     section,
     setSection,
     reset,
+    saved,
     checkForSave,
     enrich: { suggestion, enriching, error: enrichError, source: enrichSource, from: enrichFrom, filled, ai, setAi, sourceUrl, setSourceUrl, run: runEnrich },
   };
@@ -254,6 +270,14 @@ const blanksIn = (s: SuggestedMaterial, d: MaterialDraft, initial: MaterialDraft
 const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
 
 /* ----------------------------------------------------------------- layout */
+
+const SECTION_ICON: Record<SectionKey, IconName> = {
+  identity: "labels",
+  inventory: "shopping",
+  olfactory: "oils",
+  safety: "safety",
+  physical: "formulas",
+};
 
 const GRID = "grid grid-cols-2 gap-x-3 gap-y-3 lg:grid-cols-4";
 
@@ -347,6 +371,7 @@ export function MaterialEditor({
   const patchSupplier = (idx: number, next: Partial<SupplierOffer>) =>
     setSuppliers(suppliers.map((o, k) => (k === idx ? { ...o, ...next } : o)));
   const preferred = suppliers.find((o) => o.preferred) ?? suppliers[0];
+  const preferredPerG = preferred && (preferred.sourceAmount ?? preferred.pricePerG ?? 0) / (preferred.packSizeG || 1);
 
   const offered = enrich.suggestion ? offersIn(enrich.suggestion, d) : [];
   const blanks = offered.filter((o) => o.key !== "ifraLimit" && !currentValue(o, d, dirty, !material).trim());
@@ -367,220 +392,130 @@ export function MaterialEditor({
   };
 
   return (
-    <div className="bench-form md:grid md:grid-cols-[196px_minmax(0,1fr)]">
+    <div className="bench-form md:grid md:min-h-full md:grid-cols-[204px_minmax(0,1fr)]">
       {/* ------------------------------------------------------------ rail */}
-      <aside className="sticky top-0 z-20 border-b border-ink-700 bg-ink-900 md:self-start md:border-b-0">
-        {/* The bottle label: what this record will read as once saved. */}
+      <aside className="sticky top-0 z-20 bg-ink-900 px-3 pb-2 md:self-start md:p-0 md:pb-4 md:pl-4 md:pt-1">
         <div
-          className="hidden border-b border-ink-700 py-3 pl-3 pr-3 md:block"
-          style={{ boxShadow: `inset 3px 0 0 ${NOTE_COLOUR[d.note] ?? "var(--color-ink-600)"}` }}
+          role="tablist"
+          aria-label="Material sections"
+          aria-orientation="vertical"
+          data-theme="rail"
+          className="m-bevel-panel flex min-w-0 gap-0.5 overflow-x-auto rounded-[20px] p-1.5 md:flex-col md:p-2"
+          onKeyDown={(e) => {
+            const delta =
+              e.key === "ArrowDown" || e.key === "ArrowRight" ? 1 : e.key === "ArrowUp" || e.key === "ArrowLeft" ? -1 : 0;
+            if (delta === 0) return;
+            e.preventDefault();
+            moveTab(delta);
+          }}
         >
-          <div className="truncate text-[12px] font-semibold leading-tight text-bright">
-            {d.name.trim() || "Unnamed material"}
-          </div>
-          <div className="num mt-1 text-[11px] text-dim">{d.cas.trim() || "No CAS"}</div>
-          <div className="mt-1 text-[11px] text-mute">
-            {labelize(d.family)}, {d.note} note
-          </div>
-          <div className="num mt-1 text-[11px] text-mute">
-            {strengthOk
-              ? strength === 100
-                ? "Neat"
-                : `${trim(strength)}% in ${d.solvent.trim() || "unnamed solvent"}`
-              : "Strength not set"}
-          </div>
-        </div>
-
-        <div className="flex items-center md:block">
-          <div
-            role="tablist"
-            aria-label="Material sections"
-            aria-orientation="vertical"
-            className="flex min-w-0 flex-1 overflow-x-auto md:block md:py-1.5"
-            onKeyDown={(e) => {
-              const delta =
-                e.key === "ArrowDown" || e.key === "ArrowRight" ? 1 : e.key === "ArrowUp" || e.key === "ArrowLeft" ? -1 : 0;
-              if (delta === 0) return;
-              e.preventDefault();
-              moveTab(delta);
-            }}
-          >
-            {SECTIONS.map((s) => {
-              const st = sectionState(s.key);
-              const active = section === s.key;
-              return (
-                <button
-                  key={s.key}
-                  id={`material-tab-${s.key}`}
-                  type="button"
-                  role="tab"
-                  aria-selected={active}
-                  aria-controls={`material-panel-${s.key}`}
-                  tabIndex={active ? 0 : -1}
-                  onClick={() => setSection(s.key)}
-                  className={`flex shrink-0 items-center gap-2 whitespace-nowrap border-b-2 px-3 py-2 text-left text-[11px] transition-colors focus-visible:outline focus-visible:outline-1 focus-visible:-outline-offset-1 focus-visible:outline-jade md:w-full md:border-b-0 md:border-l-2 md:py-1.5 ${
-                    active
-                      ? "border-jade bg-ink-850 font-medium text-bright"
-                      : "border-transparent text-dim hover:bg-ink-850 hover:text-bright"
-                  }`}
-                >
-                  <span className="md:flex-1">{s.label}</span>
-                  {st.errors > 0 ? (
-                    <span className="num rounded bg-danger/15 px-1 text-[11px] font-medium text-danger">
-                      {st.errors}
-                      <span className="sr-only"> to fix</span>
-                    </span>
-                  ) : st.warnings > 0 ? (
-                    <span className="num rounded bg-warn/15 px-1 text-[11px] font-medium text-warn">
-                      {st.warnings}
-                      <span className="sr-only"> to check</span>
-                    </span>
-                  ) : null}
-                  {st.dirty > 0 && (
-                    <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-jade">
-                      <span className="sr-only">has unsaved changes</span>
-                    </span>
-                  )}
-                </button>
-              );
-            })}
-          </div>
+          {SECTIONS.map((s) => {
+            const st = sectionState(s.key);
+            const active = section === s.key;
+            return (
+              <button
+                key={s.key}
+                id={`material-tab-${s.key}`}
+                type="button"
+                role="tab"
+                aria-selected={active}
+                aria-controls={`material-panel-${s.key}`}
+                tabIndex={active ? 0 : -1}
+                onClick={() => setSection(s.key)}
+                className={`group flex h-10 shrink-0 items-center gap-2.5 whitespace-nowrap rounded-[14px] border border-transparent px-3 text-left text-[13.5px] font-medium transition-all duration-150 active:scale-[0.985] md:w-full ${
+                  active ? "m-bevel-raised text-bright" : "text-dim hover:bg-ink-800/60 hover:text-bright"
+                }`}
+              >
+                <span className={`shrink-0 transition-colors ${active ? "text-bright" : "text-mute group-hover:text-bright"}`}>
+                  <Icon name={SECTION_ICON[s.key]} />
+                </span>
+                <span className="md:flex-1">{s.label}</span>
+                {st.errors > 0 ? (
+                  <span className="num rounded bg-danger/15 px-1 text-[11px] font-medium text-danger">
+                    {st.errors}
+                    <span className="sr-only"> to fix</span>
+                  </span>
+                ) : st.warnings > 0 ? (
+                  <span className="num rounded bg-warn/15 px-1 text-[11px] font-medium text-warn">
+                    {st.warnings}
+                    <span className="sr-only"> to check</span>
+                  </span>
+                ) : null}
+                {st.dirty > 0 && (
+                  <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-jade">
+                    <span className="sr-only">has unsaved changes</span>
+                  </span>
+                )}
+              </button>
+            );
+          })}
         </div>
       </aside>
 
       {/* ---------------------------------------------------------- panels */}
-      <div className="min-w-0 md:border-l md:border-ink-700">
+      <div className="min-w-0">
         {/* --------------------------------------------------- identity */}
         <div
           id="material-panel-identity"
           role="tabpanel"
           aria-labelledby="material-tab-identity"
           hidden={section !== "identity"}
-          className="space-y-4 p-4"
+          className="space-y-4 p-4 md:pt-1"
         >
-          <div className={GRID}>
-            <Field label="Material name" span={2} help="As you refer to it at the bench." {...f("name")}>
-              {(c) => (
-                <input {...c} ref={nameRef} value={d.name} onChange={(e) => set("name", e.target.value)} autoComplete="off" />
-              )}
-            </Field>
-            <Field label="Synonym or trade name" span={2} help="Hedione, Iso E Super, an INCI name." {...f("synonym")}>
-              {(c) => <input {...c} value={d.synonym} onChange={(e) => set("synonym", e.target.value)} />}
-            </Field>
-            <Field label="CAS number" help="Chemical Abstracts registry number." {...f("cas")}>
-              {(c) => (
-                <>
-                  <input
-                    {...c}
-                    value={d.cas}
-                    onChange={(e) => set("cas", e.target.value)}
-                    placeholder="78-70-6"
-                    className="num"
-                    autoComplete="off"
-                  />
-                  {!issueFor("cas") && isValidCas(d.cas.trim()) && (
-                    <p className="text-[10.5px] text-jade">Check digit valid</p>
-                  )}
-                </>
-              )}
-            </Field>
-            <Field label="FEMA number" help="Flavor and Extract Manufacturers Association GRAS number." {...f("fema")}>
-              {(c) => (
-                <input
-                  {...c}
-                  value={d.fema}
-                  onChange={(e) => set("fema", e.target.value)}
-                  inputMode="numeric"
-                  placeholder="2635"
-                  className="num"
-                  autoComplete="off"
-                />
-              )}
-            </Field>
-            <Field label="Maker" help="Who manufactures it, not who sells it." {...f("maker")}>
-              {(c) => (
-                <input {...c} value={d.maker} onChange={(e) => set("maker", e.target.value)} placeholder="Firmenich, Givaudan" />
-              )}
-            </Field>
-            <Field label="Origin" help="Botanical source or producing region." {...f("origin")}>
-              {(c) => <input {...c} value={d.origin} onChange={(e) => set("origin", e.target.value)} />}
-            </Field>
-            <Field label="Material type" {...f("type")}>
-              {(c) => (
-                <select {...c} value={d.type} onChange={(e) => set("type", e.target.value)}>
-                  {TYPES.map((t) => (
-                    <option key={t} value={t}>
-                      {labelize(t)}
-                    </option>
-                  ))}
-                </select>
-              )}
-            </Field>
-            <Field label="Tags" span={3} help="Your own grouping. Press Enter or a comma to add one." {...f("tags")}>
-              {(c) => (
-                <TagInput control={c} value={d.tags} onChange={(v) => set("tags", v)} placeholder="signature, natural, expensive" />
-              )}
-            </Field>
-            <Field label="Description" span={4} help="How it smells and how it behaves in a blend." {...f("description")}>
-              {(c) => (
-                <textarea {...c} rows={3} value={d.description} onChange={(e) => set("description", e.target.value)} />
-              )}
-            </Field>
-            <Field label="Bench notes" span={4} {...f("notes")}>
-              {(c) => <input {...c} value={d.notes} onChange={(e) => set("notes", e.target.value)} />}
-            </Field>
-          </div>
-
-          <Group title="Fill in from a lookup">
-            <div className="mb-3 flex flex-wrap items-center gap-2">
-              <Button type="button" onClick={() => enrich.run("find")} disabled={enrich.enriching || !d.name.trim()}>
-                {enrich.enriching ? "Looking up…" : "Find and fill in"}
-              </Button>
-              <span className="min-w-[200px] flex-1 text-[11px] text-mute">
-                Finds “{d.name.trim() || "this material"}” on The Good Scents Company, or else on other websites with AI, and fills the empty boxes. Nothing is saved until you save.
-              </span>
-            </div>
-            <div className="mb-2">
-              <label htmlFor="material-source-url" className="mb-1 block text-[11px] font-medium text-dim">
-                Supplier or manufacturer product page (optional)
-              </label>
+          <section className="m-box p-3.5">
+            <label htmlFor="material-source-url" className="mb-1.5 block text-[12.5px] font-medium text-bright">
+              Get information
+            </label>
+            <div className="flex flex-wrap items-center gap-2">
               <input
                 id="material-source-url"
                 type="url"
                 list="material-source-pages"
                 value={enrich.sourceUrl}
                 onChange={(event) => enrich.setSourceUrl(event.target.value)}
-                placeholder="https://www.perfumersworld.com/product-page"
-                className="w-full"
+                onKeyDown={(e) => {
+                  if (e.key !== "Enter") return;
+                  // Enter here looks the page up. It must not save the form.
+                  e.preventDefault();
+                  if (!enrich.enriching && d.name.trim()) enrich.run("find");
+                }}
+                placeholder="Product page link, if you have one"
+                className="min-w-[200px] flex-1"
               />
               <datalist id="material-source-pages">
                 {d.suppliers.filter((offer) => offer.url).map((offer, index) => (
                   <option key={`${offer.name}-${index}`} value={offer.url}>{offer.name}</option>
                 ))}
               </datalist>
-              <p className="mt-1 text-[11px] text-mute">
-                With a page here the AI reads only that page. Leave it blank and it searches the web. Supported sites include The Good Scents Company, Givaudan, Symrise, Perfumer’s World, Perfumer’s Apprentice, and Fraterworks.
-              </p>
-            </div>
-            <div className="flex flex-wrap items-center gap-2">
-              {aiChoices.length > 0 && (
-                <select aria-label="AI to use" className="w-auto" value={enrich.ai} disabled={enrich.enriching} onChange={(e) => enrich.setAi(e.target.value)}>
-                  <option value="">Any AI (automatic)</option>
-                  {aiChoices.map((m) => (
-                    <option key={m.id} value={m.id}>
-                      {m.label}
-                    </option>
-                  ))}
-                </select>
-              )}
-              <Button type="button" onClick={() => enrich.run("ai")} disabled={enrich.enriching || !d.name.trim()}>
-                {enrich.enriching ? "Looking up…" : "Extract material info"}
+              <Button type="button" variant="primary" onClick={() => enrich.run("find")} disabled={enrich.enriching || !d.name.trim()}>
+                {enrich.enriching ? "Looking up…" : "Find and fill in"}
               </Button>
-              <Button type="button" onClick={() => enrich.run("online")} disabled={enrich.enriching || !d.name.trim()}>
-                Search online (PubChem)
-              </Button>
-              <span className="min-w-[200px] flex-1 text-[11px] text-mute">These two only suggest values. Nothing changes until you accept it.</span>
             </div>
+            <p className="mt-1.5 text-[11.5px] text-mute">
+              Reads a Fraterworks, Aromology or Bulkaroma page and The Good Scents Company, and asks AI if neither has it. Only empty boxes are filled, and nothing is saved until you save.
+            </p>
+            <details className="mt-1.5 text-[11.5px]">
+              <summary className="w-fit cursor-pointer text-dim hover:text-bright">Other ways</summary>
+              <div className="mt-2 flex flex-wrap items-center gap-2">
+                {aiChoices.length > 0 && (
+                  <select aria-label="AI to use" className="!w-auto" value={enrich.ai} disabled={enrich.enriching} onChange={(e) => enrich.setAi(e.target.value)}>
+                    <option value="">Any AI (automatic)</option>
+                    {aiChoices.map((m) => (
+                      <option key={m.id} value={m.id}>
+                        {m.label}
+                      </option>
+                    ))}
+                  </select>
+                )}
+                <Button type="button" onClick={() => enrich.run("ai")} disabled={enrich.enriching || !d.name.trim()}>
+                  Ask AI
+                </Button>
+                <Button type="button" onClick={() => enrich.run("online")} disabled={enrich.enriching || !d.name.trim()}>
+                  Search PubChem
+                </Button>
+                <span className="min-w-[200px] flex-1 text-mute">These only suggest. With a link, AI reads that page; without one it searches the web.</span>
+              </div>
+            </details>
 
             {enrich.error && (
               <p role="alert" className="mt-2 rounded border border-danger/40 bg-danger/10 px-2 py-1.5 text-[11px] text-danger">
@@ -631,7 +566,7 @@ export function MaterialEditor({
                     {enrich.suggestion.notesForUser}
                   </p>
                 )}
-                <ul className="divide-y divide-ink-800">
+                <ul className="max-h-72 divide-y divide-ink-800 overflow-y-auto">
                   {offered.map((o) => {
                     const done = isAccepted(o.change);
                     const now = currentValue(o, d, dirty, !material);
@@ -642,21 +577,98 @@ export function MaterialEditor({
                           {shown(o.key, o.value)}
                           {!done && now && <span className="block text-mute">Replaces: {now}</span>}
                         </span>
-                        <Button type="button" variant={done ? "primary" : "default"} disabled={done} onClick={() => patch(o.change)}>
-                          {done ? "Accepted" : "Use"}
-                        </Button>
+                        {done ? (
+                          <span className="shrink-0 text-[11px] text-ok">✓ In the box</span>
+                        ) : (
+                          <Button type="button" onClick={() => patch(o.change)}>
+                            Use
+                          </Button>
+                        )}
                       </li>
                     );
                   })}
                 </ul>
                 {offered.length === 0 && (
                   <p className="px-3 py-2 text-[11px] text-mute">
-                    Nothing confident enough to suggest. Try the other lookup, or add a synonym first.
+                    Nothing certain enough to suggest. Add a synonym or a product link, or try Other ways.
                   </p>
                 )}
               </div>
             )}
-          </Group>
+          </section>
+
+          <div className={GRID}>
+            <Field label="Material name" span={2} help="As you refer to it at the bench." {...f("name")}>
+              {(c) => (
+                <input {...c} ref={nameRef} value={d.name} onChange={(e) => set("name", e.target.value)} autoComplete="off" />
+              )}
+            </Field>
+            <Field label="Synonym or trade name" span={2} help="Hedione, Iso E Super, an INCI name." {...f("synonym")}>
+              {(c) => <input {...c} value={d.synonym} onChange={(e) => set("synonym", e.target.value)} />}
+            </Field>
+            <Field label="Description" span={4} help="How it smells and how it behaves in a blend." {...f("description")}>
+              {(c) => (
+                <textarea {...c} rows={4} value={d.description} onChange={(e) => set("description", e.target.value)} />
+              )}
+            </Field>
+            <Field label="CAS number" help="Chemical Abstracts registry number." {...f("cas")}>
+              {(c) => (
+                <>
+                  <input
+                    {...c}
+                    value={d.cas}
+                    onChange={(e) => set("cas", e.target.value)}
+                    placeholder="78-70-6"
+                    className="num"
+                    autoComplete="off"
+                  />
+                  {!issueFor("cas") && isValidCas(d.cas.trim()) && (
+                    <p className="text-[10.5px] text-jade">Check digit valid</p>
+                  )}
+                </>
+              )}
+            </Field>
+            <Field label="Material type" {...f("type")}>
+              {(c) => (
+                <select {...c} value={d.type} onChange={(e) => set("type", e.target.value)}>
+                  {TYPES.map((t) => (
+                    <option key={t} value={t}>
+                      {labelize(t)}
+                    </option>
+                  ))}
+                </select>
+              )}
+            </Field>
+            <Field label="Maker" help="Who manufactures it, not who sells it." {...f("maker")}>
+              {(c) => (
+                <input {...c} value={d.maker} onChange={(e) => set("maker", e.target.value)} placeholder="Firmenich, Givaudan" />
+              )}
+            </Field>
+            <Field label="Origin" help="Botanical source or producing region." {...f("origin")}>
+              {(c) => <input {...c} value={d.origin} onChange={(e) => set("origin", e.target.value)} />}
+            </Field>
+            <Field label="Tags" span={4} help="Your own grouping. Press Enter or a comma to add one." {...f("tags")}>
+              {(c) => (
+                <TagInput control={c} value={d.tags} onChange={(v) => set("tags", v)} placeholder="signature, natural, expensive" />
+              )}
+            </Field>
+            <Field label="FEMA number" help="Flavor and Extract Manufacturers Association GRAS number." {...f("fema")}>
+              {(c) => (
+                <input
+                  {...c}
+                  value={d.fema}
+                  onChange={(e) => set("fema", e.target.value)}
+                  inputMode="numeric"
+                  placeholder="2635"
+                  className="num"
+                  autoComplete="off"
+                />
+              )}
+            </Field>
+            <Field label="Bench notes" span={3} {...f("notes")}>
+              {(c) => <input {...c} value={d.notes} onChange={(e) => set("notes", e.target.value)} />}
+            </Field>
+          </div>
 
           {/* Where it is dosed tells you whether a change here is safe to make. */}
           <Group
@@ -685,7 +697,7 @@ export function MaterialEditor({
           role="tabpanel"
           aria-labelledby="material-tab-olfactory"
           hidden={section !== "olfactory"}
-          className="space-y-4 p-4"
+          className="space-y-4 p-4 md:pt-1"
         >
           <div className={GRID}>
             <Field label="Odour family" {...f("family")}>
@@ -809,7 +821,7 @@ export function MaterialEditor({
           role="tabpanel"
           aria-labelledby="material-tab-safety"
           hidden={section !== "safety"}
-          className="space-y-4 p-4"
+          className="space-y-4 p-4 md:pt-1"
         >
           <div className={GRID}>
             <Field label="IFRA status" help="How the IFRA Standards treat this material." {...f("ifraStatus")}>
@@ -914,7 +926,7 @@ export function MaterialEditor({
           role="tabpanel"
           aria-labelledby="material-tab-physical"
           hidden={section !== "physical"}
-          className="space-y-4 p-4"
+          className="space-y-4 p-4 md:pt-1"
         >
           <div className={GRID}>
             <Field label="Physical form" help="State at room temperature." {...f("form")}>
@@ -1107,7 +1119,7 @@ export function MaterialEditor({
           role="tabpanel"
           aria-labelledby="material-tab-inventory"
           hidden={section !== "inventory"}
-          className="space-y-4 p-4"
+          className="space-y-4 p-4 md:pt-1"
         >
           <div className={GRID}>
             <Field label="Status" help="A wishlist material holds no stock." {...f("owned")}>
@@ -1133,27 +1145,8 @@ export function MaterialEditor({
             <Field label="Reorder at" help="Below this it appears on the shopping list." {...f("reorderG")}>
               {(c) => <NumberInput control={c} value={d.reorderG} onChange={(v) => set("reorderG", v)} unit="g" />}
             </Field>
-            <Field label="Where it lives" help="Organ tier, shelf, fridge: where to reach for it." {...f("organLocation")}>
-              {(c) => (
-                <input
-                  {...c}
-                  value={d.organLocation}
-                  onChange={(e) => set("organLocation", e.target.value)}
-                  placeholder="Organ tier 2, right"
-                />
-              )}
-            </Field>
-            <Field label="Lot number" help="The supplier's batch. Left blank, the next number in your sequence is assigned." {...f("lotNumber")}>
-              {(c) => (
-                <input {...c} value={d.lotNumber} onChange={(e) => set("lotNumber", e.target.value)} className="num" />
-              )}
-            </Field>
-            <Field label="Expires" help="Retest or discard after this date." {...f("expiryDate")}>
-              {(c) => <input {...c} type="date" value={d.expiryDate} onChange={(e) => set("expiryDate", e.target.value)} />}
-            </Field>
             <Field
               label="Price per gram"
-              span={2}
               help={preferred ? "Set by the primary supplier below." : "Used for costing when no supplier is recorded."}
               {...f("pricePerG")}
             >
@@ -1161,17 +1154,17 @@ export function MaterialEditor({
                 <div className="flex items-center gap-1.5">
                   <NumberInput
                     control={c}
-                    value={d.pricePerG}
+                    value={preferredPerG === undefined ? d.pricePerG : String(Number(preferredPerG.toFixed(4)))}
                     onChange={(v) => set("pricePerG", v)}
                     disabled={!!preferred}
                     className="min-w-0 flex-1"
                   />
                   <select
-                    value={d.priceCurrency}
+                    value={preferred ? preferred.sourceCurrency || "AED" : d.priceCurrency}
                     onChange={(e) => set("priceCurrency", e.target.value)}
                     disabled={!!preferred}
                     aria-label="Price currency"
-                    className="w-20 shrink-0 disabled:opacity-50"
+                    className="!w-[74px] shrink-0 disabled:opacity-50"
                   >
                     {CURRENCIES.map((cur) => (
                       <option key={cur.code} value={cur.code}>
@@ -1204,7 +1197,7 @@ export function MaterialEditor({
             }
           >
             <p className="mb-2 text-[11px] text-mute">
-              Prices are converted to AED when you save.
+              Paste a Bulkaroma, Aromology or Fraterworks link and press Get price. It reads the price for the grams in the row. All prices are converted to AED when you save.
               {preferred && ` Costing uses ${preferred.name.trim() || "the primary offer"}.`}
             </p>
             {issueFor("suppliers") && <IssueText issue={issueFor("suppliers")!} />}
@@ -1314,6 +1307,27 @@ export function MaterialEditor({
                       </div>
                       <div className="mt-2 flex flex-wrap items-center gap-2 border-t border-ink-800 pt-2">
                         <input
+                          type="url"
+                          value={o.url ?? ""}
+                          onChange={(e) => patchSupplier(idx, { url: e.target.value || undefined })}
+                          placeholder="Product page link"
+                          aria-label="Supplier product page"
+                          className="min-w-[180px] flex-1"
+                        />
+                        {o.url && (
+                          <a
+                            href={o.url}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="shrink-0 text-[11px] font-medium text-jade underline-offset-2 hover:underline"
+                          >
+                            Open page
+                          </a>
+                        )}
+                        <ShopPrice key={`${idx} ${o.url}`} offer={o} rates={rates} onPatch={(next) => patchSupplier(idx, next)} />
+                      </div>
+                      <div className="mt-2 flex flex-wrap items-center gap-2">
+                        <input
                           value={o.sku ?? ""}
                           onChange={(e) => patchSupplier(idx, { sku: e.target.value })}
                           placeholder="SKU"
@@ -1328,29 +1342,11 @@ export function MaterialEditor({
                           onChange={(e) =>
                             patchSupplier(idx, { leadTimeDays: e.target.value === "" ? undefined : Number(e.target.value) })
                           }
-                          placeholder="Lead time"
+                          placeholder="0"
                           aria-label="Lead time in days"
-                          className="num w-24 shrink-0 text-right"
+                          className="num w-16 shrink-0 text-right"
                         />
-                        <span className="shrink-0 text-[11px] text-mute">days</span>
-                        <input
-                          type="url"
-                          value={o.url ?? ""}
-                          onChange={(e) => patchSupplier(idx, { url: e.target.value || undefined })}
-                          placeholder="https://supplier.com/item"
-                          aria-label="Supplier product page"
-                          className="min-w-[180px] flex-1"
-                        />
-                        {o.url && (
-                          <a
-                            href={o.url}
-                            target="_blank"
-                            rel="noopener noreferrer"
-                            className="shrink-0 text-[11px] font-medium text-jade underline-offset-2 hover:underline"
-                          >
-                            Open page
-                          </a>
-                        )}
+                        <span className="shrink-0 text-[11px] text-mute">days to arrive</span>
                       </div>
                     </li>
                   );
@@ -1358,6 +1354,29 @@ export function MaterialEditor({
               </ul>
               </>
             )}
+          </Group>
+
+          <Group title="Storage">
+            <div className={GRID}>
+              <Field label="Where it lives" span={2} help="Organ tier, shelf, fridge: where to reach for it." {...f("organLocation")}>
+                {(c) => (
+                  <input
+                    {...c}
+                    value={d.organLocation}
+                    onChange={(e) => set("organLocation", e.target.value)}
+                    placeholder="Organ tier 2, right"
+                  />
+                )}
+              </Field>
+              <Field label="Lot number" help="The supplier's batch. Left blank, the next number in your sequence is assigned." {...f("lotNumber")}>
+                {(c) => (
+                  <input {...c} value={d.lotNumber} onChange={(e) => set("lotNumber", e.target.value)} className="num" />
+                )}
+              </Field>
+              <Field label="Expires" help="Retest or discard after this date." {...f("expiryDate")}>
+                {(c) => <input {...c} type="date" value={d.expiryDate} onChange={(e) => set("expiryDate", e.target.value)} />}
+              </Field>
+            </div>
           </Group>
         </div>
       </div>
