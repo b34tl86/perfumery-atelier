@@ -71,7 +71,8 @@ export async function saveMaterialPhoto(materialId: string, photo: { dataUrl: st
   const id = photoId(String(materialId));
   if (!photo) {
     await db.delete(attachments).where(eq(attachments.id, id));
-    revalidatePath("/ingredients");
+      revalidatePath("/ingredients");
+    revalidatePath("/shopping");
     return null;
   }
   const from = photoPage(String(photo.page));
@@ -93,5 +94,6 @@ export async function saveMaterialPhoto(materialId: string, photo: { dataUrl: st
   };
   await db.insert(attachments).values({ id, ...row }).onConflictDoUpdate({ target: attachments.id, set: row });
   revalidatePath("/ingredients");
+  revalidatePath("/shopping");
   return { ...from, version: row.createdAt.getTime() };
 }

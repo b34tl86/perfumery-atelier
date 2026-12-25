@@ -5,9 +5,16 @@
 import { useEffect, useRef, useState } from "react";
 import { findShopPhoto, getMaterialPhoto, saveMaterialPhoto, type SavedPhoto } from "@/app/actions/photo";
 import type { ShopPhoto } from "@/lib/shopPhoto";
+import { FamilyTile } from "./icons";
 import { Button } from "./ui";
 
-export const photoSrc = (materialId: string, version: number) => `/api/material-photo/${materialId}?v=${version}`;
+const photoSrc = (materialId: string, version: number) => `/api/material-photo/${materialId}?v=${version}`;
+
+/** A material's square photo in a list row or on a card, or its family icon while it has none. */
+export function PhotoTile({ id, version, family, card = false }: { id: string; version?: number; family: string; card?: boolean }) {
+  const img = version ? <img src={photoSrc(id, version)} alt="" loading="lazy" className={card ? "h-full w-full object-cover" : "h-[30px] w-[30px] shrink-0 rounded-[9px] object-cover"} /> : <FamilyTile family={family} />;
+  return card ? <div className="m-box flex h-20 w-20 shrink-0 items-center justify-center overflow-hidden !rounded-[16px] sm:h-28 sm:w-28">{img}</div> : img;
+}
 
 /** A material's photo as the window knows it: the saved one, and one found that waits for a save. */
 export function useMaterialPhoto(materialId: string | null, open: boolean) {

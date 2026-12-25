@@ -27,7 +27,6 @@ import {
 } from "./ui";
 import { grams, labelize } from "@/lib/format";
 import { ExportMenu } from "./ExportMenu";
-import { FamilyTile } from "./icons";
 import { amount, costMoney, money } from "@/lib/currency";
 import { calculateMaterialPurchase, calculatePlannedShortfall, preferredOffer } from "@/lib/material-costing";
 import { levelOf, live, needsBuying, toBuyList } from "@/lib/benchCounts";
@@ -36,6 +35,7 @@ import { useCompactRows } from "./compact-rows-store";
 import { TONE_COLOUR, shoppingTone } from "@/lib/tone";
 import { toCsv, type Column } from "@/lib/export";
 import { MaterialModal } from "./MaterialModal";
+import { PhotoTile } from "./MaterialPhoto";
 import { ShoppingImport } from "./ShoppingImport";
 import type { BuyRow } from "@/lib/importShopping";
 import { receiveOrder, adjustStock } from "@/app/actions";
@@ -230,6 +230,7 @@ export function ShoppingClient({
   formulas,
   accords,
   ingredients,
+  photos,
   alcoholPricePerG,
   tableRowsPerPage = 25,
   rates,
@@ -238,6 +239,8 @@ export function ShoppingClient({
   formulas: FormulaSummary[];
   accords: Accord[];
   ingredients: Ingredient[];
+  /** Photo version by material, for those that have one. */
+  photos: Record<string, number>;
   alcoholPricePerG: number;
   tableRowsPerPage?: number;
   rates?: Record<string, number>;
@@ -1480,37 +1483,39 @@ export function ShoppingClient({
                     m.id === focusId ? "outline outline-2 -outline-offset-2 outline-jade" : ""
                   } ${selecting ? "cursor-pointer select-none" : ""} ${isSkipped ? "opacity-50" : ""}`}
                 >
-                  <div className="flex items-center justify-between gap-2">
-                    <div className="flex min-w-0 items-center gap-2.5">
-                      {selecting && (
-                        <span onClick={(e) => e.stopPropagation()}>
-                          <SelectionCheck
-                            checked={selected.has(m.id)}
-                            delayMs={cascadingSelection ? Math.min(index * 24, 480) : 0}
-                            onChange={() => toggleOne(m.id)}
-                            ariaLabel={`Select ${m.name}`}
-                          />
-                        </span>
-                      )}
-                      <FamilyTile family={m.family} size="sm" />
-                      <button
-                        type="button"
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          if (selecting) toggleOne(m.id);
-                          else setEditingMaterial(m);
-                        }}
-                        className={`min-w-0 [overflow-wrap:anywhere] text-left text-[15px] font-medium ${isSkipped ? "text-mute line-through" : "text-bright hover:text-jade"}`}
-                      >
-                        {m.name}
-                      </button>
+                  <div className="flex gap-3.5">
+                    <PhotoTile card id={m.id} version={photos[m.id]} family={m.family} />
+                    <div className="flex min-w-0 flex-1 flex-col items-start gap-1.5">
+                      <div className="flex w-full items-start justify-between gap-2">
+                        <button
+                          type="button"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            if (selecting) toggleOne(m.id);
+                            else setEditingMaterial(m);
+                          }}
+                          className={`min-w-0 [overflow-wrap:anywhere] text-left text-[15px] font-medium leading-snug ${isSkipped ? "text-mute line-through" : "text-bright hover:text-jade"}`}
+                        >
+                          {m.name}
+                        </button>
+                        {selecting && (
+                          <span onClick={(e) => e.stopPropagation()}>
+                            <SelectionCheck
+                              checked={selected.has(m.id)}
+                              delayMs={cascadingSelection ? Math.min(index * 24, 480) : 0}
+                              onChange={() => toggleOne(m.id)}
+                              ariaLabel={`Select ${m.name}`}
+                            />
+                          </span>
+                        )}
+                      </div>
+                      {chip}
+                      <p className="text-[13px] text-dim">
+                        {m.owned ? `On hand ${grams(m.stockG)}` : "Not owned yet"} · Short {grams(n.shortfall)} · Buy <span className="text-bright">{grams(buyG)}</span>
+                        {packs > 0 && ` (${packs} ${packs === 1 ? "pack" : "packs"})`}{cost > 0 && ` · ${money(cost)}`} · {n.reasons.join(", ")}
+                      </p>
                     </div>
-                    {chip}
                   </div>
-                  <p className="text-[13px] text-dim">
-                    {m.owned ? `On hand ${grams(m.stockG)}` : "Not owned yet"} · Short {grams(n.shortfall)} · Buy <span className="text-bright">{grams(buyG)}</span>
-                    {packs > 0 && ` (${packs} ${packs === 1 ? "pack" : "packs"})`}{cost > 0 && ` · ${money(cost)}`} · {n.reasons.join(", ")}
-                  </p>
                   <div className="mt-auto flex flex-wrap items-center gap-2 pt-2" onClick={(e) => e.stopPropagation()}>
                     {buttons}
                     {!isSkipped && supplier}
@@ -1583,7 +1588,7 @@ export function ShoppingClient({
                     )}
                     <Td className="max-w-[260px]">
                       <div className="flex items-center gap-3">
-                        <FamilyTile family={m.family} />
+                        <PhotoTile id={m.id} version={photos[m.id]} family={m.family} />
                         <div className="min-w-0">
                           <div className={`truncate text-[14.5px] font-medium leading-[1.3] ${isSkipped ? "text-mute line-through" : "text-bright"}`} title={m.name}>{m.name}</div>
                           <div className="num truncate text-[11.5px] leading-[1.3] text-mute">{m.owned ? `On hand ${grams(m.stockG)}` : "Not owned yet"}</div>

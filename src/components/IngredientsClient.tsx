@@ -3,10 +3,9 @@
 import { useEffect, useMemo, useRef, useState, useTransition } from "react";
 import { useCompactRows } from "./compact-rows-store";
 import { useBenchPrefs } from "./bench-prefs";
-import { FamilyTile } from "./icons";
 import type { Ingredient } from "@/db/schema";
 import { MaterialModal } from "./MaterialModal";
-import { photoSrc } from "./MaterialPhoto";
+import { PhotoTile } from "./MaterialPhoto";
 import { MaterialImport } from "./MaterialImport";
 import { DilutionCalculator } from "./DilutionCalculator";
 import { adjustStock, bulkDelete, restoreItems } from "@/app/actions";
@@ -521,28 +520,28 @@ export function IngredientsClient({
                   }}
                   className="ov-card m-section min-w-0 cursor-pointer !gap-4 transition-transform duration-150 hover:-translate-y-0.5"
                 >
-                  {photos[i.id] && (
-                    // eslint-disable-next-line @next/next/no-img-element -- small stored photo behind sign-in
-                    <img src={photoSrc(i.id, photos[i.id])} alt="" loading="lazy" className="h-32 w-full rounded-[14px] object-cover" />
-                  )}
-                  <div className="flex items-center justify-between gap-3">
-                    <div className="flex min-w-0 items-center gap-2.5">
-                      {selecting && (
-                        <span onClick={(e) => e.stopPropagation()}>
-                          <SelectionCheck checked={selected.has(i.id)} onChange={() => toggleOne(i.id)} ariaLabel={`Select ${i.name}`} />
-                        </span>
-                      )}
-                      <FamilyTile family={i.family} />
-                      <h2 className="min-w-0 truncate text-[18px] font-medium tracking-[-0.01em]" title={i.name}>
-                        <button type="button" className={`max-w-full truncate hover:text-jade ${i.owned ? "text-bright" : "text-mute"}`}>{i.name}</button>
-                      </h2>
+                  <div className="flex gap-3.5">
+                    <PhotoTile card id={i.id} version={photos[i.id]} family={i.family} />
+                    <div className="flex min-w-0 flex-1 flex-col items-start gap-2">
+                      <div className="flex w-full items-start justify-between gap-2">
+                        <h2 className="min-w-0 text-[17px] font-medium leading-snug tracking-[-0.01em]" title={i.name}>
+                          <button type="button" className={`line-clamp-2 break-words text-left hover:text-jade ${i.owned ? "text-bright" : "text-mute"}`}>{i.name}</button>
+                        </h2>
+                        {selecting && (
+                          <span onClick={(e) => e.stopPropagation()}>
+                            <SelectionCheck checked={selected.has(i.id)} onChange={() => toggleOne(i.id)} ariaLabel={`Select ${i.name}`} />
+                          </span>
+                        )}
+                      </div>
+                      <IdTag>{isPriced(i) ? `AED ${amount(i.pricePerG, 2)}/g` : "unpriced"}</IdTag>
+                      <NoteTag note={i.note} />
                     </div>
-                    <IdTag>{isPriced(i) ? `AED ${amount(i.pricePerG, 2)}/g` : "unpriced"}</IdTag>
                   </div>
-                  <div className="flex flex-wrap items-center gap-1.5">
-                    <NoteTag note={i.note} />
-                    {i.descriptors.slice(0, 4).map((d) => <Tag key={d}>{d}</Tag>)}
-                  </div>
+                  {i.descriptors.length > 0 && (
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      {i.descriptors.slice(0, 4).map((d) => <Tag key={d}>{d}</Tag>)}
+                    </div>
+                  )}
                   <div onClick={(e) => e.stopPropagation()}>
                     <div className="mb-1.5 flex items-center justify-between gap-2">
                       <StockCell material={i} onMoved={handleStockMoved} />
@@ -638,12 +637,7 @@ export function IngredientsClient({
                     )}
                     <Td className="max-w-[340px]">
                       <div className="flex items-center gap-3">
-                        {photos[i.id] ? (
-                          // eslint-disable-next-line @next/next/no-img-element -- small stored photo behind sign-in
-                          <img src={photoSrc(i.id, photos[i.id])} alt="" loading="lazy" className="h-[30px] w-[30px] shrink-0 rounded-[9px] object-cover" />
-                        ) : (
-                          <FamilyTile family={i.family} />
-                        )}
+                        <PhotoTile id={i.id} version={photos[i.id]} family={i.family} />
                         <div className="min-w-0">
                           <div className={`truncate text-[14.5px] font-medium leading-[1.3] ${i.owned ? "text-bright" : "text-mute"}`}>
                             {i.name}

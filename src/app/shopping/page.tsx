@@ -1,6 +1,6 @@
 import { requireSession } from "@/lib/auth";
 import { ShoppingClient } from "@/components/ShoppingClient";
-import { getBenchData } from "@/db/queries";
+import { getBenchData, listPhotoVersions } from "@/db/queries";
 import { getRates } from "@/lib/fx";
 
 export const dynamic = "force-dynamic";
@@ -10,8 +10,9 @@ export default async function ShoppingPage({ searchParams }: { searchParams: Pro
   const { material } = await searchParams;
   const focusId = typeof material === "string" ? material : undefined;
   await requireSession();
-  const [{ formulas, accords, ingredients, settings }, rates] = await Promise.all([
+  const [{ formulas, accords, ingredients, settings }, photos, rates] = await Promise.all([
     getBenchData(),
+    listPhotoVersions(),
     getRates(),
   ]);
   return (
@@ -22,6 +23,7 @@ export default async function ShoppingPage({ searchParams }: { searchParams: Pro
       formulas={formulas}
       accords={accords}
       ingredients={ingredients}
+      photos={photos}
       alcoholPricePerG={settings.alcoholPricePerG}
       tableRowsPerPage={settings.tableRowsPerPage}
       rates={rates}
