@@ -880,7 +880,33 @@ function CostingDashboard({
     setAdditives(additives.filter((_, i) => i !== idx));
   };
 
+  /** Everything Save Configuration sends: closing asks first while this differs from what is saved. */
+  const entered = JSON.stringify([name, internalName, formulaId, supplier, description, photo, quantity, price, targetVolume, concentratePercent, bottleCost, boxCost, laborCost, overheadPercent, targetMargin, additives]);
+  const [savedEntry, setSavedEntry] = useState(entered);
+  const unsaved = entered !== savedEntry;
+  const [saving, setSaving] = useState(false);
+  const [saveNote, setSaveNote] = useState<{ text: string; error: boolean } | null>(null);
+  const leave = (go: () => void) => {
+    if (saving) return;
+    if (!unsaved || confirm(`Close without saving? Your changes to ${oil.name} will be lost.`)) go();
+  };
+
   const saveConfiguration = async () => {
+    setSaving(true);
+    setSaveNote(null);
+    try {
+      await sendConfiguration();
+      setSavedEntry(entered);
+      setIsEditingBase(false);
+      setSaveNote({ text: "Saved", error: false });
+    } catch (err) {
+      setSaveNote({ text: err instanceof Error && err.message.startsWith("The details are saved") ? err.message : "Not saved. Check your connection and try again; your changes are still here.", error: true });
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const sendConfiguration = async () => {
     const fd = new FormData();
     fd.append("id", oil.id ?? "");
     fd.append("name", name);
@@ -904,13 +930,9 @@ function CostingDashboard({
     savedFormulaId.current = formulaId;
     if (oil.id && photo !== keptPhoto.current) {
       const kept = await saveOilPhoto(oil.id, photo).catch(() => ({ ok: false as const, error: "No answer from the app." }));
-      if (!kept.ok) {
-        alert(`The details are saved, but the photo is not. ${kept.error}`);
-        return;
-      }
+      if (!kept.ok) throw new Error(`The details are saved, but the photo is not. ${kept.error}`);
       keptPhoto.current = photo;
     }
-    alert("Saved successfully!");
   };
 
   // Calculations
@@ -980,7 +1002,7 @@ function CostingDashboard({
   return (
     <Modal
       open={true}
-      onClose={onClose}
+      onClose={() => leave(onClose)}
       title={name}
       // eslint-disable-next-line @next/next/no-img-element -- a private photo, served by the app itself
       icon={photo && <img src={photo} alt={`Photo of ${name}`} className="h-12 w-12 shrink-0 rounded-[10px] border border-ink-700 bg-white object-contain" />}
@@ -992,11 +1014,18 @@ function CostingDashboard({
           <Button variant="danger" onClick={() => {
             onDelete(oil.id ?? "");
           }}>Delete Oil</Button>
-          <div className="flex flex-wrap gap-2">
+          <div className="flex flex-wrap items-center gap-2">
+            {saveNote?.error ? (
+              <span role="alert" className="max-w-sm text-[12px] text-danger">{saveNote.text}</span>
+            ) : unsaved ? (
+              <span className="text-[12px] text-warn">Not saved</span>
+            ) : (
+              saveNote && <span role="status" className="text-[12px] text-bright">{saveNote.text}</span>
+            )}
             <ExportMenu rows={sheetRows} columns={sheetColumns} title={`${name} costing`} up />
-            <Button variant="default" onClick={onPrintLabel} title="Prints what is saved on this oil: save changes first">Print label</Button>
-            <Button variant="default" onClick={onClose}>Close</Button>
-            <Button variant="primary" size="md" onClick={saveConfiguration}>Save Configuration</Button>
+            <Button variant="default" onClick={() => leave(onPrintLabel)} title="Prints what is saved on this oil: save changes first">Print label</Button>
+            <Button variant="default" onClick={() => leave(onClose)}>Close</Button>
+            <Button variant="primary" size="md" onClick={saveConfiguration} disabled={saving}>{saving ? "Saving…" : "Save Configuration"}</Button>
           </div>
         </div>
       }
@@ -1176,7 +1205,13 @@ function CostingDashboard({
             <span className="m-fold-note">{[internalName, supplier].filter(Boolean).join(", ") || "Name, supplier, description, batch"}</span>
           </summary>
           <div className="pb-4">
-              <button type="button" onClick={() => setIsEditingBase(!isEditingBase)} className="tap relative mb-2 text-[12px] font-medium text-jade hover:text-bright">{isEditingBase ? "Done" : "Edit"}</button>
+              <div className="mb-3">
+                {isEditingBase ? (
+                  <Button type="button" onClick={saveConfiguration} disabled={saving}>{saving ? "Saving…" : "Save changes"}</Button>
+                ) : (
+                  <Button type="button" onClick={() => setIsEditingBase(true)}>Edit details</Button>
+                )}
+              </div>
               {!isEditingBase ? (
                 <div className="m-ledger">
                   <div>
