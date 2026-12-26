@@ -59,6 +59,17 @@ export const clampStart = (value: unknown): number => Math.min(PER_SHEET, clampC
 /** One label's size on each format, millimetres. */
 export const LABEL_SIZE_MM: Record<LabelFormat, [number, number]> = { "a4-21": [63.5, 38.1], "roll-62x29": [62, 29] };
 
+/** Where a drawn label can go through the browser: a stocked paper, or a page of its own size for a PDF or another printer. */
+export type SheetFormat = LabelFormat | "own";
+
+/** A label's printed size on a paper: its own, or shrunk to fit. Never enlarged. */
+export function fitSize([w, h]: [number, number], format: SheetFormat): { size: [number, number]; scale: number } {
+  if (format === "own") return { size: [w, h], scale: 1 };
+  const [W, H] = LABEL_SIZE_MM[format];
+  const scale = Math.min(1, W / w, H / h);
+  return { size: [w * scale, h * scale], scale };
+}
+
 /** How much larger than life the on-screen preview is. */
 export const PREVIEW_ZOOM = 1.3;
 
@@ -68,7 +79,7 @@ const esc = (v: string) =>
 const num = (n: number) => String(Math.round(n * 10) / 10);
 
 /** A4 labels grouped into sheets of 21, after the positions already used; roll labels one after another. */
-const sheets = (format: LabelFormat, printed: string[], startAt = 1) => {
+const sheets = (format: SheetFormat, printed: string[], startAt = 1) => {
   if (format !== "a4-21") return printed.join("");
   const labels = [...Array(clampStart(startAt) - 1).fill('<div class="label used"></div>'), ...printed];
   return Array.from({ length: Math.ceil(labels.length / PER_SHEET) }, (_, s) =>
@@ -77,7 +88,7 @@ const sheets = (format: LabelFormat, printed: string[], startAt = 1) => {
 };
 
 // Avery L7160 geometry: 15.15 mm top, 7.21 mm sides, 2.54 mm between columns.
-const pageCss = (format: LabelFormat) =>
+const pageCss = (format: SheetFormat, [w, h]: [number, number] = LABEL_SIZE_MM["roll-62x29"]) =>
   format === "a4-21"
     ? `@page { size: A4; margin: 0; }
   .sheet { width: 210mm; height: 297mm; padding: 15.15mm 7.21mm 0; box-sizing: border-box;
@@ -85,8 +96,8 @@ const pageCss = (format: LabelFormat) =>
            column-gap: 2.54mm; break-after: page; }
   .sheet:last-child { break-after: auto; }
   .label { width: 63.5mm; height: 38.1mm; padding: 3mm 4mm; }`
-    : `@page { size: 62mm 29mm; margin: 0; }
-  .label { width: 62mm; height: 29mm; padding: 2mm; }
+    : `@page { size: ${w}mm ${h}mm; margin: 0; }
+  .label { width: ${w}mm; height: ${h}mm; padding: 2mm; }
   .label + .label { break-before: page; }`;
 
 const PRINT_ON_LOAD = `<script>window.addEventListener("load", () => { window.focus(); window.print(); });<\/script>`;
@@ -158,16 +169,17 @@ ${o.preview ? "" : o.fontUrl ? PRINT_AFTER_FONT_SCRIPT : PRINT_ON_LOAD}
  * roll geometry as the built-in labels. `png` is the picture's URL: a blob URL
  * keeps 500 copies from repeating the image's bytes 500 times.
  */
-export function imageSheetHtml(o: { format: LabelFormat; png: string; copies: number; startAt?: number }): string {
+export function imageSheetHtml(o: { format: SheetFormat; /** The label's designed size, mm; absent, it fills the paper. */ sizeMm?: [number, number]; png: string; copies: number; startAt?: number }): string {
   const copies = clampCopies(o.copies);
+  const [w, h] = o.sizeMm ? fitSize(o.sizeMm, o.format).size.map((n) => `${Math.round(n * 100) / 100}mm`) : ["100%", "100%"];
   const label = `<div class="label"><img src="${attrUrl(o.png)}" alt=""></div>`;
   return `<!doctype html><html><head><meta charset="utf-8"><title>Labels</title>
 <style>
-  ${pageCss(o.format)}
+  ${pageCss(o.format, o.format === "own" ? o.sizeMm : undefined)}
   * { margin: 0; }
   body { background: #fff; }
-  .label { box-sizing: border-box; overflow: hidden; padding: 0; }
-  .label img { display: block; width: 100%; height: 100%; object-fit: contain; }
+  .label { box-sizing: border-box; overflow: hidden; padding: 0; display: flex; align-items: center; justify-content: center; }
+  .label img { display: block; width: ${w}; height: ${h}; object-fit: contain; }
 </style></head><body>
 ${sheets(o.format, Array(copies).fill(label), o.startAt)}
 ${PRINT_ON_LOAD}

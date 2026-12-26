@@ -1,19 +1,21 @@
 "use client";
 
-import { useEffect, useRef, useState, useTransition } from "react";
+import Link from "next/link";
+import { useEffect, useMemo, useRef, useState, useTransition } from "react";
 import { deleteLabelTemplate, duplicateLabelTemplate, renameLabelTemplate, saveLabelTemplate } from "@/app/actions/labels";
-import { SAMPLE_VALUES, type FieldKey } from "@/lib/labelFields";
+import { SAMPLE_VALUES } from "@/lib/labelFields";
+import { NO_HISTORY, recordEdit, redo, undo, type LabelHistory } from "@/lib/labelHistory";
+import { NAME_GROUPS, type NameChoice } from "@/lib/labelNames";
 import type { LayoutIssue } from "@/lib/labelLayout";
 import { starterTemplate, type LabelTemplate } from "@/lib/labelTemplate";
 import { setLeaveGuard } from "@/lib/leaveGuard";
 import { useBenchPrefs } from "./bench-prefs";
-import { LabelEditor } from "./LabelEditor";
+import { Icon } from "./icons";
+import { LabelEditor, type EditorTab } from "./LabelEditor";
 import { LabelPreview, type AssetInfo } from "./LabelPreview";
+import { LabelPrintDialog } from "./LabelPrintDialog";
 import { Modal } from "./Modal";
 import { Button, DeleteConfirmModal, Empty, PageHeader, Panel } from "./ui";
-
-/** A batch to preview with: its field values are worked out on the server. */
-export type PreviewChoice = { id: string; label: string; values: Record<FieldKey, string> };
 
 const body = (t: LabelTemplate) => JSON.stringify([t.paper, t.layout]);
 const paperSize = (t: LabelTemplate) => `${t.paper.widthMm} x ${t.paper.heightMm} mm`;
@@ -21,21 +23,29 @@ const paperSize = (t: LabelTemplate) => `${t.paper.widthMm} x ${t.paper.heightMm
 export function LabelsClient({
   templates,
   assets,
-  previews,
+  names,
+  unnamedOils,
 }: {
   templates: LabelTemplate[];
   assets: (AssetInfo & { mime: string; size: number })[];
-  /** Batches, newest first. */
-  previews: PreviewChoice[];
+  /** Every internal name a label can be shown and printed for. */
+  names: NameChoice[];
+  /** Inspired oils left out of `names` until they get an internal name. */
+  unnamedOils: number;
 }) {
   const { houseName } = useBenchPrefs();
   const [draft, setDraft] = useState<LabelTemplate | null>(templates[0] ?? null);
   /** Paper and layout as last saved; the name is saved on its own by Rename. */
   const [saved, setSaved] = useState(draft ? body(draft) : "");
-  const [previewId, setPreviewId] = useState(previews[0]?.id ?? "");
+  const [previewId, setPreviewId] = useState(names[0]?.id ?? "");
   const [issues, setIssues] = useState<LayoutIssue[]>([]);
   /** The element the toolbar edits; another template's id falls back to its first element. */
   const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [tab, setTab] = useState<EditorTab>("items");
+  const [history, setHistory] = useState<LabelHistory>(NO_HISTORY);
+  const lastEdit = useRef(0);
+  const [printing, setPrinting] = useState(false);
+  const page = useRef<HTMLDivElement>(null);
   const [renaming, setRenaming] = useState<{ id: string; name: string } | null>(null);
   const [deleting, setDeleting] = useState<LabelTemplate | null>(null);
   const [toast, setToast] = useState<{ msg: string; error: boolean } | null>(null);
@@ -43,7 +53,43 @@ export function LabelsClient({
   const [pending, startTransition] = useTransition();
 
   const dirty = !!draft && body(draft) !== saved;
-  const values = previews.find((p) => p.id === previewId)?.values ?? SAMPLE_VALUES;
+  const chosen = names.find((n) => n.id === previewId);
+  const values = useMemo(() => {
+    if (!chosen) return SAMPLE_VALUES;
+    if (!chosen.madeAt) return chosen.values;
+    const day = new Date(chosen.madeAt).toLocaleDateString("en-CA");
+    return { ...chosen.values, made: day, ready: day };
+  }, [chosen]);
+
+  const edit = (next: LabelTemplate) => {
+    if (!draft) return;
+    const now = Date.now();
+    setHistory(recordEdit(history, draft, next, now - lastEdit.current));
+    lastEdit.current = now;
+    setDraft(next);
+  };
+  const step = (go: typeof undo) => {
+    const r = draft && go(history, draft);
+    if (!r) return;
+    setHistory(r.history);
+    lastEdit.current = 0; // the next edit is a step of its own
+    setDraft({ ...draft, ...r.to });
+  };
+
+  // Ctrl+Z, Ctrl+Y and Ctrl+Shift+Z, while no window is open over the page.
+  useEffect(() => {
+    if (renaming || deleting || printing) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (!(e.ctrlKey || e.metaKey) || e.altKey) return;
+      if (e.target !== document.body && !page.current?.contains(e.target as Node)) return;
+      const key = e.key.toLowerCase();
+      if (key !== "z" && key !== "y") return;
+      e.preventDefault();
+      step(key === "y" || e.shiftKey ? redo : undo);
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  });
 
   // Unsaved work is asked about before a reload or close, a link off this page, or a palette jump.
   useEffect(() => {
@@ -88,6 +134,7 @@ export function LabelsClient({
     setDraft(t);
     setSaved(t ? body(t) : "");
     setIssues([]);
+    setHistory(NO_HISTORY);
     return true;
   };
 
@@ -141,8 +188,36 @@ export function LabelsClient({
   // A just-created template is shown before the refreshed list arrives.
   const list = draft && !templates.some((t) => t.id === draft.id) ? [...templates, draft] : templates;
 
+  /** On the page and in the print window: whose name and details go on the label. */
+  const namePicker = (
+    <div className="space-y-1">
+      <label className="block space-y-1">
+        <span className="text-[12px] text-dim">Internal name</span>
+        <select value={previewId} onChange={(e) => setPreviewId(e.target.value)} disabled={names.length === 0}>
+          {names.length === 0 && <option value="">Sample values</option>}
+          {NAME_GROUPS.map((g) => {
+            const inGroup = names.filter((n) => n.group === g);
+            return inGroup.length > 0 && (
+              <optgroup key={g} label={g}>
+                {inGroup.map((n) => (
+                  <option key={n.id} value={n.id}>{n.label}</option>
+                ))}
+              </optgroup>
+            );
+          })}
+        </select>
+      </label>
+      {unnamedOils > 0 && (
+        <p className="text-[11px] text-dim">
+          {unnamedOils} inspired oil{unnamedOils === 1 ? " has" : "s have"} no internal name yet.{" "}
+          <Link href="/inspired-oils" className="underline hover:text-bright">Add {unnamedOils === 1 ? "it" : "them"} in Inspired Oils</Link>
+        </p>
+      )}
+    </div>
+  );
+
   return (
-    <div className="space-y-3">
+    <div className="space-y-3" ref={page}>
       <PageHeader
         title="Labels"
         meta={`${list.length} template${list.length === 1 ? "" : "s"}`}
@@ -153,92 +228,107 @@ export function LabelsClient({
         }
       />
 
-      <div className="grid gap-3 lg:grid-cols-[260px_minmax(0,1fr)]">
-        <Panel title="Templates">
-          {list.length === 0 ? (
-            <Empty>No templates yet. New starts from a ready-made label.</Empty>
-          ) : (
-            <ul className="divide-y divide-ink-800">
-              {list.map((t) => {
-                const active = t.id === draft?.id;
-                return (
-                  <li key={t.id} className={active ? "bg-ink-800" : ""}>
-                    <button
-                      type="button"
-                      onClick={() => !active && open(t)}
-                      aria-current={active ? "true" : undefined}
-                      className="flex w-full items-center gap-3 px-4 py-2.5 text-left"
-                    >
-                      <span className="flex h-14 w-20 shrink-0 items-center justify-center">
-                        <LabelPreview template={t} values={SAMPLE_VALUES} assets={assets} compact />
-                      </span>
-                      <span className="min-w-0">
-                        <span className="flex items-center gap-1.5 text-[12px] font-medium text-bright">
-                          <span className="truncate">{active ? draft!.name : t.name}</span>
-                          {active && dirty && (
-                            <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-jade" title="Unsaved changes">
-                              <span className="sr-only">Unsaved changes</span>
-                            </span>
-                          )}
-                        </span>
-                        <span className="block text-[11px] text-mute">{paperSize(t)}</span>
-                      </span>
-                    </button>
-                    {active && (
-                      <div className="flex gap-1.5 px-4 pb-2.5">
-                        <Button size="sm" onClick={() => setRenaming({ id: t.id, name: draft!.name })} disabled={pending}>Rename</Button>
-                        <Button size="sm" onClick={() => duplicate(t)} disabled={pending}>Duplicate</Button>
-                        <Button size="sm" variant="danger" className="ml-auto" onClick={() => setDeleting(draft)} disabled={pending}>Delete</Button>
-                      </div>
-                    )}
-                  </li>
-                );
-              })}
-            </ul>
-          )}
-        </Panel>
+      <Panel
+        title="Templates"
+        right={
+          draft && (
+            <div className="flex gap-1.5">
+              <Button size="sm" onClick={() => setRenaming({ id: draft.id, name: draft.name })} disabled={pending}>Rename</Button>
+              <Button size="sm" onClick={() => duplicate(templates.find((t) => t.id === draft.id) ?? draft)} disabled={pending}>Duplicate</Button>
+              <Button size="sm" variant="danger" className="ml-2" onClick={() => setDeleting(draft)} disabled={pending}>Delete</Button>
+            </div>
+          )
+        }
+      >
+        {list.length === 0 ? (
+          <Empty>No templates yet. New label starts from a ready-made one.</Empty>
+        ) : (
+          <ul className="flex gap-2 overflow-x-auto px-4 pb-4 pt-1">
+            {list.map((t) => {
+              const active = t.id === draft?.id;
+              return (
+                <li key={t.id} className="shrink-0">
+                  <button
+                    type="button"
+                    onClick={() => !active && open(t)}
+                    aria-current={active ? "true" : undefined}
+                    className={`flex w-56 items-center gap-3 rounded-xl border p-2 text-left ${active ? "border-jade bg-ink-800" : "border-ink-700 hover:bg-ink-850"}`}
+                  >
+                    <span className="flex h-14 w-20 shrink-0 items-center justify-center">
+                      <LabelPreview template={t} values={SAMPLE_VALUES} assets={assets} compact />
+                    </span>
+                    <span className="min-w-0">
+                      <span className="block truncate text-[12.5px] font-medium text-bright">{active ? draft!.name : t.name}</span>
+                      <span className="block text-[11px] text-dim">{paperSize(active ? draft! : t)}</span>
+                      {active && dirty && <span className="block text-[11px] text-warn">Not saved</span>}
+                    </span>
+                  </button>
+                </li>
+              );
+            })}
+          </ul>
+        )}
+      </Panel>
 
-        {draft ? (
-          <LabelEditor
-            template={draft}
-            onChange={setDraft}
-            assets={assets}
-            issues={issues}
-            selectedId={selectedId}
-            onSelect={setSelectedId}
-            actions={
-              <Button variant="primary" size="md" onClick={save} disabled={pending || !dirty}>
-                {pending ? "Saving..." : "Save"}
-              </Button>
-            }
-            canvas={
-              <div className="space-y-3">
-                <label className="block max-w-md space-y-1">
-                  <span className="text-[11px] font-medium text-dim">Preview with</span>
-                  <select value={previewId} onChange={(e) => setPreviewId(e.target.value)} disabled={previews.length === 0}>
-                    {previews.length === 0 && <option value="">Sample values</option>}
-                    {previews.map((p) => (
-                      <option key={p.id} value={p.id}>{p.label}</option>
-                    ))}
-                  </select>
-                </label>
+      {draft ? (
+        <LabelEditor
+          template={draft}
+          onChange={edit}
+          assets={assets}
+          issues={issues}
+          selectedId={selectedId}
+          onSelect={setSelectedId}
+          tab={tab}
+          onTab={setTab}
+          canvas={
+            <Panel
+              title={draft.name}
+              right={
+                <div className="flex flex-wrap items-center gap-1.5">
+                  <Button size="md" onClick={() => step(undo)} disabled={!history.past.length} title="Undo (Ctrl+Z)" className="inline-flex items-center gap-1.5"><Icon name="undo" width={14} height={14} />Undo</Button>
+                  <Button size="md" onClick={() => step(redo)} disabled={!history.future.length} title="Redo (Ctrl+Y)" className="inline-flex items-center gap-1.5"><Icon name="redo" width={14} height={14} />Redo</Button>
+                  <Button size="md" onClick={() => setPrinting(true)}>Print</Button>
+                  <Button variant="primary" size="md" onClick={save} disabled={pending || !dirty}>
+                    {pending ? "Saving..." : "Save"}
+                  </Button>
+                </div>
+              }
+            >
+              <div className="space-y-4 p-4">
+                {namePicker}
                 <LabelPreview
                   template={draft}
                   values={values}
                   assets={assets}
                   onIssues={setIssues}
                   selectedId={draft.layout.elements.some((e) => e.id === selectedId) ? selectedId : (draft.layout.elements[0]?.id ?? null)}
-                  onSelect={setSelectedId}
+                  onSelect={(id) => {
+                    setSelectedId(id);
+                    setTab("items");
+                  }}
                 />
               </div>
-            }
-          />
-        ) : (
-          <Panel>
-            <Empty>Choose a template, or start a new one.</Empty>
-          </Panel>
-        )}
-      </div>
+            </Panel>
+          }
+        />
+      ) : (
+        <Panel>
+          <Empty>Choose a template, or start a new one.</Empty>
+        </Panel>
+      )}
+
+      {printing && draft && (
+        <LabelPrintDialog
+          title="Print label"
+          subtitle={dirty ? `${draft.name}, with your unsaved changes` : draft.name}
+          nameField={namePicker}
+          templates={[draft]}
+          values={values}
+          titleSource={chosen?.source ?? "the sample"}
+          assets={assets}
+          onClose={() => setPrinting(false)}
+        />
+      )}
 
       <Modal
         open={!!renaming}

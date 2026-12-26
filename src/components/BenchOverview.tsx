@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useMemo, useState, useSyncExternalStore, type CSSProperties, type ReactNode } from "react";
 import { FamilyTile, Icon } from "@/components/icons";
-import { IfraChip, LinkButton, NoteTag, PageHeader, SearchInput, SortTh, TableWrap, Td, Tr } from "@/components/ui";
+import { IfraChip, LinkButton, NoteTag, PageHeader, SearchInput, Segmented, SortTh, TableWrap, Td, Tr } from "@/components/ui";
 import { bucketActivity, PERIODS, type ActivityEvent, type Period } from "@/lib/activity";
 import { shownAmount, shownCode } from "@/lib/currency";
 import { n1, n2 } from "@/lib/format";
@@ -146,18 +146,6 @@ export function CardHead({ id, title, sub, right }: { id: string; title: ReactNo
 }
 
 const CARD = "ov-card min-w-0 px-5 py-5 sm:px-6";
-
-function Segmented<K extends string>({ label, options, value, onChange }: { label: string; options: Record<K, ReactNode>; value: K; onChange: (k: K) => void }) {
-  return (
-    <div className="m-seg" role="group" aria-label={label}>
-      {(Object.keys(options) as K[]).map((k) => (
-        <button key={k} type="button" aria-pressed={k === value} onClick={() => onChange(k)} className={k === value ? "m-bevel-raised font-medium !text-bright" : ""}>
-          {options[k]}
-        </button>
-      ))}
-    </div>
-  );
-}
 
 function Tile({ href, label, value, tone = "" }: { href: string; label: string; value: number; tone?: string }) {
   return (

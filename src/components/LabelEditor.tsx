@@ -1,10 +1,12 @@
 "use client";
 
 import type { ReactNode } from "react";
+import { FIELD_KEYS, FIELD_NAMES, type FieldKey } from "@/lib/labelFields";
 import type { LayoutIssue } from "@/lib/labelLayout";
-import { alignAllText, PAPER_PRESETS, sharedTextAlign, type LabelElement, type LabelTemplate, type Layout, type Paper } from "@/lib/labelTemplate";
+import { alignAllText, PAPER_PRESETS, sharedTextAlign, type LabelElement, type LabelTemplate, type Layout, type Paper, type TextEl } from "@/lib/labelTemplate";
 import { ElementFields, Num, Pick, type Asset } from "./LabelElementFields";
-import { Button, Panel } from "./ui";
+import { Icon } from "./icons";
+import { Button, Panel, Segmented } from "./ui";
 
 /** The M2's print head is 48 mm across; anything wider is cut at both edges. */
 const HEAD_MM = 48;
@@ -26,10 +28,15 @@ function newElement(kind: LabelElement["kind"], images: Asset[]): LabelElement {
   }
 }
 
-/** What an element is called in the objects row: a text line by its own text. */
+const fieldName = (k: string) => (k === "house" ? FIELD_NAMES.title : FIELD_KEYS.includes(k as FieldKey) ? FIELD_NAMES[k as FieldKey] : `{${k}}`);
+
+/** What an element is called in the list: a text line by its own text, its fields by name. */
 function elementLabel(el: LabelElement): string {
-  return el.kind === "text" ? el.text.trim() || "Empty text" : KIND_NAME[el.kind];
+  return el.kind === "text" ? el.text.replace(/\{(\w+)\}/g, (_, k: string) => fieldName(k)).trim() || "Empty text" : KIND_NAME[el.kind];
 }
+
+export type EditorTab = "items" | "paper";
+const TABS: Record<EditorTab, string> = { items: "On the label", paper: "Layout and paper" };
 
 export function LabelEditor({
   template,
@@ -38,8 +45,9 @@ export function LabelEditor({
   issues,
   selectedId,
   onSelect,
+  tab,
+  onTab,
   canvas,
-  actions,
 }: {
   template: LabelTemplate;
   onChange: (t: LabelTemplate) => void;
@@ -48,9 +56,10 @@ export function LabelEditor({
   /** The element the toolbar edits; the first one when it is not on this label. */
   selectedId: string | null;
   onSelect: (id: string) => void;
-  /** The clickable preview, shown above the toolbar. */
+  tab: EditorTab;
+  onTab: (tab: EditorTab) => void;
+  /** The clickable preview: beside the controls, and in view while they scroll. */
   canvas: ReactNode;
-  actions?: ReactNode;
 }) {
   const { paper, layout } = template;
   const images = assets.filter((a) => a.kind === "image");
@@ -87,57 +96,95 @@ export function LabelEditor({
     setPaper({ ...p, dpi: paper.dpi, rounded: paper.rounded });
   };
 
+  const full = layout.elements.length >= MAX_ELEMENTS;
+
   return (
-    <div className="min-w-0 space-y-3">
-      <Panel title="Design" right={actions}>
-        <div className="space-y-4 p-4">
-          {canvas}
+    <div className="grid items-start gap-3 lg:grid-cols-[minmax(0,1fr)_minmax(320px,26rem)]">
+      <div className="min-w-0 lg:sticky lg:top-3">{canvas}</div>
 
-          <div className="flex flex-wrap items-center gap-1.5" role="toolbar" aria-label="Objects on the label">
-            {layout.elements.map((el) => {
-              const active = el.id === sel?.id;
-              return (
-                <button
-                  key={el.id}
-                  type="button"
-                  onClick={() => onSelect(el.id)}
-                  aria-pressed={active}
-                  title={elementLabel(el)}
-                  className={`max-w-[11rem] truncate rounded-md border px-2 py-1 text-[11px] ${
-                    active ? "border-jade bg-jade/15 text-bright" : flagged.has(el.id) ? "border-danger text-danger" : "border-ink-700 text-dim hover:text-bright"
-                  }`}
-                >
-                  {elementLabel(el)}
-                </button>
-              );
-            })}
-            <span className="mx-1 h-5 w-px bg-ink-700" aria-hidden />
-            {(Object.keys(KIND_NAME) as LabelElement["kind"][]).map((k) => (
-              <Button key={k} size="sm" disabled={layout.elements.length >= MAX_ELEMENTS} onClick={() => add(newElement(k, images))}>
-                + {KIND_NAME[k]}
-              </Button>
-            ))}
-          </div>
+      <Panel title={<Segmented label="Label settings" options={TABS} value={tab} onChange={onTab} />}>
+        {tab === "items" ? (
+          <div className="space-y-4 p-4">
+            {layout.elements.length === 0 ? (
+              <p className="text-[12px] text-dim">The label is empty. Add the internal name, text, an image or a code below.</p>
+            ) : (
+              <ul className="max-h-64 space-y-0.5 overflow-y-auto" aria-label="Items on the label, top to bottom">
+                {layout.elements.map((el) => {
+                  const active = el.id === sel?.id;
+                  return (
+                    <li key={el.id}>
+                      <button
+                        type="button"
+                        onClick={() => onSelect(el.id)}
+                        aria-pressed={active}
+                        className={`flex min-h-9 w-full items-center gap-3 rounded-lg px-3 text-left text-[12.5px] ${active ? "bg-ink-800 font-medium text-bright" : "text-dim hover:text-bright"}`}
+                      >
+                        <span className="min-w-0 flex-1 truncate">{elementLabel(el)}</span>
+                        {flagged.has(el.id) ? (
+                          <span className="shrink-0 text-[11px] text-danger">Needs fixing</span>
+                        ) : (
+                          el.kind === "text" && <span className="shrink-0 text-[11px] font-normal text-dim">Text</span>
+                        )}
+                      </button>
+                    </li>
+                  );
+                })}
+              </ul>
+            )}
 
-          {sel ? (
-            <div className={`rounded-md border p-3 ${flagged.has(sel.id) ? "border-danger" : "border-ink-700"}`}>
-              <div className="mb-2 flex items-center gap-2">
-                <span className="text-[12px] font-semibold text-bright">{KIND_NAME[sel.kind]}</span>
-                {flagged.has(sel.id) && <span className="text-[11px] text-danger">see the preview</span>}
-                <span className="ml-auto flex gap-1">
-                  <Button size="sm" onClick={() => move(at, at - 1)} disabled={at === 0} aria-label={`Move ${KIND_NAME[sel.kind]} ${at + 1} up`}>↑</Button>
-                  <Button size="sm" onClick={() => move(at, at + 1)} disabled={at === layout.elements.length - 1} aria-label={`Move ${KIND_NAME[sel.kind]} ${at + 1} down`}>↓</Button>
-                  <Button size="sm" disabled={layout.elements.length >= MAX_ELEMENTS} onClick={() => add({ ...sel, id: crypto.randomUUID() }, at + 1)}>Duplicate</Button>
-                  <Button size="sm" variant="danger" className="ml-3" onClick={remove} aria-label={`Delete ${KIND_NAME[sel.kind]} ${at + 1}`}>Delete</Button>
-                </span>
-              </div>
-              <ElementFields el={sel} assets={assets} onChange={(next) => setElements(layout.elements.map((x) => (x.id === sel.id ? next : x)))} />
+            <div className="flex flex-wrap items-center gap-1.5" role="group" aria-label="Add to the label">
+              <span className="mr-1 text-[12px] text-dim">Add</span>
+              <Button size="sm" disabled={full} onClick={() => add({ ...(newElement("text", images) as TextEl), text: "{title}", sizePt: 14, maxLines: 2 })}>Internal name</Button>
+              {(Object.keys(KIND_NAME) as LabelElement["kind"][]).map((k) => (
+                <Button key={k} size="sm" disabled={full} onClick={() => add(newElement(k, images))}>{KIND_NAME[k]}</Button>
+              ))}
             </div>
-          ) : (
-            <p className="text-[12px] text-mute">The label is empty: add text, an image, an ornament or a code.</p>
-          )}
 
-          <div className="grid grid-cols-2 gap-3 border-t border-ink-800 pt-3 md:grid-cols-4">
+            {sel && (
+              <div className="space-y-3 border-t border-ink-700 pt-4">
+                <div className="flex flex-wrap items-center gap-2">
+                  <h3 className="min-w-0 flex-1 truncate text-[13px] font-semibold text-bright">{elementLabel(sel)}</h3>
+                  <span className="flex gap-1">
+                    <Button size="sm" onClick={() => move(at, at - 1)} disabled={at === 0} title="Move up" aria-label={`Move ${KIND_NAME[sel.kind]} ${at + 1} up`}><Icon name="up" width={14} height={14} /></Button>
+                    <Button size="sm" onClick={() => move(at, at + 1)} disabled={at === layout.elements.length - 1} title="Move down" aria-label={`Move ${KIND_NAME[sel.kind]} ${at + 1} down`}><Icon name="down" width={14} height={14} /></Button>
+                    <Button size="sm" disabled={full} onClick={() => add({ ...sel, id: crypto.randomUUID() }, at + 1)}>Duplicate</Button>
+                    <Button size="sm" variant="danger" onClick={remove} aria-label={`Delete ${KIND_NAME[sel.kind]} ${at + 1}`}>Delete</Button>
+                  </span>
+                </div>
+                <ElementFields key={sel.id} el={sel} assets={assets} onChange={(next) => setElements(layout.elements.map((x) => (x.id === sel.id ? next : x)))} />
+              </div>
+            )}
+          </div>
+        ) : (
+          <div className="space-y-4 p-4">
+        <div className="grid grid-cols-2 gap-3">
+          <Pick label="Size" value={preset} onChange={choosePreset} className="col-span-2">
+            {PAPER_PRESETS.map((p) => (
+              <option key={p.key} value={p.key}>{p.label}</option>
+            ))}
+            <option value="custom">Custom size (NIIMBOT)</option>
+          </Pick>
+          {preset === "custom" ? (
+            <>
+              <Num label="Width" unit="mm" min={5} max={200} value={paper.widthMm} onChange={(widthMm) => setPaper({ widthMm })} />
+              <Num label="Height" unit="mm" min={5} max={200} value={paper.heightMm} onChange={(heightMm) => setPaper({ heightMm })} />
+            </>
+          ) : null}
+          <Pick label="Resolution" value={String(paper.dpi)} onChange={(v) => setPaper({ dpi: v === "203" ? 203 : 300 })}>
+            <option value="300">300 dpi (M2)</option>
+            <option value="203">203 dpi</option>
+          </Pick>
+          <label className="flex items-center gap-2 self-end pb-1.5 text-[12px] text-bright">
+            <input type="checkbox" className="w-auto" checked={paper.rounded} onChange={(e) => setPaper({ rounded: e.target.checked })} />
+            Rounded corners
+          </label>
+          {paper.target === "niimbot" && paper.widthMm > HEAD_MM && (
+            <p className="col-span-2 text-[11px] text-warn">
+              The M2 prints {HEAD_MM} mm across: on a {paper.widthMm} mm label the outer {Math.round(((paper.widthMm - HEAD_MM) / 2) * 10) / 10} mm on each side won&apos;t print.
+            </p>
+          )}
+        </div>
+          <div className="grid grid-cols-2 gap-3 border-t border-ink-700 pt-4">
             <Pick label="Arrangement" value={layout.arrangement} onChange={(v) => setLayout({ arrangement: v === "picture-left" ? "picture-left" : "column" })}>
               <option value="column">One column</option>
               <option value="picture-left">Picture on the left</option>
@@ -165,41 +212,9 @@ export function LabelEditor({
               </Pick>
             )}
           </div>
-        </div>
+          </div>
+        )}
       </Panel>
-
-      <Panel title="Paper">
-        <div className="grid grid-cols-2 gap-3 p-4 md:grid-cols-4">
-          <Pick label="Size" value={preset} onChange={choosePreset} className="col-span-2">
-            {PAPER_PRESETS.map((p) => (
-              <option key={p.key} value={p.key}>{p.label}</option>
-            ))}
-            <option value="custom">Custom size (NIIMBOT)</option>
-          </Pick>
-          {preset === "custom" ? (
-            <>
-              <Num label="Width" unit="mm" min={5} max={200} value={paper.widthMm} onChange={(widthMm) => setPaper({ widthMm })} />
-              <Num label="Height" unit="mm" min={5} max={200} value={paper.heightMm} onChange={(heightMm) => setPaper({ heightMm })} />
-            </>
-          ) : (
-            <div className="col-span-2" />
-          )}
-          <Pick label="Resolution" value={String(paper.dpi)} onChange={(v) => setPaper({ dpi: v === "203" ? 203 : 300 })}>
-            <option value="300">300 dpi (M2)</option>
-            <option value="203">203 dpi</option>
-          </Pick>
-          <label className="flex items-center gap-2 self-end pb-1.5 text-[12px] text-bright">
-            <input type="checkbox" className="w-auto" checked={paper.rounded} onChange={(e) => setPaper({ rounded: e.target.checked })} />
-            Rounded corners
-          </label>
-          {paper.target === "niimbot" && paper.widthMm > HEAD_MM && (
-            <p className="col-span-2 text-[11px] text-warn md:col-span-4">
-              The M2 prints {HEAD_MM} mm across: on a {paper.widthMm} mm label the outer {Math.round(((paper.widthMm - HEAD_MM) / 2) * 10) / 10} mm on each side won&apos;t print.
-            </p>
-          )}
-        </div>
-      </Panel>
-
     </div>
   );
 }

@@ -1,7 +1,7 @@
 import { requireSession } from "@/lib/auth";
-import { LabelsClient, type PreviewChoice } from "@/components/LabelsClient";
+import { LabelsClient } from "@/components/LabelsClient";
 import { getBenchData, listBatches, listBrandAssets, listInspiredOils, listLabelTemplates } from "@/db/queries";
-import { labelValues, resolveTitle } from "@/lib/labelFields";
+import { nameChoices } from "@/lib/labelNames";
 
 export const dynamic = "force-dynamic";
 export const metadata = { title: "Labels — Atelier" };
@@ -16,23 +16,13 @@ export default async function LabelsPage() {
     listInspiredOils(true), // deleted too: the title rule skips them itself
   ]);
 
-  // Each batch's field values are worked out here, so the browser gets a few strings per batch, not the library.
-  const previews: PreviewChoice[] = batches.flatMap((b) => {
-    const formula = formulas.find((f) => f.id === b.formulaId);
-    if (!formula) return [];
-    const { title } = resolveTitle({ batchId: b.id, formula, formulas, oils });
-    return [{
-      id: b.id,
-      label: `${b.code} · ${title || formula.name}`,
-      values: labelValues({
-        batch: b,
-        formula,
-        title,
-        maturationDays: settings.maturationDays,
-        macerationDays: settings.macerationDays,
-      }),
-    }];
-  });
-
-  return <LabelsClient templates={templates} assets={assets} previews={previews} />;
+  // Field values are worked out here, so the browser gets a few strings per perfume, not the library.
+  return (
+    <LabelsClient
+      templates={templates}
+      assets={assets}
+      names={nameChoices({ oils, formulas, batches, settings })}
+      unnamedOils={oils.filter((o) => !o.deletedAt && !o.internalName?.trim()).length}
+    />
+  );
 }

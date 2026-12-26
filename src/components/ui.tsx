@@ -698,6 +698,19 @@ export function SelectionBar({ count, onClear, onDelete, deleteLabel = "Delete",
   );
 }
 
+/** A few choices, one of them on. */
+export function Segmented<K extends string>({ label, options, value, onChange }: { label: string; options: Record<K, ReactNode>; value: K; onChange: (k: K) => void }) {
+  return (
+    <div className="m-seg flex-wrap" role="group" aria-label={label}>
+      {(Object.keys(options) as K[]).map((k) => (
+        <button key={k} type="button" aria-pressed={k === value} onClick={() => onChange(k)} className={k === value ? "m-bevel-raised font-medium !text-bright" : ""}>
+          {options[k]}
+        </button>
+      ))}
+    </div>
+  );
+}
+
 export type ViewMode = "cards" | "list";
 
 /** Cards or a table. With `onCompact` the table comes in two sizes, each its own choice; without `onChange` the page has no cards. */

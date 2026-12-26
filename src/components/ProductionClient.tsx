@@ -391,7 +391,6 @@ function LabelDialog({
   const html = (kind: LabelKind): BuiltInLabel["html"] => (o) =>
     labelSheetHtml({
       ...o,
-      format,
       kind,
       batch: { code: b.code, date: b.date, volumeMl: b.volumeMl, concentration: b.concentration, formulaName: f.name, formulaVersion: f.version },
       readyOn: readyOn(b.date, settings.maturationDays, settings.macerationDays),

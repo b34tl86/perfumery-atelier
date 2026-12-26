@@ -23,12 +23,13 @@ export function Num({ label, unit, value, onChange, min, max }: {
   min: number;
   max: number;
 }) {
-  const [text, setText] = useState<string | null>(null);
+  /** What was typed, and the value it stood for: an undo changes the value and drops the typing. */
+  const [typed, setTyped] = useState<{ text: string; value: number } | null>(null);
   const ok = (s: string) => {
     const n = Number(s);
     return s.trim() !== "" && Number.isFinite(n) && n >= min && n <= max;
   };
-  const shown = text ?? String(value);
+  const shown = typed?.value === value ? typed.text : String(value);
   return (
     <label className="block min-w-0 space-y-1">
       <span className={caption}>
@@ -44,10 +45,11 @@ export function Num({ label, unit, value, onChange, min, max }: {
         aria-invalid={!ok(shown) || undefined}
         title={`${min} to ${max}`}
         onChange={(e) => {
-          setText(e.target.value);
-          if (ok(e.target.value)) onChange(Number(e.target.value));
+          const text = e.target.value;
+          setTyped({ text, value: ok(text) ? Number(text) : value });
+          if (ok(text)) onChange(Number(text));
         }}
-        onBlur={() => setText(null)}
+        onBlur={() => setTyped(null)}
       />
     </label>
   );
@@ -133,15 +135,15 @@ function FieldText({ label, value, onChange }: { label: string; value: string; o
     });
   };
   return (
-    <div className="col-span-2 flex min-w-0 items-end gap-2 md:col-span-4">
-      <label className="block min-w-0 flex-1 space-y-1">
+    <div className="col-span-2 min-w-0 space-y-2">
+      <label className="block min-w-0 space-y-1">
         <span className={caption}>{label}</span>
         <input ref={input} type="text" value={value} onChange={(e) => onChange(e.target.value)} />
       </label>
-      <select value="" onChange={(e) => e.target.value && insert(e.target.value)} className="w-auto" aria-label="Insert field">
-        <option value="">Insert field</option>
+      <select value="" onChange={(e) => e.target.value && insert(e.target.value)} aria-label="Insert field">
+        <option value="">Insert internal name, volume, batch code…</option>
         {FIELD_KEYS.map((k) => (
-          <option key={k} value={k}>{`{${k}} · ${FIELD_NAMES[k]}`}</option>
+          <option key={k} value={k}>{`${FIELD_NAMES[k]} · {${k}}`}</option>
         ))}
       </select>
     </div>
@@ -151,7 +153,7 @@ function FieldText({ label, value, onChange }: { label: string; value: string; o
 /** Every setting of one layout element. */
 export function ElementFields({ el, assets, onChange }: { el: LabelElement; assets: Asset[]; onChange: (el: LabelElement) => void }) {
   const gap = <Num label="Gap above" unit="mm" min={0} max={50} value={el.gapMm} onChange={(gapMm) => onChange({ ...el, gapMm })} />;
-  const grid = "grid grid-cols-2 gap-3 md:grid-cols-4";
+  const grid = "grid grid-cols-2 gap-3";
 
   if (el.kind === "text") {
     const set = (p: Partial<typeof el>) => onChange({ ...el, ...p });
