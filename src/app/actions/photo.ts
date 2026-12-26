@@ -45,7 +45,7 @@ export async function findShopPhoto(links: string[], names: string): Promise<{ p
   return { error: missed.join(" ") };
 }
 
-/** One photo per material, kept with its documents so backups and permanent deletion already cover it. */
+/** One photo per material, kept with its documents so permanent deletion already covers it. Backups give photos their own files. */
 const photoId = (materialId: string) => `photo-${materialId}`;
 
 export interface SavedPhoto {

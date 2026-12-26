@@ -2,7 +2,7 @@
 
 import { useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import { applyRestore, createBackup, previewRestore, type RestorePreview } from "@/app/actions/backup";
+import { applyRestore, createBackup, createPhotoBackup, listPhotoFiles, previewRestore, type RestorePreview } from "@/app/actions/backup";
 import { Button, Panel } from "./ui";
 
 type Preview = Extract<RestorePreview, { ok: true }>;
@@ -25,7 +25,7 @@ const when = (iso: string) => new Date(iso).toLocaleString(undefined, { dateStyl
 export function BackupPanel() {
   const router = useRouter();
   const fileInput = useRef<HTMLInputElement>(null);
-  const [busy, setBusy] = useState<null | "backup" | "check" | "restore">(null);
+  const [busy, setBusy] = useState<null | "backup" | "photos" | "check" | "restore">(null);
   const [backupNote, setBackupNote] = useState<{ tone: "ok" | "error"; text: string; offerSmaller?: boolean } | null>(null);
   const [file, setFile] = useState<File | null>(null);
   const [preview, setPreview] = useState<Preview | null>(null);
@@ -45,6 +45,41 @@ export function BackupPanel() {
       text: `Saved ${result.fileName}${result.includesFiles ? "" : ", without pictures and document contents"}.`,
     });
     return true;
+  }
+
+  /** Downloads material photos in numbered files. Returns how many files were saved, or null if any could not be. */
+  async function downloadPhotos(ids?: string[]): Promise<number | null> {
+    const files = await listPhotoFiles(ids);
+    for (const [k, file] of files.entries()) {
+      setBackupNote({ tone: "ok", text: `Preparing photo file ${k + 1} of ${files.length}…` });
+      const result = await createPhotoBackup(file, k + 1, files.length);
+      if (!result.ok) {
+        setBackupNote({ tone: "error", text: `Photo file ${k + 1} of ${files.length} was not saved. ${result.error}` });
+        return null;
+      }
+      saveFile(result.fileName, result.base64);
+    }
+    const count = files.flat().length;
+    setBackupNote({
+      tone: "ok",
+      text:
+        count === 0
+          ? "There are no material photos to save."
+          : `Saved ${count} ${count === 1 ? "photo" : "photos"} in ${files.length} ${files.length === 1 ? "file" : "files"}.${files.length > 1 ? " Check that all of them are in your downloads: the browser may ask before saving several." : ""}`,
+    });
+    return files.length;
+  }
+
+  async function onDownloadPhotos() {
+    setBusy("photos");
+    setBackupNote(null);
+    try {
+      await downloadPhotos();
+    } catch {
+      setBackupNote({ tone: "error", text: "The photos could not all be downloaded. Nothing was changed." });
+    } finally {
+      setBusy(null);
+    }
   }
 
   async function onDownload(includeFiles: boolean) {
@@ -94,8 +129,9 @@ export function BackupPanel() {
     setBusy("restore");
     setRestoreNote(null);
     try {
-      // The bench as it is now is saved first, so this restore can itself be undone.
-      const saved = (await download(true)) || (await download(false));
+      // The bench as it is now is saved first, so this restore can itself be undone. Photos have files of their own.
+      const photoFiles = preview.photoIds.length > 0 ? await downloadPhotos(preview.photoIds) : 0;
+      const saved = photoFiles !== null && (preview.photosOnly || (await download(true)) || (await download(false)));
       if (!saved) {
         setRestoreNote({ tone: "error", text: "The bench could not be backed up first, so nothing was restored." });
         return;
@@ -107,7 +143,9 @@ export function BackupPanel() {
       if (result.ok) {
         setRestoreNote({
           tone: "ok",
-          text: `Restored ${result.written} ${result.written === 1 ? "item" : "items"}. A backup of the bench as it was has been saved to your downloads.`,
+          text: `Restored ${result.written} ${result.written === 1 ? "item" : "items"}.${
+            preview.photosOnly && photoFiles === 0 ? "" : ` A backup of ${preview.photosOnly ? "the photos as they were" : "the bench as it was"} has been saved to your downloads.`
+          }`,
         });
         reset();
         router.refresh();
@@ -134,11 +172,22 @@ export function BackupPanel() {
             <span className="mb-1 block text-[12px] font-semibold text-bright">Download a backup</span>
             <p className="max-w-md text-[11px] leading-relaxed text-mute">
               One file with every formula, accord, material, inspired oil, batch, evaluation, document and setting.
-              Sign-in accounts and AI keys are not in it.
+              Sign-in accounts and AI keys are not in it, and material photos have their own download below.
             </p>
           </div>
           <Button type="button" className="ml-auto" disabled={busy !== null} onClick={() => void onDownload(true)}>
             {busy === "backup" ? "Preparing…" : "Download backup"}
+          </Button>
+        </div>
+        <div className="flex flex-wrap items-center justify-between gap-4">
+          <div>
+            <span className="mb-1 block text-[12px] font-semibold text-bright">Download material photos</span>
+            <p className="max-w-md text-[11px] leading-relaxed text-mute">
+              Every material photo, in as many numbered files as it takes. Each file can be restored on its own, in any order.
+            </p>
+          </div>
+          <Button type="button" className="ml-auto" disabled={busy !== null} onClick={() => void onDownloadPhotos()}>
+            {busy === "photos" ? "Preparing…" : "Download photos"}
           </Button>
         </div>
         {backupNote && (
@@ -219,7 +268,7 @@ export function BackupPanel() {
                 </table>
                 <p className="text-[11px] leading-relaxed text-mute">
                   Changed items lose the edits made since {when(preview.createdAt)}. Before anything is written, a backup
-                  of the bench as it is now is downloaded, so this can be undone.
+                  of {preview.photosOnly ? "the photos it would replace" : "the bench as it is now"} is downloaded, so this can be undone.
                 </p>
                 <div className="flex flex-wrap items-end gap-2">
                   <div>

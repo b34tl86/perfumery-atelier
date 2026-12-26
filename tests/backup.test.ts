@@ -2,10 +2,12 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import fs from "node:fs";
 import path from "node:path";
+import { randomBytes } from "node:crypto";
+import { gzipSync } from "node:zlib";
 import { neon } from "@neondatabase/serverless";
 import { drizzle } from "drizzle-orm/neon-http";
 import * as schema from "../src/db/schema";
-import { BACKUP_TABLES, BACKUP_VERSION, buildBackup, parseBackup, planRestore, restoreStatements, toDbRow } from "../src/lib/backup";
+import { BACKUP_TABLES, BACKUP_VERSION, PHOTO_FILE_BYTES, buildBackup, parseBackup, photosIn, planRestore, restoreStatements, splitPhotos, toDbRow } from "../src/lib/backup";
 
 const read = (...p: string[]) => fs.readFileSync(path.join(__dirname, "..", "src", ...p), "utf8");
 const at = new Date("2026-10-12T10:00:00.000Z");
@@ -142,7 +144,7 @@ test("dates come back as dates and everything else as it was", () => {
 
 test("the actions are for someone signed in, and a restore needs the word typed", () => {
   const actions = read("app", "actions", "backup.ts");
-  for (const fn of ["createBackup", "previewRestore", "applyRestore"]) {
+  for (const fn of ["createBackup", "listPhotoFiles", "createPhotoBackup", "previewRestore", "applyRestore"]) {
     const from = actions.indexOf(`export async function ${fn}(`);
     assert.ok(from >= 0 && actions.slice(from, from + 300).includes("await requireSession();"), `${fn} checks the session first`);
   }
@@ -204,4 +206,44 @@ test("the statements a restore sends only add rows or set the plan's columns on 
   assert.ok(/on conflict \("code"\) do update set/.test(fx.sql));
   const ing = rendered.find((q) => q.sql.includes('"ingredients"'))!;
   assert.ok(ing.params.some((p) => p instanceof Date || p === "2026-10-12T10:00:00.000Z"), "dates are sent as dates");
+});
+
+test("photos are split into files that fit, with every photo in exactly one", () => {
+  const photos = Array.from({ length: 200 }, (_, k) => ({ id: `photo-${k}`, size: 20_000 + (k % 7) * 90_000 }));
+  const files = splitPhotos(photos);
+  assert.ok(files.length > 1);
+  assert.deepEqual(files.flat(), photos.map((p) => p.id), "none lost, none twice");
+  const size = new Map(photos.map((p) => [p.id, p.size]));
+  for (const file of files) assert.ok(file.reduce((sum, id) => sum + size.get(id)!, 0) <= PHOTO_FILE_BYTES);
+  assert.deepEqual(splitPhotos([]), []);
+  assert.deepEqual(splitPhotos([{ id: "photo-big", size: PHOTO_FILE_BYTES * 2 }]), [["photo-big"]], "no empty file before a big one");
+});
+
+test("a full photo file fits in a download and in an upload", () => {
+  // Random bytes, because a photo does not compress.
+  const photos = Array.from({ length: 40 }, (_, k) => ({ id: `photo-${k}`, bytes: randomBytes(150_000) }));
+  const [first] = splitPhotos(photos.map((p) => ({ id: p.id, size: p.bytes.length })));
+  const rows = photos.filter((p) => first.includes(p.id)).map((p) => ({ id: p.id, dataUrl: `data:image/jpeg;base64,${p.bytes.toString("base64")}` }));
+  const packed = gzipSync(JSON.stringify(buildBackup({ attachments: rows }, { now: at, includeFiles: true })));
+  assert.ok(packed.toString("base64").length <= 4_000_000 && packed.length <= 4 * 1024 * 1024, `${packed.length} bytes`);
+});
+
+test("one photo file restores alone and touches nothing but its own photos", () => {
+  const photo = (id: string, data: string) => ({ id, parentType: "ingredient", parentId: id.slice(6), fileName: "photo.jpeg", dataUrl: data, createdAt: at });
+  const backup = roundTrip({ attachments: [photo("photo-i1", "old"), photo("photo-i2", "two")] });
+  assert.deepEqual(photosIn(backup), { ids: ["photo-i1", "photo-i2"], only: true });
+  const now = { ...current(), attachments: [...current().attachments, photo("photo-i1", "new"), photo("photo-i3", "three")] };
+  const plan = planRestore(backup, now);
+  assert.equal(plan.total, 2);
+  assert.deepEqual(plan.writes.attachments.map((r) => [r.id, r.dataUrl]), [["photo-i1", "old"], ["photo-i2", "two"]]);
+  assert.deepEqual(photosIn(roundTrip(current())), { ids: [], only: false });
+  assert.deepEqual(photosIn(roundTrip({ ...current(), attachments: [photo("photo-i1", "x")] })), { ids: ["photo-i1"], only: false }, "an older backup with photos in it");
+  assert.equal(photosIn(roundTrip({})).only, false);
+});
+
+test("photos a restore could replace are saved before it writes", () => {
+  const panel = read("components", "BackupPanel.tsx");
+  const restore = panel.slice(panel.indexOf("async function onRestore"), panel.indexOf("const touched"));
+  const save = restore.indexOf("downloadPhotos(preview.photoIds)");
+  assert.ok(save >= 0 && save < restore.indexOf("applyRestore("));
 });

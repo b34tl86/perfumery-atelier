@@ -88,6 +88,38 @@ export function buildBackup(rows: Record<string, Row[]>, options: { now: Date; i
   };
 }
 
+/**
+ * Material photos sit in the attachments table under this prefix. They are kept
+ * out of the main backup and downloaded in files of their own, in the same
+ * format, so each of those is restored like any other backup.
+ */
+export const PHOTO_PREFIX = "photo-";
+
+/** Photo bytes per file: as base64 inside a hosted response this stays under 4 MB. */
+export const PHOTO_FILE_BYTES = 2_700_000;
+
+/** Which photos go in which file, in the order given. */
+export function splitPhotos(photos: { id: string; size: number }[]): string[][] {
+  const files: string[][] = [];
+  let used = Infinity;
+  for (const { id, size } of photos) {
+    if (used + size > PHOTO_FILE_BYTES) {
+      files.push([]);
+      used = 0;
+    }
+    files[files.length - 1].push(id);
+    used += size;
+  }
+  return files;
+}
+
+/** The photos a file carries, and whether it carries nothing else. */
+export function photosIn(backup: Backup): { ids: string[]; only: boolean } {
+  const ids = (backup.tables.attachments ?? []).map((row) => String(row.id)).filter((id) => id.startsWith(PHOTO_PREFIX));
+  const rows = Object.values(backup.tables).reduce((sum, table) => sum + table.length, 0);
+  return { ids, only: ids.length > 0 && ids.length === rows };
+}
+
 export type ParsedBackup = { ok: true; backup: Backup } | { ok: false; error: string };
 
 const isRecord = (v: unknown): v is Row => typeof v === "object" && v !== null && !Array.isArray(v);
