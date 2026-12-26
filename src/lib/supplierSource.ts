@@ -3,6 +3,7 @@ import "server-only";
 import { lookup } from "node:dns/promises";
 import { isIP } from "node:net";
 import { decodeEntities } from "./goodScents";
+import { addedSuppliers, hostOf } from "./suppliers";
 
 export interface SupplierPage {
   title: string;
@@ -34,6 +35,9 @@ const ALLOWED_DOMAINS = [
   "thegoodscentscompany.com",
 ];
 
+/** The sites above and those of the suppliers added in Settings. */
+const allowedDomains = () => [...ALLOWED_DOMAINS, ...addedSuppliers().flatMap((s) => (s.site ? [hostOf(s.site)] : []))];
+
 const MAX_PAGE_BYTES = 1_000_000;
 /** A shop's whole product list, of which only names and links are kept. */
 const MAX_LIST_BYTES = 12_000_000;
@@ -64,7 +68,7 @@ export function isPublicAddress(address: string): boolean {
   return false;
 }
 
-async function checkedUrl(rawUrl: string, domains = ALLOWED_DOMAINS): Promise<URL> {
+async function checkedUrl(rawUrl: string, domains = allowedDomains()): Promise<URL> {
   let url: URL;
   try {
     url = new URL(rawUrl);
@@ -131,11 +135,11 @@ function pageText(html: string): { title: string; text: string } {
   return { title: title || "Supplier product page", text: text.slice(0, MAX_PAGE_TEXT) };
 }
 
-/** The raw page behind an address on a supported site. `keepSeconds` lets a page that rarely changes be reused; `json` reads a shop's product data instead of a page. */
-export async function fetchSupplierHtml(sourceUrl: string, keepSeconds = 0, json = false, list = false): Promise<{ html: string; url: string }> {
+/** The raw page behind an address on a supported site. `keepSeconds` lets a page that rarely changes be reused; `json` reads a shop's product data instead of a page; `domains` is for checking a site before it is in the list. */
+export async function fetchSupplierHtml(sourceUrl: string, keepSeconds = 0, json = false, list = false, domains?: string[]): Promise<{ html: string; url: string }> {
   let current = sourceUrl;
   for (let redirect = 0; redirect <= 3; redirect++) {
-    const url = await checkedUrl(current);
+    const url = await checkedUrl(current, domains);
     const response = await fetch(url, {
       signal: AbortSignal.timeout(list ? 25_000 : 10_000),
       headers: { Accept: list ? "application/xml,text/html" : json ? "application/json" : "text/html,application/xhtml+xml", "User-Agent": "perfumery-atelier/1.0" },
@@ -172,7 +176,7 @@ export async function fetchSupplierPage(sourceUrl: string): Promise<SupplierPage
 
 /** A product photo from a supported shop, from where the Shopify shops keep theirs, or from Open Beauty Facts. */
 export async function fetchSupplierImage(address: string): Promise<Uint8Array<ArrayBuffer>> {
-  const url = await checkedUrl(address, [...ALLOWED_DOMAINS, "cdn.shopify.com", "images.openbeautyfacts.org"]);
+  const url = await checkedUrl(address, [...allowedDomains(), "cdn.shopify.com", "images.openbeautyfacts.org"]);
   const response = await fetch(url, {
     signal: AbortSignal.timeout(10_000),
     headers: { Accept: "image/jpeg,image/png,image/webp", "User-Agent": "perfumery-atelier/1.0" },

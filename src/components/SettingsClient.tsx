@@ -14,6 +14,8 @@ import {
   PageHeader,
 } from "@/components/ui";
 import { Tooltip } from "@/components/Tooltip";
+import { SupplierPanel } from "@/components/SupplierPanel";
+import type { SupplierRow } from "@/lib/suppliers";
 import { BackupPanel } from "@/components/BackupPanel";
 import { marginFromProfit, profitFromMargin } from "@/lib/inspired-oil-costing";
 import { MATERIAL_VIEWS } from "@/lib/format";
@@ -65,6 +67,7 @@ export function SettingsClient({
   hasAnthropicKey = false,
   account,
   ingredients = [],
+  suppliers = [],
   scheme = "dark",
   accent = "periwinkle",
   brandAssets = [],
@@ -82,6 +85,8 @@ export function SettingsClient({
   hasGoogleKey?: boolean;
   hasOpenaiKey?: boolean;
   hasAnthropicKey?: boolean;
+  /** Every supplier, with how many materials use it. */
+  suppliers?: SupplierRow[];
   ingredients?: Array<{ id: string; name: string }>;
   /** Uploaded fonts and images, without their contents. */
   brandAssets?: Array<{ id: string; kind: string; name: string; size: number }>;
@@ -555,6 +560,7 @@ export function SettingsClient({
                 </form>
               </Panel>
 
+              <SupplierPanel rows={suppliers} />
               </div>
               <div>
               <Panel title="Catalog Density & Bench Display">

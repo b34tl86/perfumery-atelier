@@ -1,3 +1,4 @@
+import { parseSuppliers, setAddedSuppliers } from "@/lib/suppliers";
 import "server-only";
 import { cache } from "react";
 import { asc, desc, eq, gte, sql, isNull, isNotNull, and, like, getTableColumns } from "drizzle-orm";
@@ -62,6 +63,7 @@ export const DEFAULT_SETTINGS: Settings = {
   googleApiKey: "",
   openaiApiKey: "",
   anthropicApiKey: "",
+  supplierShops: "[]",
   customFixatives: "Iso E Super, Ambroxan, Ambrocenide, Javanol, Galaxolide, Ethylene Brassylate, Fixateur 505",
   profileName: "",
   profileEmail: "",
@@ -76,6 +78,11 @@ export const getSettings = cache(async (): Promise<Settings> => {
   const rows = await getDb().select().from(settings).where(eq(settings.id, "settings"));
   return rows[0] ?? DEFAULT_SETTINGS;
 });
+
+/** Tells the shop readers which suppliers were added in Settings. Every server action that reads a shop calls this first. */
+export async function loadSuppliers() {
+  setAddedSuppliers(parseSuppliers((await getSettings()).supplierShops));
+}
 
 /**
  * Settings as they may be sent to the browser. Provider keys stay on the

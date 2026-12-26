@@ -3,7 +3,8 @@
 import { useEffect, useRef, useState } from "react";
 import type { SupplierOffer } from "@/db/schema";
 import { findAtShops, getShopPrice, type ShopSearchResult } from "@/app/actions/enrich";
-import { SEARCH_SHOPS, addFound, productKey, searchLink, searchTerms, type ShopHit } from "@/lib/shopSearch";
+import { readableShops } from "@/lib/shopPhoto";
+import { addFound, productKey, searchLink, searchTerms, type ShopHit } from "@/lib/shopSearch";
 import { Button } from "./ui";
 
 const KEY = "findAtShops";
@@ -12,11 +13,11 @@ const KEY = "findAtShops";
 function savedShops(): string[] {
   try {
     const saved: unknown = JSON.parse(localStorage.getItem(KEY) ?? "null");
-    if (Array.isArray(saved)) return SEARCH_SHOPS.filter((s) => saved.includes(s));
+    if (Array.isArray(saved)) return readableShops().filter((s) => saved.includes(s));
   } catch {
     // Private windows and blocked site data both throw.
   }
-  return SEARCH_SHOPS;
+  return readableShops();
 }
 
 /** Looks a material up at the ticked shops and adds the ticked results to its supplier list. Opened by a click, so it never renders on the server. */
@@ -50,7 +51,7 @@ export function FindAtShops({ query, suppliers, saved, onChange }: {
   );
 
   function toggleShop(shop: string) {
-    const next = SEARCH_SHOPS.filter((s) => (s === shop ? !shops.includes(s) : shops.includes(s)));
+    const next = readableShops().filter((s) => (s === shop ? !shops.includes(s) : shops.includes(s)));
     setShops(next);
     try {
       localStorage.setItem(KEY, JSON.stringify(next));
@@ -115,7 +116,7 @@ export function FindAtShops({ query, suppliers, saved, onChange }: {
     <div className="mb-3 space-y-3 rounded border border-ink-700 bg-ink-950/40 p-3 text-[12px]">
       <fieldset className="flex flex-wrap gap-x-4 gap-y-2">
         <legend className="mb-1 text-[11px] text-mute">Search in</legend>
-        {SEARCH_SHOPS.map((shop) => (
+        {readableShops().map((shop) => (
           <label key={shop} className="mb-0 flex cursor-pointer items-center gap-1.5 text-[12px] text-dim">
             <input type="checkbox" className="w-auto" checked={shops.includes(shop)} onChange={() => toggleShop(shop)} />
             {shop}

@@ -3,11 +3,12 @@
 import { and, eq, inArray, isNotNull } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
 import { getDb } from "@/db";
+import { loadSuppliers } from "@/db/queries";
 import { attachments, ingredients, inspiredOils } from "@/db/schema";
 import { requireSession } from "@/lib/auth";
-import { MAX_PHOTO_BYTES, PHOTOS_AT_ONCE, namesAgree, photoPage, photoPages, photoType, readPhoto, type ShopPhoto } from "@/lib/shopPhoto";
+import { MAX_PHOTO_BYTES, PHOTOS_AT_ONCE, namesAgree, photoPage, photoPages, photoType, readPhoto, readableShops, type ShopPhoto } from "@/lib/shopPhoto";
 import { catalogue } from "@/lib/shopCatalogue";
-import { SEARCH_SHOPS, bestByName, nameTerms, productKey, type ShopHit, type ShopProduct } from "@/lib/shopSearch";
+import { bestByName, nameTerms, productKey, type ShopHit, type ShopProduct } from "@/lib/shopSearch";
 import { shopProduct } from "@/lib/shopPrice";
 import { fetchSupplierHtml, fetchSupplierImage } from "@/lib/supplierSource";
 
@@ -16,6 +17,7 @@ const pause = (ms: number) => new Promise((done) => setTimeout(done, ms));
 /** The first photo on a material's own shop links, best shop first. Reads only; nothing is saved. */
 export async function findShopPhoto(links: string[], names: string): Promise<{ photo?: ShopPhoto; error?: string }> {
   await requireSession();
+  await loadSuppliers();
   const pages = photoPages(links.slice(0, 20).map(String));
   if (pages.length === 0) return { error: "Add a product link from Fraterworks, Aromology, Perfumer's Apprentice, PerfumersWorld or Bulkaroma first." };
   const missed: string[] = [];
@@ -149,6 +151,7 @@ export interface FoundPhoto {
  */
 export async function findPhotosFor(ids: string[]): Promise<{ found: FoundPhoto[]; unread: string[] }> {
   await requireSession();
+  await loadSuppliers();
   const wanted = ids.slice(0, PHOTOS_AT_ONCE).map(String);
   const rows = await getDb()
     .select({ id: ingredients.id, name: ingredients.name, synonym: ingredients.synonym, suppliers: ingredients.suppliers })
@@ -157,7 +160,7 @@ export async function findPhotosFor(ids: string[]): Promise<{ found: FoundPhoto[
   const unread: string[] = [];
   const shops: { shop: string; products: ShopProduct[] }[] = await Promise.all(
     // Perfumer's Apprentice has no list to look in, only its own search at one question every five seconds.
-    SEARCH_SHOPS.filter((shop) => shop !== "Perfumer's Apprentice").map(async (shop) => {
+    readableShops().filter((shop) => shop !== "Perfumer's Apprentice").map(async (shop) => {
       const products = await catalogue(shop).catch((err) => {
         console.error(`findPhotosFor: ${shop} failed:`, err);
         unread.push(shop);

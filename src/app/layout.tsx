@@ -11,6 +11,7 @@ import { DEFAULT_BENCH_PREFS, toBenchPrefs } from "@/lib/benchPrefs";
 import { BenchPrefsProvider } from "@/components/bench-prefs";
 import { currentUser, hasSession } from "@/lib/auth";
 import { PaletteProvider } from "@/components/PaletteProvider";
+import { SupplierList } from "@/components/SupplierList";
 import { Shell } from "@/components/Shell";
 import { PWARegister } from "@/components/PWARegister";
 import { PrivacyProvider } from "@/components/PrivacyProvider";
@@ -65,6 +66,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
   let counts = EMPTY_COUNTS;
   let prefs = DEFAULT_BENCH_PREFS;
   let ai: AIChoice[] = [];
+  let suppliers = "[]";
   let userName: string | null = null;
   try {
     if (await hasSession()) {
@@ -72,6 +74,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
       userName = user && (user.name || user.email);
       const settings = await getSettings();
       prefs = toBenchPrefs(settings);
+      suppliers = settings.supplierShops;
       ai = aiChoices(savedKeys(settings));
       counts = await getNavCounts(prefs.lowStockFloorG);
     }
@@ -94,6 +97,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
           Skip to content
         </a>
         <BenchPrefsProvider value={prefs} ai={ai}>
+          <SupplierList saved={suppliers} />
           <Sidebar counts={counts} user={userName} />
           <Shell>{children}</Shell>
           <PaletteProvider />

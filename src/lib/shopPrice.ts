@@ -1,5 +1,6 @@
 import { CURRENCIES } from "./currency";
 import { decodeEntities } from "./goodScents";
+import { addedSuppliers, hostOf } from "./suppliers";
 
 /** One pack a shop sells, priced in whatever currency its page uses. */
 export interface ShopPack {
@@ -25,11 +26,15 @@ export function shopProduct(link: string): { shop: string; page: string } | null
   } catch {
     return null;
   }
-  const shop = SHOPS[url.hostname.replace(/^www\./, "")];
+  const host = hostOf(url.href);
+  const shop = SHOPS[host] ?? addedSuppliers().find((s) => s.reads && hostOf(s.site) === host)?.name;
   const path = url.pathname.match(/^(\/[a-z]{2}(?:-[a-z]{2})?)?(?:\/collections\/[^/]+)?\/products\/([^/]+?)(?:\.js)?\/?$/i);
   if (url.protocol !== "https:" || !shop || !path) return null;
   return { shop, page: `https://${url.hostname}${path[1] ?? ""}/products/${path[2]}` };
 }
+
+/** Whether a shop's product pages are laid out in a way readShopInfo knows. An added shop's page is left to the AI reader. */
+export const knownLayout = (shop: string) => Object.values(SHOPS).includes(shop);
 
 /** Grams in a pack's name. Null when it does not plainly say, as with "10 ml" or "2 x 10g". */
 export function packGrams(name: string): number | null {

@@ -1,6 +1,7 @@
 import type { SupplierOffer } from "@/db/schema";
 import { decodeEntities } from "./goodScents";
-import { PHOTO_SHOPS, photoPage } from "./shopPhoto";
+import { photoPage } from "./shopPhoto";
+import { addedSuppliers } from "./suppliers";
 
 /** One product as a shop's own list names it. */
 export interface ShopProduct {
@@ -13,22 +14,21 @@ export interface ShopHit extends ShopProduct {
   shop: string;
 }
 
-/** The shops "Find at shops" can look in, in the owner's order. */
-export const SEARCH_SHOPS = PHOTO_SHOPS;
-
 /** The shops that publish a list of all their products, and where. */
-export const SITEMAP_SITES: Record<string, string> = {
+const SITEMAP_SITES: Record<string, string> = {
   Fraterworks: "https://fraterworks.com",
   Aromology: "https://aromology.com",
   Bulkaroma: "https://bulkaroma.com",
 };
+
+export const listSite = (shop: string): string | undefined => SITEMAP_SITES[shop] ?? addedSuppliers().find((s) => s.reads && s.name === shop)?.site;
 
 /** A shop's own search page, for a person to open. */
 export function searchLink(shop: string, term: string): string {
   const q = encodeURIComponent(term);
   if (shop === "Perfumer's Apprentice") return `https://shop.perfumersapprentice.com/isearch3?searchterm=${q}`;
   if (shop === "PerfumersWorld") return `https://www.perfumersworld.com/product-search.php?query=${q}`;
-  return `${SITEMAP_SITES[shop]}/search?q=${q}`;
+  return `${listSite(shop)}/search?q=${q}`;
 }
 
 const text = (html: string) => decodeEntities(html.replace(/<[^>]+>/g, " ")).replace(/\s+/g, " ").trim().slice(0, 160);

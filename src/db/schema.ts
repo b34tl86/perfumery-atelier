@@ -442,6 +442,8 @@ export const settings = pgTable("settings", {
   googleApiKey: text("google_api_key").notNull().default(""),
   openaiApiKey: text("openai_api_key").notNull().default(""),
   anthropicApiKey: text("anthropic_api_key").notNull().default(""),
+  /** Suppliers added in Settings, as JSON. See lib/suppliers.ts. */
+  supplierShops: text("supplier_shops").notNull().default("[]"),
   customFixatives: text("custom_fixatives").notNull().default("Iso E Super, Ambroxan, Ambrocenide, Javanol, Galaxolide, Ethylene Brassylate, Fixateur 505"),
   
   /* Profile & Account */

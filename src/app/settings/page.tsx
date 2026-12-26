@@ -3,6 +3,7 @@ import { requireSession } from "@/lib/auth";
 import { getSettings, listBrandAssets, listIngredients, toClientSettings } from "@/db/queries";
 import { BASE, CURRENCIES, FALLBACK_RATES } from "@/lib/currency";
 import { getRates, listRates } from "@/lib/fx";
+import { parseSuppliers, supplierRows } from "@/lib/suppliers";
 import { cookies } from "next/headers";
 import { SettingsClient } from "@/components/SettingsClient";
 import { ACCENT_COOKIE, accentOf, schemeOf, THEME_COOKIE } from "@/lib/theme";
@@ -40,6 +41,7 @@ export default async function SettingsPage() {
       account={{ email: account.email, name: account.name }}
       entries={entries} 
       aiGatewayConnected={aiGatewayConnected}
+      suppliers={supplierRows(ingredients, parseSuppliers(settings.supplierShops))}
       ingredients={ingredients}
       brandAssets={brandAssets}
       scheme={schemeOf(jar.get(THEME_COOKIE)?.value)}

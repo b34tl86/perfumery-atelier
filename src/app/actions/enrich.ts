@@ -1,6 +1,6 @@
 "use server";
 
-import { getSettings } from "@/db/queries";
+import { getSettings, loadSuppliers } from "@/db/queries";
 import { AI_MODELS } from "@/lib/aiModels";
 import { getAICandidates, savedKeys } from "@/lib/aiWrapper";
 import { ASK_LIMITS, askEach } from "@/lib/askAssistant";
@@ -10,9 +10,9 @@ import { findOnGoodScents, GOOD_SCENTS } from "@/lib/goodScents";
 import { casByName, isValidCas, lookupOnline } from "@/lib/onlineLookup";
 import { mergeSuggestions, readShopInfo } from "@/lib/shopInfo";
 import { searchShop } from "@/lib/shopCatalogue";
-import { SEARCH_SHOPS, searchTerms, type ShopProduct } from "@/lib/shopSearch";
-import { photoPage } from "@/lib/shopPhoto";
-import { pageCurrency, readPacks, readPagePacks, shopProduct, type ShopPack } from "@/lib/shopPrice";
+import { searchTerms, type ShopProduct } from "@/lib/shopSearch";
+import { photoPage, readableShops } from "@/lib/shopPhoto";
+import { knownLayout, pageCurrency, readPacks, readPagePacks, shopProduct, type ShopPack } from "@/lib/shopPrice";
 import { fetchSupplierHtml, fetchSupplierPage } from "@/lib/supplierSource";
 
 export interface EnrichResult {
@@ -38,6 +38,7 @@ export async function enrichMaterial(name: string, hint?: string, sourceUrl?: st
   let page: Awaited<ReturnType<typeof fetchSupplierPage>> | undefined;
   if (sourceUrl?.trim()) {
     try {
+      await loadSuppliers();
       page = await fetchSupplierPage(sourceUrl.trim());
     } catch (err) {
       return { ok: false, error: err instanceof Error ? err.message : String(err) };
@@ -109,8 +110,9 @@ function shopFailure(shop: string, err: unknown, instead: string): string {
 export async function lookupMaterialInfo(material: { name: string; synonym: string; cas: string; link: string }): Promise<EnrichResult> {
   await requireSession();
   if (!material.name.trim()) return { ok: false, error: "Enter a material name first." };
+  await loadSuppliers();
   const product = shopProduct(String(material.link));
-  if (!product) return lookupGoodScents(material);
+  if (!product || !knownLayout(product.shop)) return lookupGoodScents(material);
 
   let shop: EnrichResult;
   try {
@@ -157,9 +159,10 @@ async function shopTurn(shop: string) {
 /** The packs and prices on a supplier's product page. Reads only; nothing is saved. */
 export async function getShopPrice(link: string): Promise<ShopPriceResult> {
   await requireSession();
+  await loadSuppliers();
   const product = photoPage(String(link));
   const failed = (error: string): ShopPriceResult => ({ packs: [], currency: "", error });
-  if (!product) return failed("Paste a product link from Bulkaroma, Aromology, Fraterworks, PerfumersWorld or Perfumer's Apprentice.");
+  if (!product) return failed("Paste a product link from Bulkaroma, Aromology, Fraterworks, PerfumersWorld Perfumer's Apprentice or a shop added in Settings.");
   const { shop } = product;
   const unsized = `${shop}'s page does not give a price for a pack in grams. Type the price instead.`;
   try {
@@ -187,10 +190,11 @@ export interface ShopSearchResult {
 /** What the chosen shops sell under a material's names. One shop failing does not hold up the rest. Reads only; nothing is saved. */
 export async function findAtShops(query: string, shops: string[]): Promise<ShopSearchResult[]> {
   await requireSession();
+  await loadSuppliers();
   const terms = searchTerms(String(query).slice(0, 400));
   if (terms.length === 0) return [];
   return Promise.all(
-    SEARCH_SHOPS.filter((shop) => shops.includes(shop)).map(async (shop) => {
+    readableShops().filter((shop) => shops.includes(shop)).map(async (shop) => {
       try {
         return { shop, products: await searchShop(shop, terms) };
       } catch (err) {

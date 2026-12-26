@@ -1,5 +1,6 @@
 import { decodeEntities } from "./goodScents";
 import { shopProduct } from "./shopPrice";
+import { addedSuppliers } from "./suppliers";
 
 /** A photo found on a shop's page, ready to look at. Nothing is saved until the material is. */
 export interface ShopPhoto {
@@ -12,8 +13,11 @@ export interface ShopPhoto {
   doubtful: boolean;
 }
 
-/** The owner's order: the first shop with a photo wins. */
-export const PHOTO_SHOPS = ["Fraterworks", "Aromology", "Perfumer's Apprentice", "PerfumersWorld", "Bulkaroma"];
+/** The owner's order: the first shop with a photo wins. Shops added in Settings come after these. */
+const PHOTO_SHOPS = ["Fraterworks", "Aromology", "Perfumer's Apprentice", "PerfumersWorld", "Bulkaroma"];
+
+/** Every shop that can be read. */
+export const readableShops = () => [...PHOTO_SHOPS, ...addedSuppliers().filter((s) => s.reads).map((s) => s.name)];
 
 /** The shop and page behind a product link, for every shop photos are read from. */
 export function photoPage(link: string): { shop: string; page: string } | null {
@@ -39,7 +43,7 @@ export function photoPage(link: string): { shop: string; page: string } | null {
 /** One page per shop, best shop first. */
 export function photoPages(links: string[]): { shop: string; page: string }[] {
   const pages = links.flatMap((l) => photoPage(l) ?? []);
-  return PHOTO_SHOPS.flatMap((shop) => pages.find((p) => p.shop === shop) ?? []);
+  return readableShops().flatMap((shop) => pages.find((p) => p.shop === shop) ?? []);
 }
 
 /** The product's name and photo address in what a shop sent: product data from the Shopify shops, a page from the others. */

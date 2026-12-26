@@ -1,21 +1,20 @@
 import "server-only";
 
 import { unstable_cache } from "next/cache";
-import { SITEMAP_SITES, matchProducts, readPerfumersApprentice, readPerfumersWorld, readSitemap, readSitemapIndex, searchLink, type ShopProduct } from "./shopSearch";
+import { listSite, matchProducts, readPerfumersApprentice, readPerfumersWorld, readSitemap, readSitemapIndex, searchLink, type ShopProduct } from "./shopSearch";
 import { fetchSupplierList } from "./supplierSource";
 
 const DAY = 86_400;
 const pause = (ms: number) => new Promise((done) => setTimeout(done, ms));
 
-/** Every product a shop lists. Read once a day; a failed read is not kept. */
-export const catalogue = unstable_cache(
-  async (shop: string): Promise<ShopProduct[]> => {
+const kept = unstable_cache(
+  async (shop: string, site: string | undefined): Promise<ShopProduct[]> => {
     let products: ShopProduct[] = [];
     if (shop === "PerfumersWorld") {
       // Its search page carries the whole range, whatever is asked for.
       products = readPerfumersWorld(await fetchSupplierList(searchLink(shop, "iso e super")));
     } else {
-      const site = SITEMAP_SITES[shop];
+      if (!site) throw new Error(`${shop} has no product list.`);
       for (const list of readSitemapIndex(await fetchSupplierList(`${site}/sitemap.xml`), site)) {
         await pause(1000);
         products.push(...readSitemap(await fetchSupplierList(list)));
@@ -27,6 +26,9 @@ export const catalogue = unstable_cache(
   ["shop-catalogue-2"],
   { revalidate: DAY },
 );
+
+/** Every product a shop lists. Read once a day; a failed read is not kept. */
+export const catalogue = (shop: string) => kept(shop, listSite(shop));
 
 const apprentice = unstable_cache(
   async (term: string) => readPerfumersApprentice(await fetchSupplierList(searchLink("Perfumer's Apprentice", term))),

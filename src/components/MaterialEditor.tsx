@@ -31,7 +31,8 @@ import {
 import { allergenNames, withAllergens } from "@/lib/materialFill";
 import type { SuggestedMaterial } from "@/lib/materialLookup";
 import { isValidCas } from "@/lib/onlineLookup";
-import { shopProduct } from "@/lib/shopPrice";
+import { knownLayout, shopProduct } from "@/lib/shopPrice";
+import { addedSuppliers } from "@/lib/suppliers";
 import { FindAtShops } from "./FindAtShops";
 import { LookupSources } from "./LookupSources";
 import { AllergenChecklist, Field, IssueText, NumberInput, ScaleInput, TagInput } from "./MaterialFields";
@@ -153,7 +154,7 @@ export function useMaterialEditor(material: Ingredient | null, startSection: Sec
       let res: EnrichResult;
       if (source === "find") {
         // A page the reader does not know is left to the AI.
-        const otherPage = productUrl.trim() && !shopProduct(productUrl) ? productUrl.trim() : undefined;
+        const otherPage = productUrl.trim() && !knownLayout(shopProduct(productUrl)?.shop ?? "") ? productUrl.trim() : undefined;
         res = await lookupMaterialInfo({ name, synonym: hint, cas: draft.cas, link: productUrl });
         if (!res.ok && turn === lookup.current) {
           const missed = res.error;
@@ -356,7 +357,7 @@ export function MaterialEditor({
   );
 
   const knownSuppliers = useMemo(() => {
-    const names = new Set<string>();
+    const names = new Set(addedSuppliers().map((s) => s.name));
     for (const m of library) {
       for (const sup of m.suppliers) {
         if (sup.name && sup.name.trim()) names.add(sup.name.trim());
@@ -1222,7 +1223,7 @@ export function MaterialEditor({
               />
             )}
             <p className="mb-2 text-[11px] text-mute">
-              Paste a link from Bulkaroma, Aromology, Fraterworks, PerfumersWorld or Perfumer&apos;s Apprentice and press Get price. It reads the price for the grams in the row. All prices are converted to AED when you save.
+              Paste a link from Bulkaroma, Aromology, Fraterworks, PerfumersWorld, Perfumer&apos;s Apprentice or a shop you added in Settings and press Get price. It reads the price for the grams in the row. All prices are converted to AED when you save.
               {preferred && ` Costing uses ${preferred.name.trim() || "the primary offer"}.`}
             </p>
             {issueFor("suppliers") && <IssueText issue={issueFor("suppliers")!} />}
