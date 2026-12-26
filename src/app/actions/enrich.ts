@@ -9,6 +9,8 @@ import { askAboutMaterial, Suggested, type Source, type SuggestedMaterial } from
 import { findOnGoodScents, GOOD_SCENTS } from "@/lib/goodScents";
 import { casByName, isValidCas, lookupOnline } from "@/lib/onlineLookup";
 import { mergeSuggestions, readShopInfo } from "@/lib/shopInfo";
+import { searchShop } from "@/lib/shopCatalogue";
+import { SEARCH_SHOPS, searchTerms, type ShopProduct } from "@/lib/shopSearch";
 import { pageCurrency, readPacks, shopProduct, type ShopPack } from "@/lib/shopPrice";
 import { fetchSupplierHtml, fetchSupplierPage } from "@/lib/supplierSource";
 
@@ -156,6 +158,29 @@ export async function getShopPrice(link: string): Promise<ShopPriceResult> {
   } catch (err) {
     return failed(shopFailure(shop, err, "Open the page and type the price."));
   }
+}
+
+export interface ShopSearchResult {
+  shop: string;
+  products: ShopProduct[];
+  error?: string;
+}
+
+/** What the chosen shops sell under a material's names. One shop failing does not hold up the rest. Reads only; nothing is saved. */
+export async function findAtShops(query: string, shops: string[]): Promise<ShopSearchResult[]> {
+  await requireSession();
+  const terms = searchTerms(String(query).slice(0, 400));
+  if (terms.length === 0) return [];
+  return Promise.all(
+    SEARCH_SHOPS.filter((shop) => shops.includes(shop)).map(async (shop) => {
+      try {
+        return { shop, products: await searchShop(shop, terms) };
+      } catch (err) {
+        console.error(`findAtShops: ${shop} failed:`, err);
+        return { shop, products: [], error: `${shop} could not be read right now. Open its search and paste the link.` };
+      }
+    }),
+  );
 }
 
 /** Keyless lookup from PubChem and Wikipedia; no AI involved. */

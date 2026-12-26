@@ -32,6 +32,7 @@ import { allergenNames, withAllergens } from "@/lib/materialFill";
 import type { SuggestedMaterial } from "@/lib/materialLookup";
 import { isValidCas } from "@/lib/onlineLookup";
 import { shopProduct } from "@/lib/shopPrice";
+import { FindAtShops } from "./FindAtShops";
 import { LookupSources } from "./LookupSources";
 import { AllergenChecklist, Field, IssueText, NumberInput, ScaleInput, TagInput } from "./MaterialFields";
 import { type MaterialPhotoState, PhotoEdit } from "./MaterialPhoto";
@@ -343,6 +344,7 @@ export function MaterialEditor({
   const { draft: d, set, patch, dirty, issues, issueFor, section, setSection, enrich } = editor;
   const [customStrength, setCustomStrength] = useState(false);
   const [newStrength, setNewStrength] = useState("");
+  const [finding, setFinding] = useState(false);
 
   /** Props every Field takes for one draft field. */
   const f = (field: DraftField) => ({ issue: issueFor(field), dirty: dirty.has(field) });
@@ -1193,19 +1195,32 @@ export function MaterialEditor({
           <Group
             title="Suppliers"
             aside={
-              <Button
-                type="button"
-                onClick={() =>
-                  setSuppliers([
-                    ...suppliers,
-                    { name: "", pricePerG: 0, sourceCurrency: "AED", sourceAmount: 0, preferred: suppliers.length === 0 },
-                  ])
-                }
-              >
-                Add supplier
-              </Button>
+              <div className="flex flex-wrap gap-2">
+                <Button type="button" aria-expanded={finding} onClick={() => setFinding(!finding)}>
+                  {finding ? "Close search" : "Find at shops"}
+                </Button>
+                <Button
+                  type="button"
+                  onClick={() =>
+                    setSuppliers([
+                      ...suppliers,
+                      { name: "", pricePerG: 0, sourceCurrency: "AED", sourceAmount: 0, preferred: suppliers.length === 0 },
+                    ])
+                  }
+                >
+                  Add supplier
+                </Button>
+              </div>
             }
           >
+            {finding && (
+              <FindAtShops
+                query={[d.name, d.synonym].filter((x) => x.trim()).join(", ")}
+                suppliers={suppliers}
+                saved={{ amount: parseNum(d.pricePerG) || 0, currency: d.priceCurrency }}
+                onChange={setSuppliers}
+              />
+            )}
             <p className="mb-2 text-[11px] text-mute">
               Paste a Bulkaroma, Aromology or Fraterworks link and press Get price. It reads the price for the grams in the row. All prices are converted to AED when you save.
               {preferred && ` Costing uses ${preferred.name.trim() || "the primary offer"}.`}

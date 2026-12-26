@@ -116,7 +116,7 @@ On the material's card, and large when a material is opened. Lists and formula s
 - Shop text is untrusted: shown as plain text, never as page code.
 - Each server request must finish within 60 seconds.
 - Photos are not loaded with the material list. They need a new database table, added with a script in `scripts/` as before, and the owner is asked before it runs on the live database. Backups must include them.
-- A backup today is one file of about 3 MB at most, which some 40 to 75 photos would fill. Photos therefore get their own "Photos" download, split into numbered files under the limit, each of which can be restored alone. The present backup stays as it is and says that photos are separate. This lands before the bulk page. (My call.)
+- A backup today is one file of about 3 MB at most, which some 40 to 75 photos would fill. Photos therefore get their own "Photos" download, split into numbered files under the limit, each of which can be restored alone. The present backup stays as it is and says that photos are separate. This lands before the bulk page. (My call.) Built 26 December 2026.
 - Signed-in owner only.
 
 ## Left to the builder
@@ -126,6 +126,16 @@ Whether matching reads the shop's product list or its search, the exact photo si
 ## Already built (25 December 2026, on the owner's request)
 
 Get price in the Suppliers list, and reading a material's details from a Fraterworks, Aromology or Bulkaroma link, joined with The Good Scents Company, in the editor's "Get information" bar. Photos, looking a material up by name, and the bulk page are not built.
+
+## Find at shops (26 December 2026, on the owner's request)
+
+**What and why:** find a material at the shops by name and put the product link in its Suppliers list, without leaving the material.
+
+**Decided by the owner:** tick boxes for which shops are searched, and for which results are added.
+
+**Approaches:** reading each shop's published product list once a day (picked: few requests, instant repeats), asking each shop's search every time (more requests, and the shops refuse easily), or only opening the shop's search in the browser (kept as the way out when a shop refuses). Perfumer's Apprentice has no list, so its search page is read, each term once a day.
+
+**Rules:** nothing is ticked or saved unasked. A shop already in the list without a link gets the link only. The primary row never changes. The first supplier of a material with a saved price carries that price, so costs stay the same. Other new rows get the smallest pack in stock where the price can be read.
 
 ## Order of work
 

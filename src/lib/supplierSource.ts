@@ -35,6 +35,8 @@ const ALLOWED_DOMAINS = [
 ];
 
 const MAX_PAGE_BYTES = 1_000_000;
+/** A shop's whole product list, of which only names and links are kept. */
+const MAX_LIST_BYTES = 12_000_000;
 const MAX_PAGE_TEXT = 24_000;
 
 export function isPublicAddress(address: string): boolean {
@@ -84,9 +86,9 @@ async function checkedUrl(rawUrl: string, domains = ALLOWED_DOMAINS): Promise<UR
   return url;
 }
 
-async function readBounded(response: Response): Promise<Uint8Array<ArrayBuffer>> {
+async function readBounded(response: Response, max = MAX_PAGE_BYTES): Promise<Uint8Array<ArrayBuffer>> {
   const contentLength = Number(response.headers.get("content-length") ?? 0);
-  if (contentLength > MAX_PAGE_BYTES) throw new Error("The supplier page is too large to read safely.");
+  if (contentLength > max) throw new Error("The supplier page is too large to read safely.");
   if (!response.body) return new Uint8Array();
 
   const reader = response.body.getReader();
@@ -97,7 +99,7 @@ async function readBounded(response: Response): Promise<Uint8Array<ArrayBuffer>>
       const { done, value } = await reader.read();
       if (done) break;
       bytes += value.byteLength;
-      if (bytes > MAX_PAGE_BYTES) {
+      if (bytes > max) {
         await reader.cancel();
         throw new Error("The supplier page is too large to read safely.");
       }
@@ -130,13 +132,13 @@ function pageText(html: string): { title: string; text: string } {
 }
 
 /** The raw page behind an address on a supported site. `keepSeconds` lets a page that rarely changes be reused; `json` reads a shop's product data instead of a page. */
-export async function fetchSupplierHtml(sourceUrl: string, keepSeconds = 0, json = false): Promise<{ html: string; url: string }> {
+export async function fetchSupplierHtml(sourceUrl: string, keepSeconds = 0, json = false, list = false): Promise<{ html: string; url: string }> {
   let current = sourceUrl;
   for (let redirect = 0; redirect <= 3; redirect++) {
     const url = await checkedUrl(current);
     const response = await fetch(url, {
-      signal: AbortSignal.timeout(10_000),
-      headers: { Accept: json ? "application/json" : "text/html,application/xhtml+xml", "User-Agent": "perfumery-atelier/1.0" },
+      signal: AbortSignal.timeout(list ? 25_000 : 10_000),
+      headers: { Accept: list ? "application/xml,text/html" : json ? "application/json" : "text/html,application/xhtml+xml", "User-Agent": "perfumery-atelier/1.0" },
       ...(keepSeconds ? { next: { revalidate: keepSeconds } } : { cache: "no-store" as const }),
       redirect: "manual",
     });
@@ -148,12 +150,17 @@ export async function fetchSupplierHtml(sourceUrl: string, keepSeconds = 0, json
     }
     if (!response.ok) throw new Error(`Supplier page returned HTTP ${response.status}.`);
     const contentType = response.headers.get("content-type") ?? "";
-    if (!(json ? /json|javascript/i : /text\/html|application\/xhtml\+xml/i).test(contentType)) {
+    if (!(list ? /xml|text\/html/i : json ? /json|javascript/i : /text\/html|application\/xhtml\+xml/i).test(contentType)) {
       throw new Error("The selected source is not an HTML product page.");
     }
-    return { html: new TextDecoder().decode(await readBounded(response)), url: url.toString() };
+    return { html: new TextDecoder().decode(await readBounded(response, list ? MAX_LIST_BYTES : MAX_PAGE_BYTES)), url: url.toString() };
   }
   throw new Error("Could not load the supplier page.");
+}
+
+/** A shop's published product list or search page, which may be far larger than a product page. */
+export async function fetchSupplierList(address: string): Promise<string> {
+  return (await fetchSupplierHtml(address, 0, false, true)).html;
 }
 
 export async function fetchSupplierPage(sourceUrl: string): Promise<SupplierPage> {
