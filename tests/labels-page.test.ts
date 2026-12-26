@@ -57,7 +57,7 @@ test("layout issues and render errors read in plain words", () => {
   const t = { id: "t", ...starterTemplate("T", "Maison Rivera Perfumery") } as LabelTemplate;
   assert.equal(
     issueText({ elementId: "title", kind: "overflow", detail: "does not fit in 2 lines at 12 pt" }, t),
-    "'{title}' doesn't fit — shorten it, lower the size or allow more lines",
+    "'Internal name' doesn't fit — shorten it, lower the size or allow more lines",
   );
   assert.match(issueText({ elementId: "volume", kind: "overflow", detail: "the label is too short for everything on it" }, t), /too short/);
   const orn = t.layout.elements.find((e) => e.kind === "ornament")!.id;

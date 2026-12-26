@@ -1,19 +1,23 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
-import type { FieldKey } from "@/lib/labelFields";
-import type { ElementBox, LayoutIssue } from "@/lib/labelLayout";
+import { useEffect, useRef, useState, type ReactNode } from "react";
+import { sayFields, type FieldKey } from "@/lib/labelFields";
+import { overlapping } from "@/lib/labelAlign";
+import type { LayoutIssue } from "@/lib/labelLayout";
 import { renderLabel } from "@/lib/labelRender";
 import type { LabelTemplate } from "@/lib/labelTemplate";
 
 export type AssetInfo = { id: string; kind: string; name: string };
+
+/** Where everything was drawn, in label px. */
+export type DrawnLabel = Omit<Awaited<ReturnType<typeof renderLabel>>, "issues">;
 
 /** What an element is called in a message: its own text for a text line. */
 function elementName(t: LabelTemplate, id: string): string {
   if (id === "picture") return "The picture";
   const el = t.layout.elements.find((e) => e.id === id);
   if (!el) return "An element";
-  if (el.kind === "text") return `'${el.text}'`;
+  if (el.kind === "text") return `'${sayFields(el.text)}'`;
   return { image: "The image", ornament: "The ornament", qr: "The QR code", barcode: "The barcode" }[el.kind];
 }
 
@@ -22,6 +26,7 @@ export function issueText(issue: LayoutIssue, t: LabelTemplate): string {
   const what = elementName(t, issue.elementId);
   switch (issue.kind) {
     case "overflow":
+      if (issue.detail === "moved past the edge") return `${what} is moved past the edge of what prints — drag it back or reset its position`;
       if (issue.detail.startsWith("the label is too short")) return `The label is too short for everything from ${what.replace(/^(The|An) /, (m) => m.toLowerCase())} down — lower sizes, reduce gaps or remove something`;
       if (t.layout.elements.find((e) => e.id === issue.elementId)?.kind === "text") return `${what} doesn't fit — shorten it, lower the size or allow more lines`;
       return `${what} is wider than the label — make it smaller`;
@@ -56,8 +61,9 @@ export function LabelPreview({
   assets,
   compact = false,
   onIssues,
-  selectedId,
-  onSelect,
+  onDrawn,
+  overlay,
+  stage = false,
 }: {
   template: LabelTemplate;
   values: Record<FieldKey, string>;
@@ -66,22 +72,26 @@ export function LabelPreview({
   compact?: boolean;
   /** Told the issues after every render, so the editor can mark elements. */
   onIssues?: (issues: LayoutIssue[], error: string | null) => void;
-  /** The element outlined in the preview. */
-  selectedId?: string | null;
-  /** Given: a click on the preview selects the element nearest it. */
-  onSelect?: (id: string) => void;
+  /** Told where everything is after every render. */
+  onDrawn?: (drawn: DrawnLabel) => void;
+  /** Laid over the label, the same size. */
+  overlay?: ReactNode;
+  /** On a dotted work surface, as tall as the window has room for. */
+  stage?: boolean;
 }) {
   const canvas = useRef<HTMLCanvasElement>(null);
   const [issues, setIssues] = useState<LayoutIssue[]>([]);
   const [error, setError] = useState<string | null>(null);
-  const [bands, setBands] = useState<{ boxes: ElementBox[]; heightPx: number }>({ boxes: [], heightPx: 1 });
+  const [clash, setClash] = useState<[string, string] | null>(null);
   /** Kept through a failed render, so the editor's red outlines don't vanish with it. */
   const lastIssues = useRef<LayoutIssue[]>([]);
   /** The template lastIssues belong to: starter templates share element ids, so another's must not mark this one. */
   const shownId = useRef(template.id);
   const report = useRef(onIssues);
+  const tell = useRef(onDrawn);
   useEffect(() => {
     report.current = onIssues;
+    tell.current = onDrawn;
   });
 
   useEffect(() => {
@@ -100,7 +110,8 @@ export function LabelPreview({
         canvas.current.getContext("2d")?.drawImage(off, 0, 0);
         lastIssues.current = r.issues;
         setIssues(r.issues);
-        setBands({ boxes: r.boxes, heightPx: r.heightPx });
+        setClash(overlapping(template.layout.elements, r.boxes));
+        tell.current?.(r);
         setError(null);
         report.current?.(r.issues, null);
       })
@@ -119,32 +130,19 @@ export function LabelPreview({
   }, [template, values, assets]);
 
   const { widthMm, heightMm, rounded } = template.paper;
-  const selected = bands.boxes.find((b) => b.id === selectedId);
-  const pick = (e: React.MouseEvent<HTMLCanvasElement>) => {
-    if (!onSelect || !bands.boxes.length) return;
-    const rect = e.currentTarget.getBoundingClientRect();
-    const y = ((e.clientY - rect.top) / rect.height) * bands.heightPx;
-    const dist = (b: ElementBox) => (y < b.y ? b.y - y : y > b.y + b.h ? y - b.y - b.h : 0);
-    onSelect(bands.boxes.reduce((best, b) => (dist(b) < dist(best) ? b : best)).id);
-  };
   return (
     <div className={compact ? "" : "space-y-2"}>
+      <div className={stage ? "bench-plot overflow-hidden rounded-xl bg-ink-950 p-4 sm:p-7" : ""}>
       <div className="relative mx-auto w-fit max-w-full">
         <canvas
           ref={canvas}
           role="img"
           aria-label={`Preview of ${template.name}, ${widthMm} x ${heightMm} mm`}
-          onClick={pick}
-          className={`block border border-ink-600 bg-ink-950 ${rounded ? "rounded-lg" : ""} ${onSelect ? "cursor-pointer" : ""}`}
-          style={{ aspectRatio: `${widthMm} / ${heightMm}`, width: "auto", height: "auto", maxWidth: "100%", maxHeight: compact ? 56 : 420 }}
+          className={`block border border-ink-600 bg-ink-950 ${rounded ? "rounded-lg" : ""}`}
+          style={{ aspectRatio: `${widthMm} / ${heightMm}`, width: "auto", height: "auto", maxWidth: "100%", maxHeight: compact ? 56 : stage ? "clamp(260px, calc(100dvh - 430px), 590px)" : 420 }}
         />
-        {selected && (
-          <div
-            aria-hidden
-            className="pointer-events-none absolute inset-x-0 rounded-sm border border-dashed border-jade"
-            style={{ top: `${(selected.y / bands.heightPx) * 100}%`, height: `${Math.max(selected.h / bands.heightPx, 0.01) * 100}%` }}
-          />
-        )}
+        {overlay}
+      </div>
       </div>
       {!compact && (error || issues.length > 0) && (
         <ul className="space-y-1 text-[11px] leading-snug text-danger" role="alert">
@@ -153,6 +151,9 @@ export function LabelPreview({
             <li key={k}>{issueText(i, template)}</li>
           ))}
         </ul>
+      )}
+      {!compact && clash && (
+        <p className="text-[11px] leading-snug text-warn" role="status">{elementName(template, clash[0])} and {elementName(template, clash[1])} overlap with this name. It can still print.</p>
       )}
     </div>
   );

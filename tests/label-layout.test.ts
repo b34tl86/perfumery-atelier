@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { SAMPLE_VALUES } from "../src/lib/labelFields";
 import { cssFont, layoutLabel, type DrawOp, type Measure } from "../src/lib/labelLayout";
-import { PAPER_PRESETS, parseLayout, starterTemplate, type LabelElement, type LabelTemplate, type TextEl } from "../src/lib/labelTemplate";
+import { moveTo, PAPER_PRESETS, parseLayout, starterTemplate, type LabelElement, type LabelTemplate, type TextEl } from "../src/lib/labelTemplate";
 
 const measure: Measure = (t, f) => t.length * (f.sizePx * 0.6 + f.letterSpacingPx);
 const mm = 300 / 25.4;
@@ -212,4 +212,25 @@ test("a template saved before bold and italic still opens, plain", () => {
   const old = { arrangement: "column", pictureAssetId: null, marginMm: 3, elements: [{ kind: "text", id: "a", text: "x", fontId: null, sizePt: 10, minSizePt: 10, letterSpacing: 0, caps: false, align: "center", maxLines: 1, gapMm: 0 }] };
   const el = parseLayout(old).elements[0] as TextEl;
   assert.ok(!el.bold && !el.italic);
+});
+
+test("moving an item shifts it alone, and past the edge of what prints it is flagged", () => {
+  const at = (x: Partial<TextEl> & { xMm?: number; yMm?: number }) => run(tpl([text("a", "one"), text("b", "two", x)]));
+  const still = at({});
+  const moved = at({ xMm: 3, yMm: -2 });
+  const [a0, b0] = texts(still.ops), [a1, b1] = texts(moved.ops);
+  assert.deepEqual([a1.x, a1.y], [a0.x, a0.y], "the other line stays");
+  assert.ok(Math.abs(b1.x - b0.x - 3 * mm) < 1e-6 && Math.abs(b1.y - b0.y + 2 * mm) < 1e-6);
+  assert.ok(Math.abs(moved.boxes[1].x - still.boxes[1].x - 3 * mm) < 1e-6, "the outline moves with it");
+  assert.deepEqual(moved.issues, []);
+  for (const far of [{ xMm: 30 }, { xMm: -30 }, { yMm: 40 }, { yMm: -40 }])
+    assert.deepEqual(at(far).issues.map((i) => [i.elementId, i.detail]), [["b", "moved past the edge"]], JSON.stringify(far));
+});
+
+test("a position is saved, bounded, and 0 is stored as not moved", () => {
+  const layout = tpl([moveTo(text("a", "one"), 1.26, -3)]).layout;
+  assert.deepEqual([layout.elements[0].xMm, layout.elements[0].yMm], [1.3, -3]);
+  assert.deepEqual(parseLayout(layout), layout);
+  assert.equal(JSON.stringify(moveTo(layout.elements[0], 0, 0)), JSON.stringify(text("a", "one")));
+  assert.throws(() => parseLayout({ ...layout, elements: [{ ...layout.elements[0], xMm: 1e9 }] }));
 });

@@ -358,7 +358,7 @@ export const menuItem =
  * Secondary page actions folded behind one button. Closes on choice, outside click or Escape.
  * On a card it is three dots, and `about` says whose they are.
  */
-export function MoreMenu({ label = "More", about, children }: { label?: string; about?: string; children: ReactNode }) {
+export function MoreMenu({ label = "More", about, side = "right", children }: { label?: ReactNode; about?: string; /** The edge the menu lines up with. */ side?: "left" | "right"; children: ReactNode }) {
   const ref = React.useRef<HTMLDetailsElement>(null);
   React.useEffect(() => {
     const away = (e: PointerEvent) => {
@@ -394,7 +394,7 @@ export function MoreMenu({ label = "More", about, children }: { label?: string; 
       </summary>
       )}
       <div
-        className="absolute right-0 z-30 mt-1 flex min-w-44 flex-col gap-0.5 rounded-lg border border-ink-700 bg-ink-900 p-1 shadow-lg"
+        className={`absolute ${side === "left" ? "left-0" : "right-0"} z-30 mt-1 flex min-w-44 flex-col gap-0.5 rounded-lg border border-ink-700 bg-ink-900 p-1 shadow-lg`}
         onClick={() => {
           if (ref.current) ref.current.open = false;
         }}

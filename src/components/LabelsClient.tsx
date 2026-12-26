@@ -6,16 +6,18 @@ import { deleteLabelTemplate, duplicateLabelTemplate, renameLabelTemplate, saveL
 import { SAMPLE_VALUES } from "@/lib/labelFields";
 import { NO_HISTORY, recordEdit, redo, undo, type LabelHistory } from "@/lib/labelHistory";
 import { NAME_GROUPS, type NameChoice } from "@/lib/labelNames";
+import type { AlignTo } from "@/lib/labelAlign";
 import type { LayoutIssue } from "@/lib/labelLayout";
-import { starterTemplate, type LabelTemplate } from "@/lib/labelTemplate";
+import { starterTemplate, type LabelElement, type LabelTemplate } from "@/lib/labelTemplate";
 import { setLeaveGuard } from "@/lib/leaveGuard";
 import { useBenchPrefs } from "./bench-prefs";
 import { Icon } from "./icons";
-import { LabelEditor, type EditorTab } from "./LabelEditor";
+import { LabelCanvas } from "./LabelCanvas";
+import { LabelEditor, MAX_ELEMENTS, type EditorTab } from "./LabelEditor";
 import { LabelPreview, type AssetInfo } from "./LabelPreview";
 import { LabelPrintDialog } from "./LabelPrintDialog";
 import { Modal } from "./Modal";
-import { Button, DeleteConfirmModal, Empty, PageHeader, Panel } from "./ui";
+import { Button, DeleteConfirmModal, Empty, menuItem, MoreMenu, PageHeader, Panel } from "./ui";
 
 const body = (t: LabelTemplate) => JSON.stringify([t.paper, t.layout]);
 const paperSize = (t: LabelTemplate) => `${t.paper.widthMm} x ${t.paper.heightMm} mm`;
@@ -39,8 +41,9 @@ export function LabelsClient({
   const [saved, setSaved] = useState(draft ? body(draft) : "");
   const [previewId, setPreviewId] = useState(names[0]?.id ?? "");
   const [issues, setIssues] = useState<LayoutIssue[]>([]);
-  /** The element the toolbar edits; another template's id falls back to its first element. */
-  const [selectedId, setSelectedId] = useState<string | null>(null);
+  /** The items being worked on; another template's ids fall back to its first item. */
+  const [selectedIds, setSelectedIds] = useState<string[]>([]);
+  const [alignTo, setAlignTo] = useState<AlignTo>("each");
   const [tab, setTab] = useState<EditorTab>("items");
   const [history, setHistory] = useState<LabelHistory>(NO_HISTORY);
   const lastEdit = useRef(0);
@@ -61,12 +64,34 @@ export function LabelsClient({
     return { ...chosen.values, made: day, ready: day };
   }, [chosen]);
 
-  const edit = (next: LabelTemplate) => {
+  /** `whole`: a step of its own for undo, such as a drag, and not part of a run of typing. */
+  const edit = (next: LabelTemplate, whole = false) => {
     if (!draft) return;
     const now = Date.now();
-    setHistory(recordEdit(history, draft, next, now - lastEdit.current));
-    lastEdit.current = now;
+    setHistory(recordEdit(history, draft, next, whole ? Infinity : now - lastEdit.current));
+    lastEdit.current = whole ? 0 : now;
     setDraft(next);
+  };
+  const elements = draft?.layout.elements ?? [];
+  const known = selectedIds.filter((id) => elements.some((e) => e.id === id));
+  const selected = known.length ? known : elements.slice(0, 1).map((e) => e.id);
+  const setElements = (next: LabelElement[], typing = false) => draft && edit({ ...draft, layout: { ...draft.layout, elements: next } }, !typing);
+  const removeItems = (ids: string[]) => {
+    const at = elements.findIndex((e) => ids.includes(e.id));
+    const next = elements.filter((e) => !ids.includes(e.id));
+    setElements(next);
+    setSelectedIds(next.slice(Math.min(at, next.length - 1)).slice(0, 1).map((e) => e.id));
+  };
+  const duplicateItems = (ids: string[]) => {
+    if (elements.length + ids.length > MAX_ELEMENTS) return showToast(`A label holds up to ${MAX_ELEMENTS} items`, true);
+    const copies: string[] = [];
+    setElements(elements.flatMap((e) => {
+      if (!ids.includes(e.id)) return [e];
+      const copy = { ...e, id: crypto.randomUUID() };
+      copies.push(copy.id);
+      return [e, copy];
+    }));
+    setSelectedIds(copies);
   };
   const step = (go: typeof undo) => {
     const r = draft && go(history, draft);
@@ -189,31 +214,20 @@ export function LabelsClient({
   const list = draft && !templates.some((t) => t.id === draft.id) ? [...templates, draft] : templates;
 
   /** On the page and in the print window: whose name and details go on the label. */
-  const namePicker = (
-    <div className="space-y-1">
-      <label className="block space-y-1">
-        <span className="text-[12px] text-dim">Internal name</span>
-        <select value={previewId} onChange={(e) => setPreviewId(e.target.value)} disabled={names.length === 0}>
-          {names.length === 0 && <option value="">Sample values</option>}
-          {NAME_GROUPS.map((g) => {
-            const inGroup = names.filter((n) => n.group === g);
-            return inGroup.length > 0 && (
-              <optgroup key={g} label={g}>
-                {inGroup.map((n) => (
-                  <option key={n.id} value={n.id}>{n.label}</option>
-                ))}
-              </optgroup>
-            );
-          })}
-        </select>
-      </label>
-      {unnamedOils > 0 && (
-        <p className="text-[11px] text-dim">
-          {unnamedOils} inspired oil{unnamedOils === 1 ? " has" : "s have"} no internal name yet.{" "}
-          <Link href="/inspired-oils" className="underline hover:text-bright">Add {unnamedOils === 1 ? "it" : "them"} in Inspired Oils</Link>
-        </p>
-      )}
-    </div>
+  const nameSelect = (
+    <select value={previewId} onChange={(e) => setPreviewId(e.target.value)} disabled={names.length === 0} aria-label="Internal name">
+      {names.length === 0 && <option value="">Sample values</option>}
+      {NAME_GROUPS.map((g) => {
+        const inGroup = names.filter((n) => n.group === g);
+        return inGroup.length > 0 && (
+          <optgroup key={g} label={g}>
+            {inGroup.map((n) => (
+              <option key={n.id} value={n.id}>{n.label}</option>
+            ))}
+          </optgroup>
+        );
+      })}
+    </select>
   );
 
   return (
@@ -228,92 +242,102 @@ export function LabelsClient({
         }
       />
 
-      <Panel
-        title="Templates"
-        right={
-          draft && (
-            <div className="flex gap-1.5">
-              <Button size="sm" onClick={() => setRenaming({ id: draft.id, name: draft.name })} disabled={pending}>Rename</Button>
-              <Button size="sm" onClick={() => duplicate(templates.find((t) => t.id === draft.id) ?? draft)} disabled={pending}>Duplicate</Button>
-              <Button size="sm" variant="danger" className="ml-2" onClick={() => setDeleting(draft)} disabled={pending}>Delete</Button>
-            </div>
-          )
-        }
-      >
-        {list.length === 0 ? (
-          <Empty>No templates yet. New label starts from a ready-made one.</Empty>
-        ) : (
-          <ul className="flex gap-2 overflow-x-auto px-4 pb-4 pt-1">
-            {list.map((t) => {
-              const active = t.id === draft?.id;
-              return (
-                <li key={t.id} className="shrink-0">
-                  <button
-                    type="button"
-                    onClick={() => !active && open(t)}
-                    aria-current={active ? "true" : undefined}
-                    className={`flex w-56 items-center gap-3 rounded-xl border p-2 text-left ${active ? "border-jade bg-ink-800" : "border-ink-700 hover:bg-ink-850"}`}
-                  >
-                    <span className="flex h-14 w-20 shrink-0 items-center justify-center">
-                      <LabelPreview template={t} values={SAMPLE_VALUES} assets={assets} compact />
-                    </span>
-                    <span className="min-w-0">
-                      <span className="block truncate text-[12.5px] font-medium text-bright">{active ? draft!.name : t.name}</span>
-                      <span className="block text-[11px] text-dim">{paperSize(active ? draft! : t)}</span>
-                      {active && dirty && <span className="block text-[11px] text-warn">Not saved</span>}
-                    </span>
-                  </button>
-                </li>
-              );
-            })}
-          </ul>
-        )}
-      </Panel>
+      {draft && (
+        <section aria-label="Label and tools" className="ov-card flex flex-wrap items-center gap-x-3 gap-y-2 px-3 py-2.5">
+          <div className="flex min-w-0 items-center gap-1.5">
+            <MoreMenu side="left" label={<span className="max-w-44 truncate" title="Choose a label">{draft.name}</span>}>
+              <ul className="max-h-80 w-64 overflow-y-auto" aria-label="Templates">
+                {list.map((t) => {
+                  const active = t.id === draft.id;
+                  return (
+                    <li key={t.id}>
+                      <button
+                        type="button"
+                        onClick={() => !active && open(t)}
+                        aria-current={active ? "true" : undefined}
+                        className={`flex w-full items-center gap-3 rounded-md p-2 text-left ${active ? "bg-ink-800" : "hover:bg-ink-850"}`}
+                      >
+                        <span className="flex h-14 w-20 shrink-0 items-center justify-center">
+                          <LabelPreview template={t} values={SAMPLE_VALUES} assets={assets} compact />
+                        </span>
+                        <span className="min-w-0">
+                          <span className="block truncate text-[12.5px] font-medium text-bright">{active ? draft.name : t.name}</span>
+                          <span className="block text-[11px] text-dim">{paperSize(active ? draft : t)}</span>
+                        </span>
+                      </button>
+                    </li>
+                  );
+                })}
+              </ul>
+            </MoreMenu>
+            <MoreMenu side="left" about={`More for ${draft.name}`}>
+              <button type="button" className={menuItem} onClick={() => setRenaming({ id: draft.id, name: draft.name })} disabled={pending}>Rename</button>
+              <button type="button" className={menuItem} onClick={() => duplicate(templates.find((t) => t.id === draft.id) ?? draft)} disabled={pending}>Duplicate</button>
+              <button type="button" className={`${menuItem} !text-danger`} onClick={() => setDeleting(draft)} disabled={pending}>Delete</button>
+            </MoreMenu>
+          </div>
+          <label className="!mb-0 flex min-w-0 flex-1 basis-60 items-center gap-2 sm:max-w-96">
+            <span className="shrink-0 text-[12px] text-dim">Internal name</span>
+            {nameSelect}
+          </label>
+          <div className="ml-auto flex flex-wrap items-center gap-1.5">
+            {dirty && <span className="mr-1 text-[12px] text-warn" role="status">Not saved</span>}
+            <Button size="md" onClick={() => step(undo)} disabled={!history.past.length} title="Undo (Ctrl+Z)" className="inline-flex items-center gap-1.5"><Icon name="undo" width={14} height={14} />Undo</Button>
+            <Button size="md" onClick={() => step(redo)} disabled={!history.future.length} title="Redo (Ctrl+Y)" className="inline-flex items-center gap-1.5"><Icon name="redo" width={14} height={14} />Redo</Button>
+            <Button size="md" onClick={() => setPrinting(true)}>Print</Button>
+            <Button variant="primary" size="md" onClick={save} disabled={pending || !dirty}>
+              {pending ? "Saving..." : "Save"}
+            </Button>
+          </div>
+        </section>
+      )}
 
       {draft ? (
         <LabelEditor
           template={draft}
-          onChange={edit}
+          onChange={(t) => edit(t)}
           assets={assets}
           issues={issues}
-          selectedId={selectedId}
-          onSelect={setSelectedId}
+          selected={selected}
+          onSelect={setSelectedIds}
+          onRemove={removeItems}
+          onDuplicate={duplicateItems}
+          alignTo={alignTo}
+          onAlignTo={setAlignTo}
           tab={tab}
           onTab={setTab}
           canvas={
-            <Panel
-              title={draft.name}
-              right={
-                <div className="flex flex-wrap items-center gap-1.5">
-                  <Button size="md" onClick={() => step(undo)} disabled={!history.past.length} title="Undo (Ctrl+Z)" className="inline-flex items-center gap-1.5"><Icon name="undo" width={14} height={14} />Undo</Button>
-                  <Button size="md" onClick={() => step(redo)} disabled={!history.future.length} title="Redo (Ctrl+Y)" className="inline-flex items-center gap-1.5"><Icon name="redo" width={14} height={14} />Redo</Button>
-                  <Button size="md" onClick={() => setPrinting(true)}>Print</Button>
-                  <Button variant="primary" size="md" onClick={save} disabled={pending || !dirty}>
-                    {pending ? "Saving..." : "Save"}
-                  </Button>
-                </div>
-              }
-            >
-              <div className="space-y-4 p-4">
-                {namePicker}
-                <LabelPreview
+            <Panel>
+              <div className="space-y-3 p-3 sm:p-4">
+                <LabelCanvas
+                  key={draft.id}
                   template={draft}
                   values={values}
                   assets={assets}
-                  onIssues={setIssues}
-                  selectedId={draft.layout.elements.some((e) => e.id === selectedId) ? selectedId : (draft.layout.elements[0]?.id ?? null)}
-                  onSelect={(id) => {
-                    setSelectedId(id);
+                  onIssues={(found) => setIssues(found)}
+                  selected={selected}
+                  alignTo={alignTo}
+                  onSelect={(ids) => {
+                    setSelectedIds(ids);
                     setTab("items");
                   }}
+                  onElements={setElements}
+                  onRemove={removeItems}
+                  onDuplicate={duplicateItems}
                 />
+                {unnamedOils > 0 && (
+                  <p className="text-[11.5px] text-dim">
+                    {unnamedOils} inspired oil{unnamedOils === 1 ? " has" : "s have"} no internal name, so {unnamedOils === 1 ? "it isn't" : "they aren't"} in the list.{" "}
+                    <Link href="/inspired-oils" className="underline hover:text-bright">Add {unnamedOils === 1 ? "it" : "them"} in Inspired Oils</Link>
+                  </p>
+                )}
               </div>
             </Panel>
           }
         />
       ) : (
         <Panel>
-          <Empty>Choose a template, or start a new one.</Empty>
+          <Empty>No labels yet. New label starts from a ready-made one.</Empty>
         </Panel>
       )}
 
@@ -321,7 +345,12 @@ export function LabelsClient({
         <LabelPrintDialog
           title="Print label"
           subtitle={dirty ? `${draft.name}, with your unsaved changes` : draft.name}
-          nameField={namePicker}
+          nameField={
+            <div className="space-y-1">
+              <span className="text-[12px] text-dim" aria-hidden>Internal name</span>
+              {nameSelect}
+            </div>
+          }
           templates={[draft]}
           values={values}
           titleSource={chosen?.source ?? "the sample"}

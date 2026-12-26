@@ -37,7 +37,14 @@ export type OrnamentEl = {
   gapMm: number;
 };
 export type CodeEl = { kind: "qr" | "barcode"; id: string; content: string; sizeMm: number; gapMm: number };
-export type LabelElement = TextEl | ImageEl | OrnamentEl | CodeEl;
+/** How far an item is moved from its place in the stack, mm: right and down are positive. Absent: not moved. */
+export type Moved = {
+  xMm?: number;
+  yMm?: number;
+  /** Kept at the top, middle or bottom of the label, whatever the height of the rest; yMm then counts from there. */
+  pinY?: "top" | "middle" | "bottom";
+};
+export type LabelElement = (TextEl | ImageEl | OrnamentEl | CodeEl) & Moved;
 export type Layout = {
   arrangement: "column" | "picture-left";
   pictureAssetId: string | null;
@@ -70,6 +77,9 @@ const pt = z.number().positive().max(96);
 const id = z.string().min(1);
 const gap = z.number().min(0).max(200);
 
+const shift = z.number().min(-200).max(200).optional();
+const moved = { xMm: shift, yMm: shift, pinY: z.enum(["top", "middle", "bottom"]).optional() };
+
 const paperSchema = z.object({
   preset: z.string().min(1),
   target: z.enum(["niimbot", "a4-21", "roll-62x29"]),
@@ -84,14 +94,14 @@ const element = z.discriminatedUnion("kind", [
   z.object({
     kind: z.literal("text"), id, text: z.string(), fontId: z.string().nullable(), sizePt: pt, minSizePt: pt,
     letterSpacing: z.number(), caps: z.boolean(), bold: z.boolean().optional(), italic: z.boolean().optional(), align: z.enum(["left", "center", "right"]),
-    maxLines: z.number().int().min(1).max(4), gapMm: gap,
+    maxLines: z.number().int().min(1).max(4), gapMm: gap, ...moved,
   }),
-  z.object({ kind: z.literal("image"), id, assetId: z.string(), widthMm: pos, dither: z.boolean(), gapMm: gap }),
+  z.object({ kind: z.literal("image"), id, assetId: z.string(), widthMm: pos, dither: z.boolean(), gapMm: gap, ...moved }),
   z.object({
     kind: z.literal("ornament"), id, style: z.enum(["wave", "double-wave", "line", "dots"]),
-    widthMm: pos, strokeMm: pos, gapMm: gap,
+    widthMm: pos, strokeMm: pos, gapMm: gap, ...moved,
   }),
-  z.object({ kind: z.enum(["qr", "barcode"]), id, content: z.string(), sizeMm: pos, gapMm: gap }),
+  z.object({ kind: z.enum(["qr", "barcode"]), id, content: z.string(), sizeMm: pos, gapMm: gap, ...moved }),
 ]);
 
 const layoutSchema = z.object({
@@ -110,6 +120,12 @@ function parse<T>(schema: z.ZodType<T>, v: unknown, what: string): T {
 
 export const parsePaper = (v: unknown): Paper => parse(paperSchema, v, "paper") as Paper;
 export const parseLayout = (v: unknown): Layout => parse(layoutSchema, v, "layout") as Layout;
+
+/** An item moved to this distance from its own place, to a tenth of a millimetre; 0 is stored as not moved. */
+export function moveTo<T extends LabelElement>(el: T, xMm: number, yMm: number): T {
+  const tidy = (n: number) => Math.round(Math.min(200, Math.max(-200, n)) * 10) / 10 || undefined;
+  return { ...el, xMm: tidy(xMm), yMm: tidy(yMm) };
+}
 
 /** The alignment every text line shares, or null when they differ or there is no text. */
 export function sharedTextAlign(elements: LabelElement[]): TextEl["align"] | null {

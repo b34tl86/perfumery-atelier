@@ -23,6 +23,10 @@ export const FIELD_NAMES: Record<FieldKey, string> = {
   concentration: "Concentration %",
 };
 
+/** Text with its {fields} said by name, for lists and messages. */
+export const sayFields = (text: string): string =>
+  text.replace(/\{(\w+)\}/g, (m, k: string) => (k === "house" ? FIELD_NAMES.title : FIELD_KEYS.includes(k as FieldKey) ? FIELD_NAMES[k as FieldKey] : m));
+
 export type TitleOil = { id: string; name: string; formulaId: string | null; internalName: string | null; deletedAt: Date | null; updatedAt: Date };
 
 /** Batch's own oil, then an oil on this formula or an earlier version (nearest, then newest), then the formula name. */

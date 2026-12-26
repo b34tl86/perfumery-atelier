@@ -2,8 +2,9 @@
 
 import { useRef, useState } from "react";
 import { FIELD_KEYS, FIELD_NAMES } from "@/lib/labelFields";
-import type { LabelElement } from "@/lib/labelTemplate";
+import { moveTo, type LabelElement } from "@/lib/labelTemplate";
 import { uploadBrandAsset } from "@/app/actions/labels";
+import { Icon } from "./icons";
 import { Button } from "./ui";
 
 export type Asset = { id: string; kind: string; name: string };
@@ -92,7 +93,7 @@ function FontUpload({ onUploaded }: { onUploaded: (id: string) => void }) {
     else setError(res.error ?? "Upload failed. Please try again.");
   };
   return (
-    <div className="flex min-w-0 flex-col justify-end gap-1">
+    <div className="flex min-w-0 shrink-0 flex-col justify-end gap-1 pb-0.5">
       <input
         ref={input}
         type="file"
@@ -150,6 +151,36 @@ function FieldText({ label, value, onChange }: { label: string; value: string; o
   );
 }
 
+const STEP_MM = 0.5;
+
+/** Where an item sits, measured from its automatic place: exact millimetres, or half a millimetre a press. */
+export function PositionFields({ el, onChange }: { el: LabelElement; onChange: (el: LabelElement) => void }) {
+  const x = el.xMm ?? 0;
+  const y = el.yMm ?? 0;
+  const arrow = (label: string, turn: string, dx: number, dy: number) => (
+    <Button size="sm" title={label} aria-label={label} onClick={() => onChange(moveTo(el, x + dx * STEP_MM, y + dy * STEP_MM))}>
+      <Icon name="up" width={14} height={14} className={turn} />
+    </Button>
+  );
+  return (
+    <fieldset className="space-y-3 border-t border-ink-700 pt-4">
+      <legend className="float-left mb-3 w-full text-[13px] font-semibold text-bright">Position</legend>
+      <div className="clear-both grid grid-cols-2 gap-3">
+        <Num label="X, right" unit="mm" min={-200} max={200} value={x} onChange={(v) => onChange(moveTo(el, v, y))} />
+        <Num label="Y, down" unit="mm" min={-200} max={200} value={y} onChange={(v) => onChange(moveTo(el, x, v))} />
+      </div>
+      <div className="flex flex-wrap items-center gap-1.5">
+        {arrow("Move left 0.5 mm", "-rotate-90", -1, 0)}
+        {arrow("Move right 0.5 mm", "rotate-90", 1, 0)}
+        {arrow("Move up 0.5 mm", "", 0, -1)}
+        {arrow("Move down 0.5 mm", "rotate-180", 0, 1)}
+        <Button size="sm" className="ml-auto" disabled={!x && !y && !el.pinY} onClick={() => onChange({ ...moveTo(el, 0, 0), pinY: undefined })}>Reset position</Button>
+      </div>
+      <p className="text-[11px] text-dim">{el.pinY ? `Y is measured from the ${el.pinY} of the label, where this item is kept.` : "0 is its automatic place."} A minus number moves it left or up.</p>
+    </fieldset>
+  );
+}
+
 /** Every setting of one layout element. */
 export function ElementFields({ el, assets, onChange }: { el: LabelElement; assets: Asset[]; onChange: (el: LabelElement) => void }) {
   const gap = <Num label="Gap above" unit="mm" min={0} max={50} value={el.gapMm} onChange={(gapMm) => onChange({ ...el, gapMm })} />;
@@ -161,31 +192,32 @@ export function ElementFields({ el, assets, onChange }: { el: LabelElement; asse
     return (
       <div className={grid}>
         <FieldText label="Text" value={el.text} onChange={(text) => set({ text })} />
-        <Pick label="Font" value={el.fontId ?? ""} onChange={(v) => set({ fontId: v || null })} className="col-span-2">
-          <option value="">Built-in sans</option>
-          {el.fontId && !fonts.some((f) => f.id === el.fontId) && <option value={el.fontId}>Missing font</option>}
-          {fonts.map((f) => (
-            <option key={f.id} value={f.id}>{f.name}</option>
+        <div className="col-span-2 flex items-end gap-2">
+          <Pick label="Font" value={el.fontId ?? ""} onChange={(v) => set({ fontId: v || null })} className="flex-1">
+            <option value="">Built-in sans</option>
+            {el.fontId && !fonts.some((f) => f.id === el.fontId) && <option value={el.fontId}>Missing font</option>}
+            {fonts.map((f) => (
+              <option key={f.id} value={f.id}>{f.name}</option>
+            ))}
+          </Pick>
+          <FontUpload onUploaded={(fontId) => set({ fontId })} />
+        </div>
+        <div className="m-seg col-span-2 w-fit" role="group" aria-label="Text style">
+          {([["Bold", "bold"], ["Italic", "italic"], ["All caps", "caps"]] as const).map(([name, key]) => (
+            <button key={key} type="button" aria-pressed={!!el[key]} onClick={() => set({ [key]: !el[key] })} className={el[key] ? "m-bevel-raised font-medium !text-bright" : ""}>
+              {name}
+            </button>
           ))}
-        </Pick>
-        <FontUpload onUploaded={(fontId) => set({ fontId })} />
+        </div>
         <Num label="Size" unit="pt" min={2} max={96} value={el.sizePt} onChange={(sizePt) => set({ sizePt })} />
         <Num label="Shrink to" unit="pt" min={2} max={96} value={el.minSizePt} onChange={(minSizePt) => set({ minSizePt })} />
-        <Num label="Letter spacing" unit="% of size" min={-20} max={200} value={el.letterSpacing} onChange={(letterSpacing) => set({ letterSpacing })} />
-        <Pick label="Align" value={el.align} onChange={(v) => set({ align: v as typeof el.align })}>
-          <option value="left">Left</option>
-          <option value="center">Centre</option>
-          <option value="right">Right</option>
-        </Pick>
+        <Num label="Letter spacing" unit="%" min={-20} max={200} value={el.letterSpacing} onChange={(letterSpacing) => set({ letterSpacing })} />
         <Pick label="Max lines" value={String(el.maxLines)} onChange={(v) => set({ maxLines: Number(v) })}>
           {[1, 2, 3, 4].map((n) => (
             <option key={n} value={n}>{n}</option>
           ))}
         </Pick>
         {gap}
-        <Check label="All caps" checked={el.caps} onChange={(caps) => set({ caps })} />
-        <Check label="Bold" checked={!!el.bold} onChange={(bold) => set({ bold })} />
-        <Check label="Italic" checked={!!el.italic} onChange={(italic) => set({ italic })} />
       </div>
     );
   }

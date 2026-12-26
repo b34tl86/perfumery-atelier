@@ -21,8 +21,8 @@ export type DrawOp =
   | { op: "qr" | "barcode"; content: string; x: number; y: number; /** width */ size: number };
 export type LayoutIssue = { elementId: string; kind: "overflow" | "missing-image" | "missing-font" | "unknown-field" | "bad-code"; detail: string };
 
-/** The band an element takes, top to bottom, in px: what a click in the preview selects. */
-export type ElementBox = { id: string; y: number; h: number };
+/** Where an element is, in px: what a click in the preview selects. */
+export type ElementBox = { id: string; x: number; y: number; w: number; h: number; /** Text: the size it is drawn at, after shrinking to fit. */ pt?: number };
 
 export const FALLBACK_FAMILY = "Atelier Label Sans";
 const LINE = 1.15;
@@ -73,7 +73,7 @@ export function layoutLabel(o: {
   images: Record<string, { w: number; h: number }>;
   /** assetId → family */
   fonts: Record<string, string>;
-}): { widthPx: number; heightPx: number; ops: DrawOp[]; issues: LayoutIssue[]; boxes: ElementBox[] } {
+}): { widthPx: number; heightPx: number; ops: DrawOp[]; issues: LayoutIssue[]; boxes: ElementBox[]; /** Where items go: inside the margins, beside a picture on the left. */ area: { x: number; y: number; w: number; h: number } } {
   const { paper, layout } = o.template;
   const pxPerMm = paper.dpi / 25.4;
   const widthPx = Math.round(paper.widthMm * pxPerMm);
@@ -107,7 +107,7 @@ export function layoutLabel(o: {
   }
 
   // Each element is laid out at y = 0, then shifted once the stack height is known.
-  const blocks: { id: string; gap: number; h: number; ops: DrawOp[] }[] = [];
+  const blocks: { id: string; gap: number; x: number; w: number; h: number; pt?: number; ops: DrawOp[] }[] = [];
   const centred = (w: number) => areaX + (areaW - w) / 2;
   const tooWide = (id: string, w: number) => {
     if (w > areaW) issue(id, "overflow", "wider than the label");
@@ -152,23 +152,25 @@ export function layoutLabel(o: {
       const s = font.letterSpacingPx;
       const x = el.align === "left" ? areaX : el.align === "right" ? areaX + areaW + s : areaX + areaW / 2 + s / 2;
       const textOps: DrawOp[] = lines.map((l, i) => ({ op: "text", x, y: i * lineH + BASELINE * font.sizePx, text: l, font, align: el.align }));
-      blocks.push({ id: el.id, gap, h: lines.length * lineH, ops: textOps });
+      const w = Math.max(0, ...lines.map((l) => textWidth(l, font)));
+      const left = el.align === "left" ? areaX : el.align === "right" ? areaX + areaW - w : centred(w);
+      blocks.push({ id: el.id, gap, x: left, w, h: lines.length * lineH, pt, ops: textOps });
     } else if (el.kind === "image") {
       const img = image(el.assetId);
       if (!img) {
         issue(el.id, "missing-image", el.assetId);
-        blocks.push({ id: el.id, gap, h: 0, ops: [] });
+        blocks.push({ id: el.id, gap, x: areaX, w: areaW, h: 0, ops: [] });
         continue;
       }
       const w = el.widthMm * pxPerMm;
       const h = w * (img.h / img.w);
       tooWide(el.id, w);
-      blocks.push({ id: el.id, gap, h, ops: [{ op: "image", assetId: el.assetId, x: centred(w), y: 0, w, h, dither: el.dither }] });
+      blocks.push({ id: el.id, gap, x: centred(w), w, h, ops: [{ op: "image", assetId: el.assetId, x: centred(w), y: 0, w, h, dither: el.dither }] });
     } else if (el.kind === "ornament") {
       const w = el.widthMm * pxPerMm;
       const strokePx = el.strokeMm * pxPerMm;
       tooWide(el.id, w);
-      blocks.push({ id: el.id, gap, h: ORNAMENT_HEIGHT[el.style] * strokePx, ops: [{ op: "ornament", style: el.style, x: centred(w), y: 0, w, strokePx }] });
+      blocks.push({ id: el.id, gap, x: centred(w), w, h: ORNAMENT_HEIGHT[el.style] * strokePx, ops: [{ op: "ornament", style: el.style, x: centred(w), y: 0, w, strokePx }] });
     } else {
       const size = el.sizeMm * pxPerMm;
       tooWide(el.id, size);
@@ -176,7 +178,7 @@ export function layoutLabel(o: {
       const content = fill(el.content);
       const bad = codeProblem(el.kind, content, size);
       if (bad) issue(el.id, "bad-code", bad);
-      blocks.push({ id: el.id, gap, h, ops: bad ? [] : [{ op: el.kind, content, x: centred(size), y: 0, size }] });
+      blocks.push({ id: el.id, gap, x: centred(size), w: size, h, ops: bad ? [] : [{ op: el.kind, content, x: centred(size), y: 0, size }] });
     }
   }
 
@@ -185,15 +187,26 @@ export function layoutLabel(o: {
   let y = margin + Math.max(0, (innerH - total) / 2);
   let crossed = false;
   const boxes: ElementBox[] = [];
-  for (const b of blocks) {
+  // What can print: the label, or on a NIIMBOT the part of it under the head.
+  const edgeX = paper.target === "niimbot" ? Math.max(0, ((paper.widthMm - HEAD_MM) / 2) * pxPerMm) : 0;
+  for (const [i, b] of blocks.entries()) {
     y += b.gap;
-    boxes.push({ id: b.id, y, h: b.h });
-    for (const op of b.ops) ops.push({ ...op, y: op.y + y });
+    // Moving one item leaves the rest of the stack where it was.
+    const { xMm = 0, yMm = 0, pinY } = layout.elements[i];
+    const own = pinY === "top" ? margin : pinY === "bottom" ? heightPx - margin - b.h : pinY === "middle" ? (heightPx - b.h) / 2 : y;
+    const box = { id: b.id, x: b.x + xMm * pxPerMm, y: own + yMm * pxPerMm, w: b.w, h: b.h, pt: b.pt };
+    boxes.push(box);
+    for (const op of b.ops) ops.push({ ...op, x: op.x + xMm * pxPerMm, y: op.y + box.y });
     y += b.h;
-    if (!crossed && y > heightPx - margin + 1e-6) {
+    if (xMm || yMm || pinY) {
+      const over = 0.5; // px: rounding
+      const wide = b.w > areaW; // already reported as too wide
+      if ((!wide && (box.x < edgeX - over || box.x + box.w > widthPx - edgeX + over)) || box.y < -over || box.y + box.h > heightPx + over)
+        issue(b.id, "overflow", "moved past the edge");
+    } else if (!crossed && y > heightPx - margin + 1e-6) {
       crossed = true;
       issue(b.id, "overflow", "the label is too short for everything on it");
     }
   }
-  return { widthPx, heightPx, ops, issues, boxes };
+  return { widthPx, heightPx, ops, issues, boxes, area: { x: areaX, y: margin, w: areaW, h: innerH } };
 }
