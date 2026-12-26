@@ -93,19 +93,19 @@ test("a second Gemini model stands by when the first is busy, after any other pr
   for (const k of ["OMNIROUTE_API_KEY", "GOOGLE_GENERATIVE_AI_API_KEY", "OPENAI_API_KEY", "ANTHROPIC_API_KEY"]) delete process.env[k];
   try {
     const labels = (model: string, keys: Parameters<typeof getAICandidates>[1]) => getAICandidates(model, keys).map((c) => c.label);
-    assert.deepEqual(labels("gemini-3.8-flash", { googleKey: "g" }), ["gemini-3.8-flash", "gemini-3.5-flash"]);
-    assert.deepEqual(labels("gemini-3.8-flash", { googleKey: "g", openaiKey: "o" }), ["gemini-3.8-flash", "gpt-4o-mini", "gemini-3.5-flash"]);
-    assert.deepEqual(labels("gemini-3.5-flash", { googleKey: "g" }), ["gemini-3.5-flash"]);
+    assert.deepEqual(labels("gemini-3.8-flash", { googleKey: "g" }), ["gemini-3.8-flash", "gemini-3.5-flash", "gemini-flash-lite-latest"]);
+    assert.deepEqual(labels("gemini-3.8-flash", { googleKey: "g", openaiKey: "o" }), ["gemini-3.8-flash", "gpt-4o-mini", "gemini-3.5-flash", "gemini-flash-lite-latest"]);
+    assert.deepEqual(labels("gemini-3.5-flash", { googleKey: "g" }), ["gemini-3.5-flash", "gemini-flash-lite-latest"]);
     assert.deepEqual(labels("gpt-4o", { openaiKey: "o" }), ["gpt-4o"]);
     // Claude goes first when it is the one chosen in Settings, and an old saved name means the current model.
-    assert.deepEqual(labels("claude-sonnet-5-6", { googleKey: "g", anthropicKey: "a" }), ["claude-sonnet-5-6", "gemini-3.8-flash", "gemini-3.5-flash"]);
+    assert.deepEqual(labels("claude-sonnet-5-6", { googleKey: "g", anthropicKey: "a" }), ["claude-sonnet-5-6", "gemini-3.8-flash", "gemini-3.5-flash", "gemini-flash-lite-latest"]);
     assert.deepEqual(labels("claude-3.5-sonnet", { anthropicKey: "a" }), ["claude-opus-5-6"]);
-    assert.deepEqual(labels("gemini-3.8-flash", { googleKey: "g", anthropicKey: "a" }), ["gemini-3.8-flash", "claude-opus-5-6", "gemini-3.5-flash"]);
+    assert.deepEqual(labels("gemini-3.8-flash", { googleKey: "g", anthropicKey: "a" }), ["gemini-3.8-flash", "claude-opus-5-6", "gemini-3.5-flash", "gemini-flash-lite-latest"]);
     // Picked for one lookup: nobody else answers in its place, OmniRoute included.
     process.env.OMNIROUTE_API_KEY = "r";
     const picked = (model: string, keys: Parameters<typeof getAICandidates>[1]) => getAICandidates(model, keys, true).map((c) => c.label);
     assert.deepEqual(picked("claude-haiku-5-5", { googleKey: "g", anthropicKey: "a" }), ["claude-haiku-5-5"]);
-    assert.deepEqual(picked("gemini-3.8-pro", { googleKey: "g", anthropicKey: "a" }), ["gemini-3.8-pro", "gemini-3.5-flash"]);
+    assert.deepEqual(picked("gemini-3.8-pro", { googleKey: "g", anthropicKey: "a" }), ["gemini-3.8-pro", "gemini-3.5-flash", "gemini-flash-lite-latest"]);
     assert.deepEqual(picked("claude-opus-5-6", { googleKey: "g" }), []);
     delete process.env.OMNIROUTE_API_KEY;
     assert.deepEqual(aiChoices({ anthropicKey: "a" }).map((m) => m.id), ["claude-opus-5-6", "claude-sonnet-5-6", "claude-haiku-5-5"]);
@@ -145,7 +145,7 @@ test("once the total time is used up no other provider is started", async () => 
 
 test("different failures are all listed", async () => {
   const error = await errorOf([mock("one", fails("quota exceeded")), mock("two", fails("boom"))], "SHEET", ask);
-  assert.equal(error, "The AI could not answer. one: quota exceeded · two: boom");
+  assert.equal(error, "The AI could not answer. one: Your AI account is out of credit or over its limit. Check it with the provider, then try again. · two: boom");
 });
 
 test("an API key never reaches the error text", async () => {

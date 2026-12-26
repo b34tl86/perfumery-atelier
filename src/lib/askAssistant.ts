@@ -63,7 +63,7 @@ export async function askEach<T>(
       const message = err instanceof Error ? err.message : String(err);
       // Ask the signal, not the error: libraries wrap aborts in their own types.
       const plain = signal.aborted ? TOO_LONG : isBusy(err, message) ? BUSY : outOfCredit(err, message) ? noCredit(candidate.label, message) : undefined;
-      const shown = plain === TOO_LONG || plain === BUSY ? plain : redact(message);
+      const shown = plain ?? redact(message);
       failures.push({ text: `${candidate.label}: ${shown}`, plain });
     }
   }

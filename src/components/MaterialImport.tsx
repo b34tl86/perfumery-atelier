@@ -8,7 +8,8 @@ import { Modal } from "./Modal";
 import { Button, Empty, TableWrap, Td, Th, Tr } from "./ui";
 import { amount } from "@/lib/currency";
 import { labelize } from "@/lib/format";
-import { extractFromDocument } from "@/app/actions/extract";
+import { fileKind } from "@/lib/formulaImport";
+import { cannotRead, scanFile } from "./scanImage";
 
 /**
  * Brings a table of materials into the library — a supplier's price list, a
@@ -40,8 +41,6 @@ export function MaterialImport({
   const [done, setDone] = useState<{ created: number; updated: number } | null>(null);
   const fileRef = useRef<HTMLInputElement>(null);
 
-  const MAX_BYTES = 4 * 1024 * 1024;
-
   function read(text: string, from?: string, status = listStatus) {
     setRaw(text);
     setFileName(from ?? null);
@@ -62,22 +61,18 @@ export function MaterialImport({
     setBusy(`Reading ${file.name}…`);
     
     try {
-      const isDoc = file.type === "application/pdf" || file.type.startsWith("image/");
-      if (!isDoc) {
+      const kind = fileKind(file.name, file.type);
+      if (!kind) return setError(cannotRead(file.name));
+      if (kind === "text") {
         const content = await file.text();
         read(content, file.name);
         return;
       }
       
-      if (file.size > MAX_BYTES) {
-        setError(`${file.name} is ${(file.size / 1e6).toFixed(1)} MB. Images and PDFs must be under 4 MB.`);
-        return;
-      }
-      
       setBusy(`Scanning ${file.name}…`);
-      const fd = new FormData();
-      fd.append("file", file);
-      const doc = await extractFromDocument(fd);
+      const scan = await scanFile(file);
+      if (!scan.ok) return setError(scan.error);
+      const { doc } = scan;
       
       // Convert extracted lines to a simple CSV text so `readMaterials` can parse it.
       let csv = "Material,CAS\n";
@@ -89,6 +84,7 @@ export function MaterialImport({
       setError(err instanceof Error ? err.message : "Could not read that file.");
     } finally {
       setBusy(false);
+      if (fileRef.current) fileRef.current.value = ""; // the same file can be chosen again
     }
   }
 

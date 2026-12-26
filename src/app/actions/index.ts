@@ -1,5 +1,6 @@
 "use server";
 
+import { planImport } from "@/lib/formulaImport";
 import { formulaMetaPatch } from "@/lib/formulaMeta";
 import { requireSession } from "@/lib/auth";
 import { materialUse } from "@/lib/deletedItems";
@@ -1052,6 +1053,55 @@ export async function createQuickIngredient(
   });
   revalidateAll();
   return id;
+}
+
+const ImportedLine = z.object({
+  key: z.string(),
+  name: z.string().max(300),
+  cas: z.string().max(40).optional(),
+  parts: z.number().positive().finite(),
+  dilution: z.number().positive().max(100),
+  comment: z.string().max(1000).optional(),
+  refId: z.string().min(1),
+  confidence: z.enum(["exact", "close", "weak", "none"]),
+});
+
+/** Saves an imported formula or accord with the materials it adds to the wishlist. All of it is written, or none. */
+export async function importComposition(input: { target: "formula" | "accord"; name: string; lines: unknown[] }): Promise<{ ok: true; path: string } | { ok: false; error: string }> {
+  await requireSession();
+  const parsed = z.array(ImportedLine).min(1).max(500).safeParse(input.lines);
+  if (!parsed.success) return { ok: false, error: "A line is missing its amount or material. Check the lines and try again." };
+  const { materials, components } = planImport(parsed.data, uid);
+  const id = uid();
+  const name = str(input.name) || "Imported composition";
+  const db = getDb();
+  const composition =
+    input.target === "accord"
+      ? db.insert(accords).values({ id, name, family: "woody", components })
+      : db.insert(formulas).values({ id, name, version: 1, status: "concept", concentration: 20, brief: "Imported composition.", components });
+  try {
+    if (materials.length > 0) {
+      await db.batch([
+        db.insert(ingredients).values(
+          materials.map((m) => ({
+            id: m.id,
+            name: m.name,
+            cas: m.cas,
+            owned: false, // Wishlist: an imported missing material is not owned yet
+            stockG: 0,
+            dilution: m.dilution,
+            notes: "Created by an import as wishlist — check note, family, dilution and price." + (m.comment ? ` (${m.comment})` : ""),
+          })),
+        ),
+        composition,
+      ]);
+    } else await composition;
+  } catch (err) {
+    console.error("importComposition failed:", err);
+    return { ok: false, error: "It could not be saved, and nothing was added. Try again." };
+  }
+  revalidateAll();
+  return { ok: true, path: `/${input.target === "accord" ? "accords" : "formulas"}/${id}` };
 }
 
 /** Looked up on demand by the material editor. */

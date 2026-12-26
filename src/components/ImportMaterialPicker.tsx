@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { Ingredient } from "@/db/schema";
 import { labelize } from "@/lib/format";
+import { Icon } from "./icons";
 
 function highlightMatch(text: string, query: string) {
   if (!query) return text;
@@ -17,6 +18,9 @@ function highlightMatch(text: string, query: string) {
   );
 }
 
+/** The last lines open their list below the edge of the window. */
+const showWhole = (el: HTMLDivElement | null) => el?.scrollIntoView({ block: "nearest" });
+
 export function ImportMaterialPicker({
   ingredients,
   value,
@@ -28,7 +32,8 @@ export function ImportMaterialPicker({
   value: string; // "__new__" | "" | ingredient.id
   originalName: string;
   originalCas?: string;
-  onChange: (refId: string, matchedIngredient?: Ingredient) => void;
+  /** For a new material, name is what was typed in the search box, if anything. */
+  onChange: (refId: string, matchedIngredient?: Ingredient, name?: string) => void;
 }) {
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState("");
@@ -45,7 +50,7 @@ export function ImportMaterialPicker({
   // Derive display label for the input
   const getDisplayLabel = () => {
     if (value === "__new__") return `+ Create “${originalName}” (Wishlist)`;
-    if (value === "") return "— drop this line —";
+    if (value === "") return "";
     if (currentIngredient) {
       return `${currentIngredient.name}${currentIngredient.cas ? ` [${currentIngredient.cas}]` : ""}${
         !currentIngredient.owned ? " (Wishlist)" : ""
@@ -92,14 +97,6 @@ export function ImportMaterialPicker({
       ingredient?: Ingredient;
     }> = [];
 
-    // Always include Wishlist option
-    list.push({
-      type: "new",
-      id: "__new__",
-      label: `+ Create “${query.trim() || originalName}”`,
-      sub: originalCas ? `CAS ${originalCas} · wishlist item` : "Import as zero-stock Wishlist item",
-    });
-
     // If query is empty and we have a current selection, show it
     if (!needle && currentIngredient) {
       list.push({
@@ -128,19 +125,27 @@ export function ImportMaterialPicker({
       });
     }
 
+    // After the matches, so Enter takes a material you have before it makes a new one
+    list.push({
+      type: "new",
+      id: "__new__",
+      label: `+ Create “${query.trim() || originalName}”`,
+      sub: originalCas ? `CAS ${originalCas} · wishlist item` : "Import as zero-stock Wishlist item",
+    });
+
     // Always include Drop option
     list.push({
       type: "drop",
       id: "",
-      label: "— Drop this line —",
-      sub: "Skip importing this line",
+      label: "Remove this line",
+      sub: "Leave it out of the formula",
     });
 
     return list;
-  }, [query, originalName, filteredIngredients, needle, currentIngredient]);
+  }, [query, originalName, filteredIngredients, needle, currentIngredient, originalCas]);
 
   const handleSelect = (item: (typeof choices)[number]) => {
-    onChange(item.id, item.ingredient);
+    onChange(item.id, item.ingredient, item.type === "new" ? query.trim() || undefined : undefined);
     setOpen(false);
     setQuery("");
   };
@@ -166,6 +171,7 @@ export function ImportMaterialPicker({
         handleSelect(choices[highlightIdx]);
       }
     } else if (e.key === "Escape") {
+      e.stopPropagation(); // closes the list, not the window around it
       setOpen(false);
       setQuery("");
       inputRef.current?.blur();
@@ -176,11 +182,12 @@ export function ImportMaterialPicker({
   const isDropped = value === "";
 
   return (
-    <div ref={containerRef} className="relative w-64 text-xs">
+    <div ref={containerRef} className="relative w-full text-xs">
       <div className="relative flex items-center">
         <input
           ref={inputRef}
           type="text"
+          aria-label={`Material for ${originalName}`}
           value={open ? query : getDisplayLabel()}
           placeholder={open ? "Type name or CAS# to filter…" : "Select or search material…"}
           onFocus={() => {
@@ -194,11 +201,11 @@ export function ImportMaterialPicker({
             if (!open) setOpen(true);
           }}
           onKeyDown={handleKeyDown}
-          className={`w-full rounded border px-2.5 py-1 text-xs transition-colors outline-none pr-7 ${
+          className={`w-full truncate border transition-colors !pr-7 ${
             isWishlist
               ? "border-jade/30 bg-jade/10 text-jade placeholder:text-jade/50"
               : isDropped
-              ? "border-ink-700 bg-ink-900/60 text-mute italic"
+              ? "border-warn/50 bg-ink-850 text-bright placeholder:text-dim"
               : "border-ink-700 bg-ink-850 text-bright hover:border-ink-600 focus:border-jade"
           }`}
         />
@@ -212,8 +219,9 @@ export function ImportMaterialPicker({
                 setQuery("");
                 inputRef.current?.focus();
               }}
+              aria-label="Clear search"
             >
-              ✕
+              <Icon name="close" width={12} height={12} />
             </button>
           ) : (
             <svg
@@ -230,7 +238,7 @@ export function ImportMaterialPicker({
 
       {/* Dropdown Menu */}
       {open && (
-        <div className="absolute left-0 top-full z-50 mt-1 max-h-60 w-80 overflow-y-auto rounded-md border border-ink-600 bg-ink-900 shadow-2xl animate-in fade-in zoom-in-95 duration-100">
+        <div ref={showWhole} className="absolute left-0 top-full z-50 mt-1 max-h-60 w-80 max-w-full sm:max-w-none overflow-y-auto rounded-md border border-ink-600 bg-ink-900 shadow-2xl animate-in fade-in zoom-in-95 duration-100">
           {!needle ? (
             <div className="border-b border-ink-800 bg-ink-950/80 px-3 py-1.5 text-[11px] text-mute flex items-center justify-between">
               <span>Type in search box to filter library…</span>
@@ -300,7 +308,7 @@ export function ImportMaterialPicker({
               <li className="px-3 py-2 text-[11px] text-mute italic text-center">
                 No materials in library matching &quot;{query}&quot;.
                 <div className="mt-0.5 text-[11px] text-dim">
-                  Click &quot;+ Create&quot; above to import as a wishlist item.
+                  Choose &quot;+ Create&quot; to import as a wishlist item.
                 </div>
               </li>
             )}

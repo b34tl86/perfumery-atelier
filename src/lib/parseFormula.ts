@@ -19,6 +19,8 @@ export interface ParsedLine {
 export interface ParsedDoc {
   name?: string;
   lines: ParsedLine[];
+  /** The total written on the sheet, to check the lines against. */
+  total?: number;
   /** Anything that looked like a line but could not be read. */
   skipped: string[];
 }
@@ -285,10 +287,17 @@ export function parseFormulaText(input: string): ParsedDoc {
   let name: string | undefined;
 
   let seenLine = false;
+  let total: number | undefined;
 
   for (const raw of lines) {
     const line = raw.trim();
     if (!line) continue;
+
+    const stated = line.replace(/[|*_,\t]+(?!\d)/g, " ").match(new RegExp(String.raw`^\s*(?:grand\s+)?total\b[^\d%]*(${NUM})\s*(?:parts?|pts?|g|gr|grams?)?\s*$`, "i"));
+    if (stated) {
+      total = parseFloat(stated[1].replace(",", "."));
+      continue;
+    }
 
     // A markdown heading, or a "Name: X" label, titles the formula.
     const heading = line.match(/^#{1,6}\s+(.*)$/);
@@ -382,7 +391,7 @@ export function parseFormulaText(input: string): ParsedDoc {
     }
   }
 
-  return { name, lines: out, skipped };
+  return { name, lines: out, skipped, total };
 }
 
 /* ----------------------------------------------------------- fuzzy matching */

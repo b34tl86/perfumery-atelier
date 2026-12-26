@@ -5,6 +5,7 @@ import { requireSession } from "@/lib/auth";
 import { generateText, Output } from "ai";
 import { z } from "zod";
 import { getSettings } from "@/db/queries";
+import { askEach } from "@/lib/askAssistant";
 import { getAICandidates, savedKeys } from "@/lib/aiWrapper";
 import {
   type ParsedDoc,
@@ -44,6 +45,7 @@ const Extracted = z.object({
       }),
     )
     .describe("One entry per material. Omit totals and header rows."),
+  total: z.number().nullable().describe("The total written on the page, exactly as written, null if none is written. Never add it up yourself"),
   unreadable: z
     .array(z.string())
     .describe("Lines that were visible but could not be read with confidence"),
@@ -61,36 +63,32 @@ Rules:
   list rather than guessing at it.
 - If the page contains no formula at all, return empty lines.`;
 
-export interface ExtractResult extends ParsedDoc {
+export interface ScannedDoc extends ParsedDoc {
   /** Model-reported lines it could not read, surfaced for manual entry. */
   unreadable: string[];
   model: string;
 }
+export type ExtractResult = { ok: true; doc: ScannedDoc } | { ok: false; error: string; detail?: string };
 
-export async function extractFromDocument(
-  formData: FormData
-): Promise<ExtractResult> {
+/** Never throws for a failed scan: on the live site a thrown message reaches the owner blanked out. */
+export async function extractFromDocument(formData: FormData): Promise<ExtractResult> {
   await requireSession();
   const file = formData.get("file");
-  if (!(file instanceof File)) throw new Error("No file uploaded");
+  if (!(file instanceof File) || file.size === 0) return { ok: false, error: "Choose a photo or a PDF." };
   // The import screens only send images and PDFs; anything else is read locally.
-  if (file.type !== "application/pdf" && !file.type.startsWith("image/")) {
-    throw new Error("Only images and PDFs can be scanned.");
-  }
+  if (file.type !== "application/pdf" && !file.type.startsWith("image/")) return { ok: false, error: "Only photos and PDFs can be scanned." };
   const mediaType = file.type;
-  const buffer = await file.arrayBuffer();
-  const base64 = Buffer.from(buffer).toString("base64");
-  
-  const settings = await getSettings();
-  const [ai] = getAICandidates(settings.aiModel || "gemini-3.8-flash", savedKeys(settings));
-  if (!ai) throw new Error("No AI provider key configured. Please set an API key in Settings.");
+  const base64 = Buffer.from(await file.arrayBuffer()).toString("base64");
 
-  let output: z.infer<typeof Extracted>;
-  try {
-    ({ output } = await generateText({
-      model: ai.model,
-      providerOptions: ai.options,
-      system: SYSTEM,
+  const settings = await getSettings();
+  const candidates = getAICandidates(settings.aiModel || "gemini-3.8-flash", savedKeys(settings));
+  const asked = await askEach(candidates, async ({ model, options }, signal) => {
+    const { output } = await generateText({
+      model,
+      providerOptions: options,
+      maxRetries: 0,
+      abortSignal: signal,
+      instructions: SYSTEM,
       output: Output.object({ schema: Extracted }),
       messages: [
         {
@@ -101,24 +99,25 @@ export async function extractFromDocument(
           ],
         },
       ],
-    }));
-  } catch (err) {
-    const msg = err instanceof Error ? err.message : String(err);
-    // Scanning is the only part of the app that costs money, so say plainly
-    // when it is unavailable instead of surfacing a provider stack trace.
-    if (/credit card|billing|quota|insufficient|payment/i.test(msg)) {
-      throw new Error(
-        "Scanning needs AI Gateway billing enabled on your Vercel account. Add a card at vercel.com → AI Gateway, or paste the formula as text instead — text, markdown and CSV are read locally and free.",
-      );
-    }
-    if (/rate limit|429/i.test(msg)) {
-      throw new Error("The model is rate limited right now. Try again in a moment.");
-    }
-    throw new Error(`Could not scan that document: ${msg}`);
+    });
+    return output;
+  });
+  if (!candidates.length && !asked.ok) return { ok: false, error: asked.error };
+  if (!asked.ok) {
+    console.error("extractFromDocument failed:", asked.error);
+    const limit = /out of credit or over its limit|has no credit/i.test(asked.error);
+    const busy = /very busy|took too long/i.test(asked.error);
+    return {
+      ok: false,
+      error: busy ? "The AI that reads photos is busy right now. Try again in a minute, or paste the formula as text." : limit ? "Your AI accounts have reached their limit, so the photo cannot be read right now. Paste the formula as text, or try again later. Adding credit to one AI account stops this." : "The photo could not be read. Try again, or paste the formula as text.",
+      detail: asked.error,
+    };
   }
+  const output = asked.answer;
 
-  return {
+  return { ok: true, doc: {
     name: output.name ?? undefined,
+    total: output.total ?? undefined,
     lines: output.lines.map((l) => {
       let rawName = l.name.trim();
       const casExtract = extractInlineCas(rawName);
@@ -145,6 +144,6 @@ export async function extractFromDocument(
     }),
     skipped: [],
     unreadable: output.unreadable ?? [],
-    model: ai.label,
-  };
+    model: asked.model,
+  } };
 }

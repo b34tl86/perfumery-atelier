@@ -1,14 +1,14 @@
 "use client";
 
 import { useRef, useState } from "react";
-import { extractFromDocument } from "@/app/actions/extract";
 import type { Ingredient } from "@/db/schema";
 import { grams } from "@/lib/format";
+import { fileKind } from "@/lib/formulaImport";
 import { matchBuyLines, readBuyList, type BuyList, type BuyRow } from "@/lib/importShopping";
 import { Modal } from "./Modal";
+import { cannotRead, scanFile } from "./scanImage";
 import { Button, TableWrap, Td, Th, Tr } from "./ui";
 
-const MAX_BYTES = 4 * 1024 * 1024;
 const NOTHING: BuyList = { rows: [], skipped: [] };
 
 /** Puts a list of materials to buy into the batch plan. Nothing is saved to the library. */
@@ -32,14 +32,15 @@ export function ShoppingImport({ library, onAdd, onClose }: { library: Ingredien
   };
 
   const onFile = async (file: File) => {
-    if (file.type !== "application/pdf" && !file.type.startsWith("image/")) return read(await file.text());
-    if (file.size > MAX_BYTES) return setError(`${file.name} is over 4 MB. Try a smaller scan.`);
+    const kind = fileKind(file.name, file.type);
+    if (!kind) return setError(cannotRead(file.name));
+    if (kind === "text") return read(await file.text());
     setBusy(true);
     setError(null);
     try {
-      const fd = new FormData();
-      fd.append("file", file);
-      const doc = await extractFromDocument(fd);
+      const scan = await scanFile(file);
+      if (!scan.ok) return setError(scan.error);
+      const { doc } = scan;
       setRaw("");
       const found = matchBuyLines(doc.lines.map((l) => ({ name: l.name, grams: l.parts, cas: l.cas })), library);
       show({ rows: found.rows, skipped: [...found.skipped, ...doc.skipped, ...doc.unreadable.map((u) => `${u}: could not be read`)] });

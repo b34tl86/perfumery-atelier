@@ -3,7 +3,6 @@
 import { FamilyTile, Icon } from "@/components/icons";
 import { useState, useMemo, useEffect, useRef } from "react";
 import Link from "next/link";
-import { Modal } from "./Modal";
 import { OdourProfile, TemporalArcCard } from "./FormulaVisuals";
 import { ImportClient } from "./ImportClient";
 import { ExportMenu } from "./ExportMenu";
@@ -758,9 +757,9 @@ export function LibraryClient({
       {/* Preview Drawer */}
       
       {/* Import Modal */}
-      <Modal open={importing} onClose={() => setImporting(false)} title="Import" width="xl" requireExplicitClose={true}>
-        <ImportClient ingredients={ingredients} onClose={() => setImporting(false)} />
-      </Modal>
+      {importing && (
+        <ImportClient ingredients={ingredients} onClose={() => setImporting(false)} initialTarget={tab === "accords" ? "accord" : "formula"} />
+      )}
 
       {previewItem && (
         <div className="fixed inset-y-0 right-0 w-[400px] bg-ink-950 border-l border-ink-800 shadow-2xl flex flex-col z-50 animate-in slide-in-from-right-8 duration-200">

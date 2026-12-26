@@ -1,493 +1,426 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useState } from "react";
-import type { Component, Ingredient } from "@/db/schema";
-import {
-  matchIngredient,
-  parseFormulaText,
-  type ParsedLine,
-  type Confidence,
-} from "@/lib/parseFormula";
-import { extractFromDocument } from "@/app/actions/extract";
-import { createQuickIngredient, saveAccord, saveFormula } from "@/app/actions";
+import { useEffect, useRef, useState } from "react";
+import { importComposition } from "@/app/actions";
+import type { Ingredient } from "@/db/schema";
+import { NEW, fileKind, isReady, lineState, toImportLine, totalAgrees, type ImportLine } from "@/lib/formulaImport";
+import { parseFormulaText, type ParsedDoc } from "@/lib/parseFormula";
+import { Icon } from "./icons";
 import { ImportMaterialPicker } from "./ImportMaterialPicker";
-import {
-  Button,
-  Empty,
-  Panel,
-  TableWrap,
-  Td,
-  Th,
-  Tr,
-  PageHeader,
-  NumberInput,
-} from "./ui";
+import { Modal } from "./Modal";
+import { cannotRead, scanFile } from "./scanImage";
+import { Button, NumberInput, PageHeader } from "./ui";
 
 type Target = "formula" | "accord";
+/** What the lines were read from, kept beside them so they can be compared. */
+type Source = { kind: "image" | "pdf"; name: string; url: string } | { kind: "text"; name: string; text: string };
 
-interface Row extends ParsedLine {
-  key: string;
-  /** Chosen ingredient id, "" when unresolved, "__new__" to create it. */
-  refId: string;
-  confidence: Confidence;
-  matchReason?: string;
-  matchedName?: string;
-}
+const round = (n: number) => String(Math.round(n * 1000) / 1000);
+const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? "" : "s"}`;
 
-const MAX_BYTES = 4 * 1024 * 1024;
-
-export function ImportClient({
-  ingredients,
-  onClose,
-  initialTarget = "formula",
-  initialName = "",
-}: {
+/**
+ * Brings in a formula or accord: add the source, check each line against it,
+ * then create it. Nothing is saved before the last step, and no line is left
+ * out without the owner removing it.
+ */
+export function ImportClient({ ingredients, onClose, initialTarget = "formula" }: {
   ingredients: Ingredient[];
+  /** Given when it opens as a window. Without it, it is a page. */
   onClose?: () => void;
   initialTarget?: Target;
-  initialName?: string;
 }) {
   const router = useRouter();
   const [target, setTarget] = useState<Target>(initialTarget);
+  const [name, setName] = useState("");
   const [text, setText] = useState("");
-  const [name, setName] = useState(initialName);
-  const [rows, setRows] = useState<Row[] | null>(null);
-  const [notes, setNotes] = useState<string[]>([]);
-  const [busy, setBusy] = useState<string | null>(null);
-  const [error, setError] = useState<string | null>(null);
+  const [file, setFile] = useState<File | null>(null);
+  const [source, setSource] = useState<Source | null>(null);
+  const [lines, setLines] = useState<ImportLine[] | null>(null);
+  const [stated, setStated] = useState<number | undefined>();
+  const [leftOut, setLeftOut] = useState<string[]>([]);
+  const [removed, setRemoved] = useState<{ line: ImportLine; at: number } | null>(null);
+  const [busy, setBusy] = useState(false);
   const [saving, setSaving] = useState(false);
+  const [dragging, setDragging] = useState(false);
+  const [error, setError] = useState<{ text: string; detail?: string } | null>(null);
+  const picker = useRef<HTMLInputElement>(null);
+  const list = useRef<HTMLUListElement>(null);
+  const nextKey = useRef(0);
 
-  const toRows = (lines: ParsedLine[]): Row[] =>
-    lines.map((l, idx) => {
-      const { match, confidence, reason } = matchIngredient(l.name, ingredients, l.cas);
-      return {
-        ...l,
-        key: `${idx}-${l.name}`,
-        refId: match?.id ?? "__new__",
-        confidence: match ? confidence : "none",
-        matchReason: reason,
-        matchedName: match?.name,
-      };
-    });
+  const url = source && source.kind !== "text" ? source.url : null;
+  useEffect(() => () => { if (url) URL.revokeObjectURL(url); }, [url]);
 
-  function applyDoc(
-    doc: { name?: string; lines: ParsedLine[]; skipped: string[] },
-    extra: string[] = [],
-  ) {
-    setRows(toRows(doc.lines));
-    setName((n) => n || doc.name || "");
-    setNotes([...doc.skipped, ...extra]);
-    if (doc.lines.length === 0) {
-      setError("Nothing that looked like a formula line was found.");
+  const blank = (lineName: string, reason?: string): ImportLine => ({
+    key: `l${nextKey.current++}`, name: lineName.slice(0, 300), parts: 0, dilution: 100, refId: "", confidence: "none", reason,
+  });
+
+  function review(doc: ParsedDoc, unreadable: string[] = []) {
+    const read = doc.lines.map((l) => toImportLine(l, ingredients, `l${nextKey.current++}`));
+    const unclear = unreadable.map((u) => blank(u, "Could not be read clearly"));
+    if (read.length + unclear.length === 0) {
+      setError({ text: "No formula lines were found. Each line needs a material and an amount, such as Hedione 40." });
+      return;
     }
+    setLines([...read, ...unclear]);
+    setStated(doc.total);
+    setLeftOut(doc.skipped);
+    setRemoved(null);
+    setName((n) => n || doc.name || "");
+  }
+
+  async function readFile(f: File) {
+    if (busy) return;
+    setError(null);
+    const kind = fileKind(f.name, f.type);
+    if (!kind) return setError({ text: cannotRead(f.name) });
+    if (kind === "text") {
+      const content = await f.text();
+      setText(content);
+      setFile(null);
+      setSource({ kind: "text", name: f.name, text: content });
+      return review(parseFormulaText(content));
+    }
+    setFile(f);
+    setSource({ kind, name: f.name, url: URL.createObjectURL(f) });
+    setBusy(true);
+    const scan = await scanFile(f);
+    setBusy(false);
+    if (scan.ok) review(scan.doc, scan.doc.unreadable);
+    else setError({ text: scan.error, detail: scan.detail });
   }
 
   function readText() {
     setError(null);
-    applyDoc(parseFormulaText(text));
+    setFile(null);
+    setSource({ kind: "text", name: "Pasted text", text });
+    review(parseFormulaText(text));
   }
 
-  async function onFile(file: File) {
+  function startOver() {
+    if (!window.confirm("Go back and add a different source? Your changes to these lines will be lost.")) return;
+    setLines(null);
+    setFile(null);
+    setSource(null);
     setError(null);
-    setBusy(`Reading ${file.name}…`);
-    try {
-      const isDoc = file.type === "application/pdf" || file.type.startsWith("image/");
-      if (!isDoc) {
-        // Text and markdown are parsed locally: no model, no upload, no cost.
-        const content = await file.text();
-        setText(content);
-        applyDoc(parseFormulaText(content));
-        return;
-      }
-      if (file.size > MAX_BYTES) {
-        setError(
-          `${file.name} is ${(file.size / 1e6).toFixed(1)} MB. Images and PDFs must be under 4 MB — try a smaller scan.`,
-        );
-        return;
-      }
-      setBusy(`Scanning ${file.name}…`);
-      const fd = new FormData();
-      fd.append("file", file);
-      const doc = await extractFromDocument(fd);
-      applyDoc(
-        doc,
-        doc.unreadable.map((u) => `unreadable: ${u}`),
-      );
-    } catch (e) {
-      setError(e instanceof Error ? e.message : "Could not read that file.");
-    } finally {
-      setBusy(null);
-    }
+    setName("");
   }
 
-  const patch = (i: number, next: Partial<Row>) =>
-    setRows((r) => r?.map((x, k) => (k === i ? { ...x, ...next } : x)) ?? null);
+  // A copied screenshot can be pasted anywhere on the first step.
+  useEffect(() => {
+    if (lines) return;
+    const onPaste = (e: ClipboardEvent) => {
+      const f = e.clipboardData?.files[0];
+      if (!f) return;
+      e.preventDefault();
+      void readFile(f);
+    };
+    document.addEventListener("paste", onPaste);
+    return () => document.removeEventListener("paste", onPaste);
+  });
 
-  const usable = (rows ?? []).filter((r) => r.refId && r.parts > 0);
-  const newWishlistCount = (rows ?? []).filter((r) => r.refId === "__new__" && r.parts > 0).length;
-  const unresolved = (rows ?? []).filter((r) => !r.refId);
+  const patch = (key: string, next: Partial<ImportLine>) => setLines((all) => all?.map((l) => (l.key === key ? { ...l, ...next } : l)) ?? null);
 
-  async function save() {
-    if (!rows) return;
+  /** A corrected name is looked up again, unless the owner already chose the material. */
+  function rename(l: ImportLine, to: string) {
+    const clean = to.trim();
+    if (!clean || clean === l.name) return;
+    if (l.confirmed) return patch(l.key, { name: clean });
+    const again = toImportLine({ name: clean, parts: l.parts }, ingredients, l.key);
+    patch(l.key, { name: clean, refId: again.refId, confidence: again.confidence, reason: again.reason, cas: undefined });
+  }
+
+  function remove(l: ImportLine) {
+    if (!lines) return;
+    setRemoved({ line: l, at: lines.indexOf(l) });
+    setLines(lines.filter((x) => x !== l));
+  }
+
+  function undoRemove() {
+    if (!removed || !lines) return;
+    setLines(lines.toSpliced(removed.at, 0, removed.line));
+    setRemoved(null);
+  }
+
+  async function create() {
+    if (!lines || saving) return;
     setSaving(true);
     setError(null);
     try {
-      const components: Component[] = [];
-      for (const r of rows) {
-        if (!r.parts || r.parts <= 0) continue;
-        let refId = r.refId;
-        if (refId === "__new__") {
-          refId = await createQuickIngredient({
-            name: r.name,
-            cas: r.cas,
-            dilution: r.dilution ?? 100,
-            comment: r.comment,
-          });
-        }
-        if (!refId) continue;
-        components.push({
-          kind: "ingredient",
-          refId,
-          parts: r.parts,
-          dilution: r.dilution ?? 100,
-          comment: r.comment,
-        });
-      }
-      if (components.length === 0) {
-        setError("No lines are mapped to a material yet.");
+      const saved = await importComposition({ target, name, lines });
+      if (saved.ok) {
+        onClose?.();
+        router.push(saved.path);
         return;
       }
-
-      const fd = new FormData();
-      fd.set("name", name.trim() || "Imported composition");
-      fd.set("components", JSON.stringify(components));
-      if (target === "formula") {
-        fd.set("version", "1");
-        fd.set("status", "concept");
-        fd.set("concentration", "20");
-        fd.set("brief", "Imported composition.");
-        await saveFormula(fd);
-      } else {
-        fd.set("family", "woody");
-        await saveAccord(fd);
-        if (onClose) onClose();
-        else router.push("/accords");
-      }
-    } catch (e) {
-      setError(e instanceof Error ? e.message : "Could not save.");
-    } finally {
-      setSaving(false);
+      setError({ text: saved.error });
+    } catch {
+      setError({ text: "The app did not answer, so it may or may not be saved. Look in the library before you try again." });
     }
+    setSaving(false);
   }
 
-  return (
-    <div className="space-y-4">
-      <PageHeader
-        title="Import"
-        meta="Paste text or upload a file to import a formula or accord."
-        actions={
-          <>
-            <span className="text-[11px] font-medium text-dim">
-              Import as
-            </span>
-            <select
-              value={target}
-              onChange={(e) => setTarget(e.target.value as Target)}
-              className="w-32"
-            >
-              <option value="formula">Formula</option>
-              <option value="accord">Accord</option>
-            </select>
-          </>
-        }
-      />
+  const waiting = (lines ?? []).filter((l) => !isReady(l));
+  const newNames = new Set((lines ?? []).filter((l) => l.refId === NEW).map((l) => l.name.trim().toLowerCase()));
+  const sum = (lines ?? []).reduce((s, l) => s + (l.parts > 0 ? l.parts : 0), 0);
+  const agrees = totalAgrees(lines ?? [], stated);
 
-      <div className="grid gap-6 lg:grid-cols-2">
-        {/* Left: Paste Area */}
-        <div className="flex flex-col gap-2">
-          <label className="text-[11px] font-medium text-mute">
-            Paste raw text, CSV or table
-          </label>
-          <textarea
-            value={text}
-            onChange={(e) => setText(e.target.value)}
-            rows={7}
-            className="font-mono text-[11px] leading-relaxed resize-none transition-colors border border-ink-700 bg-ink-900 rounded p-2 focus:border-jade focus:outline-none"
-            placeholder={
-              "# Chypre Trial\n\n| Material | CAS# | Parts |\n|---|---|---|\n| Bergamot | 8007-75-8 | 18 |\n| Hedion | 24851-98-7 | 40 |\n| Oakmoss 10% | | 4 |"
-            }
-          />
-          <div className="flex justify-end">
-            <Button type="button" onClick={readText} disabled={!text.trim()}>
-              Parse Text
-            </Button>
-          </div>
-        </div>
+  function showNext() {
+    const row = list.current?.querySelector<HTMLElement>(`[data-line="${waiting[0]?.key}"]`);
+    row?.scrollIntoView({ block: "center" });
+    row?.querySelector<HTMLElement>("[data-fix]")?.focus({ preventScroll: true });
+  }
 
-        {/* Right: Upload Area */}
-        <div className="flex flex-col gap-2">
-          <label className="text-[11px] font-medium text-mute">
-            Or upload a document
-          </label>
-          <label className="group relative flex flex-1 cursor-pointer flex-col items-center justify-center gap-3 rounded border border-dashed border-ink-600 bg-ink-850 hover:bg-ink-800 transition-all hover:border-jade/50">
-            <input
-              type="file"
-              accept=".txt,.md,.csv,.pdf,image/*"
-              className="absolute inset-0 opacity-0 cursor-pointer"
-              onChange={(e) => {
-                const f = e.target.files?.[0];
-                if (f) onFile(f);
-                e.target.value = "";
-              }}
-            />
-            <div className="flex h-10 w-10 items-center justify-center rounded-full bg-ink-900 border border-ink-700 text-dim group-hover:text-jade group-hover:border-jade/30 transition-colors shadow-sm">
-              <svg
-                width="18"
-                height="18"
-                viewBox="0 0 24 24"
-                fill="none"
-                stroke="currentColor"
-                strokeWidth="2"
-                strokeLinecap="round"
-                strokeLinejoin="round"
-              >
-                <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
-                <polyline points="17 8 12 3 7 8"></polyline>
-                <line x1="12" y1="3" x2="12" y2="15"></line>
-              </svg>
-            </div>
-            <div className="text-center px-4">
-              <span className="block text-[11px] font-medium text-bright group-hover:text-jade transition-colors">
-                {busy ?? "Click to browse or drag and drop"}
-              </span>
-              <span className="mt-1 block text-[11px] text-mute">
-                Text, CSV &amp; Markdown are parsed locally with auto-detection.
-                <br />
-                Images and PDFs are transcribed with vision AI.
-              </span>
-            </div>
-          </label>
-        </div>
-      </div>
-
-      {error && (
-        <p className="border-t border-ink-700 px-3 py-2 text-[11px] text-danger">{error}</p>
+  const problem = error && (
+    <div role="alert" className="text-[13px]">
+      <p className="text-danger">{error.text}</p>
+      {error.detail && (
+        <details className="mt-1 text-[12px] text-dim">
+          <summary className="cursor-pointer">What each AI answered</summary>
+          <p className="mt-1 break-words">{error.detail}</p>
+        </details>
       )}
-
-      {rows && (
-        <Panel
-          title={`Review — ${usable.length} of ${rows.length} mapped${
-            newWishlistCount > 0 ? ` (${newWishlistCount} new to wishlist)` : ""
-          }`}
-          right={
-            <div className="flex items-center gap-2">
-              <input
-                value={name}
-                onChange={(e) => setName(e.target.value)}
-                placeholder="Name this composition"
-                className="w-48"
-              />
-              <Button
-                variant="primary"
-                onClick={save}
-                disabled={saving || usable.length === 0}
-              >
-                {saving ? "Saving…" : `Create ${target}`}
-              </Button>
-            </div>
-          }
-        >
-          {/* Informational Banner */}
-          <div className="border-b border-ink-800 bg-ink-950/60 px-3 py-2 text-[11px] text-dim flex flex-wrap items-center justify-between gap-2">
-            <span>
-              Materials are autodetected against your library by <strong>CAS#</strong>, exact name,
-              or <strong>fuzzy typo matching</strong>.
-            </span>
-            {newWishlistCount > 0 && (
-              <span className="inline-flex items-center gap-1.5 rounded-full border border-jade/30 bg-jade/10 px-2.5 py-0.5 text-[11px] font-medium text-jade">
-                <span className="h-1.5 w-1.5 rounded-full bg-jade" />
-                {newWishlistCount} missing material{newWishlistCount === 1 ? "" : "s"} will be created as Wishlist items
-              </span>
-            )}
-          </div>
-
-          {unresolved.length > 0 && (
-            <p className="border-b border-ink-700 px-3 py-2 text-[11px] text-warn">
-              {unresolved.length} line{unresolved.length === 1 ? "" : "s"} did not match
-              anything in your library. Pick a material, choose “create as wishlist”, or leave it
-              unset to drop the line.
-            </p>
-          )}
-
-          {rows.length === 0 ? (
-            <Empty>Nothing to review.</Empty>
-          ) : (
-            <TableWrap>
-              <thead>
-                <tr>
-                  <Th>Read as</Th>
-                  <Th>Autodetection</Th>
-                  <Th>Maps to</Th>
-                  <Th align="right">Parts</Th>
-                  <Th align="right">Dil %</Th>
-                  <Th>Comment</Th>
-                </tr>
-              </thead>
-              <tbody>
-                {rows.map((r, i) => {
-                  const isNewWishlist = r.refId === "__new__";
-                  const isCasMatch = r.matchReason?.startsWith("CAS");
-
-                  return (
-                    <Tr
-                      key={r.key}
-                      className={isNewWishlist ? "bg-jade/15" : undefined}
-                    >
-                      <Td>
-                        <div className="font-medium text-bright">{r.name}</div>
-                        {r.cas && (
-                          <div className="text-[11px] font-mono text-top/90 mt-0.5 flex items-center gap-1">
-                            <span className="rounded bg-top/10 px-1 py-0.2 border border-top/30">
-                              CAS {r.cas}
-                            </span>
-                          </div>
-                        )}
-                      </Td>
-                      <Td>
-                        {isNewWishlist ? (
-                          <div className="space-y-0.5">
-                            <span className="inline-flex items-center gap-1 rounded border border-jade/30 bg-jade/10 px-1.5 py-0.5 text-[11px] font-medium text-jade shadow-sm">
-                              <span className="text-xs leading-none">+</span> Wishlist
-                            </span>
-                            <span className="block text-[11px] text-mute">
-                              Will import to wishlist
-                            </span>
-                          </div>
-                        ) : isCasMatch ? (
-                          <div className="space-y-0.5">
-                            <span className="inline-flex items-center gap-1 rounded border border-top/30 bg-top/10 px-1.5 py-0.5 text-[11px] font-medium text-top shadow-sm">
-                              CAS Match
-                            </span>
-                            <span className="block text-[11px] text-dim">{r.matchReason}</span>
-                          </div>
-                        ) : r.confidence === "exact" ? (
-                          <div className="space-y-0.5">
-                            <span className="inline-flex items-center gap-1 rounded border border-ok/30 bg-ok/10 px-1.5 py-0.5 text-[11px] font-medium text-ok shadow-sm">
-                              Exact Match
-                            </span>
-                            {r.matchedName &&
-                              r.matchedName.toLowerCase() !== r.name.toLowerCase() && (
-                                <span className="block text-[11px] text-dim">
-                                  as {r.matchedName}
-                                </span>
-                              )}
-                          </div>
-                        ) : r.confidence === "close" ? (
-                          <div className="space-y-0.5">
-                            <span className="inline-flex items-center gap-1 rounded border border-warn/30 bg-warn/10 px-1.5 py-0.5 text-[11px] font-medium text-warn shadow-sm">
-                              Typo / Close
-                            </span>
-                            <span className="block text-[11px] text-dim">{r.matchReason}</span>
-                          </div>
-                        ) : (
-                          <div className="space-y-0.5">
-                            <span className="inline-flex items-center gap-1 rounded border border-ink-600 bg-ink-800 px-1.5 py-0.5 text-[11px] font-medium text-mute shadow-sm">
-                              Guess
-                            </span>
-                            <span className="block text-[11px] text-dim">{r.matchReason}</span>
-                          </div>
-                        )}
-                      </Td>
-                      <Td className="overflow-visible">
-                        <ImportMaterialPicker
-                          ingredients={ingredients}
-                          value={r.refId}
-                          originalName={r.name}
-                          originalCas={r.cas}
-                          onChange={(newRefId, matchedIng) => {
-                            patch(i, {
-                              refId: newRefId,
-                              matchedName: matchedIng?.name,
-                              confidence: newRefId === "__new__" ? "none" : matchedIng ? "exact" : "none",
-                              matchReason:
-                                newRefId === "__new__"
-                                  ? "Will import to wishlist"
-                                  : matchedIng
-                                  ? "Manual selection"
-                                  : undefined,
-                            });
-                          }}
-                        />
-                      </Td>
-                      <Td align="right">
-                        <NumberInput
-                          step="0.01"
-                          value={r.parts}
-                          onChange={(e) => patch(i, { parts: Number(e.target.value) })}
-                          className="num w-20 text-right"
-                        />
-                      </Td>
-                      <Td align="right">
-                        <NumberInput
-                          step="0.1"
-                          min="0.01"
-                          max="100"
-                          value={r.dilution ?? 100}
-                          onChange={(e) =>
-                            patch(i, {
-                              dilution:
-                                e.target.value === "" ? 100 : Number(e.target.value),
-                            })
-                          }
-                          className="num w-16 text-right"
-                          placeholder="100"
-                        />
-                      </Td>
-                      <Td className="text-[11px] text-mute">{r.comment ?? "—"}</Td>
-                    </Tr>
-                  );
-                })}
-              </tbody>
-            </TableWrap>
-          )}
-
-          {notes.length > 0 && (
-            <div className="border-t border-ink-700 px-3 py-2">
-              <div className="text-[11px] font-medium text-mute">
-                Not imported — {notes.length}
-              </div>
-              <ul className="mt-1 space-y-0.5">
-                {notes.map((n, i) => (
-                  <li key={i} className="truncate text-[11px] text-mute">
-                    {n}
-                  </li>
-                ))}
-              </ul>
-            </div>
-          )}
-        </Panel>
-      )}
-
-      <Panel title="What gets read">
-        <div className="grid gap-3 p-3 text-[11px] text-mute sm:grid-cols-3">
-          <p>
-            <span className="text-dim">Text, markdown, CSV.</span> Markdown tables, plain
-            lists, tab or comma separated. CAS numbers in dedicated columns or inline
-            (e.g. <code>CAS 24851-98-7</code>) are detected and matched automatically.
-          </p>
-          <p>
-            <span className="text-dim">Typo tolerance.</span> Misspelled material names (e.g.{" "}
-            <code>Hedion</code>, <code>Bergamote</code>, <code>Ambroxane</code>) are automatically
-            reconciled with your library.
-          </p>
-          <p>
-            <span className="text-dim">Automatic Wishlist.</span> Any missing materials
-            referenced by the formula or accord are imported directly as <strong>Wishlist</strong>{" "}
-            items with zero stock so you never lose a line.
-          </p>
-        </div>
-      </Panel>
     </div>
   );
+
+  const add = (
+    <div
+      className="grid gap-6 lg:grid-cols-[minmax(0,1.25fr)_minmax(0,1fr)]"
+      onDragOver={(e) => { e.preventDefault(); setDragging(true); }}
+      onDragLeave={(e) => { if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setDragging(false); }}
+      onDrop={(e) => {
+        e.preventDefault();
+        setDragging(false);
+        const f = e.dataTransfer.files[0];
+        if (f) void readFile(f);
+      }}
+    >
+      <input
+        ref={picker}
+        type="file"
+        accept=".txt,.md,.csv,.tsv,.pdf,.heic,.heif,image/*"
+        className="hidden"
+        aria-label="Formula file"
+        onChange={(e) => {
+          const f = e.target.files?.[0];
+          e.target.value = ""; // the same file can be chosen again
+          if (f) void readFile(f);
+        }}
+      />
+      <section
+        aria-label="Photo or file"
+        aria-busy={busy}
+        className={`flex min-h-[260px] flex-col items-center justify-center gap-4 rounded-[16px] border border-dashed p-5 text-center transition-colors ${dragging ? "border-bright bg-ink-800" : "border-ink-600 bg-ink-850"}`}
+      >
+        {file && source?.kind === "image" && <Photo key={source.url} url={source.url} name={source.name} className="max-h-40" />}
+        {busy ? (
+          <div role="status">
+            <p className="text-[15px] text-bright">Reading {file?.name}</p>
+            <p className="mt-1 text-[12.5px] text-dim">This can take up to a minute.</p>
+            <div aria-hidden className="mx-auto mt-4 h-1 w-40 rounded-full bg-dim motion-safe:animate-pulse" />
+          </div>
+        ) : (
+          <>
+            {problem ?? (
+              <div>
+                <p className="text-[15px] text-bright">{dragging ? "Drop it to read it" : "Drop a photo or file here"}</p>
+                <p className="mt-1 text-[12.5px] text-dim">Photo, screenshot, PDF, text or CSV. You can also paste a copied image.</p>
+              </div>
+            )}
+            <div className="flex flex-wrap justify-center gap-2">
+              {error && file && <Button type="button" variant="primary" onClick={() => void readFile(file)}>Try again</Button>}
+              <Button type="button" variant={error && file ? "default" : "primary"} onClick={() => picker.current?.click()}>
+                {error && file ? "Choose another" : "Choose a file"}
+              </Button>
+            </div>
+          </>
+        )}
+      </section>
+
+      <section className="flex flex-col">
+        <label htmlFor="import-text" className="text-[13px] text-bright">Or paste the formula as text</label>
+        <textarea
+          id="import-text"
+          value={text}
+          onChange={(e) => setText(e.target.value)}
+          className="mt-2 min-h-[180px] w-full flex-1 resize-y font-mono text-[12px] leading-relaxed"
+          placeholder={"Citrus Chypre\nBergamot 18\nHedione 40\nOakmoss 10% in DPG 4\nTotal 62"}
+        />
+        <div className="mt-2 flex flex-wrap items-center justify-between gap-2">
+          <p className="text-[12px] text-dim">Read on this device, without AI.</p>
+          <Button type="button" onClick={readText} disabled={busy || !text.trim()}>Read text</Button>
+        </div>
+      </section>
+    </div>
+  );
+
+  const check = lines && (
+    <div className="grid gap-6 lg:grid-cols-[minmax(0,300px)_minmax(0,1fr)]">
+      <aside className="lg:sticky lg:top-0 lg:self-start" aria-label="Source">
+        <details open className="m-fold">
+          <summary><span>Source</span><span className="m-fold-note">{source?.name}</span></summary>
+          {source?.kind === "image" && (
+            <a href={source.url} target="_blank" rel="noreferrer" title="Open full size" className="block">
+              <Photo url={source.url} name={source.name} className="max-h-[36vh] lg:max-h-[52vh]" />
+            </a>
+          )}
+          {source?.kind === "pdf" && <a href={source.url} target="_blank" rel="noreferrer" className="text-[13px] text-bright underline">Open the PDF beside this window</a>}
+          {source?.kind === "text" && <pre className="max-h-[36vh] overflow-auto whitespace-pre-wrap break-words rounded-[12px] bg-ink-850 p-3 font-mono text-[12px] leading-relaxed text-dim lg:max-h-[52vh]">{source.text}</pre>}
+        </details>
+      </aside>
+
+      <div className="min-w-0">
+        <div className="flex flex-wrap items-end gap-3">
+          <label className="min-w-0 flex-1 basis-52 text-[12px] text-dim">
+            Name
+            <input value={name} onChange={(e) => setName(e.target.value)} placeholder="Imported composition" className="mt-1 w-full" />
+          </label>
+          <div className="m-seg" role="group" aria-label="Create as">
+            {(["formula", "accord"] as const).map((t) => (
+              <button key={t} type="button" aria-pressed={t === target} onClick={() => setTarget(t)} className={t === target ? "m-bevel-raised font-medium !text-bright" : ""}>
+                {t === "formula" ? "Formula" : "Accord"}
+              </button>
+            ))}
+          </div>
+        </div>
+
+        <div aria-hidden className={`${ROW} mt-5 border-b border-ink-700 pb-1.5 text-[11px] text-dim max-sm:hidden`}>
+          <span>Read as</span><span>Material</span><span className="text-right">Parts</span><span className="text-right">Strength %</span><span />
+        </div>
+        <ul ref={list} className="max-sm:mt-3 max-sm:border-t max-sm:border-ink-700">
+          {lines.map((l) => {
+            const state = lineState(l);
+            return (
+              <li key={l.key} data-line={l.key} className={`${ROW} border-b border-ink-800 py-2.5`}>
+                <div className="min-w-0 max-sm:col-span-2">
+                  <input
+                    key={l.name}
+                    defaultValue={l.name}
+                    onBlur={(e) => { if (e.target.value.trim()) rename(l, e.target.value); else e.target.value = l.name; }}
+                    aria-label="Name as read"
+                    placeholder="Material name"
+                    className="w-full"
+                  />
+                  {(l.cas || l.comment) && <p className="mt-1 break-words text-[11px] text-dim">{[l.cas && `CAS ${l.cas}`, l.comment].filter(Boolean).join(" · ")}</p>}
+                </div>
+                <div className="min-w-0 max-sm:order-1 max-sm:col-span-3" {...(state === "unset" ? { "data-fix": true, tabIndex: -1 } : {})}>
+                  <ImportMaterialPicker
+                    ingredients={ingredients}
+                    value={l.refId}
+                    originalName={l.name}
+                    originalCas={l.cas}
+                    onChange={(id, picked, typed) => {
+                      if (!id) return remove(l);
+                      patch(l.key, { refId: id, confirmed: true, confidence: picked ? "exact" : "none", reason: undefined, ...(typed ? { name: typed } : {}) });
+                    }}
+                  />
+                  {state === "check" && (
+                    <p className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-[11.5px] text-warn">
+                      Is this the same material?
+                      <button data-fix type="button" onClick={() => patch(l.key, { confirmed: true })} className="tap font-medium text-bright underline">Yes, it is</button>
+                    </p>
+                  )}
+                  {state === "new" && <p className="mt-1 text-[11.5px] text-dim">Not in your library. It is added to your wishlist.</p>}
+                  {state === "unset" && <p className="mt-1 text-[11.5px] text-warn">{l.reason ? `${l.reason}. ` : ""}Choose the material.</p>}
+                  {state === "amount" && <p className="mt-1 text-[11.5px] text-warn">{l.reason && !l.refId ? `${l.reason}. ` : ""}{l.parts > 0 ? "Strength must be above 0 and up to 100." : "Enter the parts, or remove the line."}</p>}
+                </div>
+                <label className="max-sm:order-2 max-sm:text-[11px] max-sm:text-dim">
+                  <span className="sm:sr-only">Parts</span>
+                  <NumberInput {...(state === "amount" && !(l.parts > 0) ? { "data-fix": true } : {})} step="any" min="0" value={l.parts} onChange={(e) => patch(l.key, { parts: Number(e.target.value) })} className="num w-full text-right" />
+                </label>
+                <label className="max-sm:order-2 max-sm:text-[11px] max-sm:text-dim">
+                  <span className="sm:sr-only">Strength %</span>
+                  <NumberInput {...(state === "amount" && l.parts > 0 ? { "data-fix": true } : {})} step="any" min="0" max="100" value={l.dilution} onChange={(e) => patch(l.key, { dilution: Number(e.target.value) })} className="num w-full text-right" />
+                </label>
+                <button type="button" onClick={() => remove(l)} aria-label={`Remove ${l.name || "line"}`} title="Remove line" className="tap grid h-8 w-8 place-items-center justify-self-end rounded-full text-dim hover:bg-ink-800 hover:text-bright">
+                  <Icon name="close" width={14} height={14} />
+                </button>
+              </li>
+            );
+          })}
+        </ul>
+
+        <div className="mt-3 flex flex-wrap items-center gap-3 text-[12.5px] text-dim">
+          <Button type="button" onClick={() => setLines([...lines, blank("")])}>Add a line</Button>
+          {removed && (
+            <span role="status">Removed {removed.line.name || "a line"}. <button type="button" onClick={undoRemove} className="tap font-medium text-bright underline">Undo</button></span>
+          )}
+        </div>
+
+        {leftOut.length > 0 && (
+          <section className="mt-5 text-[12.5px]">
+            <h3 className="text-bright">Not read as lines</h3>
+            <ul className="mt-1">
+              {leftOut.map((s, i) => (
+                <li key={`${i}-${s}`} className="flex items-center justify-between gap-3 border-b border-ink-800 py-1.5 text-dim">
+                  <span className="min-w-0 break-words">{s}</span>
+                  <button
+                    type="button"
+                    className="tap shrink-0 font-medium text-bright underline"
+                    onClick={() => {
+                      setLines([...lines, blank(s)]);
+                      setLeftOut(leftOut.filter((_, k) => k !== i));
+                    }}
+                  >
+                    Add as a line
+                  </button>
+                </li>
+              ))}
+            </ul>
+          </section>
+        )}
+      </div>
+    </div>
+  );
+
+  const actions = lines && (
+    <>
+      <Button type="button" onClick={startOver} disabled={saving}>Start over</Button>
+      <div className="min-w-0 flex-1 basis-60 text-[12.5px] text-dim" aria-live="polite">
+        {error ? problem : (
+          <>
+            <p>
+              <span className="num text-bright">{round(sum)}</span> parts in {plural(lines.length, "line")}
+              {agrees === true && <span className="text-ok">, same as the source</span>}
+              {agrees === false && <span className="text-warn">, but the source says {round(stated!)}</span>}
+            </p>
+            {newNames.size > 0 && <p>{plural(newNames.size, "new material")} for your wishlist</p>}
+          </>
+        )}
+      </div>
+      {waiting.length > 0 && <Button type="button" onClick={showNext}>{plural(waiting.length, "line")} to check</Button>}
+      <Button type="button" variant="primary" onClick={create} disabled={saving || lines.length === 0 || waiting.length > 0}>
+        {saving ? "Creating" : `Create ${target}`}
+      </Button>
+    </>
+  );
+
+  const heading = lines ? `Check the ${target}` : `Import ${target === "accord" ? "an accord" : "a formula"}`;
+  const hint = lines ? "Compare each line with the source, then create it." : "Add the source. You check every line before anything is saved.";
+
+  if (onClose) {
+    return (
+      <Modal open onClose={onClose} title={heading} subtitle={hint} width="xl" requireExplicitClose steady={!!lines} footer={actions}>
+        <div className="px-4 pb-5 pt-2">{lines ? check : add}</div>
+      </Modal>
+    );
+  }
+  return (
+    <div className="space-y-6">
+      <PageHeader title={heading} meta={hint} />
+      {lines ? check : add}
+      {actions && <div className="sticky bottom-0 z-20 flex flex-wrap items-center gap-2 border-t border-ink-700 bg-ink-950 py-3.5">{actions}</div>}
+    </div>
+  );
+}
+
+/** One line: columns on a desk, a short stack on a phone. */
+const ROW = "grid items-start gap-x-3 gap-y-2 grid-cols-[1fr_1fr_2.75rem] sm:grid-cols-[minmax(0,1fr)_minmax(0,1.25fr)_5rem_5rem_2rem]";
+
+/** The added photo. A browser that cannot show its type, such as an iPhone's HEIC, gets its name. */
+function Photo({ url, name, className }: { url: string; name: string; className: string }) {
+  const [failed, setFailed] = useState(false);
+  if (failed) return <span className="text-[12.5px] text-dim">{name}. This browser cannot show it.</span>;
+  // eslint-disable-next-line @next/next/no-img-element -- a local file that never leaves the browser through this tag
+  return <img src={url} alt={`Source: ${name}`} onError={() => setFailed(true)} className={`mx-auto w-auto max-w-full rounded-[12px] object-contain ${className}`} />;
 }

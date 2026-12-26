@@ -90,8 +90,9 @@ export function getAICandidates(modelName: string, keys: AIKeys = {}, only = fal
     const c = byProvider[p];
     if (c) out.push(c);
   }
-  // One model can be overloaded while another still answers on the same key.
-  const backup = "gemini-3.5-flash";
-  if (byProvider.google && byProvider.google.label !== backup && (!only || chosen === "google")) out.push(gemini(backup));
+  // One model can be overloaded, or past its free daily limit, while another still answers on the same key.
+  if (byProvider.google && (!only || chosen === "google")) {
+    for (const backup of ["gemini-3.5-flash", "gemini-flash-lite-latest"]) if (byProvider.google.label !== backup) out.push(gemini(backup));
+  }
   return out;
 }
