@@ -554,7 +554,7 @@ function BatchForm({
           />
         </div>
         <div>
-          <label>Packaging / unit</label>
+          <label>Packaging / unit (AED)</label>
           <input type="number" step="0.01" name="packagingCost" defaultValue={0} />
         </div>
         <div className="col-span-2 sm:col-span-3 lg:col-span-7">

@@ -36,7 +36,7 @@ import {
 } from "./ui";
 import { useCompactRows } from "./compact-rows-store";
 import { CLASSIFICATIONS, FAMILIES, STATUSES, ago, labelize, n1 } from "@/lib/format";
-import { costMoney } from "@/lib/currency";
+import { costMoney, shownAmount, shownCode } from "@/lib/currency";
 
 type Tab = "all" | "formulas" | "accords" | "inspired";
 type ItemType = "formula" | "accord" | "inspired";
@@ -80,7 +80,7 @@ function FormulaFigures({ items, summary }: { items: LibraryItem[]; summary?: { 
         value={<>{items.length - over - unchecked}<span className="text-[20px] text-mute"> / {items.length}</span></>}
         sub={over ? <span className="text-danger">{over} over a limit</span> : unchecked ? `${unchecked} not checked` : "all checked"}
       />
-      <Stat label="Avg cost / g" value={priced.length ? average.toFixed(2) : "—"} sub={`AED, over the ${priced.length} fully priced`} />
+      <Stat label="Avg cost / g" value={priced.length ? shownAmount(average) : "—"} sub={`${shownCode()}, over the ${priced.length} fully priced`} />
       {summary && (
         <Stat label="In maceration" value={summary.macerating} sub={summary.nextReadyDays === null ? "nothing resting" : `next ready in ${summary.nextReadyDays}d`} />
       )}

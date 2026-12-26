@@ -41,7 +41,7 @@ import { FAMILIES, NOTES, TYPES, grams, labelize, n1, type MaterialView } from "
 import { isBelowLevel, isLowStock, isRetestDue, levelOf } from "@/lib/benchCounts";
 import { isPriced } from "@/lib/material-costing";
 import { userTags } from "@/lib/materialSpec";
-import { amount, costMoney } from "@/lib/currency";
+import { amount, costMoney, money, shownCode } from "@/lib/currency";
 import type { Column } from "@/lib/export";
 
 type SortKey =
@@ -555,7 +555,7 @@ export function IngredientsClient({
                           </span>
                         )}
                       </div>
-                      <IdTag>{isPriced(i) ? `AED ${amount(i.pricePerG, 2)}/g` : "unpriced"}</IdTag>
+                      <IdTag>{isPriced(i) ? `${money(i.pricePerG)}/g` : "unpriced"}</IdTag>
                       <NoteTag note={i.note} />
                     </div>
                   </div>
@@ -708,7 +708,7 @@ export function IngredientsClient({
                     </Td>
                     <Td align="right" mono className="text-[12px]">{i.dilution >= 100 ? "Neat" : `${n1(i.dilution)}%`}</Td>
                     <Td align="right" mono className="text-[12px]">{i.impact}/10</Td>
-                    <Td align="right" mono className="text-[12.5px]">{isPriced(i) ? `AED ${amount(i.pricePerG, 2)}` : <span className="text-mute">unpriced</span>}</Td>
+                    <Td align="right" mono className="text-[12.5px]">{isPriced(i) ? money(i.pricePerG) : <span className="text-mute">unpriced</span>}</Td>
                   </Tr>
                 );
               })}
@@ -738,7 +738,7 @@ export function IngredientsClient({
             </span>{" "}
             across the {rows.length} shown
           </span>
-          <span>All figures in AED.</span>
+          <span>All figures in {shownCode()}.</span>
         </div>
       </section>
 

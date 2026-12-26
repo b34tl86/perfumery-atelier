@@ -1,7 +1,7 @@
 import { aiChoices, savedKeys } from "@/lib/aiWrapper";
 import { requireSession } from "@/lib/auth";
 import { getSettings, listBrandAssets, listIngredients, toClientSettings } from "@/db/queries";
-import { BASE, CURRENCIES, FALLBACK_RATES } from "@/lib/currency";
+import { CURRENCY_COOKIE, currencyOf, BASE, CURRENCIES, FALLBACK_RATES } from "@/lib/currency";
 import { getRates, listRates } from "@/lib/fx";
 import { parseSuppliers, supplierRows } from "@/lib/suppliers";
 import { cookies } from "next/headers";
@@ -45,6 +45,7 @@ export default async function SettingsPage() {
       ingredients={ingredients}
       brandAssets={brandAssets}
       scheme={schemeOf(jar.get(THEME_COOKIE)?.value)}
+      currency={currencyOf(jar.get(CURRENCY_COOKIE)?.value)}
       accent={accentOf(jar.get(ACCENT_COOKIE)?.value)}
     />
   );

@@ -1037,8 +1037,8 @@ function CostingDashboard({
               </div>
             </div>
             <div className="mt-6 grid grid-cols-2 gap-x-2.5 gap-y-3">
-              <CostField label="Bottle + cap" value={bottleCost} onValue={setBottleCost} step="0.01" />
-              <CostField label="Box + label" value={boxCost} onValue={setBoxCost} step="0.01" />
+              <CostField label={`Bottle + cap (${SYMBOL})`} value={bottleCost} onValue={setBottleCost} step="0.01" />
+              <CostField label={`Box + label (${SYMBOL})`} value={boxCost} onValue={setBoxCost} step="0.01" />
               <CostField label={`Labor (${SYMBOL})`} value={laborCost} onValue={setLaborCost} step="0.01" />
               <CostField label="Overhead (%)" value={overheadPercent} onValue={setOverheadPercent} />
             </div>

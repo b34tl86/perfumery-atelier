@@ -2,6 +2,7 @@
 "use client";
 
 import { useEffect } from "react";
+import { BASE, shownCode } from "@/lib/currency";
 
 export function PrivacyProvider() {
   useEffect(() => {
@@ -23,7 +24,7 @@ export function PrivacyProvider() {
     
     window.addEventListener("toggle-privacy", handleToggle as EventListener);
     
-    // Obfuscate text nodes containing AED
+    // Hide text that names an amount, in AED or the currency shown
     const observer = new MutationObserver(() => {
       if (!document.body.classList.contains("privacy-mode")) return;
       
@@ -31,7 +32,7 @@ export function PrivacyProvider() {
       let node;
       const toWrap = [];
       while ((node = walk.nextNode())) {
-        if (node.nodeValue && node.nodeValue.includes("AED ") && node.parentElement && !node.parentElement.classList.contains("obfuscated")) {
+        if (node.nodeValue && (node.nodeValue.includes(`${BASE} `) || node.nodeValue.includes(`${shownCode()} `)) && node.parentElement && !node.parentElement.classList.contains("obfuscated")) {
           toWrap.push(node);
         }
       }

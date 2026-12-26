@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import type { SupplierOffer } from "@/db/schema";
 import { getShopPrice, type ShopPriceResult } from "@/app/actions/enrich";
-import { CURRENCIES, convertToAed } from "@/lib/currency";
+import { CURRENCIES, convertToAed, money } from "@/lib/currency";
 import { photoPage } from "@/lib/shopPhoto";
 import { type ShopPack, packsFor } from "@/lib/shopPrice";
 import { Button } from "./ui";
@@ -27,7 +27,7 @@ export function ShopPrice({ offer, rates, onPatch }: { offer: SupplierOffer; rat
   const mine = offer.sourceAmount ?? offer.pricePerG ?? 0;
   const myCurrency = offer.sourceCurrency || "AED";
   const currency = found?.currency || picked;
-  const aedPerG = (amount: number, code: string, grams?: number) => `${(convertToAed(amount, code, rates || {}).aed / (grams || 1)).toFixed(2)} AED/g`;
+  const perG = (amount: number, code: string, grams?: number) => `${money(convertToAed(amount, code, rates || {}).aed / (grams || 1))}/g`;
   const fill = (p: ShopPack, code: string, to = { offer, onPatch }) =>
     to.onPatch({ sourceAmount: p.price, sourceCurrency: code, packSizeG: p.grams, name: to.offer.name.trim() || found?.shop || photoPage(to.offer.url ?? "")?.shop || "" });
 
@@ -75,14 +75,14 @@ export function ShopPrice({ offer, rates, onPatch }: { offer: SupplierOffer; rat
                 {shown.map((p, k) => (
                   <li key={k} className="flex flex-wrap items-center gap-x-3 gap-y-1.5">
                     <span className="num">
-                      {p.label}: <span className="text-bright">{p.price.toFixed(2)} {currency}</span> {currency && `· ${aedPerG(p.price, currency, p.grams)}`}{p.inStock ? "" : " · out of stock"}
+                      {p.label}: <span className="text-bright">{p.price.toFixed(2)} {currency}</span> {currency && `· ${perG(p.price, currency, p.grams)}`}{p.inStock ? "" : " · out of stock"}
                     </span>
                     {isMine(p) ? <span>✓ In this row</span> : <Button type="button" disabled={!currency} onClick={() => fill(p, currency)}>Use this price</Button>}
                   </li>
                 ))}
               </ul>
               {mine > 0 && !shown.some(isMine) && (
-                <p>This row has <span className="num">{mine} {myCurrency}</span> for {offer.packSizeG || 1} g · <span className="num">{aedPerG(mine, myCurrency, offer.packSizeG)}</span>. It stays unless you pick a new price.</p>
+                <p>This row has <span className="num">{mine} {myCurrency}</span> for {offer.packSizeG || 1} g · <span className="num">{perG(mine, myCurrency, offer.packSizeG)}</span>. It stays unless you pick a new price.</p>
               )}
             </>
           )}

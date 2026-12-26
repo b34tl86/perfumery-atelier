@@ -4,7 +4,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { Ingredient, SupplierOffer } from "@/db/schema";
 import type { WhereUsed } from "@/db/queries";
 import { enrichMaterial, lookupMaterialInfo, lookupMaterialOnline, type EnrichResult } from "@/app/actions/enrich";
-import { CURRENCIES, auditNote, convertToAed } from "@/lib/currency";
+import { CURRENCIES, auditNote, convertToAed, shownCode, toShown } from "@/lib/currency";
 import { FAMILIES, NOTES, TYPES, grams, labelize } from "@/lib/format";
 import {
   type DraftField,
@@ -1245,7 +1245,7 @@ export function MaterialEditor({
                   const cur = o.sourceCurrency || "AED";
                   const perG = o.packSizeG && o.packSizeG > 0 ? raw / o.packSizeG : raw;
                   const aed = convertToAed(raw, cur, rates || {}).aed;
-                  const aedPerG = o.packSizeG && o.packSizeG > 0 ? aed / o.packSizeG : aed;
+                  const shownPerG = toShown(o.packSizeG && o.packSizeG > 0 ? aed / o.packSizeG : aed);
                   return (
                     <li
                       key={idx}
@@ -1313,10 +1313,10 @@ export function MaterialEditor({
                         </div>
                         <div className="flex min-w-[96px] shrink-0 flex-col items-end">
                           <span className="num text-[11px] font-semibold text-jade">
-                            {aedPerG > 0 ? (aedPerG < 0.1 ? aedPerG.toFixed(4) : aedPerG.toFixed(2)) : "0.00"}
-                            <span className="ml-1 text-[11px] font-normal text-mute">AED/g</span>
+                            {shownPerG > 0 ? (shownPerG < 0.1 ? shownPerG.toFixed(4) : shownPerG.toFixed(2)) : "0.00"}
+                            <span className="ml-1 text-[11px] font-normal text-mute">{shownCode()}/g</span>
                           </span>
-                          {cur !== "AED" && perG > 0 && (
+                          {cur !== shownCode() && perG > 0 && (
                             <span className="num text-[11px] text-mute">
                               {cur} {perG.toFixed(2)}/g
                             </span>

@@ -21,7 +21,7 @@ import {
   NumberInput,
 } from "./ui";
 import { FAMILIES, labelize, n1, n2 } from "@/lib/format";
-import { SYMBOL, costMoney } from "@/lib/currency";
+import { costMoney, shownCode } from "@/lib/currency";
 import { unpricedCount } from "@/lib/formulaHealth";
 
 export function AccordsClient({
@@ -202,7 +202,7 @@ export function AccordsClient({
                 <Th>Family</Th>
                 <Th align="right">Materials</Th>
                 <Th>Structure</Th>
-                <Th align="right">{SYMBOL}/g</Th>
+                <Th align="right">{shownCode()}/g</Th>
                 <Th>Composition</Th>
                 <Th />
               </tr>

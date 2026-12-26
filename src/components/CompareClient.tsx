@@ -24,7 +24,7 @@ import {
   Tr,
 } from "./ui";
 import { labelize, n1, n2 } from "@/lib/format";
-import { costMoney } from "@/lib/currency";
+import { costMoney, money } from "@/lib/currency";
 
 const HOLLOW = "!rounded-[2px] border border-dim";
 const STATUS: Record<DiffStatus, { label: string; dot?: string }> = {
@@ -211,7 +211,7 @@ export function CompareClient({
           <section className="ov-card m-section min-w-0" aria-labelledby="share-delta">
             <div className="flex flex-wrap items-center justify-between gap-3">
               <h2 id="share-delta" className="text-[18px] font-medium tracking-[-0.01em] text-bright">Material share delta</h2>
-              <Chip accent>{diff.costPerG >= 0 ? "+" : "−"}{Math.abs(diff.costPerG).toFixed(2)} AED/g</Chip>
+              <Chip accent>{diff.costPerG >= 0 ? "+" : "−"}{money(Math.abs(diff.costPerG))}/g</Chip>
             </div>
             <div className="m-toolbar">
               <ToolField label="Search" className="min-w-[180px] flex-1">

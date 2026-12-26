@@ -1,7 +1,8 @@
 import { eq } from "drizzle-orm";
 import { getDb } from "@/db";
 import { fxRates } from "@/db/schema";
-import { BASE, CURRENCIES, FALLBACK_RATES, type RateTable } from "./currency";
+import { cookies } from "next/headers";
+import { BASE, CURRENCIES, CURRENCY_COOKIE, FALLBACK_RATES, currencyOf, showMoneyIn, type RateTable } from "./currency";
 
 /** Rates older than this are refreshed on the next read. */
 const MAX_AGE_MS = 12 * 60 * 60 * 1000;
@@ -80,6 +81,14 @@ export async function getRates(): Promise<RateTable> {
     // Keep whatever we already had.
   }
   return table;
+}
+
+/** The currency chosen in Settings and its rate. Also sets it for what the server draws, so a page with money in a Server Component calls this itself: a page does not wait for the layout. */
+export async function loadShownCurrency(): Promise<{ code: string; aedPerUnit: number }> {
+  const code = currencyOf((await cookies()).get(CURRENCY_COOKIE)?.value);
+  const aedPerUnit = code === BASE ? 1 : (await getRates())[code];
+  showMoneyIn(code, aedPerUnit);
+  return { code, aedPerUnit };
 }
 
 export async function listRates() {

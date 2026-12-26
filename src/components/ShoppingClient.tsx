@@ -77,7 +77,7 @@ const orderColumns: Column<OrderLine>[] = [
   { key: "short", header: "Short (g)", value: (l) => amount(l.shortfall, 3), align: "right" },
   { key: "order", header: "Order (g)", value: (l) => amount(l.buyG, 3), align: "right" },
   { key: "packs", header: "Packs", value: (l) => l.packs || "", align: "right" },
-  { key: "cost", header: "Cost", value: (l) => (l.cost > 0 ? amount(l.cost) : ""), align: "right" },
+  { key: "cost", header: "Cost (AED)", value: (l) => (l.cost > 0 ? amount(l.cost) : ""), align: "right" },
   { key: "why", header: "Reason", value: (l) => l.reasons.join("; ") },
 ];
 

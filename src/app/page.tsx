@@ -6,6 +6,7 @@ import type { ActivityEvent } from "@/lib/activity";
 import { live, reorderList } from "@/lib/benchCounts";
 import { toBenchPrefs } from "@/lib/benchPrefs";
 import { readyOn } from "@/lib/labels";
+import { loadShownCurrency } from "@/lib/fx";
 
 export const dynamic = "force-dynamic";
 
@@ -19,6 +20,7 @@ export default async function Dashboard() {
       listEvaluations(),
       listBatches(),
       listStockMoveTimes(since),
+      loadShownCurrency(),
     ]);
 
   // Deleted records are loaded so a formula still resolves a material or accord

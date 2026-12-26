@@ -5,7 +5,7 @@ import { useMemo, useState, useSyncExternalStore, type CSSProperties, type React
 import { FamilyTile, Icon } from "@/components/icons";
 import { IfraChip, LinkButton, NoteTag, PageHeader, SearchInput, SortTh, TableWrap, Td, Tr } from "@/components/ui";
 import { bucketActivity, PERIODS, type ActivityEvent, type Period } from "@/lib/activity";
-import { amount } from "@/lib/currency";
+import { shownAmount, shownCode } from "@/lib/currency";
 import { n1, n2 } from "@/lib/format";
 
 export type BenchAlert = {
@@ -412,7 +412,7 @@ function Materials({ rows }: { rows: BenchMaterial[] }) {
           <SortTh k="name" sort={sort.key} desc={sort.desc} onSort={onSort}>Material</SortTh>
           <SortTh k="note" sort={sort.key} desc={sort.desc} onSort={onSort}>Note</SortTh>
           <SortTh k="stockG" sort={sort.key} desc={sort.desc} onSort={onSort}>Stock</SortTh>
-          <SortTh k="pricePerG" sort={sort.key} desc={sort.desc} onSort={onSort} align="right">AED/g</SortTh>
+          <SortTh k="pricePerG" sort={sort.key} desc={sort.desc} onSort={onSort} align="right">{shownCode()}/g</SortTh>
         </tr></thead>
         <tbody>
           {shown.map((m) => (
@@ -433,7 +433,7 @@ function Materials({ rows }: { rows: BenchMaterial[] }) {
                   <span className={`block h-full rounded-full ${m.low ? "bg-accent" : "bg-dim"}`} style={{ width: `${Math.min(100, (m.stockG / Math.max(m.levelG * 2, 1)) * 100)}%` }} />
                 </span>
               </Td>
-              <Td dense align="right" mono>{m.pricePerG > 0 ? amount(m.pricePerG) : "—"}</Td>
+              <Td dense align="right" mono>{m.pricePerG > 0 ? shownAmount(m.pricePerG) : "—"}</Td>
             </Tr>
           ))}
         </tbody>

@@ -146,7 +146,7 @@ import { analyseFormula, scaleToMass } from "@/lib/calc";
 import type { Dose } from "@/lib/dilutionBottles";
 import { copyOf } from "@/lib/duplicate";
 import { bottlesOf, makeDilution, setBottleLeft } from "@/lib/dilutions";
-import { convertToAed } from "@/lib/currency";
+import { BASE, FALLBACK_RATES, convertToAed } from "@/lib/currency";
 import { isValidTargetGrossMargin } from "@/lib/inspired-oil-costing";
 import { materialView } from "@/lib/format";
 import { labelFormat } from "@/lib/labels";
@@ -1221,14 +1221,15 @@ export async function lookupStockTransactions(ingredientId: string, limit = 50) 
  * feed, because a real invoice beats a mid-market figure: what a supplier
  * actually charged, card fee and all, is the true cost of the material.
  */
-export async function saveManualRate(formData: FormData) {
+export async function saveManualRate(formData: FormData): Promise<boolean> {
   await requireSession();
   const code = str(formData.get("code")).toUpperCase();
   const rate = num(formData.get("aedPerUnit"));
-  if (!code || rate <= 0) return;
+  if (code === BASE || !(code in FALLBACK_RATES) || !(rate > 0) || !Number.isFinite(rate)) return false;
   await setManualRate(code, rate);
   revalidateAll();
   revalidatePath("/settings");
+  return true;
 }
 
 /** Drops the override and lets the feed set this rate again. */

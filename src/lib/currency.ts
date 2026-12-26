@@ -1,5 +1,6 @@
 /**
- * Every monetary figure in the application is stored and displayed in AED.
+ * Every monetary figure in the application is stored in AED. The screens show it
+ * in the currency chosen in Settings, converted by money() and shownAmount().
  *
  * Values may be *entered* in another currency; they are converted once, on
  * save, and the original pair is kept alongside for audit. Nothing downstream
@@ -74,14 +75,31 @@ export function convertToAed(
   return { aed: amount, rate: 1, approximate: true };
 }
 
+/** Which currency the screens show, kept in a cookie like the theme. */
+export const CURRENCY_COOKIE = "currency";
+export const currencyOf = (v: string | undefined): string => (CURRENCIES.some((c) => c.code === v) ? v! : BASE);
+
+// ponytail: one value per running copy, set by the layout before the page draws. Two browsers showing different currencies at the same instant could cross on the server; the browser puts it right. Use a context if the app ever has several users.
+let shown: { code: string; aedPerUnit: number } = { code: BASE, aedPerUnit: 1 };
+
+export function showMoneyIn(code: string, aedPerUnit: number) {
+  shown = currencyOf(code) !== BASE && aedPerUnit > 0 ? { code, aedPerUnit } : { code: BASE, aedPerUnit: 1 };
+}
+export const shownCode = () => shown.code;
+/** An AED figure in the currency on screen. */
+export const toShown = (aed: number) => aed / shown.aedPerUnit;
+/** The same, written out without its currency, for a column whose header names it. Exports use amount(), which stays in AED. */
+export const shownAmount = (aed: number, decimals = 2) => amount(toShown(aed), decimals);
+
 /** The canonical way to render money. Never hand-format a figure elsewhere. */
-export function money(value: number, opts: { decimals?: number; compact?: boolean } = {}) {
-  if (!Number.isFinite(value)) return `${SYMBOL} —`;
+export function money(aed: number, opts: { decimals?: number; compact?: boolean } = {}) {
+  const value = toShown(aed);
+  if (!Number.isFinite(value)) return `${shown.code} —`;
   const decimals = opts.decimals ?? 2;
   if (opts.compact && Math.abs(value) >= 1000) {
-    return `${SYMBOL} ${(value / 1000).toFixed(1)}k`;
+    return `${shown.code} ${(value / 1000).toFixed(1)}k`;
   }
-  return `${SYMBOL} ${value.toLocaleString("en-AE", {
+  return `${shown.code} ${value.toLocaleString("en-AE", {
     minimumFractionDigits: decimals,
     maximumFractionDigits: decimals,
   })}`;

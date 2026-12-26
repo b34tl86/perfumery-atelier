@@ -31,7 +31,7 @@ import { STATUSES, CLASSIFICATIONS, labelize, n1 } from "@/lib/format";
 import { ExportMenu } from "./ExportMenu";
 import { amount } from "@/lib/currency";
 import type { Column } from "@/lib/export";
-import { SYMBOL, costMoney } from "@/lib/currency";
+import { costMoney, shownCode } from "@/lib/currency";
 
 /**
  * Deleting from the list, behind a confirmation in the row itself.
@@ -345,7 +345,7 @@ export function FormulasClient({
                 <Th align="right">Conc %</Th>
                 <Th align="right">Lines</Th>
                 <Th>Structure T / H / B</Th>
-                <Th align="right">{SYMBOL}/g cpd</Th>
+                <Th align="right">{shownCode()}/g cpd</Th>
                 <Th align="right">IFRA</Th>
                 <Th>Updated</Th>
                 <Th />
