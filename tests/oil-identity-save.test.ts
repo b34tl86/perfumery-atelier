@@ -14,3 +14,10 @@ describe("Base Oil Identity", () => {
     assert.ok(src.includes("onClick={() => leave(onPrintLabel)}"));
   });
 });
+
+it("a new oil that fails to save keeps the form, says so, and retries as the same oil", () => {
+  const add = src.slice(src.indexOf('title="Add Inspired Oil"'), src.indexOf("Save Oil"));
+  assert.ok(!add.includes("<form action"), "a form action empties the boxes");
+  assert.ok(add.includes('name="id" value={creating}'));
+  assert.match(add, /addError && <p role="alert"/);
+});

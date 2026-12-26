@@ -199,7 +199,23 @@ export function InspiredOilsClient({
   const [selectedOilId, setSelectedOilId] = useState<string | null>(null);
   // Read from the list each time, so an open window shows what a bottling run just left.
   const selectedOil = selectedOilId === null ? null : (oils.find((o) => o.id === selectedOilId) ?? null);
-  const [creating, setCreating] = useState(false);
+  /** The new oil's id while its window is open: trying again after a lost answer updates that oil instead of adding a second. */
+  const [creating, setCreating] = useState<string | null>(null);
+  const [adding, setAdding] = useState(false);
+  const [addError, setAddError] = useState(false);
+  const closeCreating = () => { if (!adding) setCreating(null); };
+  const addOil = async (fd: FormData) => {
+    setAdding(true);
+    setAddError(false);
+    try {
+      await saveInspiredOil(fd);
+      setCreating(null);
+    } catch {
+      setAddError(true);
+    } finally {
+      setAdding(false);
+    }
+  };
   const [importing, setImporting] = useState(false);
   const [view, setView] = useState<ViewMode>("list");
   const [compact, setCompactRows] = useCompactRows("oils", false);
@@ -387,7 +403,7 @@ export function InspiredOilsClient({
                 title="Inspired oils"
                 label={selected.size > 0 ? `Export ${selected.size} selected` : "Export"}
               />
-              <Button variant="primary" size="md" onClick={() => setCreating(true)}>+ New oil</Button>
+              <Button variant="primary" size="md" onClick={() => { setAddError(false); setCreating(crypto.randomUUID()); }}>+ New oil</Button>
             </>
           }
         />
@@ -696,11 +712,10 @@ export function InspiredOilsClient({
       {importing && <OilImport oils={oils} formulas={formulas} onClose={() => setImporting(false)} />}
       {/* Creation Modal */}
       {creating && (
-        <Modal open={true} title="Add Inspired Oil" onClose={() => setCreating(false)}>
-          <form action={async (fd) => {
-            await saveInspiredOil(fd);
-            setCreating(false);
-          }}>
+        <Modal open={true} title="Add Inspired Oil" onClose={closeCreating}>
+          {/* onSubmit, not action: React empties the boxes after an action, even one that failed. */}
+          <form onSubmit={(e) => { e.preventDefault(); if (!adding) void addOil(new FormData(e.currentTarget)); }}>
+            <input type="hidden" name="id" value={creating} />
             <div className="space-y-4 p-4">
               <div>
                 <label className="text-[11px] font-medium text-mute mb-1 block">Name</label>
@@ -735,9 +750,10 @@ export function InspiredOilsClient({
                   <input name="price" type="number" step="0.01" required className="w-full bg-ink-900 border border-ink-700 rounded p-2 text-bright" />
                 </div>
               </div>
+              {addError && <p role="alert" className="text-[12px] text-danger">Not saved. Check your connection and try again; what you typed is still here.</p>}
               <div className="pt-2 flex gap-2">
-                <Button type="button" className="ml-auto" onClick={() => setCreating(false)}>Cancel</Button>
-                <Button variant="primary" size="md" type="submit">Save Oil</Button>
+                <Button type="button" className="ml-auto" onClick={closeCreating} disabled={adding}>Cancel</Button>
+                <Button variant="primary" size="md" type="submit" disabled={adding}>{adding ? "Saving…" : "Save Oil"}</Button>
               </div>
             </div>
           </form>
