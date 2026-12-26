@@ -1,5 +1,5 @@
 import type { Component, Ingredient } from "@/db/schema";
-import { matchIngredient, type Confidence, type ParsedLine } from "./parseFormula";
+import { matchIngredient, type Confidence, type ParsedDoc, type ParsedLine } from "./parseFormula";
 
 /** A line on the check screen, on its way from a sheet to a formula. */
 export interface ImportLine {
@@ -63,6 +63,29 @@ export function fileKind(name: string, type: string): FileKind | null {
   if (type.startsWith("image/") || ["jpg", "jpeg", "png", "webp", "heic", "heif", "gif", "bmp"].includes(ext)) return "image";
   if (["txt", "md", "csv", "tsv"].includes(ext) || (!ext && type.startsWith("text/"))) return "text";
   return null;
+}
+
+type Page = ParsedDoc & { unreadable: string[] };
+
+/**
+ * Several photos of one formula, in order, as one sheet. Screenshots of a long
+ * list overlap, so lines that end one page and start the next count once; they
+ * are listed as skipped, never dropped in silence.
+ */
+export function mergePages(pages: Page[]): Page {
+  const same = (a: ParsedLine, b: ParsedLine) =>
+    a.name.trim().toLowerCase() === b.name.trim().toLowerCase() && a.parts === b.parts && (a.dilution ?? 100) === (b.dilution ?? 100);
+  const out: Page = { lines: [], skipped: [], unreadable: [] };
+  pages.forEach((page, i) => {
+    let overlap = i ? Math.min(pages[i - 1].lines.length, page.lines.length) : 0;
+    while (overlap > 0 && !page.lines.slice(0, overlap).every((l, k) => same(l, out.lines[out.lines.length - overlap + k]))) overlap--;
+    out.skipped.push(...page.lines.slice(0, overlap).map((l) => `${l.name} ${l.parts} (repeated at the top of page ${i + 1})`), ...page.skipped);
+    out.lines.push(...page.lines.slice(overlap));
+    out.unreadable.push(...page.unreadable);
+    out.name ??= page.name;
+    out.total = page.total ?? out.total; // the grand total is on the last page that has one
+  });
+  return out;
 }
 
 export interface NewMaterial {

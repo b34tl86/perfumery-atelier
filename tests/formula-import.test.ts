@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
 import { test } from "node:test";
-import { NEW, fileKind, lineState, planImport, toImportLine, totalAgrees, type ImportLine } from "../src/lib/formulaImport";
+import { NEW, fileKind, lineState, mergePages, planImport, toImportLine, totalAgrees, type ImportLine } from "../src/lib/formulaImport";
 import { parseFormulaText } from "../src/lib/parseFormula";
 
 const read = (...p: string[]) => fs.readFileSync(path.join(__dirname, "..", "src", ...p), "utf8");
@@ -61,4 +61,20 @@ test("a strength no bottle can have is set to neat or stops the line", () => {
 
 test("every import screen shrinks photos and shows the scan's own error", () => {
   for (const f of ["ImportClient.tsx", "MaterialImport.tsx", "ShoppingImport.tsx"]) assert.ok(read("components", f).includes("scanFile("), f);
+});
+
+test("several photos become one formula, and lines two screenshots share count once", () => {
+  const line = (name: string, parts: number) => ({ name, parts, dilution: 100 });
+  const page = (lines: ReturnType<typeof line>[], more = {}) => ({ lines, skipped: [], unreadable: [], ...more });
+  const all = mergePages([
+    page([line("Bergamot", 18), line("Hedione", 40), line("Iso E Super", 5)], { name: "Chypre", total: 63 }),
+    page([line("hedione", 40), line("Iso E Super", 5), line("Oakmoss", 4)], { name: "Page two", unreadable: ["smudge"] }),
+    page([line("Hedione", 40)], { total: 107 }),
+  ]);
+  assert.deepEqual(all.lines.map((l) => l.name), ["Bergamot", "Hedione", "Iso E Super", "Oakmoss", "Hedione"], "only an overlap where pages meet is dropped");
+  assert.equal(all.skipped.length, 2, "and it is shown, not dropped in silence");
+  assert.equal(all.name, "Chypre");
+  assert.equal(all.total, 107);
+  assert.deepEqual(all.unreadable, ["smudge"]);
+  assert.equal(mergePages([page([line("A", 1)]), page([line("B", 1)])]).skipped.length, 0);
 });

@@ -4,17 +4,21 @@ import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { importComposition } from "@/app/actions";
 import type { Ingredient } from "@/db/schema";
-import { NEW, fileKind, isReady, lineState, toImportLine, totalAgrees, type ImportLine } from "@/lib/formulaImport";
+import { NEW, fileKind, isReady, lineState, mergePages, toImportLine, totalAgrees, type ImportLine } from "@/lib/formulaImport";
 import { parseFormulaText, type ParsedDoc } from "@/lib/parseFormula";
 import { Icon } from "./icons";
 import { ImportMaterialPicker } from "./ImportMaterialPicker";
 import { Modal } from "./Modal";
+import type { ScannedDoc } from "@/app/actions/extract";
 import { cannotRead, scanFile } from "./scanImage";
 import { Button, NumberInput, PageHeader } from "./ui";
 
 type Target = "formula" | "accord";
 /** What the lines were read from, kept beside them so they can be compared. */
-type Source = { kind: "image" | "pdf"; name: string; url: string } | { kind: "text"; name: string; text: string };
+type Source = { kind: "files"; name: string; pages: { kind: "image" | "pdf"; name: string; url: string }[] } | { kind: "text"; name: string; text: string };
+
+/** Each photo is one AI request, so a whole camera roll chosen by mistake is stopped. */
+const MAX_PAGES = 10;
 
 const round = (n: number) => String(Math.round(n * 1000) / 1000);
 const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? "" : "s"}`;
@@ -34,7 +38,8 @@ export function ImportClient({ ingredients, onClose, initialTarget = "formula" }
   const [target, setTarget] = useState<Target>(initialTarget);
   const [name, setName] = useState("");
   const [text, setText] = useState("");
-  const [file, setFile] = useState<File | null>(null);
+  const [files, setFiles] = useState<File[]>([]);
+  const [reading, setReading] = useState(0);
   const [source, setSource] = useState<Source | null>(null);
   const [lines, setLines] = useState<ImportLine[] | null>(null);
   const [stated, setStated] = useState<number | undefined>();
@@ -47,9 +52,11 @@ export function ImportClient({ ingredients, onClose, initialTarget = "formula" }
   const picker = useRef<HTMLInputElement>(null);
   const list = useRef<HTMLUListElement>(null);
   const nextKey = useRef(0);
+  /** Pages already read, so trying again only sends the ones that failed. */
+  const scanned = useRef(new WeakMap<File, ScannedDoc>());
 
-  const url = source && source.kind !== "text" ? source.url : null;
-  useEffect(() => () => { if (url) URL.revokeObjectURL(url); }, [url]);
+  const pages = source?.kind === "files" ? source.pages : null;
+  useEffect(() => () => pages?.forEach((p) => URL.revokeObjectURL(p.url)), [pages]);
 
   const blank = (lineName: string, reason?: string): ImportLine => ({
     key: `l${nextKey.current++}`, name: lineName.slice(0, 300), parts: 0, dilution: 100, refId: "", confidence: "none", reason,
@@ -69,30 +76,56 @@ export function ImportClient({ ingredients, onClose, initialTarget = "formula" }
     setName((n) => n || doc.name || "");
   }
 
-  async function readFile(f: File) {
-    if (busy) return;
+  /** One file, or several photos and PDFs that are the pages of one formula. */
+  async function readFiles(chosen: File[]) {
+    if (busy || chosen.length === 0) return;
     setError(null);
-    const kind = fileKind(f.name, f.type);
-    if (!kind) return setError({ text: cannotRead(f.name) });
-    if (kind === "text") {
+    const sorted = [...chosen].sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true }));
+    const kinds = sorted.map((f) => fileKind(f.name, f.type));
+    const unknown = kinds.indexOf(null);
+    if (unknown >= 0) return setError({ text: cannotRead(sorted[unknown].name) });
+    if (sorted.length > MAX_PAGES) return setError({ text: `Choose up to ${MAX_PAGES} photos at a time. You chose ${sorted.length}.` });
+    if (kinds.includes("text")) {
+      if (sorted.length > 1) return setError({ text: "Add a text or CSV file on its own. Only photos and PDFs can be read together." });
+      const f = sorted[0];
       const content = await f.text();
       setText(content);
-      setFile(null);
+      setFiles([]);
       setSource({ kind: "text", name: f.name, text: content });
       return review(parseFormulaText(content));
     }
-    setFile(f);
-    setSource({ kind, name: f.name, url: URL.createObjectURL(f) });
+    setFiles(sorted);
+    setSource({
+      kind: "files",
+      name: sorted.length === 1 ? sorted[0].name : `${sorted.length} pages`,
+      pages: sorted.map((f, i) => ({ kind: kinds[i] as "image" | "pdf", name: f.name, url: URL.createObjectURL(f) })),
+    });
     setBusy(true);
-    const scan = await scanFile(f);
+    const docs: ScannedDoc[] = [];
+    for (const [i, f] of sorted.entries()) {
+      setReading(i);
+      let doc = scanned.current.get(f);
+      if (!doc) {
+        const scan = await scanFile(f);
+        if (!scan.ok) {
+          setBusy(false);
+          return setError({ text: sorted.length > 1 ? `${f.name}: ${scan.error}` : scan.error, detail: scan.detail });
+        }
+        doc = scan.doc;
+        scanned.current.set(f, doc);
+      }
+      docs.push(doc);
+    }
     setBusy(false);
-    if (scan.ok) review(scan.doc, scan.doc.unreadable);
-    else setError({ text: scan.error, detail: scan.detail });
+    const all = mergePages(docs);
+    // Nothing found: trying again should ask the AI afresh.
+    if (all.lines.length + all.unreadable.length === 0) scanned.current = new WeakMap();
+    review(all, all.unreadable);
   }
 
   function readText() {
     setError(null);
-    setFile(null);
+    setFiles([]);
     setSource({ kind: "text", name: "Pasted text", text });
     review(parseFormulaText(text));
   }
@@ -100,7 +133,8 @@ export function ImportClient({ ingredients, onClose, initialTarget = "formula" }
   function startOver() {
     if (!window.confirm("Go back and add a different source? Your changes to these lines will be lost.")) return;
     setLines(null);
-    setFile(null);
+    setFiles([]);
+    scanned.current = new WeakMap();
     setSource(null);
     setError(null);
     setName("");
@@ -110,10 +144,10 @@ export function ImportClient({ ingredients, onClose, initialTarget = "formula" }
   useEffect(() => {
     if (lines) return;
     const onPaste = (e: ClipboardEvent) => {
-      const f = e.clipboardData?.files[0];
-      if (!f) return;
+      const pasted = [...(e.clipboardData?.files ?? [])];
+      if (pasted.length === 0) return;
       e.preventDefault();
-      void readFile(f);
+      void readFiles(pasted);
     };
     document.addEventListener("paste", onPaste);
     return () => document.removeEventListener("paste", onPaste);
@@ -191,20 +225,20 @@ export function ImportClient({ ingredients, onClose, initialTarget = "formula" }
       onDrop={(e) => {
         e.preventDefault();
         setDragging(false);
-        const f = e.dataTransfer.files[0];
-        if (f) void readFile(f);
+        void readFiles([...e.dataTransfer.files]);
       }}
     >
       <input
         ref={picker}
         type="file"
+        multiple
         accept=".txt,.md,.csv,.tsv,.pdf,.heic,.heif,image/*"
         className="hidden"
         aria-label="Formula file"
         onChange={(e) => {
-          const f = e.target.files?.[0];
+          const chosen = [...(e.target.files ?? [])];
           e.target.value = ""; // the same file can be chosen again
-          if (f) void readFile(f);
+          void readFiles(chosen);
         }}
       />
       <section
@@ -212,25 +246,29 @@ export function ImportClient({ ingredients, onClose, initialTarget = "formula" }
         aria-busy={busy}
         className={`flex min-h-[260px] flex-col items-center justify-center gap-4 rounded-[16px] border border-dashed p-5 text-center transition-colors ${dragging ? "border-bright bg-ink-800" : "border-ink-600 bg-ink-850"}`}
       >
-        {file && source?.kind === "image" && <Photo key={source.url} url={source.url} name={source.name} className="max-h-40" />}
+        {pages?.some((p) => p.kind === "image") && (
+          <div className="flex flex-wrap items-center justify-center gap-2">
+            {pages.map((p) => p.kind === "image" && <Photo key={p.url} url={p.url} name={p.name} className={pages.length > 1 ? "max-h-24" : "max-h-40"} />)}
+          </div>
+        )}
         {busy ? (
           <div role="status">
-            <p className="text-[15px] text-bright">Reading {file?.name}</p>
-            <p className="mt-1 text-[12.5px] text-dim">This can take up to a minute.</p>
+            <p className="text-[15px] text-bright">Reading {files.length > 1 ? `page ${reading + 1} of ${files.length}` : files[0]?.name}</p>
+            <p className="mt-1 text-[12.5px] text-dim">This can take up to a minute{files.length > 1 ? " a page" : ""}.</p>
             <div aria-hidden className="mx-auto mt-4 h-1 w-40 rounded-full bg-dim motion-safe:animate-pulse" />
           </div>
         ) : (
           <>
             {problem ?? (
               <div>
-                <p className="text-[15px] text-bright">{dragging ? "Drop it to read it" : "Drop a photo or file here"}</p>
-                <p className="mt-1 text-[12.5px] text-dim">Photo, screenshot, PDF, text or CSV. You can also paste a copied image.</p>
+                <p className="text-[15px] text-bright">{dragging ? "Drop it to read it" : "Drop photos or a file here"}</p>
+                <p className="mt-1 text-[12.5px] text-dim">Photo, screenshot, PDF, text or CSV. Several photos are read as pages of one formula, in file name order.</p>
               </div>
             )}
             <div className="flex flex-wrap justify-center gap-2">
-              {error && file && <Button type="button" variant="primary" onClick={() => void readFile(file)}>Try again</Button>}
-              <Button type="button" variant={error && file ? "default" : "primary"} onClick={() => picker.current?.click()}>
-                {error && file ? "Choose another" : "Choose a file"}
+              {error && files.length > 0 && <Button type="button" variant="primary" onClick={() => void readFiles(files)}>Try again</Button>}
+              <Button type="button" variant={error && files.length > 0 ? "default" : "primary"} onClick={() => picker.current?.click()}>
+                {error && files.length > 0 ? "Choose others" : "Choose files"}
               </Button>
             </div>
           </>
@@ -259,12 +297,17 @@ export function ImportClient({ ingredients, onClose, initialTarget = "formula" }
       <aside className="lg:sticky lg:top-0 lg:self-start" aria-label="Source">
         <details open className="m-fold">
           <summary><span>Source</span><span className="m-fold-note">{source?.name}</span></summary>
-          {source?.kind === "image" && (
-            <a href={source.url} target="_blank" rel="noreferrer" title="Open full size" className="block">
-              <Photo url={source.url} name={source.name} className="max-h-[36vh] lg:max-h-[52vh]" />
-            </a>
+          {pages && (
+            <div className={pages.length > 1 ? "max-h-[36vh] space-y-3 overflow-auto lg:max-h-[60vh]" : ""}>
+              {pages.map((p) => p.kind === "image" ? (
+                <a key={p.url} href={p.url} target="_blank" rel="noreferrer" title={`Open ${p.name} full size`} className="block">
+                  <Photo url={p.url} name={p.name} className={pages.length > 1 ? "" : "max-h-[36vh] lg:max-h-[52vh]"} />
+                </a>
+              ) : (
+                <a key={p.url} href={p.url} target="_blank" rel="noreferrer" className="block text-[13px] text-bright underline">Open {pages.length > 1 ? p.name : "the PDF"} beside this window</a>
+              ))}
+            </div>
           )}
-          {source?.kind === "pdf" && <a href={source.url} target="_blank" rel="noreferrer" className="text-[13px] text-bright underline">Open the PDF beside this window</a>}
           {source?.kind === "text" && <pre className="max-h-[36vh] overflow-auto whitespace-pre-wrap break-words rounded-[12px] bg-ink-850 p-3 font-mono text-[12px] leading-relaxed text-dim lg:max-h-[52vh]">{source.text}</pre>}
         </details>
       </aside>
