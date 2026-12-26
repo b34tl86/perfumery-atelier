@@ -3,7 +3,7 @@
 import { and, eq, inArray, isNotNull } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
 import { getDb } from "@/db";
-import { attachments, ingredients } from "@/db/schema";
+import { attachments, ingredients, inspiredOils } from "@/db/schema";
 import { requireSession } from "@/lib/auth";
 import { MAX_PHOTO_BYTES, PHOTOS_AT_ONCE, namesAgree, photoPage, photoPages, photoType, readPhoto, type ShopPhoto } from "@/lib/shopPhoto";
 import { catalogue } from "@/lib/shopCatalogue";
@@ -104,6 +104,37 @@ export async function saveMaterialPhoto(materialId: string, photo: { dataUrl: st
   revalidatePath("/ingredients");
   revalidatePath("/shopping");
   return { ...from, version: row.createdAt.getTime() };
+}
+
+/** Saves, replaces or (with null) removes the photo the owner added to an inspired oil. */
+export async function saveOilPhoto(oilId: string, dataUrl: string | null): Promise<{ ok: true; version: number | null } | { ok: false; error: string }> {
+  await requireSession();
+  const db = getDb();
+  const id = photoId(String(oilId));
+  if (!dataUrl) {
+    await db.delete(attachments).where(and(eq(attachments.id, id), eq(attachments.parentType, "inspiredOil")));
+    revalidatePath("/inspired-oils");
+    return { ok: true, version: null };
+  }
+  const bytes = Buffer.from(String(dataUrl).split(",")[1] ?? "", "base64");
+  const mime = photoType(bytes);
+  if (!mime || bytes.length > MAX_PHOTO_BYTES) return { ok: false, error: "That file is not a photo the app can keep." };
+  const [owner] = await db.select({ id: inspiredOils.id }).from(inspiredOils).where(eq(inspiredOils.id, String(oilId)));
+  if (!owner) return { ok: false, error: "That oil no longer exists." };
+  const row = {
+    parentType: "inspiredOil",
+    parentId: owner.id,
+    fileName: `photo.${mime.split("/")[1]}`,
+    fileType: mime,
+    fileSize: bytes.length,
+    storageKey: "oil-photo",
+    dataUrl: `data:${mime};base64,${bytes.toString("base64")}`,
+    label: "Photo",
+    createdAt: new Date(),
+  };
+  await db.insert(attachments).values({ id, ...row }).onConflictDoUpdate({ target: attachments.id, set: row });
+  revalidatePath("/inspired-oils");
+  return { ok: true, version: row.createdAt.getTime() };
 }
 
 export interface FoundPhoto {

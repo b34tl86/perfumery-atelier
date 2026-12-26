@@ -170,9 +170,9 @@ export async function fetchSupplierPage(sourceUrl: string): Promise<SupplierPage
   return { ...extracted, url };
 }
 
-/** A product photo from a supported shop or from where the Shopify shops keep theirs. */
+/** A product photo from a supported shop, from where the Shopify shops keep theirs, or from Open Beauty Facts. */
 export async function fetchSupplierImage(address: string): Promise<Uint8Array<ArrayBuffer>> {
-  const url = await checkedUrl(address, [...ALLOWED_DOMAINS, "cdn.shopify.com"]);
+  const url = await checkedUrl(address, [...ALLOWED_DOMAINS, "cdn.shopify.com", "images.openbeautyfacts.org"]);
   const response = await fetch(url, {
     signal: AbortSignal.timeout(10_000),
     headers: { Accept: "image/jpeg,image/png,image/webp", "User-Agent": "perfumery-atelier/1.0" },

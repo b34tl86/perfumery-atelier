@@ -26,6 +26,9 @@ import { SYMBOL, amount, costMoney, money } from "@/lib/currency";
 import type { Column } from "@/lib/export";
 import { ExportMenu } from "./ExportMenu";
 import { OilImport } from "./OilImport";
+import { saveOilPhoto } from "@/app/actions/photo";
+import { downscale, pastedImage } from "./downscale";
+import { PerfumeLookup } from "./PerfumeLookup";
 import { n2 } from "@/lib/format";
 import { isPriced } from "@/lib/material-costing";
 import { calculateTargetSellPrice, marginFromProfit, profitFromMargin } from "@/lib/inspired-oil-costing";
@@ -177,8 +180,11 @@ export function InspiredOilsClient({
   templates,
   assets,
   oilBatches,
+  photos = {},
 }: {
   oils: InspiredOil[];
+  /** Which oils have a photo, and its version. */
+  photos?: Record<string, number>;
   runs?: OilRun[];
   ingredients: IngredientLike[];
   /** Live formulas, sorted by name, with their cost per gram. */
@@ -433,6 +439,7 @@ export function InspiredOilsClient({
                           <SelectionCheck ariaLabel={`Select ${oil.name}`} checked={selected.has(oil.id)} onChange={() => oil.id && selectRow(oil.id)} />
                         </span>
                       )}
+                      <OilThumb oil={oil} photos={photos} />
                       <h2 className="min-w-0 truncate text-[18px] font-medium tracking-[-0.01em]" title={oil.name}>
                         <button type="button" className="max-w-full truncate text-bright hover:text-jade">{oil.name}</button>
                       </h2>
@@ -537,7 +544,9 @@ export function InspiredOilsClient({
                     </Td>
                   )}
                   <Td className="max-w-[320px]">
-                    <div className="flex flex-col">
+                    <div className="flex items-center gap-2.5">
+                    {!compact && <OilThumb oil={oil} photos={photos} />}
+                    <div className="flex min-w-0 flex-col">
                       <div className="flex items-center gap-2">
                         <span className="truncate text-[14.5px] font-medium leading-[1.3] text-bright transition-colors group-hover:text-jade">
                           {oil.name}
@@ -567,6 +576,7 @@ export function InspiredOilsClient({
                           </Link>
                         ) : null;
                       })()}
+                    </div>
                     </div>
                   </Td>
                   <Td><IdTag>{oil.supplier || "Unknown"}</IdTag></Td>
@@ -751,6 +761,7 @@ export function InspiredOilsClient({
       {selectedOil && selectedOil.id && (
         <CostingDashboard 
           oil={selectedOil} 
+          photoVersion={photos[selectedOil.id ?? ""]}
           runs={runs.filter((r) => r.inspiredOilId === selectedOil.id)}
           ingredients={ingredients}
           formulas={formulas}
@@ -774,6 +785,7 @@ export function InspiredOilsClient({
 
 function CostingDashboard({
   oil,
+  photoVersion,
   runs,
   ingredients,
   formulas,
@@ -784,6 +796,7 @@ function CostingDashboard({
   settings,
 }: {
   oil: InspiredOil;
+  photoVersion?: number;
   runs: OilRun[];
   formulas: FormulaChoice[];
   onDelete: (id: string) => Promise<void>;
@@ -813,6 +826,21 @@ function CostingDashboard({
   );
   const [supplier, setSupplier] = useState(oil.supplier || "");
   const [description, setDescription] = useState(oil.description || "");
+  const savedPhoto = oil.id && photoVersion ? oilPhotoSrc(oil.id, photoVersion) : null;
+  const [photo, setPhoto] = useState(savedPhoto);
+  const keptPhoto = useRef(savedPhoto);
+  const [photoError, setPhotoError] = useState<string | null>(null);
+  const photoRef = useRef<HTMLInputElement>(null);
+  const descriptionRef = useRef<HTMLTextAreaElement>(null);
+  const choosePhoto = async (file: File | undefined) => {
+    if (!file) return;
+    setPhotoError(null);
+    try {
+      setPhoto(await downscale(file));
+    } catch (err) {
+      setPhotoError(err instanceof Error ? err.message : "Could not read that picture.");
+    }
+  };
   const [quantity, setQuantity] = useState(oil.quantity);
   const [price, setPrice] = useState(oil.price);
   const [isEditingBase, setIsEditingBase] = useState(false);
@@ -874,6 +902,14 @@ function CostingDashboard({
     
     await saveInspiredOil(fd);
     savedFormulaId.current = formulaId;
+    if (oil.id && photo !== keptPhoto.current) {
+      const kept = await saveOilPhoto(oil.id, photo).catch(() => ({ ok: false as const, error: "No answer from the app." }));
+      if (!kept.ok) {
+        alert(`The details are saved, but the photo is not. ${kept.error}`);
+        return;
+      }
+      keptPhoto.current = photo;
+    }
     alert("Saved successfully!");
   };
 
@@ -946,6 +982,8 @@ function CostingDashboard({
       open={true}
       onClose={onClose}
       title={name}
+      // eslint-disable-next-line @next/next/no-img-element -- a private photo, served by the app itself
+      icon={photo && <img src={photo} alt={`Photo of ${name}`} className="h-12 w-12 shrink-0 rounded-[10px] border border-ink-700 bg-white object-contain" />}
       subtitle={`${["Costing", supplier].filter(Boolean).join(" · ")} · Batch cost ${money(price)} for ${quantity} ml${quantity > 0 ? ` · ${money(price / quantity)}/ml` : ""}`}
       width="wide"
       maxHeight="max-h-[max(320px,calc(100dvh-270px))] sm:max-h-[max(320px,calc(100dvh-196px))]"
@@ -1160,7 +1198,7 @@ function CostingDashboard({
                   </div>
                   <div>
                     <span className="text-mute">Description</span>
-                    <div className="max-w-[65ch] leading-relaxed text-bright">{description || <span className="text-dim">—</span>}</div>
+                    <div className="max-w-[65ch] whitespace-pre-line leading-relaxed text-bright">{description || <span className="text-dim">—</span>}</div>
                   </div>
                   <div>
                     <span className="text-mute">Batch vol</span>
@@ -1180,7 +1218,39 @@ function CostingDashboard({
                   </div>
                 </div>
               ) : (
-                <div className="grid gap-3 sm:grid-cols-2">
+                <div
+                  className="grid gap-3 sm:grid-cols-2"
+                  onPaste={(e) => {
+                    const picture = pastedImage(e);
+                    if (!picture) return;
+                    e.preventDefault();
+                    void choosePhoto(picture);
+                  }}
+                >
+                  <div className="flex items-center gap-3 sm:col-span-2">
+                    {photo && (
+                      // eslint-disable-next-line @next/next/no-img-element -- a private photo, served by the app itself
+                      <img src={photo} alt={`Photo of ${name}`} className="h-24 w-24 shrink-0 rounded-[12px] border border-ink-700 bg-white object-contain" />
+                    )}
+                    <div className="min-w-0">
+                      <div className="flex flex-wrap gap-2">
+                        <Button type="button" onClick={() => photoRef.current?.click()}>{photo ? "Change photo" : "Add a photo"}</Button>
+                        {photo && <Button type="button" onClick={() => setPhoto(null)}>Remove photo</Button>}
+                      </div>
+                      <p className={`mt-1.5 text-[12px] ${photoError ? "text-danger" : "text-dim"}`} role={photoError ? "alert" : undefined}>{photoError ?? "You can also paste a copied picture. Your own bottle photo is safest to show customers."}</p>
+                      <input
+                        ref={photoRef}
+                        type="file"
+                        accept="image/*"
+                        hidden
+                        aria-label="Oil photo"
+                        onChange={(e) => {
+                          void choosePhoto(e.target.files?.[0]);
+                          e.target.value = "";
+                        }}
+                      />
+                    </div>
+                  </div>
                   <div>
                     <label htmlFor="oil-name">Name</label>
                     <input id="oil-name" value={name} onChange={e => setName(e.target.value)} />
@@ -1201,9 +1271,12 @@ function CostingDashboard({
                     <label htmlFor="oil-supplier">Supplier</label>
                     <input id="oil-supplier" value={supplier} onChange={e => setSupplier(e.target.value)} />
                   </div>
-                  <div>
-                    <label htmlFor="oil-description">Description</label>
-                    <input id="oil-description" value={description} onChange={e => setDescription(e.target.value)} />
+                  <div className="space-y-3 sm:col-span-2">
+                    <PerfumeLookup name={name} supplier={supplier} current={() => descriptionRef.current?.value ?? description} onChange={setDescription} onPhoto={(url) => { setPhotoError(null); setPhoto(url); }} />
+                    <div>
+                      <label htmlFor="oil-description">Description</label>
+                      <textarea id="oil-description" ref={descriptionRef} rows={6} value={description} onChange={e => setDescription(e.target.value)} className="w-full" />
+                    </div>
                   </div>
                   <div className="grid grid-cols-2 gap-2.5">
                     <div>
@@ -1222,6 +1295,15 @@ function CostingDashboard({
       </div>
     </Modal>
   );
+}
+
+const oilPhotoSrc = (id: string, version: number) => `/api/material-photo/${id}?v=${version}`;
+
+/** An oil's photo beside its name, when it has one. */
+function OilThumb({ oil, photos }: { oil: InspiredOil; photos: Record<string, number> }) {
+  if (!oil.id || !photos[oil.id]) return null;
+  // eslint-disable-next-line @next/next/no-img-element -- a private photo, served by the app itself
+  return <img src={oilPhotoSrc(oil.id, photos[oil.id])} alt="" loading="lazy" className="h-9 w-9 shrink-0 rounded-[8px] border border-ink-700 bg-white object-contain" />;
 }
 
 /** One number the costing is worked from. */

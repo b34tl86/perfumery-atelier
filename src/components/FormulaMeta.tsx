@@ -2,40 +2,19 @@
 
 import Link from "next/link";
 import { useMemo, useRef, useState } from "react";
+import { useFormStatus } from "react-dom";
 import type { Formula, FormulaSummary } from "@/db/schema";
 import { branchFormula, deleteFormula, saveFormulaMeta, convertFormulaToAccord } from "@/app/actions";
 import { Button, DeleteConfirmModal, Info, InfoGrid, Panel, DataSection, Unset } from "./ui";
 import { Modal } from "./Modal";
+import { downscale, pastedImage } from "./downscale";
+import { PerfumeLookup } from "./PerfumeLookup";
 import { CLASSIFICATIONS } from "@/lib/format";
 
-/** Long side, in pixels, that a reference image is reduced to before storing. */
-const MAX_EDGE = 1100;
-/** Refuse anything that would still be heavy in a row of the database. */
-const MAX_STORED_BYTES = 600_000;
-
-/**
- * Shrinks a chosen picture to something a database row can carry.
- *
- * A phone photograph is several megabytes and none of that detail survives
- * being looked at in a 300px panel, so it is drawn to a canvas at a sane size
- * and re-encoded as JPEG. What comes back is a data URL, which is why the
- * size is checked rather than assumed.
- */
-async function downscale(file: File): Promise<string> {
-  const bitmap = await createImageBitmap(file);
-  const scale = Math.min(1, MAX_EDGE / Math.max(bitmap.width, bitmap.height));
-  const canvas = document.createElement("canvas");
-  canvas.width = Math.round(bitmap.width * scale);
-  canvas.height = Math.round(bitmap.height * scale);
-  const ctx = canvas.getContext("2d");
-  if (!ctx) throw new Error("This browser cannot resize the image.");
-  ctx.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
-  bitmap.close();
-  for (const quality of [0.82, 0.7, 0.55]) {
-    const url = canvas.toDataURL("image/jpeg", quality);
-    if (url.length <= MAX_STORED_BYTES) return url;
-  }
-  throw new Error("That image is too detailed to store. Try a smaller crop.");
+/** Says that it is saving, and takes one press: more would only queue behind the first. */
+function SaveBrief() {
+  const { pending } = useFormStatus();
+  return <Button type="submit" variant="primary" size="md" disabled={pending}>{pending ? "Saving" : "Save brief"}</Button>;
 }
 
 export function FormulaMeta({
@@ -56,6 +35,7 @@ export function FormulaMeta({
   const [image, setImage] = useState<string | null>(formula.imageUrl ?? null);
   const [imageError, setImageError] = useState<string | null>(null);
   const fileRef = useRef<HTMLInputElement>(null);
+  const briefRef = useRef<HTMLTextAreaElement>(null);
 
   async function chooseImage(file: File | undefined) {
     if (!file) return;
@@ -140,7 +120,7 @@ export function FormulaMeta({
                 <img
                   src={image}
                   alt="Reference image for this formula"
-                  className="h-full w-full object-cover"
+                  className="h-full w-full bg-white object-contain"
                 />
               </div>
             ) : null}
@@ -270,6 +250,11 @@ export function FormulaMeta({
         <form key={session} action={async (fd) => {
           await saveFormulaMeta(fd);
           setEditing(false);
+        }} onPaste={(e) => {
+          const picture = pastedImage(e);
+          if (!picture) return;
+          e.preventDefault();
+          void chooseImage(picture);
         }} className="p-4 sm:p-5 space-y-5">
           <input type="hidden" name="id" value={formula.id} />
           
@@ -286,7 +271,7 @@ export function FormulaMeta({
                       <img
                         src={image}
                         alt="Reference image for this formula"
-                        className="absolute inset-0 h-full w-full object-cover"
+                        className="absolute inset-0 h-full w-full bg-white object-contain"
                       />
                     </div>
                     <div className="flex items-center gap-2 border-t border-ink-700 px-2 py-1.5 shrink-0 bg-ink-900">
@@ -305,7 +290,7 @@ export function FormulaMeta({
                     className="flex aspect-square w-full flex-col items-center justify-center gap-1 rounded border border-dashed border-ink-600 bg-ink-850 text-[11px] text-mute transition-colors hover:border-jade-dim hover:text-dim"
                   >
                     <span className="text-lg leading-none">+</span>
-                    Add a reference image
+                    Add or paste a picture
                   </button>
                 )}
                 <input
@@ -355,9 +340,10 @@ export function FormulaMeta({
                   <input name="code" defaultValue={formula.code ?? ""} className="w-full bg-ink-900 border border-ink-700 rounded px-2 py-1" />
                 </div>
               </div>
+              <PerfumeLookup name={formula.name} current={() => briefRef.current?.value ?? ""} onChange={(text) => { if (briefRef.current) briefRef.current.value = text; }} onPhoto={(url) => { setImageError(null); setImage(url); }} />
               <div>
-                <label className="text-sm font-medium mb-1 block">Brief</label>
-                <textarea name="brief" defaultValue={formula.brief ?? ""} rows={8} className="w-full bg-ink-900 border border-ink-700 rounded px-2 py-1" />
+                <label htmlFor="formula-brief" className="text-sm font-medium mb-1 block">Brief</label>
+                <textarea id="formula-brief" ref={briefRef} name="brief" defaultValue={formula.brief ?? ""} rows={8} className="w-full bg-ink-900 border border-ink-700 rounded px-2 py-1" />
               </div>
             </div>
           </div>
@@ -375,9 +361,7 @@ export function FormulaMeta({
             <Button type="button" className="ml-auto" onClick={cancel}>
               Cancel
             </Button>
-            <Button type="submit" variant="primary" size="md">
-              Save brief
-            </Button>
+            <SaveBrief />
           </div>
         </form>
       </Modal>

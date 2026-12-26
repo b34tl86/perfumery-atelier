@@ -5,7 +5,7 @@ import { requireSession } from "@/lib/auth";
 import { generateText, Output } from "ai";
 import { z } from "zod";
 import { getSettings } from "@/db/queries";
-import { askEach } from "@/lib/askAssistant";
+import { askEach, failureKind } from "@/lib/askAssistant";
 import { getAICandidates, savedKeys } from "@/lib/aiWrapper";
 import {
   type ParsedDoc,
@@ -105,11 +105,10 @@ export async function extractFromDocument(formData: FormData): Promise<ExtractRe
   if (!candidates.length && !asked.ok) return { ok: false, error: asked.error };
   if (!asked.ok) {
     console.error("extractFromDocument failed:", asked.error);
-    const limit = /out of credit or over its limit|has no credit/i.test(asked.error);
-    const busy = /very busy|took too long/i.test(asked.error);
+    const why = failureKind(asked.error);
     return {
       ok: false,
-      error: busy ? "The AI that reads photos is busy right now. Try again in a minute, or paste the formula as text." : limit ? "Your AI accounts have reached their limit, so the photo cannot be read right now. Paste the formula as text, or try again later. Adding credit to one AI account stops this." : "The photo could not be read. Try again, or paste the formula as text.",
+      error: why === "busy" ? "The AI that reads photos is busy right now. Try again in a minute, or paste the formula as text." : why === "limit" ? "Your AI accounts have reached their limit, so the photo cannot be read right now. Paste the formula as text, or try again later. Adding credit to one AI account stops this." : "The photo could not be read. Try again, or paste the formula as text.",
       detail: asked.error,
     };
   }

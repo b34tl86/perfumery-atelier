@@ -76,6 +76,12 @@ export async function askEach<T>(
   return { ok: false, error: `The AI could not answer. ${failures.map((f) => f.text).join(" · ")}` };
 }
 
+/** Why nobody answered, from askEach's error. Busy comes first: that one passes in a minute. */
+export function failureKind(error: string): "busy" | "limit" | null {
+  if (/very busy|took too long/i.test(error)) return "busy";
+  return /out of credit or over its limit|has no credit/i.test(error) ? "limit" : null;
+}
+
 /** Asks about the formula on the sheet. */
 export function askAssistant(candidates: AICandidate[], sheet: string, turns: Turn[], limits = ASK_LIMITS): Promise<AskResult> {
   return askEach(
