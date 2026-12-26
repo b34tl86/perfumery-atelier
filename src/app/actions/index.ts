@@ -37,10 +37,10 @@ export async function saveInspiredOil(formData: FormData) {
     price: num(formData.get("price")) || 0,
     targetVolume: num(formData.get("targetVolume")) || 50,
     concentratePercent: num(formData.get("concentratePercent")) || 30,
-    bottleCost: num(formData.get("bottleCost")) || 2.5,
-    boxCost: num(formData.get("boxCost")) || 1.25,
-    laborCost: num(formData.get("laborCost")) || 0.85,
-    overheadPercent: num(formData.get("overheadPercent")) || 12,
+    bottleCost: costOr(formData.get("bottleCost"), 2.5),
+    boxCost: costOr(formData.get("boxCost"), 1.25),
+    laborCost: costOr(formData.get("laborCost"), 0.85),
+    overheadPercent: costOr(formData.get("overheadPercent"), 12),
     targetMargin,
     additives: jsonList(formData.get("additives"), ObjectList) as { ingredientId: string; percentage: number }[],
     updatedAt: new Date(),
@@ -147,7 +147,7 @@ import type { Dose } from "@/lib/dilutionBottles";
 import { copyOf } from "@/lib/duplicate";
 import { bottlesOf, makeDilution, setBottleLeft } from "@/lib/dilutions";
 import { BASE, FALLBACK_RATES, convertToAed } from "@/lib/currency";
-import { isValidTargetGrossMargin } from "@/lib/inspired-oil-costing";
+import { costOr, isValidTargetGrossMargin } from "@/lib/inspired-oil-costing";
 import { materialView } from "@/lib/format";
 import { labelFormat } from "@/lib/labels";
 import { batchOilRecord } from "@/lib/inspiredOils";

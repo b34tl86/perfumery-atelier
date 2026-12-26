@@ -26,3 +26,10 @@ export function calculateTargetSellPrice(
 
   return totalCost / (1 - targetGrossMarginPercent / 100);
 }
+
+/** A cost as typed: 0 is a real cost, and only a missing or blank one takes the default. */
+export function costOr(typed: unknown, fallback: number): number {
+  const text = String(typed ?? "").trim();
+  const n = Number(text);
+  return text !== "" && Number.isFinite(n) ? n : fallback;
+}
