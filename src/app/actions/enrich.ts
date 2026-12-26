@@ -11,7 +11,8 @@ import { casByName, isValidCas, lookupOnline } from "@/lib/onlineLookup";
 import { mergeSuggestions, readShopInfo } from "@/lib/shopInfo";
 import { searchShop } from "@/lib/shopCatalogue";
 import { SEARCH_SHOPS, searchTerms, type ShopProduct } from "@/lib/shopSearch";
-import { pageCurrency, readPacks, shopProduct, type ShopPack } from "@/lib/shopPrice";
+import { photoPage } from "@/lib/shopPhoto";
+import { pageCurrency, readPacks, readPagePacks, shopProduct, type ShopPack } from "@/lib/shopPrice";
 import { fetchSupplierHtml, fetchSupplierPage } from "@/lib/supplierSource";
 
 export interface EnrichResult {
@@ -143,17 +144,34 @@ export interface ShopPriceResult {
   error?: string;
 }
 
+// ponytail: kept per server copy, so two copies could ask closer together; one owner pressing one button does not need more.
+const nextTurn = new Map<string, number>();
+
+/** Waits until a shop may be asked again: one second apart, or the five Perfumer's Apprentice asks for. */
+async function shopTurn(shop: string) {
+  const at = Math.max(Date.now(), nextTurn.get(shop) ?? 0);
+  nextTurn.set(shop, at + (shop === "Perfumer's Apprentice" ? 5000 : 1000));
+  await new Promise((done) => setTimeout(done, at - Date.now()));
+}
+
 /** The packs and prices on a supplier's product page. Reads only; nothing is saved. */
 export async function getShopPrice(link: string): Promise<ShopPriceResult> {
   await requireSession();
-  const product = shopProduct(String(link));
+  const product = photoPage(String(link));
   const failed = (error: string): ShopPriceResult => ({ packs: [], currency: "", error });
-  if (!product) return failed("Paste a Bulkaroma, Aromology or Fraterworks product link.");
+  if (!product) return failed("Paste a product link from Bulkaroma, Aromology, Fraterworks, PerfumersWorld or Perfumer's Apprentice.");
   const { shop } = product;
+  const unsized = `${shop}'s page does not give a price for a pack in grams. Type the price instead.`;
   try {
+    if (!shopProduct(product.page)) {
+      await shopTurn(shop);
+      const { html } = await fetchSupplierHtml(product.page);
+      const found = readPagePacks(shop, product.page, html);
+      return found.packs.length > 0 ? { shop, ...found } : failed(unsized);
+    }
     const read = await readShop(product);
     const packs = readPacks(read.product);
-    if (packs.length === 0) return failed(`${shop}'s page does not say how many grams a pack holds. Type the price instead.`);
+    if (packs.length === 0) return failed(unsized);
     return { shop, packs, currency: pageCurrency(read.html, packs) };
   } catch (err) {
     return failed(shopFailure(shop, err, "Open the page and type the price."));

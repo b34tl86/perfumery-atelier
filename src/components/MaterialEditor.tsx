@@ -1222,7 +1222,7 @@ export function MaterialEditor({
               />
             )}
             <p className="mb-2 text-[11px] text-mute">
-              Paste a Bulkaroma, Aromology or Fraterworks link and press Get price. It reads the price for the grams in the row. All prices are converted to AED when you save.
+              Paste a link from Bulkaroma, Aromology, Fraterworks, PerfumersWorld or Perfumer&apos;s Apprentice and press Get price. It reads the price for the grams in the row. All prices are converted to AED when you save.
               {preferred && ` Costing uses ${preferred.name.trim() || "the primary offer"}.`}
             </p>
             {issueFor("suppliers") && <IssueText issue={issueFor("suppliers")!} />}

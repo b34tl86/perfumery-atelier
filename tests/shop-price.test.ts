@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { packGrams, packsFor, pageCurrency, readPacks, shopProduct } from "../src/lib/shopPrice";
+import { packGrams, packsFor, pageCurrency, readPacks, readPagePacks, shopProduct } from "../src/lib/shopPrice";
 
 test("only product links at the three shops are read, in the region the link is for", () => {
   assert.deepEqual(shopProduct("https://bulkaroma.com/en-us/products/nagarmotha?_pos=2&_psq=Cy"), {
@@ -49,4 +49,27 @@ test("the currency is taken only when the page quotes the same price in one curr
   assert.equal(pageCurrency(ld("16.91", "USD") + ld("16.91", "INR"), packs), "");
   assert.equal(pageCurrency(ld("16.91", "THB"), packs), "");
   assert.equal(pageCurrency("", packs), "");
+});
+
+const offer = (id: string, name: string, price: string, cur = "USD", cart = "Add to Cart") =>
+  `<div itemprop="offers" itemscope><meta itemprop="price" content="${price}" /><meta itemprop="priceCurrency" content="${cur}"><meta itemprop="productID" content="${id}"><meta itemprop="name" content="${name}"></div><button>${cart}</button>`;
+
+test("Perfumer's Apprentice packs sold by weight are read, for this product only", () => {
+  const read = (html: string) => readPagePacks("Perfumer's Apprentice", "https://shop.perfumersapprentice.com/p-6120-iso-e-super-iff.aspx", html);
+  const got = read(offer("6120", "Iso E 2g Super&#174; 1kg (2.20 lb)", "95") + offer("6120", "Iso E Super 4ml", "6") + offer("6120", "Iso E Super 50g (0.11 lb)", "17", "USD", "Sold") + offer("7", "Other 10g", "1"));
+  assert.deepEqual(got, { currency: "USD", packs: [
+    { label: "50g", grams: 50, price: 17, inStock: false }, { label: "1kg", grams: 1000, price: 95, inStock: true },
+  ] });
+  assert.equal(read(offer("6120", "A 5g", "1") + offer("6120", "A 9g", "2", "EUR")).currency, "");
+  assert.deepEqual(read("<html></html>"), { packs: [], currency: "" });
+});
+
+test("a PerfumersWorld price is per gram, and follows the grams in the row", () => {
+  const read = (unit: string) => readPagePacks("PerfumersWorld", "https://www.perfumersworld.com/view.php?pro_id=4EW07503",
+    `<div itemprop="offers"><span itemprop="priceCurrency" content="USD">US$</span><span itemprop="price" content="2.69">2.69</span><span class="pw-price-unit">/${unit}</span><link itemprop="availability" href="http://schema.org/InStock" /></div>`);
+  const { packs, currency } = read("gram");
+  assert.equal(currency, "USD");
+  assert.deepEqual(packsFor(packs, undefined).map((p) => [p.grams, p.price]), [[1, 2.69]]);
+  assert.deepEqual(packsFor(packs, 30).map((p) => [p.label, p.grams, p.price]), [["30 g at 2.69 per gram", 30, 80.7]]);
+  assert.deepEqual(read("piece").packs, []);
 });

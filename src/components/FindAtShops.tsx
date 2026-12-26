@@ -3,7 +3,6 @@
 import { useEffect, useRef, useState } from "react";
 import type { SupplierOffer } from "@/db/schema";
 import { findAtShops, getShopPrice, type ShopSearchResult } from "@/app/actions/enrich";
-import { shopProduct } from "@/lib/shopPrice";
 import { SEARCH_SHOPS, addFound, productKey, searchLink, searchTerms, type ShopHit } from "@/lib/shopSearch";
 import { Button } from "./ui";
 
@@ -91,10 +90,6 @@ export function FindAtShops({ query, suppliers, saved, onChange }: {
     setBusy("prices");
     const unread: string[] = [];
     for (const hit of hits) {
-      if (!shopProduct(hit.page)) {
-        unread.push(hit.shop);
-        continue;
-      }
       const res = await getShopPrice(hit.page).catch(() => null);
       const now = live.current;
       if (!now) return;

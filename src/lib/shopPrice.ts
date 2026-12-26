@@ -1,4 +1,5 @@
 import { CURRENCIES } from "./currency";
+import { decodeEntities } from "./goodScents";
 
 /** One pack a shop sells, priced in whatever currency its page uses. */
 export interface ShopPack {
@@ -6,6 +7,8 @@ export interface ShopPack {
   grams: number;
   price: number;
   inStock: boolean;
+  /** Sold by the gram, so the price is for one gram and any amount can be bought. */
+  perGram?: true;
 }
 
 const SHOPS: Record<string, string> = {
@@ -51,9 +54,39 @@ export function readPacks(product: unknown): ShopPack[] {
     .sort((a, b) => a.grams - b.grams || a.price - b.price);
 }
 
-/** The packs of the size in the row, or every pack while no size is typed. */
-export const packsFor = (packs: ShopPack[], grams: number | undefined) =>
-  grams && grams > 0 ? packs.filter((p) => p.grams === grams) : packs;
+/** The packs and currency on a page of a shop without product data: PerfumersWorld or Perfumer's Apprentice. Both label their prices in the page. */
+export function readPagePacks(shop: string, page: string, html: string): { packs: ShopPack[]; currency: string } {
+  const value = (part: string, prop: string) => decodeEntities(part.match(new RegExp(`itemprop="${prop}"\\s+content="([^"]*)"`, "i"))?.[1] ?? "").trim();
+  const offers = html.split(/itemprop="offers"/i).slice(1);
+  const found = offers.flatMap((part): (ShopPack & { code: string })[] => {
+    const price = Number(value(part, "price"));
+    const code = value(part, "priceCurrency");
+    if (!(price > 0)) return [];
+    if (shop === "PerfumersWorld") {
+      // Another unit, such as a kit sold by the piece, is left for the owner to type.
+      if (!/pw-price-unit">\s*\/\s*gram\s*</i.test(part)) return [];
+      return [{ label: "1 g", grams: 1, price, inStock: /schema\.org\/InStock/i.test(part), perGram: true, code }];
+    }
+    // Only this product's own packs count. The size ends the name: "Ambroxan 30g (1.05 oz)".
+    if (value(part, "productID") !== page.match(/\/p-(\d+)-/i)?.[1]) return [];
+    const label = value(part, "name").match(/(?:^|\s)([\d.,]+\s*(?:kg|g|grams?))\s*(?:\([^()]*\))?$/i)?.[1] ?? "";
+    const grams = packGrams(label);
+    return grams ? [{ label, grams, price, inStock: /add to cart/i.test(part), code }] : [];
+  });
+  const [code, ...others] = new Set(found.map((p) => p.code));
+  return {
+    packs: found.map((p): ShopPack => ({ label: p.label, grams: p.grams, price: p.price, inStock: p.inStock, ...(p.perGram && { perGram: true }) })).sort((a, b) => a.grams - b.grams || a.price - b.price),
+    currency: others.length === 0 && CURRENCIES.some((c) => c.code === code) ? code : "",
+  };
+}
+
+/** The packs of the size in the row, or every pack while no size is typed. A price per gram is worked out for the row's grams. */
+export const packsFor = (packs: ShopPack[], grams: number | undefined): ShopPack[] =>
+  grams && grams > 0
+    ? packs.flatMap((p) =>
+        p.perGram ? { ...p, label: `${grams} g at ${p.price} per gram`, grams, price: Number((p.price * grams).toFixed(4)) } : p.grams === grams ? p : [],
+      )
+    : packs;
 
 /** The page's currency, or "" unless it quotes one of these very prices in a single currency we know. */
 export function pageCurrency(html: string, packs: ShopPack[]): string {

@@ -4,7 +4,8 @@ import { useEffect, useRef, useState } from "react";
 import type { SupplierOffer } from "@/db/schema";
 import { getShopPrice, type ShopPriceResult } from "@/app/actions/enrich";
 import { CURRENCIES, convertToAed } from "@/lib/currency";
-import { type ShopPack, packsFor, shopProduct } from "@/lib/shopPrice";
+import { photoPage } from "@/lib/shopPhoto";
+import { type ShopPack, packsFor } from "@/lib/shopPrice";
 import { Button } from "./ui";
 
 /** "Get price" for one supplier row: reads its product page and offers the price of the pack size in the row. */
@@ -21,14 +22,14 @@ export function ShopPrice({ offer, rates, onPatch }: { offer: SupplierOffer; rat
     };
   }, [offer, onPatch]);
 
-  if (!offer.url || !shopProduct(offer.url)) return null;
+  if (!offer.url || !photoPage(offer.url)) return null;
 
   const mine = offer.sourceAmount ?? offer.pricePerG ?? 0;
   const myCurrency = offer.sourceCurrency || "AED";
   const currency = found?.currency || picked;
   const aedPerG = (amount: number, code: string, grams?: number) => `${(convertToAed(amount, code, rates || {}).aed / (grams || 1)).toFixed(2)} AED/g`;
   const fill = (p: ShopPack, code: string, to = { offer, onPatch }) =>
-    to.onPatch({ sourceAmount: p.price, sourceCurrency: code, packSizeG: p.grams, name: to.offer.name.trim() || found?.shop || shopProduct(to.offer.url ?? "")?.shop || "" });
+    to.onPatch({ sourceAmount: p.price, sourceCurrency: code, packSizeG: p.grams, name: to.offer.name.trim() || found?.shop || photoPage(to.offer.url ?? "")?.shop || "" });
 
   async function get() {
     setBusy(true);
