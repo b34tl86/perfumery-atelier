@@ -776,6 +776,12 @@ export function FormulaBench({
             >
               Compare side by side
             </Link>
+            <form action={convertFormulaToAccord}>
+              <input type="hidden" name="id" value={formula.id} />
+              <button type="submit" disabled={dirty || saving} className={`${menuItem} disabled:opacity-50`}>
+                {dirty ? "Save first to move to accords" : "Move to accords"}
+              </button>
+            </form>
           </MoreMenu>
           {/* The page's one main action; everything else on it is secondary. */}
           <Button

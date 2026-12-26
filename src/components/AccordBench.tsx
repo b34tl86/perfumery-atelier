@@ -592,6 +592,12 @@ export function AccordBench({
             >
               Compare side by side
             </a>
+            <form action={convertAccordToFormula}>
+              <input type="hidden" name="id" value={accord.id} />
+              <button type="submit" disabled={dirty || saving} className={`${menuItem} disabled:opacity-50`}>
+                {dirty ? "Save first to move to formulas" : "Move to formulas"}
+              </button>
+            </form>
           </MoreMenu>
           <Button variant="primary" size="md" disabled={(!dirty || saving) ? true : undefined} onClick={() => persist()}>
             {saving ? "Saving…" : dirty ? "Save accord" : "Saved"}

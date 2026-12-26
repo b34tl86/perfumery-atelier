@@ -8,7 +8,7 @@ import { ImportClient } from "./ImportClient";
 import { ExportMenu } from "./ExportMenu";
 import type { Accord, Component, Ingredient, FormulaSummary } from "@/db/schema";
 import { analyseFormula } from "@/lib/calc";
-import { deleteFormula, deleteAccord, saveFormula, saveAccord, bulkDelete, restoreItems, convertFormulaToAccord, convertAccordToFormula, duplicateItem, saveFormulaMeta } from "@/app/actions";
+import { deleteFormula, deleteAccord, saveFormula, saveAccord, bulkDelete, restoreItems, convertFormulaToAccord, convertAccordToFormula, bulkConvertFormulasToAccords, bulkConvertAccordsToFormulas, duplicateItem, saveFormulaMeta } from "@/app/actions";
 import {
   Button,
   DeleteConfirmModal,
@@ -170,7 +170,7 @@ export function LibraryClient({
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [deleteIds, setDeleteIds] = useState<string[] | null>(null);
   const [isDeleting, setIsDeleting] = useState(false);
-  const [undoToast, setUndoToast] = useState<{ ids: string[]; message: string; expiresAt: number; count: number } | null>(null);
+  const [undoToast, setUndoToast] = useState<{ ids: string[]; message: string; expiresAt: number; count: number; undo?: () => Promise<void> } | null>(null);
   const [undoNow, setUndoNow] = useState(0);
   const [cascadingSelection, setCascadingSelection] = useState(false);
   const cascadeTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -252,9 +252,46 @@ export function LibraryClient({
 
   const handleUndo = async () => {
     if (!undoToast) return;
-    await restoreItems("formulas", undoToast.ids);
-    await restoreItems("accords", undoToast.ids);
+    if (undoToast.undo) await undoToast.undo();
+    else {
+      await restoreItems("formulas", undoToast.ids);
+      await restoreItems("accords", undoToast.ids);
+    }
     setUndoToast(null);
+  };
+
+  const [moving, setMoving] = useState(false);
+  const [moveError, setMoveError] = useState(false);
+  const pickedOf = (type: ItemType) => allItems.filter((i) => i.type === type && selected.has(i.id)).map((i) => i.id);
+
+  const handleMove = async (from: "formulas" | "accords") => {
+    const to = from === "formulas" ? "accords" : "formulas";
+    const ids = pickedOf(from === "formulas" ? "formula" : "accord");
+    if (moving || ids.length === 0) return;
+    setMoving(true);
+    setMoveError(false);
+    try {
+      const moved = await (from === "formulas" ? bulkConvertFormulasToAccords : bulkConvertAccordsToFormulas)(ids);
+      const at = new Date().getTime();
+      setUndoToast({
+        ids: moved.map((m) => m.id),
+        count: moved.length,
+        expiresAt: at + 10000,
+        message: `Moved ${moved.length} to ${to}`,
+        undo: async () => {
+          await restoreItems(from, moved.map((m) => m.id));
+          await bulkDelete(to, moved.map((m) => m.newId));
+        },
+      });
+      setUndoNow(at);
+      const left = new Set([...selected].filter((id) => !ids.includes(id)));
+      setSelected(left);
+      if (left.size === 0) setSelecting(false);
+    } catch {
+      setMoveError(true);
+    } finally {
+      setMoving(false);
+    }
   };
 
   const toggleOne = (id: string) => {
@@ -751,7 +788,11 @@ export function LibraryClient({
       />
 
       {selecting && selected.size > 0 && (
-        <SelectionBar count={selected.size} onClear={() => setSelected(new Set())} onDelete={handleBulkDelete} />
+        <SelectionBar count={selected.size} onClear={() => setSelected(new Set())} onDelete={handleBulkDelete}>
+          {moveError && <span role="alert" className="text-xs text-danger">Not everything was moved. Try again.</span>}
+          {pickedOf("formula").length > 0 && <Button onClick={() => handleMove("formulas")} disabled={moving}>{moving ? "Moving…" : "Move to accords"}</Button>}
+          {pickedOf("accord").length > 0 && <Button onClick={() => handleMove("accords")} disabled={moving}>{moving ? "Moving…" : "Move to formulas"}</Button>}
+        </SelectionBar>
       )}
 
       {/* Preview Drawer */}
@@ -924,12 +965,12 @@ export function LibraryClient({
                 {previewItem.type === "formula" ? (
                   <form action={convertFormulaToAccord} className="flex flex-col m-0" onSubmit={() => setPreviewItem(null)}>
                     <input type="hidden" name="id" value={previewItem.id} />
-                    <Button type="submit" className="relative justify-center rounded-none focus:z-10 w-full">Convert to Accord</Button>
+                    <Button type="submit" className="relative justify-center rounded-none focus:z-10 w-full">Move to accords</Button>
                   </form>
                 ) : (
                   <form action={convertAccordToFormula} className="flex flex-col m-0" onSubmit={() => setPreviewItem(null)}>
                     <input type="hidden" name="id" value={previewItem.id} />
-                    <Button type="submit" className="relative justify-center rounded-none focus:z-10 w-full">Convert to Formula</Button>
+                    <Button type="submit" className="relative justify-center rounded-none focus:z-10 w-full">Move to formulas</Button>
                   </form>
                 )}
 

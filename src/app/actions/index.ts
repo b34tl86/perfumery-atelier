@@ -675,67 +675,51 @@ export async function deleteFormula(formData: FormData) {
   redirect("/formulas");
 }
 
+/**
+ * Moves one formula to the accords, or one accord to the formulas, and returns
+ * its new id. The original goes to Deleted with its evaluations, batches and
+ * attachments, and anything made with it keeps working. Taking the original
+ * first means a second click finds nothing to move, so it never makes two.
+ */
+async function moveItem(from: "formulas" | "accords", id: string): Promise<string | null> {
+  const db = getDb();
+  const now = new Date();
+  const newId = uid();
+  const table = from === "formulas" ? formulas : accords;
+  const shared = (r: typeof formulas.$inferSelect | typeof accords.$inferSelect) => ({
+    id: newId, name: r.name, classification: r.classification || "Original", status: r.status, version: r.version,
+    sourceName: r.sourceName, sourceUrl: r.sourceUrl, components: r.components, notes: r.notes, createdAt: r.createdAt, updatedAt: now,
+  });
+  try {
+    if (from === "formulas") {
+      const [f] = await db.update(formulas).set({ deletedAt: now }).where(and(eq(formulas.id, id), isNull(formulas.deletedAt))).returning();
+      if (!f) return null;
+      await db.insert(accords).values({ ...shared(f), family: "woody", description: f.description || f.brief });
+    } else {
+      const [a] = await db.update(accords).set({ deletedAt: now }).where(and(eq(accords.id, id), isNull(accords.deletedAt))).returning();
+      if (!a) return null;
+      await db.insert(formulas).values({ ...shared(a), description: a.description });
+    }
+  } catch (err) {
+    // The new one was not made, so the original must not stay deleted.
+    await db.update(table).set({ deletedAt: null }).where(and(eq(table.id, id), eq(table.deletedAt, now)));
+    throw err;
+  }
+  return newId;
+}
+
 export async function convertFormulaToAccord(formData: FormData) {
   await requireSession();
-  const id = str(formData.get("id"));
-  const db = getDb();
-  const fRows = await db.select().from(formulas).where(eq(formulas.id, id));
-  const f = fRows[0];
-  if (!f) throw new Error("Formula not found");
-
-  const newId = uid();
-  const row = {
-    id: newId,
-    name: f.name,
-    family: "woody",
-    classification: f.classification || "Original",
-    status: f.status,
-    version: f.version,
-    description: f.description || f.brief,
-    sourceName: f.sourceName,
-    sourceUrl: f.sourceUrl,
-    components: f.components,
-    notes: f.notes,
-    createdAt: f.createdAt,
-    updatedAt: new Date(),
-  };
-
-  await db.insert(accords).values(row);
-  await db.update(formulas).set({ deletedAt: new Date() }).where(eq(formulas.id, id));
-
+  const newId = await moveItem("formulas", str(formData.get("id")));
   revalidateAll();
-  redirect(`/accords/${newId}`);
+  redirect(newId ? `/accords/${newId}` : "/accords");
 }
 
 export async function convertAccordToFormula(formData: FormData) {
   await requireSession();
-  const id = str(formData.get("id"));
-  const db = getDb();
-  const aRows = await db.select().from(accords).where(eq(accords.id, id));
-  const a = aRows[0];
-  if (!a) throw new Error("Accord not found");
-
-  const newId = uid();
-  const row = {
-    id: newId,
-    name: a.name,
-    classification: a.classification || "Original",
-    status: a.status,
-    version: a.version,
-    description: a.description,
-    sourceName: a.sourceName,
-    sourceUrl: a.sourceUrl,
-    components: a.components,
-    notes: a.notes,
-    createdAt: a.createdAt,
-    updatedAt: new Date(),
-  };
-
-  await db.insert(formulas).values(row);
-  await db.update(accords).set({ deletedAt: new Date() }).where(eq(accords.id, id));
-
+  const newId = await moveItem("accords", str(formData.get("id")));
   revalidateAll();
-  redirect(`/formulas/${newId}`);
+  redirect(newId ? `/formulas/${newId}` : "/formulas");
 }
 
 /** Makes a separate copy of a formula or accord and opens it. Its evaluations, batches and attachments stay with the original. */
@@ -1414,59 +1398,24 @@ export async function restoreItems(type: "ingredients" | "formulas" | "accords" 
   revalidateAll();
 }
 
-export async function bulkConvertFormulasToAccords(ids: string[]) {
-  await requireSession();
-  if (ids.length === 0) return;
-  const db = getDb();
+async function moveItems(from: "formulas" | "accords", ids: string[]) {
+  IdList.parse(ids);
+  const moved: { id: string; newId: string }[] = [];
   for (const id of ids) {
-    const fRows = await db.select().from(formulas).where(eq(formulas.id, id));
-    const f = fRows[0];
-    if (!f) continue;
-    const newId = uid();
-    await db.insert(accords).values({
-      id: newId,
-      name: f.name,
-      family: "woody",
-      classification: f.classification || "Original",
-      status: f.status,
-      version: f.version,
-      description: f.description || f.brief,
-      sourceName: f.sourceName,
-      sourceUrl: f.sourceUrl,
-      components: f.components,
-      notes: f.notes,
-      createdAt: f.createdAt,
-      updatedAt: new Date(),
-    });
-    await db.update(formulas).set({ deletedAt: new Date() }).where(eq(formulas.id, id));
+    const newId = await moveItem(from, id);
+    if (newId) moved.push({ id, newId });
   }
   revalidateAll();
+  return moved;
+}
+
+/** Both return each original with what it became, so the move can be undone. */
+export async function bulkConvertFormulasToAccords(ids: string[]) {
+  await requireSession();
+  return moveItems("formulas", ids);
 }
 
 export async function bulkConvertAccordsToFormulas(ids: string[]) {
   await requireSession();
-  if (ids.length === 0) return;
-  const db = getDb();
-  for (const id of ids) {
-    const aRows = await db.select().from(accords).where(eq(accords.id, id));
-    const a = aRows[0];
-    if (!a) continue;
-    const newId = uid();
-    await db.insert(formulas).values({
-      id: newId,
-      name: a.name,
-      classification: a.classification || "Original",
-      status: a.status,
-      version: a.version,
-      description: a.description,
-      sourceName: a.sourceName,
-      sourceUrl: a.sourceUrl,
-      components: a.components,
-      notes: a.notes,
-      createdAt: a.createdAt,
-      updatedAt: new Date(),
-    });
-    await db.update(accords).set({ deletedAt: new Date() }).where(eq(accords.id, id));
-  }
-  revalidateAll();
+  return moveItems("accords", ids);
 }
