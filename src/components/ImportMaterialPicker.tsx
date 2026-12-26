@@ -12,7 +12,7 @@ function highlightMatch(text: string, query: string) {
   return (
     <>
       {text.slice(0, idx)}
-      <mark className="bg-jade-muted text-jade font-semibold rounded px-0.5">{text.slice(idx, idx + query.length)}</mark>
+      <mark className="bg-bright text-ink-900 font-semibold rounded px-0.5">{text.slice(idx, idx + query.length)}</mark>
       {text.slice(idx + query.length)}
     </>
   );

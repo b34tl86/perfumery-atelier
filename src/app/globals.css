@@ -167,7 +167,8 @@
     accent-color: var(--color-jade);
   }
 
-  ::selection { background: var(--color-jade-muted); color: var(--color-bright); }
+  /* The text and card colours swapped, so a selection stands out in every scheme and accent. */
+  ::selection { background: var(--color-bright); color: var(--color-ink-900); }
 
   /* One focus ring everywhere: the reserved ink, offset off the edge. */
   :focus-visible { outline: 2px solid var(--color-jade); outline-offset: 2px; }
