@@ -25,7 +25,9 @@ test("no Tailwind colour from outside the app's palette", () => {
 
 test("labels are sentence case and never under 11px", () => {
   for (const [file, text] of pages) {
-    assert.ok(!/className=(?:"[^"]*|\{`[^`]*)\buppercase\b/.test(text), `${file} sets text in capitals`);
+    // The one exception, asked for by the owner: the internal name in the inspired oils table.
+    const checked = text.replace(/<span title="Internal name" className="[^"]*"/, "");
+    assert.ok(!/className=(?:"[^"]*|\{`[^`]*)\buppercase\b/.test(checked), `${file} sets text in capitals`);
     assert.ok(!/text-\[(?:[0-9]|10)px\]/.test(text), `${file} has text under 11px`);
   }
 });

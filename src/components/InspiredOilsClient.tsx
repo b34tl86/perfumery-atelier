@@ -567,10 +567,9 @@ export function InspiredOilsClient({
                         <span className="truncate text-[14.5px] font-medium leading-[1.3] text-bright transition-colors group-hover:text-jade">
                           {oil.name}
                         </span>
-                        {!compact && oil.description && oil.description.trim() !== oil.internalName?.trim() && <span className="truncate text-[11px] font-normal text-mute">— {oil.description}</span>}
+                        {oil.internalName && <span title="Internal name" className="truncate text-[11px] font-normal uppercase text-mute">— {oil.internalName}</span>}
                       </div>
                       <div className="num truncate text-[11.5px] leading-[1.3] text-mute">
-                        {oil.internalName && <span title="Internal name">{oil.internalName} · </span>}
                         Total paid: {money(oil.price)}
                       </div>
                       {!compact && (
