@@ -5,7 +5,10 @@ import { useCompactRows } from "./compact-rows-store";
 import { useBenchPrefs } from "./bench-prefs";
 import type { Ingredient } from "@/db/schema";
 import { MaterialModal } from "./MaterialModal";
+import { clickRow } from "@/lib/deletedItems";
+import { BulkPhotos } from "./BulkPhotos";
 import { PhotoTile } from "./MaterialPhoto";
+import { FamilyTile } from "./icons";
 import { MaterialImport } from "./MaterialImport";
 import { DilutionCalculator } from "./DilutionCalculator";
 import { adjustStock, bulkDelete, restoreItems } from "@/app/actions";
@@ -202,6 +205,8 @@ export function IngredientsClient({
   const cascadeTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const [autoFillIds, setAutoFillIds] = useState<string[] | null>(null);
   const [bulkEditOpen, setBulkEditOpen] = useState(false);
+  const lastPicked = useRef<string | null>(null);
+  const [photoIds, setPhotoIds] = useState<string[] | null>(null);
 
   useEffect(() => {
     if (!undoToast) return;
@@ -393,13 +398,33 @@ export function IngredientsClient({
   const totalPages = Math.ceil(rows.length / PAGE_SIZE);
   const paginatedRows = rows.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE);
 
-  const toggleOne = (id: string) =>
-    setSelected((prev) => {
-      const next = new Set(prev);
-      if (next.has(id)) next.delete(id);
-      else next.add(id);
-      return next;
-    });
+  /** Ticks one row, or with Shift every row from the last one ticked, across pages and in the order shown. */
+  const pickRow = (id: string, shift = false) => {
+    const last = lastPicked.current && selected.has(lastPicked.current) ? lastPicked.current : null;
+    setSelected(clickRow(rows.map((i) => i.id), selected, id, last, shift));
+    if (!shift || !last) lastPicked.current = id;
+  };
+
+  /** A plain click opens a material. Ctrl or Shift starts selecting, and while selecting every click selects. */
+  const clickMaterial = (i: Ingredient, e: React.MouseEvent) => {
+    if (selecting || e.ctrlKey || e.metaKey || e.shiftKey) {
+      // Shift also marks the text between two clicks.
+      if (e.shiftKey) window.getSelection()?.removeAllRanges();
+      setSelecting(true);
+      pickRow(i.id, e.shiftKey);
+      return;
+    }
+    setEditing(i);
+    setCreating(false);
+  };
+
+  /** For the tick box: a click with a key held is handled here, because browsers differ on passing it to the box. */
+  const clickBox = (id: string) => (e: React.MouseEvent) => {
+    if (!(e.ctrlKey || e.metaKey || e.shiftKey)) return;
+    e.preventDefault();
+    e.stopPropagation();
+    pickRow(id, e.shiftKey);
+  };
 
   const toggleAllShown = () => {
     setSelected((prev) => {
@@ -514,10 +539,7 @@ export function IngredientsClient({
               return (
                 <article
                   key={i.id}
-                  onClick={() => {
-                    setEditing(i);
-                    setCreating(false);
-                  }}
+                  onClick={(e) => clickMaterial(i, e)}
                   className="ov-card m-section min-w-0 cursor-pointer !gap-4 transition-transform duration-150 hover:-translate-y-0.5"
                 >
                   <div className="flex gap-3.5">
@@ -528,8 +550,8 @@ export function IngredientsClient({
                           <button type="button" className={`line-clamp-2 break-words text-left hover:text-jade ${i.owned ? "text-bright" : "text-mute"}`}>{i.name}</button>
                         </h2>
                         {selecting && (
-                          <span onClick={(e) => e.stopPropagation()}>
-                            <SelectionCheck checked={selected.has(i.id)} onChange={() => toggleOne(i.id)} ariaLabel={`Select ${i.name}`} />
+                          <span onClickCapture={clickBox(i.id)} onClick={(e) => e.stopPropagation()}>
+                            <SelectionCheck checked={selected.has(i.id)} onChange={() => pickRow(i.id)} ariaLabel={`Select ${i.name}`} />
                           </span>
                         )}
                       </div>
@@ -588,7 +610,7 @@ export function IngredientsClient({
                         setSelected(new Set());
                       }}
                       disabled={rows.length === 0}
-                      title={selecting ? "Done selecting" : "Select rows"}
+                      title={selecting ? "Done selecting" : "Select rows. You can also Ctrl-click or Shift-click a row"}
                       className={`tap flex h-5 w-5 items-center justify-center rounded transition-colors disabled:opacity-50 ${
                         selecting ? "bg-jade text-ink-950" : "text-mute hover:bg-ink-800 hover:text-bright"
                       }`}
@@ -617,25 +639,24 @@ export function IngredientsClient({
                 return (
                   <Tr
                     key={i.id}
-                    title={`Open ${i.name}`}
+                    title={`${selecting ? "Select" : "Open"} ${i.name}`}
                     className={selecting ? "select-none" : ""}
-                    onClick={() => {
-                      setEditing(i);
-                      setCreating(false);
-                    }}
+                    onClick={(e) => clickMaterial(i, e)}
                   >
                     {/* Ticking a material must not also open it. */}
                     {selecting && (
                       <Td align="center" onClick={(e) => e.stopPropagation()} className="w-8 shrink-0">
-                        <SelectionCheck
-                          checked={selected.has(i.id)}
-                          delayMs={cascadingSelection ? Math.min(index * 24, 480) : 0}
-                          onChange={() => toggleOne(i.id)}
-                          ariaLabel={`Select ${i.name}`}
-                        />
+                        <span onClickCapture={clickBox(i.id)}>
+                          <SelectionCheck
+                            checked={selected.has(i.id)}
+                            delayMs={cascadingSelection ? Math.min(index * 24, 480) : 0}
+                            onChange={() => pickRow(i.id)}
+                            ariaLabel={`Select ${i.name}`}
+                          />
+                        </span>
                       </Td>
                     )}
-                    <Td className="max-w-[340px]">
+                    <Td className="max-w-[270px] 2xl:max-w-[340px]">
                       <div className="flex items-center gap-3">
                         <PhotoTile id={i.id} version={photos[i.id]} family={i.family} />
                         <div className="min-w-0">
@@ -664,7 +685,12 @@ export function IngredientsClient({
                         </div>
                       </div>
                     </Td>
-                    <Td className="text-[13px] text-dim">{labelize(i.family)}</Td>
+                    <Td className="text-[13px] text-dim">
+                      <span className="flex items-center gap-2 whitespace-nowrap">
+                        <FamilyTile family={i.family} size="sm" />
+                        {labelize(i.family)}
+                      </span>
+                    </Td>
                     <Td className={`text-[13px] ${i.maker ? "text-dim" : "text-mute"}`}>{i.maker ?? "—"}</Td>
                     <Td><NoteTag note={i.note} /></Td>
                     {/* The buttons swallow their clicks; the cell still opens the row. */}
@@ -727,6 +753,18 @@ export function IngredientsClient({
         />
       )}
 
+      {photoIds && (
+        <BulkPhotos
+          materials={ingredients.filter((i) => photoIds.includes(i.id))}
+          photos={photos}
+          onClose={() => {
+            setPhotoIds(null);
+            setSelected(new Set());
+            setSelecting(false);
+          }}
+        />
+      )}
+
       {bulkEditOpen && (
         <BulkEditModal
           ids={Array.from(selected)}
@@ -762,6 +800,7 @@ export function IngredientsClient({
       {selecting && selected.size > 0 && (
         <SelectionBar count={selected.size} onClear={() => setSelected(new Set())} onDelete={handleBulkDelete}>
           <Button onClick={() => setBulkEditOpen(true)}>Edit</Button>
+          <Button onClick={() => setPhotoIds(Array.from(selected))}>Get photos</Button>
           <Button onClick={handleBulkEnrich}>Auto-fill AI</Button>
         </SelectionBar>
       )}

@@ -8,7 +8,7 @@ const DAY = 86_400;
 const pause = (ms: number) => new Promise((done) => setTimeout(done, ms));
 
 /** Every product a shop lists. Read once a day; a failed read is not kept. */
-const catalogue = unstable_cache(
+export const catalogue = unstable_cache(
   async (shop: string): Promise<ShopProduct[]> => {
     let products: ShopProduct[] = [];
     if (shop === "PerfumersWorld") {
@@ -24,7 +24,7 @@ const catalogue = unstable_cache(
     if (products.length === 0) throw new Error(`${shop} sent no products.`);
     return products;
   },
-  ["shop-catalogue-1"],
+  ["shop-catalogue-2"],
   { revalidate: DAY },
 );
 

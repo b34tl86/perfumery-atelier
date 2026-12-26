@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import type { SupplierOffer } from "../src/db/schema";
-import { addFound, matchProducts, productKey, readPerfumersApprentice, readPerfumersWorld, readSitemap, readSitemapIndex, searchTerms } from "../src/lib/shopSearch";
+import { addFound, bestByName, matchProducts, nameTerms, productKey, readPerfumersApprentice, readPerfumersWorld, readSitemap, readSitemapIndex, sameName, searchTerms } from "../src/lib/shopSearch";
 
 const list = (...titles: string[]) => titles.map((title) => ({ title, page: `https://x/${title}` }));
 const names = (query: string, ...titles: string[]) => matchProducts(searchTerms(query), list(...titles)).map((p) => p.title);
@@ -49,4 +49,38 @@ test("a product already in the list is not added twice, whatever region its link
   assert.equal(productKey(rows[0].url!), productKey(F));
   assert.equal(addFound(rows, [hit("Fraterworks", F)], none).length, 1);
   assert.equal(addFound(rows, [hit("Fraterworks", `${F}-crystals`)], none).length, 2, "another product from that shop is its own row");
+});
+
+test("a list's own pictures are read, each with its own product, and only from where the shop keeps them", () => {
+  const entry = (img: string) => `<url><loc>https://aromology.com/products/a</loc><image:image><image:loc>${img}</image:loc><image:title>A</image:title></image:image></url>`;
+  assert.equal(readSitemap(entry("https://cdn.shopify.com/s/a.jpg?v=1&amp;x=2"))[0].image, "https://cdn.shopify.com/s/a.jpg?v=1&x=2&width=400");
+  assert.equal(readSitemap(entry("https://evil.example/a.jpg"))[0].image, undefined);
+  const pw = (id: string, name: string, img: string) => `${img}<a href="view.php?pro_id=${id}" title="View"></a><div class="material-name">${name}</div>`;
+  const [a, b, c] = readPerfumersWorld(pw("1A", "One", '<img src="images/product/One x.jpg">') + pw("2B", "Two", "") + pw("3C", "Three", '<img src="images/product/nopicture.jpg">'));
+  assert.equal(a.image, "https://www.perfumersworld.com/images/product/One%20x.jpg");
+  assert.deepEqual([b.image, c.image], [undefined, undefined], "never the picture of the product before");
+});
+
+test("only the very same name counts as sure", () => {
+  const sure = (name: string, title: string, synonym = "") => sameName(nameTerms(name, synonym), title);
+  assert.ok(sure("Hedione (Firmenich)", "Hedione® - dsm-firmenich"));
+  assert.ok(sure("Lavender EO", "Lavender Oil"));
+  assert.ok(sure("Iso E Super", "ISO-E Super IFF"));
+  assert.ok(sure("Cedarwood Oil, Virginia", "Cedarwood Oil Virginia"));
+  assert.ok(sure("DHM", "Dihydromyrcenol", "Dihydromyrcenol"));
+  assert.ok(sure("Butylated Hydroxytoluene (BHT)", "Butylated Hydroxytoluene (BHT)"));
+  assert.ok(sure("Allyl Heptanoate", "Allyl Heptanoate - PK-100AU"));
+  assert.ok(!sure("Hedione", "Hedione HC"));
+  assert.ok(!sure("Hedione", "Hedione 10% in DPG"));
+  assert.ok(!sure("Rose Absolute", "Rose Oil"));
+  assert.ok(!sure("Virginia Cedarwood, Oil", "Virginia"));
+});
+
+test("an exact name at a later shop beats a near one at the first, and a product without a picture is passed over", () => {
+  const p = (title: string, image?: string) => ({ title, page: `https://x/${title}`, image });
+  const shops = [{ shop: "Fraterworks", products: [p("Thymol Crystals", "i1"), p("Thymol")] }, { shop: "Bulkaroma", products: [p("Thymol", "i2")] }];
+  const best = bestByName(["thymol"], shops)!;
+  assert.deepEqual([best.hit.shop, best.hit.image, best.exact], ["Bulkaroma", "i2", true]);
+  assert.equal(bestByName(["thymol"], [shops[0]])!.exact, false);
+  assert.equal(bestByName(["vetiver"], shops), null);
 });

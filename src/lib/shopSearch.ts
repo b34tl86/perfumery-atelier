@@ -6,6 +6,8 @@ import { PHOTO_SHOPS, photoPage } from "./shopPhoto";
 export interface ShopProduct {
   title: string;
   page: string;
+  /** Where its picture is, when the list says. */
+  image?: string;
 }
 export interface ShopHit extends ShopProduct {
   shop: string;
@@ -45,7 +47,8 @@ export function readSitemap(xml: string): ShopProduct[] {
     if (!page) return [];
     // A product without a picture has no title here, but its address is its name.
     const title = text(entry.match(/<image:title>([^<]*)<\/image:title>/)?.[1] ?? "");
-    return [{ page, title: title || slugName(page) }];
+    const image = decodeEntities(entry.match(/<image:loc>([^<]+)<\/image:loc>/)?.[1] ?? "").trim();
+    return [{ page, title: title || slugName(page), ...(image.startsWith("https://cdn.shopify.com/") ? { image: `${image}${image.includes("?") ? "&" : "?"}width=400` } : {}) }];
   });
 }
 
@@ -59,9 +62,16 @@ function slugName(page: string): string {
 }
 
 export function readPerfumersWorld(html: string): ShopProduct[] {
-  const found = html.matchAll(/view\.php\?pro_id=(\w+)" title="View"(?:(?!pro_id=)[\s\S]){0,800}?class="material-name">([^<]+)</g);
-  const pages = new Map([...found].map((m) => [m[1], text(m[2])]));
-  return [...pages].map(([id, title]) => ({ title, page: `https://www.perfumersworld.com/view.php?pro_id=${id}` }));
+  const pages = new Map<string, ShopProduct>();
+  let before = 0;
+  for (const m of html.matchAll(/view\.php\?pro_id=(\w+)" title="View"(?:(?!pro_id=)[\s\S]){0,800}?class="material-name">([^<]+)</g)) {
+    // A product's picture stands just above its link; the last one before it is its own.
+    const src = [...html.slice(before, m.index).matchAll(/<img src="(images\/product\/[^"]+)"/g)].pop()?.[1];
+    before = m.index + m[0].length;
+    const image = src && !/nopicture/i.test(src) ? new URL(decodeEntities(src), "https://www.perfumersworld.com/").toString() : undefined;
+    pages.set(m[1], { title: text(m[2]), page: `https://www.perfumersworld.com/view.php?pro_id=${m[1]}`, ...(image ? { image } : {}) });
+  }
+  return [...pages.values()];
 }
 
 export function readPerfumersApprentice(html: string): ShopProduct[] {
@@ -77,6 +87,26 @@ export const searchTerms = (query: string) =>
 const words = (name: string): string[] =>
   (name.replace(/[®™©]/g, " ").normalize("NFKD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/\beo\b/g, "essential oil").match(/[a-z0-9]+/g) ?? []);
 const GENERIC = new Set(["oil", "essential", "absolute", "natural", "extract", "crystals", "pure"]);
+
+const MAKERS = new Set(["firmenich", "dsm", "givaudan", "iff", "symrise", "basf", "drt", "takasago", "kao", "robertet", "bulkaroma"]);
+/** A name down to what tells it apart: no maker, no Bulkaroma stock code such as PK-100AU, and "essential oil" the same as "oil". */
+const core = (name: string) => words(name.replace(/\bP[A-Z]-\d+[A-Z]{2}\b/g, " ")).filter((w) => !MAKERS.has(w) && w !== "essential");
+
+/** What to look for when a material's photo is wanted by name. A comma in its name does not split it: "Cedarwood, Virginia" is one thing. */
+export const nameTerms = (name: string, synonym: string) =>
+  // The name as written comes last, for a shop that writes the bracketed part too.
+  [...new Set([...searchTerms(`${name.replace(/[,;/]/g, " ")}, ${synonym}`), name].map((t) => core(t).join(" ")))].filter(Boolean);
+
+/** Whether a shop's product is called exactly one of these, makers aside. "Hedione HC" is not "Hedione", nor is "Hedione 10% in DPG". */
+export const sameName = (terms: string[], title: string) => terms.some((t) => core(t).join("") === core(title).join(""));
+
+/** The best product with a picture under a material's names: an exact name at any shop, in the owner's order, before a near one. */
+export function bestByName(terms: string[], shops: { shop: string; products: ShopProduct[] }[]): { hit: ShopHit; exact: boolean } | null {
+  const hits = shops.flatMap(({ shop, products }) => matchProducts(terms, products.filter((p) => p.image)).map((p) => ({ ...p, shop })));
+  const exact = hits.find((h) => sameName(terms, h.title));
+  const hit = exact ?? hits[0];
+  return hit ? { hit, exact: !!exact } : null;
+}
 
 export const MAX_HITS = 8;
 

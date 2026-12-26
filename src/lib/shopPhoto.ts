@@ -71,6 +71,9 @@ export function namesAgree(ours: string, theirs: string): boolean {
 
 export const MAX_PHOTO_BYTES = 600_000;
 
+/** Photos sent in one request, so even the largest stay within the 4.5 MB a hosted request may carry. */
+export const PHOTOS_AT_ONCE = 4;
+
 /** What the bytes are, whatever the sender calls them. Null unless JPEG, PNG or WebP. */
 export function photoType(bytes: Uint8Array): string | null {
   const text = String.fromCharCode(...bytes.slice(0, 12));

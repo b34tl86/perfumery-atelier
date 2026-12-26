@@ -1,11 +1,13 @@
 "use server";
 
-import { and, eq, isNotNull } from "drizzle-orm";
+import { and, eq, inArray, isNotNull } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
 import { getDb } from "@/db";
 import { attachments, ingredients } from "@/db/schema";
 import { requireSession } from "@/lib/auth";
-import { MAX_PHOTO_BYTES, namesAgree, photoPage, photoPages, photoType, readPhoto, type ShopPhoto } from "@/lib/shopPhoto";
+import { MAX_PHOTO_BYTES, PHOTOS_AT_ONCE, namesAgree, photoPage, photoPages, photoType, readPhoto, type ShopPhoto } from "@/lib/shopPhoto";
+import { catalogue } from "@/lib/shopCatalogue";
+import { SEARCH_SHOPS, bestByName, nameTerms, productKey, type ShopHit, type ShopProduct } from "@/lib/shopSearch";
 import { shopProduct } from "@/lib/shopPrice";
 import { fetchSupplierHtml, fetchSupplierImage } from "@/lib/supplierSource";
 
@@ -64,23 +66,12 @@ export async function getMaterialPhoto(materialId: string): Promise<SavedPhoto |
   return row ? { shop: row.shop ?? "", page: row.page, version: row.at.getTime() } : null;
 }
 
-/** Saves, replaces or (with null) removes a material's photo. */
-export async function saveMaterialPhoto(materialId: string, photo: { dataUrl: string; page: string } | null): Promise<SavedPhoto | null> {
-  await requireSession();
-  const db = getDb();
-  const id = photoId(String(materialId));
-  if (!photo) {
-    await db.delete(attachments).where(eq(attachments.id, id));
-      revalidatePath("/ingredients");
-    revalidatePath("/shopping");
-    return null;
-  }
+/** The row for a photo, refused unless it is a real picture from a supported shop. */
+function photoRow(materialId: string, photo: { dataUrl: string; page: string }) {
   const from = photoPage(String(photo.page));
   const bytes = Buffer.from(String(photo.dataUrl).split(",")[1] ?? "", "base64");
   const mime = photoType(bytes);
   if (!from || !mime || bytes.length > MAX_PHOTO_BYTES) throw new Error("That is not a photo from a supported shop.");
-  const [owner] = await db.select({ id: ingredients.id }).from(ingredients).where(eq(ingredients.id, materialId));
-  if (!owner) throw new Error("That material no longer exists.");
   const row = {
     parentType: "ingredient",
     parentId: materialId,
@@ -92,8 +83,109 @@ export async function saveMaterialPhoto(materialId: string, photo: { dataUrl: st
     label: from.shop,
     createdAt: new Date(),
   };
+  return { from, row };
+}
+
+/** Saves, replaces or (with null) removes a material's photo. */
+export async function saveMaterialPhoto(materialId: string, photo: { dataUrl: string; page: string } | null): Promise<SavedPhoto | null> {
+  await requireSession();
+  const db = getDb();
+  const id = photoId(String(materialId));
+  if (!photo) {
+    await db.delete(attachments).where(eq(attachments.id, id));
+      revalidatePath("/ingredients");
+    revalidatePath("/shopping");
+    return null;
+  }
+  const { from, row } = photoRow(materialId, photo);
+  const [owner] = await db.select({ id: ingredients.id }).from(ingredients).where(eq(ingredients.id, materialId));
+  if (!owner) throw new Error("That material no longer exists.");
   await db.insert(attachments).values({ id, ...row }).onConflictDoUpdate({ target: attachments.id, set: row });
   revalidatePath("/ingredients");
   revalidatePath("/shopping");
   return { ...from, version: row.createdAt.getTime() };
+}
+
+export interface FoundPhoto {
+  id: string;
+  photo?: ShopPhoto;
+}
+
+/**
+ * Photos for a few materials at once: from their own shop links first, then by
+ * name in the shops' product lists. Anything but an exact name is marked
+ * doubtful. Reads only; nothing is saved.
+ */
+export async function findPhotosFor(ids: string[]): Promise<{ found: FoundPhoto[]; unread: string[] }> {
+  await requireSession();
+  const wanted = ids.slice(0, PHOTOS_AT_ONCE).map(String);
+  const rows = await getDb()
+    .select({ id: ingredients.id, name: ingredients.name, synonym: ingredients.synonym, suppliers: ingredients.suppliers })
+    .from(ingredients)
+    .where(inArray(ingredients.id, wanted));
+  const unread: string[] = [];
+  const shops: { shop: string; products: ShopProduct[] }[] = await Promise.all(
+    // Perfumer's Apprentice has no list to look in, only its own search at one question every five seconds.
+    SEARCH_SHOPS.filter((shop) => shop !== "Perfumer's Apprentice").map(async (shop) => {
+      const products = await catalogue(shop).catch((err) => {
+        console.error(`findPhotosFor: ${shop} failed:`, err);
+        unread.push(shop);
+        return [];
+      });
+      return { shop, products };
+    }),
+  );
+
+  // Shopify's picture store is made for many requests at once; a shop's own site is asked once a second.
+  let turn: Promise<unknown> = Promise.resolve();
+  const inTurn = <T,>(ask: () => Promise<T>): Promise<T> => {
+    const mine = turn.then(ask);
+    turn = mine.catch(() => {}).then(() => pause(1000));
+    return mine;
+  };
+  const read = async (hit: ShopHit, doubtful: boolean): Promise<ShopPhoto | undefined> => {
+    try {
+      const get = () => fetchSupplierImage(hit.image!);
+      const bytes = await (hit.image!.startsWith("https://cdn.shopify.com/") ? get() : inTurn(get));
+      const mime = photoType(bytes);
+      if (!mime || bytes.length > MAX_PHOTO_BYTES) return undefined;
+      return { dataUrl: `data:${mime};base64,${Buffer.from(bytes).toString("base64")}`, shop: hit.shop, page: hit.page, title: hit.title.slice(0, 120), doubtful };
+    } catch {
+      return undefined;
+    }
+  };
+
+  const found = await Promise.all(
+    rows.map(async ({ id, name, synonym, suppliers }): Promise<FoundPhoto> => {
+      const names = `${name} ${synonym ?? ""}`;
+      const links = photoPages((suppliers ?? []).map((o) => o.url ?? ""));
+      let unlisted = false;
+      for (const link of links) {
+        const listed = shops.find((s) => s.shop === link.shop)?.products.find((p) => productKey(p.page) === productKey(link.page));
+        if (!listed) unlisted = true;
+        const photo = listed?.image && (await read({ ...listed, shop: link.shop, page: link.page }, !namesAgree(names, listed.title)));
+        if (photo) return { id, photo };
+      }
+      // A linked product that is in no list may still have its page.
+      if (unlisted) {
+        const { photo } = await inTurn(() => findShopPhoto(links.slice(0, 2).map((l) => l.page), names)).catch(() => ({ photo: undefined }));
+        if (photo) return { id, photo };
+      }
+      const best = bestByName(nameTerms(name, synonym ?? ""), shops);
+      return { id, photo: best ? await read(best.hit, !best.exact) : undefined };
+    }),
+  );
+  return { found, unread };
+}
+
+/** Saves the photos chosen in the bulk window, a few at a time. A material that already has one keeps it. Returns how many were saved. */
+export async function saveFoundPhotos(photos: { id: string; dataUrl: string; page: string }[]): Promise<number> {
+  await requireSession();
+  const db = getDb();
+  const few = photos.slice(0, PHOTOS_AT_ONCE);
+  const owners = await db.select({ id: ingredients.id }).from(ingredients).where(inArray(ingredients.id, few.map((p) => String(p.id))));
+  const rows = few.filter((p) => owners.some((o) => o.id === p.id)).map((p) => ({ id: photoId(p.id), ...photoRow(p.id, p).row }));
+  if (rows.length === 0) return 0;
+  const saved = await db.insert(attachments).values(rows).onConflictDoNothing().returning({ id: attachments.id });
+  return saved.length;
 }

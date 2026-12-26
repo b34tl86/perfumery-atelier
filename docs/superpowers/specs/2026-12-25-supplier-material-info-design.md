@@ -137,6 +137,12 @@ Get price in the Suppliers list, and reading a material's details from a Fraterw
 
 **Rules:** nothing is ticked or saved unasked. A shop already in the list without a link gets the link only. The primary row never changes. The first supplier of a material with a saved price carries that price, so costs stay the same. Other new rows get the smallest pack in stock where the price can be read.
 
+## Get photos for many materials (26 December 2026, on the owner's request)
+
+On the Materials page, not a page of its own (owner's decision): select materials, press Get photos, check, save. 492 of 619 materials had no shop link, so names are looked up too, in the shops' daily product lists, whose picture addresses save reading each product page.
+
+A material's own link comes first, then an exact name at any shop in the photo order, then the nearest name. Only the first two start ticked. A material that has a photo is skipped, and saving never replaces one. Perfumer's Apprentice is read only for its own links, since it has no list.
+
 ## Order of work
 
 0. A small read test from the live server, a few products per shop, before anything else is built. If the shops refuse it, stop and return to the owner with other ways, such as asking the shops for a product list. 1. Offers with none preferred. 2. The reader and matching. 3. Photos and their backup. 4. The bulk page. 5. The button on a material.
