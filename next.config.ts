@@ -17,6 +17,8 @@ const securityHeaders = [
 ];
 
 const nextConfig: NextConfig = {
+  // Development only. Without it, buttons do nothing when the app is opened at 127.0.0.1 instead of localhost.
+  allowedDevOrigins: ["127.0.0.1"],
   devIndicators: {
     position: "bottom-right",
   },
