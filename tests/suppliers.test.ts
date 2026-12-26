@@ -34,11 +34,13 @@ test("materials are counted once per supplier, whatever the spelling", () => {
       { suppliers: [{ name: "Corner Shop" }, { name: "" }] },
       { suppliers: [{ name: "corner shop" }, { name: "Mine" }] },
       { suppliers: null },
+      { supplier: "Perfumers World", suppliers: [] },
+      { supplier: "Bulkaroma", suppliers: [{ name: "Mine" }] },
     ],
     [{ name: "Mine", site: "", reads: false }],
   );
   const count = Object.fromEntries(rows.map((r) => [r.name, r.materials]));
-  assert.deepEqual(count, { Bulkaroma: 2, PerfumersWorld: 0, Fraterworks: 0, Aromology: 0, "Perfumer's Apprentice": 1, Mine: 1, "Corner Shop": 2 });
+  assert.deepEqual(count, { Bulkaroma: 2, PerfumersWorld: 1, Fraterworks: 0, Aromology: 0, "Perfumer's Apprentice": 1, Mine: 2, "Corner Shop": 2 });
   assert.equal(rows.at(-1)!.from, "materials");
 });
 

@@ -100,14 +100,15 @@ export interface SupplierRow extends Supplier {
 }
 
 /** Every supplier with how many materials use it: the app's own, the added ones, then names only found in materials. */
-export function supplierRows(materials: { suppliers?: { name?: string | null; url?: string | null }[] | null }[], mine: Supplier[]): SupplierRow[] {
+export function supplierRows(materials: { supplier?: string | null; suppliers?: { name?: string | null; url?: string | null }[] | null }[], mine: Supplier[]): SupplierRow[] {
   const rows: SupplierRow[] = [
     ...BUILT_IN.map((s) => ({ ...s, materials: 0, from: "app" as const })),
     ...mine.map((s) => ({ ...s, materials: 0, from: "settings" as const })),
   ];
   for (const material of materials) {
     const used = new Set<Supplier>();
-    for (const offer of material.suppliers ?? []) {
+    // An older material may name its supplier only in the main field.
+    for (const offer of material.suppliers?.length ? material.suppliers : [{ name: material.supplier, url: null }]) {
       let row = supplierFor(offer, rows) as SupplierRow | undefined;
       if (!row && letters(offer.name ?? "")) {
         row = { name: offer.name!.trim(), site: siteOf(hostOf(offer.url ?? "")) ?? "", reads: false, materials: 0, from: "materials" };
