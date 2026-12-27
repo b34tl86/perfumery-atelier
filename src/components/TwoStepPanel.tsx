@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useTransition } from "react";
+import { unstable_rethrow } from "next/navigation";
 import { moveAuthenticator, startTwoStep, stopTwoStep } from "@/app/login/actions";
 import { Button, Panel } from "./ui";
 
@@ -27,7 +28,11 @@ export function TwoStepPanel({ on, required }: { on: boolean; required: boolean 
   const send = (work: () => Promise<{ ok: boolean; message: string }>) => {
     setResult(null);
     start(async () => {
-      const answer = await work().catch(() => ({ ok: false, message: "The app could not be reached. Try again." }));
+      const answer = await work().catch((err) => {
+        // Going on to setup, or to sign in again, arrives here too.
+        unstable_rethrow(err);
+        return { ok: false, message: "The app could not be reached. Try again." };
+      });
       setResult(answer);
       if (answer.ok) setChange(null);
     });

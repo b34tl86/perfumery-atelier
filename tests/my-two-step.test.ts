@@ -1,4 +1,6 @@
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import test from "node:test";
 import { issuePending, issueSession, readPending, readSession } from "../src/lib/session";
 import { issueNewPhone, newTotpSecret, openSecret, readNewPhone, recoveryCodes, sealSecret, totpCode } from "../src/lib/totp";
@@ -251,4 +253,9 @@ test("the new phone's cookie is for one account, as it is, for 15 minutes, and i
   assert.equal(readPending(token, now), null);
   assert.equal(openSecret(token), null, "nor a stored secret");
   for (const other of [undefined, "", "x", issueSession(claims, now)!, issuePending(claims, now)!, sealSecret(secret), `${token.slice(0, -1)}${token.endsWith("A") ? "B" : "A"}`]) assert.equal(readNewPhone(other, claims, now), null);
+});
+
+test("going on to setup is not shown as a lost connection", () => {
+  const panel = readFileSync(join(__dirname, "..", "src", "components", "TwoStepPanel.tsx"), "utf8");
+  assert.match(panel, /\.catch\(\(err\) => \{[^}]*unstable_rethrow\(err\);[^}]*could not be reached/);
 });
