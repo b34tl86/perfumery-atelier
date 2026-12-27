@@ -1,6 +1,6 @@
 import "server-only";
 
-import { and, asc, count, eq, isNotNull, isNull, lt, ne, sql } from "drizzle-orm";
+import { and, asc, count, eq, isNotNull, isNull, lt, lte, ne, or, sql } from "drizzle-orm";
 import { getDb, uid } from "@/db";
 import { accountLinks, users } from "@/db/schema";
 import { newTotpSecret, openSecret, sealSecret } from "./totp";
@@ -56,6 +56,26 @@ export async function recordFailedSignIn(id: string) {
       .set({ failedAttempts: 0, lockedUntil: new Date(Date.now() + LOCK_MS) })
       .where(eq(users.id, id));
   }
+}
+
+/**
+ * Counts a code before it is looked at, and pauses the account at the last one
+ * allowed. False while it is paused. One statement, so codes sent at the same
+ * moment are counted one by one and none slips past the pause.
+ */
+export async function claimCodeAttempt(id: string): Promise<boolean> {
+  const now = Date.now();
+  const last = sql`${users.failedAttempts} + 1 >= ${MAX_FAILURES}::integer`;
+  const until = new Date(now + LOCK_MS).toISOString();
+  const rows = await getDb()
+    .update(users)
+    .set({
+      failedAttempts: sql`case when ${last} then 0 else ${users.failedAttempts} + 1 end`,
+      lockedUntil: sql`case when ${last} then ${until}::timestamptz else ${users.lockedUntil} end`,
+    })
+    .where(and(eq(users.id, id), or(isNull(users.lockedUntil), lte(users.lockedUntil, new Date(now)))))
+    .returning({ id: users.id });
+  return rows.length > 0;
 }
 
 export async function recordSignIn(id: string) {

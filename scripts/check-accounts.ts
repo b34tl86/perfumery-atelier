@@ -236,6 +236,26 @@ async function main() {
         cleared.recoveryUsed === 0,
     );
 
+    // ---- Guessing codes
+    const guessed = (await join("guess")).id;
+    const claims = await Promise.all(Array.from({ length: 25 }, () => users.claimCodeAttempt(guessed)));
+    check("of 25 codes sent at the same moment, 10 are looked at", claims.filter(Boolean).length === 10);
+    const pausedUntil = (await reload(guessed)).lockedUntil;
+    check(
+      "and the account is paused for fifteen minutes",
+      pausedUntil !== null && Math.abs(pausedUntil.getTime() - Date.now() - 15 * 60_000) < 60_000,
+    );
+    check("another code is refused while it is paused", !(await users.claimCodeAttempt(guessed)));
+    await db.query("update users set locked_until = now() - interval '1 minute' where id = $1", [guessed]);
+    check("and looked at once the pause has run out", await users.claimCodeAttempt(guessed));
+    const again = await reload(guessed);
+    check("counting from one again", again.failedAttempts === 1 && (again.lockedUntil?.getTime() ?? 0) < Date.now());
+    for (let n = 2; n <= 10; n++) await users.claimCodeAttempt(guessed);
+    check("ten more pause it again", !(await users.claimCodeAttempt(guessed)));
+    await users.recordSignIn(guessed);
+    const signedIn = await reload(guessed);
+    check("a right code clears the count and the pause", signedIn.failedAttempts === 0 && signedIn.lockedUntil === null);
+
     // ---- Managing a person
     const person = await join("person");
     await users.setPermissions(person.id, '{"oils":"full"}');

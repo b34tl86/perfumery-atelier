@@ -68,9 +68,10 @@ test("a switched-off account is told the same as a wrong password", () => {
   assert.match(body(actions, "signIn"), /if \(!\(await verifyPassword\([^)]*\)\) \|\| user\.disabledAt\) \{\s*await recordFailedSignIn/);
 });
 
-test("a code is matched only for an account that is not paused, and is used up before the session starts", () => {
+test("a code is counted before it is matched, and is used up before the session starts", () => {
   const verify = body(actions, "verifyCode");
-  inOrder(verify, ["pendingUser()", "totpEnabledAt", "lockedUntil", "matchTotp(", "spendTotpStep(", "spendRecovery(", "recordFailedSignIn(", "recordSignIn(", "startSession(", "redirect(safeNext("]);
+  inOrder(verify, ["pendingUser()", "totpEnabledAt", "claimCodeAttempt(", '"wait"', "matchTotp(", "matchRecovery(", "spendTotpStep(", "spendRecovery(", '"wrong"', "recordSignIn(", "startSession(", "redirect(safeNext("]);
+  assert.ok(!verify.includes("recordFailedSignIn("), "a wrong code is not counted twice");
   const setup = body(actions, "finishSetup");
   inOrder(setup, ["pendingUser()", "totpEnabledAt", "lockedUntil", "matchTotp(", "enableTotp(", "recordFailedSignIn(", "recordSignIn(", "startSession(", "redirect(safeNext("]);
   assert.ok(!setup.includes("matchRecovery"), "a recovery code does not prove the authenticator works");

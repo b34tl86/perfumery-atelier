@@ -18,6 +18,7 @@ import {
 import { nextStep, safeNext } from "@/lib/signInStep";
 import { matchRecovery, matchTotp, openSecret } from "@/lib/totp";
 import {
+  claimCodeAttempt,
   clearTotp,
   countUsers,
   createOwner,
@@ -120,14 +121,15 @@ const isPaused = (lockedUntil: Date | null) => lockedUntil !== null && lockedUnt
 
 /**
  * The second step: an authenticator code or a recovery code, each good once.
- * Wrong ones count towards the same pause as wrong passwords.
+ * Each try counts towards the same pause as wrong passwords.
  */
 export async function verifyCode(_previous: CodeState, formData: FormData): Promise<CodeState> {
   const user = await pendingUser();
   if (!user) return { error: "expired" };
   // Until setup is finished the codes prove nothing: they are on the setup page.
   if (!user.totpEnabledAt) redirect("/login/setup");
-  if (isPaused(user.lockedUntil)) return { error: "wait" };
+  // Counted first, so guesses sent at the same moment cannot outrun the pause. A right code clears it.
+  if (!(await claimCodeAttempt(user.id))) return { error: "wait" };
 
   const typed = field(formData, "code");
   const secret = user.totpSecret && openSecret(user.totpSecret);
@@ -138,10 +140,7 @@ export async function verifyCode(_previous: CodeState, formData: FormData): Prom
     step !== null
       ? await spendTotpStep(user.id, step)
       : recovery !== null && (await spendRecovery(user.id, recovery));
-  if (!spent) {
-    await recordFailedSignIn(user.id);
-    return { error: "wrong" };
-  }
+  if (!spent) return { error: "wrong" };
 
   failures.delete(await clientIp());
   await recordSignIn(user.id);
