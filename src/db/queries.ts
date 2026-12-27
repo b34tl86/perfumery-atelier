@@ -3,6 +3,7 @@ import { namesIn, parseLists, type Lists } from "@/lib/materialLists";
 import "server-only";
 import { cache } from "react";
 import { asc, desc, eq, gte, sql, isNull, isNotNull, and, like, getTableColumns } from "drizzle-orm";
+import type { AnyPgTable } from "drizzle-orm/pg-core";
 import { getDb } from "./index";
 import { needsBuying } from "@/lib/benchCounts";
 import { accordVersion, formulaVersion, materialVersion } from "@/lib/recordVersion";
@@ -90,15 +91,7 @@ export async function loadSuppliers() {
 
 /** Every maker, origin, type, family and sub-family in use or kept in Settings. */
 export async function loadListNames(withAccords = true): Promise<Lists> {
-  const db = getDb();
-  const [saved, materials, blends] = await Promise.all([
-    getSettings(),
-    db
-      .select({ maker: ingredients.maker, origin: ingredients.origin, type: ingredients.type, family: ingredients.family, tags: ingredients.tags })
-      .from(ingredients)
-      .where(isNull(ingredients.deletedAt)),
-    withAccords ? db.selectDistinct({ family: accords.family }).from(accords).where(isNull(accords.deletedAt)) : [],
-  ]);
+  const [saved, materials, blends] = await Promise.all([getSettings(), listIngredients(), withAccords ? listAccords() : []]);
   return namesIn(materials, blends, parseLists(saved.materialLists));
 }
 
@@ -123,10 +116,37 @@ export async function listBrandAssets() {
 export const materialColumns = { ...getTableColumns(ingredients), rev: materialVersion };
 export const accordColumns = { ...getTableColumns(accords), rev: accordVersion };
 
-export async function listIngredients(includeDeleted = false) {
-  if (includeDeleted) return getDb().select(materialColumns).from(ingredients).orderBy(asc(ingredients.name));
-  return getDb().select(materialColumns).from(ingredients).where(isNull(ingredients.deletedAt)).orderBy(asc(ingredients.name));
+/**
+ * A short text per list that differs after any change to any of its rows.
+ * The database marks every row it writes, so this also sees changes made by
+ * another copy of the app, and those that leave updated_at alone.
+ */
+const libraryMarks = cache(async () => {
+  const mark = (table: AnyPgTable) => sql`(select md5(string_agg(xmin::text || ctid::text, ',' order by ctid)) from ${table})`;
+  const { rows } = await getDb().execute<{ ingredients: string | null; accords: string | null; formulas: string | null }>(
+    sql`select ${mark(ingredients)} as ingredients, ${mark(accords)} as accords, ${mark(formulas)} as formulas`,
+  );
+  return rows[0];
+});
+
+/**
+ * Every page needs the library, so this server keeps the last copy it read and
+ * downloads a list again only when its mark has changed. The mark is read
+ * first: rows newer than it are only read once more, never missed.
+ */
+function keptList<T extends { deletedAt: Date | null }>(name: "ingredients" | "accords" | "formulas", read: () => PromiseLike<T[]>) {
+  let kept: { mark: string | null; rows: T[] } | null = null;
+  const all = cache(async () => {
+    const mark = (await libraryMarks())[name];
+    if (kept && kept.mark === mark) return kept.rows;
+    const rows = await read();
+    kept = { mark, rows };
+    return rows;
+  });
+  return async (includeDeleted = false) => (await all()).filter((r) => includeDeleted || !r.deletedAt);
 }
+
+export const listIngredients = keptList("ingredients", () => getDb().select(materialColumns).from(ingredients).orderBy(asc(ingredients.name)));
 
 /** Which materials have a photo, and its version. The photos themselves are loaded one by one, as they come into view. */
 export async function listPhotoVersions(): Promise<Record<string, number>> {
@@ -137,10 +157,7 @@ export async function listPhotoVersions(): Promise<Record<string, number>> {
   return Object.fromEntries(rows.map((r) => [r.id, r.at.getTime()]));
 }
 
-export async function listAccords(includeDeleted = false) {
-  if (includeDeleted) return getDb().select(accordColumns).from(accords).orderBy(asc(accords.name));
-  return getDb().select(accordColumns).from(accords).where(isNull(accords.deletedAt)).orderBy(asc(accords.name));
-}
+export const listAccords = keptList("accords", () => getDb().select(accordColumns).from(accords).orderBy(asc(accords.name)));
 
 /**
  * A formula's picture is stored in its row and can be hundreds of kilobytes.
@@ -150,10 +167,7 @@ export async function listAccords(includeDeleted = false) {
 const { imageUrl: formulaPicture, ...formulaRest } = getTableColumns(formulas);
 export const formulaListColumns = { ...formulaRest, rev: formulaVersion };
 
-export async function listFormulas(includeDeleted = false) {
-  if (includeDeleted) return getDb().select(formulaListColumns).from(formulas).orderBy(desc(formulas.updatedAt));
-  return getDb().select(formulaListColumns).from(formulas).where(isNull(formulas.deletedAt)).orderBy(desc(formulas.updatedAt));
-}
+export const listFormulas = keptList("formulas", () => getDb().select(formulaListColumns).from(formulas).orderBy(desc(formulas.updatedAt)));
 
 export async function getFormula(id: string) {
   const rows = await getDb().select({ ...formulaListColumns, imageUrl: formulaPicture }).from(formulas).where(eq(formulas.id, id));
@@ -310,20 +324,13 @@ export async function listFeedItems(limit = 20) {
 
 export type FeedItemRow = Awaited<ReturnType<typeof listFeedItems>>[number];
 
-/** Counts for the sidebar, kept to one cheap round trip per render. */
+/** Counts for the sidebar, from the same lists the page uses. */
 export async function getNavCounts(lowStockFloorG = 0) {
-  const db = getDb();
   const [mats, accs, forms, oils] = await Promise.all([
-    db
-      .select({
-        stockG: ingredients.stockG,
-        reorderG: ingredients.reorderG,
-        owned: ingredients.owned,
-      })
-      .from(ingredients).where(isNull(ingredients.deletedAt)),
-    db.select({ id: accords.id }).from(accords).where(isNull(accords.deletedAt)),
-    db.select({ id: formulas.id }).from(formulas).where(isNull(formulas.deletedAt)),
-    db.select({ id: inspiredOils.id }).from(inspiredOils).where(isNull(inspiredOils.deletedAt)),
+    listIngredients(),
+    listAccords(),
+    listFormulas(),
+    getDb().select({ id: inspiredOils.id }).from(inspiredOils).where(isNull(inspiredOils.deletedAt)),
   ]);
   return {
     materials: mats.filter((m) => m.owned).length,

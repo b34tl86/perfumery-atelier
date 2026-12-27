@@ -12,9 +12,7 @@ const fn = (name: string) => {
 };
 
 test("a list of formulas does not carry their pictures", () => {
-  const list = fn("listFormulas");
-  assert.ok(!/\.select\(\)/.test(list), "the list names its columns");
-  assert.ok(list.split("select(formulaListColumns)").length - 1 === 2, "live and deleted lists alike leave the picture out");
+  assert.match(queries, /export const listFormulas = keptList\("formulas", \(\) => getDb\(\)\.select\(formulaListColumns\)\.from\(formulas\)/, "live and deleted lists alike leave the picture out");
   assert.ok(/const \{ imageUrl[^}]*\.\.\.\w+ \} = getTableColumns\(formulas\)/.test(queries), "every column but the picture");
 });
 

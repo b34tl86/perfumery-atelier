@@ -40,7 +40,7 @@ test("deleting a template only marks it deleted", () => {
 
 test("the template and asset lists never read file contents or deleted templates", () => {
   const q = src("src/db/queries.ts");
-  const assets = q.slice(q.indexOf("export async function listBrandAssets"), q.indexOf("export async function listIngredients"));
+  const assets = q.slice(q.indexOf("export async function listBrandAssets"), q.indexOf("/** The columns a page gets"));
   assert.ok(!assets.includes("dataUrl") && assets.includes("mime: brandAssets.mime"));
   const templates = q.slice(q.indexOf("export async function listLabelTemplates"));
   assert.ok(templates.includes("isNull(labelTemplates.deletedAt)") && templates.includes("asc(labelTemplates.name)"));

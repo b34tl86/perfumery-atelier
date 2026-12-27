@@ -37,6 +37,8 @@ neonConfig.fetchFunction = async (_url: string, init: { body: string }) => {
   const body = JSON.parse(init.body) as Statement & { queries?: Statement[] };
   const run = (s: Statement) => {
     if (!/^\s*select/i.test(s.query)) writes.push(s);
+    // The library's marks: one row, as the database always gives.
+    if (/xmin/.test(s.query)) return { fields: [{ name: "ingredients", dataTypeID: 25 }], rows: [["m"]], command: "SELECT", rowCount: 1 };
     return { fields: [], rows: [], command: "SELECT", rowCount: 0 };
   };
   return new Response(JSON.stringify(body.queries ? { results: body.queries.map(run) } : run(body)));
