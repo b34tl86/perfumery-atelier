@@ -31,7 +31,7 @@ import {
 import { allergenNames, withAllergens } from "@/lib/materialFill";
 import type { SuggestedMaterial } from "@/lib/materialLookup";
 import { isValidCas } from "@/lib/onlineLookup";
-import { knownLayout, shopProduct } from "@/lib/shopPrice";
+import { infoPage } from "@/lib/shopPrice";
 import { addedSuppliers } from "@/lib/suppliers";
 import { FindAtShops } from "./FindAtShops";
 import { LookupSources } from "./LookupSources";
@@ -153,14 +153,14 @@ export function useMaterialEditor(material: Ingredient | null, startSection: Sec
       const supplierUrl = productUrl || draft.suppliers.find((offer) => offer.preferred && offer.url)?.url || draft.suppliers.find((offer) => offer.url)?.url;
       let res: EnrichResult;
       if (source === "find") {
-        // A page the reader does not know is left to the AI.
-        const otherPage = productUrl.trim() && !knownLayout(shopProduct(productUrl)?.shop ?? "") ? productUrl.trim() : undefined;
+        // AI is never asked from here, only from its own button: its daily limit is soon used up.
+        const otherPage = productUrl.trim() && !infoPage(productUrl);
         res = await lookupMaterialInfo({ name, synonym: hint, cas: draft.cas, link: productUrl });
         if (!res.ok && turn === lookup.current) {
           const missed = res.error;
-          res = await enrichMaterial(name, hint || undefined, otherPage, ai || undefined);
+          res = await lookupMaterialOnline(name);
           if (res.suggestion) res.suggestion.notesForUser = [missed, res.suggestion.notesForUser].filter(Boolean).join(" ");
-          else res.error = [missed, res.error].filter(Boolean).join(" ");
+          else res.error = [missed, res.error, "“Ask AI” under Other ways may still find it."].filter(Boolean).join(" ");
         } else if (otherPage && res.suggestion) {
           res.suggestion.notesForUser = ["Your link was not read: use “Ask AI” under Other ways for that page.", res.suggestion.notesForUser].filter(Boolean).join(" ");
         }
@@ -503,7 +503,7 @@ export function MaterialEditor({
               </Button>
             </div>
             <p className="mt-1.5 text-[11.5px] text-mute">
-              Reads a Fraterworks, Aromology or Bulkaroma page and The Good Scents Company, and asks AI if neither has it. Only empty boxes are filled, and nothing is saved until you save.
+              Reads a Bulkaroma, Fraterworks, Aromology, PerfumersWorld or Perfumer&apos;s Apprentice page and The Good Scents Company, then PubChem if neither has it. No AI is used. Only empty boxes are filled, and nothing is saved until you save.
             </p>
             <details className="mt-1.5 text-[11.5px]">
               <summary className="w-fit cursor-pointer text-dim hover:text-bright">Other ways</summary>

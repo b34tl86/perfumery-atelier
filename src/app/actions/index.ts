@@ -1304,8 +1304,9 @@ export async function saveSettings(formData: FormData) {
 }
 
 
-import { enrichMaterial } from "./enrich";
-import { fillsFor } from "@/lib/materialFill";
+import { lookupMaterialInfo, lookupMaterialOnline, readSupplierLinks } from "./enrich";
+import { fillsFor, IDENTITY_KEYS, mergeFills, stillFitting, type Fill } from "@/lib/materialFill";
+import { infoPage } from "@/lib/shopPrice";
 
 export async function bulkEditIngredients(ids: string[], updates: Partial<typeof ingredients.$inferInsert>) {
   await requireSession();
@@ -1327,12 +1328,25 @@ export async function bulkEditIngredients(ids: string[], updates: Partial<typeof
 }
 
 /** Looks a material up and says what could change. Saves nothing: the owner ticks what to keep. */
-export async function suggestForIngredient(id: string) {
+export async function suggestForIngredient(id: string, identityOnly = false, skipShops: string[] = []) {
   await requireSession();
   const [ing] = await getDb().select().from(ingredients).where(eq(ingredients.id, id));
-  if (!ing) return { ok: false as const, name: "One material", error: "It is no longer in the library." };
-  const res = await enrichMaterial(ing.name, ing.synonym ?? undefined);
-  if (!res.ok || !res.suggestion) return { ok: false as const, name: ing.name, error: res.error ?? "Lookup failed." };
+  if (!ing) return { ok: false as const, name: "One material", error: "It is no longer in the library.", refused: [] as string[] };
+  const mine = { name: ing.name, synonym: ing.synonym ?? "", cas: ing.cas ?? "" };
+  const links = [...ing.suppliers].sort((a, b) => Number(!!b.preferred) - Number(!!a.preferred)).flatMap((s) => (s.url && infoPage(s.url) ? [s.url] : []));
+  let res: Awaited<ReturnType<typeof lookupMaterialInfo>> & { refused?: string[] };
+  if (identityOnly) res = await readSupplierLinks({ ...mine, links }, skipShops);
+  else {
+    // Never AI: its daily limit is for when the owner asks for it.
+    res = await lookupMaterialInfo({ ...mine, link: links[0] ?? "" });
+    if (!res.ok) {
+      const online = await lookupMaterialOnline(ing.name);
+      res = online.ok ? online : { ...online, error: [res.error, online.error].filter(Boolean).join(" ") };
+    }
+  }
+  const refused = res.refused ?? [];
+  if (!res.ok || !res.suggestion) return { ok: false as const, name: ing.name, error: res.error ?? "Lookup failed.", refused };
+  const fills = fillsFor(ing, spellMaterial(res.suggestion as { maker: string | null; origin: string | null; type?: string; family?: string }, await loadListNames()) as typeof res.suggestion);
   return {
     ok: true as const,
     name: ing.name,
@@ -1341,9 +1355,30 @@ export async function suggestForIngredient(id: string) {
     warning: res.suggestion.notesForUser,
     sources: res.sources ?? [],
     fromMemory: !!res.fromMemory,
-    tags: ing.tags,
-    fills: fillsFor(ing, res.suggestion),
+    refused,
+    fills: identityOnly ? fills.filter((f) => IDENTITY_KEYS.includes(f.key) && (f.empty || f.key !== "synonym")) : fills,
   };
+}
+
+/** Saves the ticked values of many materials at once. A box changed since the owner looked keeps what it holds now. */
+export async function saveFills(items: { id: string; fills: Fill[] }[]): Promise<{ saved: number; kept: number }> {
+  await requireSession();
+  if (items.length === 0) return { saved: 0, kept: 0 };
+  const db = getDb();
+  const [rows, names] = await Promise.all([db.select().from(ingredients).where(inArray(ingredients.id, IdList.parse(items.map((i) => i.id)))), loadListNames()]);
+  let saved = 0;
+  const updates = rows.flatMap((ing) => {
+    const fits = stillFitting(ing, items.find((i) => i.id === ing.id)!.fills);
+    const allowed = fits.map((f) => ({ ...f, patch: f.key in f.patch ? { [f.key]: f.patch[f.key as keyof typeof f.patch] } : {} }));
+    const patch = mergeFills(ing.tags, allowed);
+    if (Object.keys(patch).length === 0) return [];
+    saved += fits.length;
+    return [db.update(ingredients).set(spellMaterial(patch as Partial<typeof ingredients.$inferInsert>, names)).where(eq(ingredients.id, ing.id))];
+  });
+  const [first, ...rest] = updates;
+  if (first) await db.batch([first, ...rest]);
+  revalidateAll();
+  return { saved, kept: items.reduce((n, i) => n + i.fills.length, 0) - saved };
 }
 
 export async function bulkDelete(type: "ingredients" | "formulas" | "accords" | "inspiredOils", ids: string[]) {

@@ -1,20 +1,21 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { bulkEditIngredients, suggestForIngredient } from "@/app/actions";
-import { mergeFills } from "@/lib/materialFill";
+import { saveFills, suggestForIngredient } from "@/app/actions";
 import { LookupSources } from "./LookupSources";
 import { Button } from "./ui";
 import { Modal } from "./Modal";
 
 type Found = { id: string } & Awaited<ReturnType<typeof suggestForIngredient>>;
 
-/** Looks each material up, then saves only the values that are ticked. */
-export function AutoFillReview({ ids, onClose }: { ids: string[]; onClose: () => void }) {
+/** Looks each material up, then saves only the values that are ticked. With `identity`, only the materials' own supplier links are read, for the Identity boxes. No AI either way. */
+export function AutoFillReview({ ids, identity = false, onClose }: { ids: string[]; identity?: boolean; onClose: () => void }) {
   const [found, setFound] = useState<Found[]>([]);
   const [ticked, setTicked] = useState<Set<string>>(new Set());
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
+  const [note, setNote] = useState("");
+  const [stopped, setStopped] = useState(false);
   // The list this dialog was opened for, whatever happens to the selection behind it.
   const [queue] = useState(ids);
   const started = useRef(false);
@@ -25,34 +26,47 @@ export function AutoFillReview({ ids, onClose }: { ids: string[]; onClose: () =>
     if (!started.current) {
       started.current = true;
       void (async () => {
+        const refused = new Set<string>();
         for (const id of queue) {
           if (!open.current) return;
-          const res = await suggestForIngredient(id).catch(() => ({ ok: false as const, name: "One material", error: "No answer from the server." }));
+          const res = await suggestForIngredient(id, identity, [...refused]).catch(() => ({ ok: false as const, name: "One material", error: "No answer from the server.", refused: [] }));
+          if (!open.current) return;
+          res.refused.forEach((shop) => refused.add(shop));
           setFound((f) => [...f, { id, ...res }]);
+          // An empty box of a sure match starts ticked; anything that replaces or is in doubt waits for the owner.
+          if (identity && res.ok && res.confidence !== "low") setTicked((t) => new Set([...t, ...res.fills.filter((f) => f.empty).map((f) => `${id}:${f.key}`)]));
         }
       })();
     }
     return () => {
       open.current = false;
     };
-  }, [queue]);
+  }, [queue, identity]);
 
-  const done = found.length === queue.length;
-  const all = found.flatMap((m) => (m.ok ? m.fills.map((f) => ({ ...f, id: m.id, tick: `${m.id}:${f.key}` })) : []));
-  const empties = all.filter((f) => f.empty);
+  const done = stopped || found.length === queue.length;
+  const all = found.flatMap((m) => (m.ok ? m.fills.map((f) => ({ ...f, id: m.id, sure: m.confidence !== "low", tick: `${m.id}:${f.key}` })) : []));
+  const empties = all.filter((f) => f.empty && f.sure);
   const chosen = all.filter((f) => ticked.has(f.tick));
+  const useful = found.filter((m) => m.ok && m.fills.length > 0 && m.confidence !== "low");
+  const doubtful = found.filter((m) => m.ok && m.confidence === "low");
+  const failed = found.filter((m) => !m.ok);
+  const nothing = found.length - useful.length - doubtful.length - failed.length;
 
   async function save() {
     setSaving(true);
     setError("");
     try {
-      for (const m of found) {
-        const mine = chosen.filter((f) => f.id === m.id);
-        if (m.ok && mine.length) await bulkEditIngredients([m.id], mergeFills(m.tags, mine));
-      }
-      onClose();
+      const items = found.flatMap((m) => {
+        const fills = m.ok ? m.fills.filter((f) => ticked.has(`${m.id}:${f.key}`)) : [];
+        return fills.length ? [{ id: m.id, fills }] : [];
+      });
+      const res = await saveFills(items);
+      if (res.kept === 0) return onClose();
+      setTicked(new Set());
+      setNote(`${res.saved} saved. ${res.kept} left alone, because the box was changed in the meantime.`);
+      setSaving(false);
     } catch {
-      setError("Not everything was saved. Check your connection and save again.");
+      setError("Nothing was saved. Check your connection and save again.");
       setSaving(false);
     }
   }
@@ -63,12 +77,14 @@ export function AutoFillReview({ ids, onClose }: { ids: string[]; onClose: () =>
       onClose={onClose}
       requireExplicitClose
       maxHeight="max-h-[calc(100dvh-13rem)]"
-      title="Review what was found"
-      subtitle={done ? "Nothing is saved until you tick it." : `Looking up ${found.length + 1} of ${queue.length}…`}
+      title={identity ? "Fill identity from supplier links" : "Review what was found"}
+      subtitle={done ? `${found.length} of ${queue.length} looked up. Only what is ticked is saved.` : `Looking up ${found.length + 1} of ${queue.length}…`}
       footer={
         <div className="ml-auto flex flex-wrap items-center justify-end gap-2">
           {error && <p role="alert" className="text-[11px] text-danger">{error}</p>}
-          <Button type="button" onClick={onClose} disabled={saving}>Cancel</Button>
+          {note && <p role="status" className="text-[11px] text-dim">{note}</p>}
+          {!done && <Button type="button" onClick={() => { open.current = false; setStopped(true); }}>Stop here</Button>}
+          <Button type="button" onClick={onClose} disabled={saving}>{note ? "Close" : "Cancel"}</Button>
           <Button type="button" disabled={saving || empties.length === 0} onClick={() => setTicked((t) => new Set([...t, ...empties.map((f) => f.tick)]))}>
             Tick empty boxes
           </Button>
@@ -80,14 +96,14 @@ export function AutoFillReview({ ids, onClose }: { ids: string[]; onClose: () =>
     >
       <div className="divide-y divide-ink-700 px-4" aria-live="polite" aria-busy={!done}>
         {found.length === 0 && <p className="py-4 text-xs text-dim">Looking up…</p>}
-        {found.map((m) => (
+        {[...useful, ...doubtful, ...failed].map((m) => (
           <section key={m.id} className="py-3">
             <h4 className="text-xs font-semibold text-bright">{m.name}</h4>
             {!m.ok ? (
               <p className="mt-1 break-words text-[11px] text-danger">{m.error}</p>
             ) : (
               <>
-                <p className="mt-0.5 text-[11px] text-mute">From {m.source}, confidence {m.confidence}</p>
+                <p className="mt-0.5 text-[11px] text-mute">From {m.source}{m.confidence === "low" ? " · check this one: nothing is ticked for you" : ""}</p>
                 <LookupSources sources={m.sources} fromMemory={m.fromMemory} />
                 {m.warning && <p className="mt-0.5 break-words text-[11px] text-warn">{m.warning}</p>}
                 {m.fills.length === 0 && <p className="mt-1 text-[11px] text-dim">Nothing new found.</p>}
@@ -121,6 +137,7 @@ export function AutoFillReview({ ids, onClose }: { ids: string[]; onClose: () =>
             )}
           </section>
         ))}
+        {nothing > 0 && <p className="py-3 text-[11px] text-mute">{nothing} {nothing === 1 ? "material" : "materials"} had nothing new to add.</p>}
       </div>
     </Modal>
   );

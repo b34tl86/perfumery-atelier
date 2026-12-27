@@ -1,5 +1,6 @@
 import type { Ingredient } from "@/db/schema";
 import { labelize } from "./format";
+import { sameName } from "./materialLists";
 import type { SuggestedMaterial } from "./materialLookup";
 import { EU_ALLERGENS, readSpec, writeTags, type MaterialSpec } from "./materialSpec";
 
@@ -52,6 +53,22 @@ export const withAllergens = (recorded: readonly string[], found: readonly strin
 
 const asText = (v: unknown) => (Array.isArray(v) ? v.join(", ") : v ? String(v) : "");
 
+/** The boxes of the Identity section a supplier's page can fill. */
+export const IDENTITY_KEYS = ["cas", "synonym", "maker", "origin", "type", "fema"];
+
+const specText = (key: string, v: unknown) => (v == null ? "" : key === "form" ? labelize(String(v)) : String(v));
+
+/** What is saved now in the box a fill is for, as the fill shows it. */
+function savedText(material: Ingredient, key: string): string {
+  if (key === "allergens") return allergenNames(readSpec(material.tags).allergens);
+  return SPEC_FIELDS.some(([k]) => k === key) ? specText(key, readSpec(material.tags)[key as keyof MaterialSpec]) : asText(material[key as keyof Ingredient]);
+}
+
+const KEYS = [...FIELDS.map(([k]) => k), ...SPEC_FIELDS.map(([k]) => k), "allergens"] as string[];
+
+/** The accepted fills that still fit: the box holds what it held when the owner looked. One changed since keeps what is there now. */
+export const stillFitting = (material: Ingredient, fills: Fill[]) => fills.filter((f) => KEYS.includes(f.key) && savedText(material, f.key) === f.from);
+
 /** Every looked-up value that differs from what is saved. */
 export function fillsFor(material: Ingredient, found: SuggestedMaterial): Fill[] {
   const spec = readSpec(material.tags);
@@ -59,15 +76,15 @@ export function fillsFor(material: Ingredient, found: SuggestedMaterial): Fill[]
     const value = key === "impact" && found.impact ? Math.min(10, Math.max(1, Math.round(found.impact))) : found[key];
     const from = asText(material[key]);
     const to = asText(value);
-    if (!to || to === from) return [];
+    // The same name with another hyphen or capital is nothing new.
+    if (!to || to === from || (key === "synonym" && from && sameName(from, to))) return [];
     const patch = { [key]: value } as Partial<Ingredient>;
     if (key === "ifraLimit") return [{ key, label, from, to, empty: false, patch, spec: { ifraStatus: "restricted" } }];
     return [{ key, label, from, to, empty: !from, patch }];
   });
   for (const [key, label] of SPEC_FIELDS) {
-    const show = (v: unknown) => (v == null ? "" : key === "form" ? labelize(String(v)) : String(v));
-    const from = show(spec[key]);
-    const to = show(found[key]);
+    const from = specText(key, spec[key]);
+    const to = specText(key, found[key]);
     if (to && to !== from) fills.push({ key, label, from, to, empty: !from, patch: {}, spec: { [key]: found[key] } });
   }
   const allergens = withAllergens(spec.allergens, found.allergens);

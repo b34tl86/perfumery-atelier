@@ -1,6 +1,6 @@
 "use server";
 
-import { getSettings, loadSuppliers } from "@/db/queries";
+import { getSettings, loadListNames, loadSuppliers } from "@/db/queries";
 import { AI_MODELS } from "@/lib/aiModels";
 import { getAICandidates, savedKeys } from "@/lib/aiWrapper";
 import { ASK_LIMITS, askEach } from "@/lib/askAssistant";
@@ -8,11 +8,11 @@ import { requireSession } from "@/lib/auth";
 import { askAboutMaterial, Suggested, type Source, type SuggestedMaterial } from "@/lib/materialLookup";
 import { findOnGoodScents, GOOD_SCENTS } from "@/lib/goodScents";
 import { casByName, isValidCas, lookupOnline } from "@/lib/onlineLookup";
-import { mergeSuggestions, readShopInfo } from "@/lib/shopInfo";
+import { mergeSuggestions, readShopInfo, readShopPage } from "@/lib/shopInfo";
 import { searchShop } from "@/lib/shopCatalogue";
 import { searchTerms, type ShopProduct } from "@/lib/shopSearch";
 import { photoPage, readableShops } from "@/lib/shopPhoto";
-import { knownLayout, pageCurrency, readPacks, readPagePacks, shopProduct, type ShopPack } from "@/lib/shopPrice";
+import { infoPage, pageCurrency, readPacks, readPagePacks, shopProduct, type ShopPack } from "@/lib/shopPrice";
 import { fetchSupplierHtml, fetchSupplierPage } from "@/lib/supplierSource";
 
 export interface EnrichResult {
@@ -102,6 +102,52 @@ function shopFailure(shop: string, err: unknown, instead: string): string {
   return `${shop}'s page could not be read. ${instead}`;
 }
 
+/** What one shop page says about a material. */
+async function readDetails(at: NonNullable<ReturnType<typeof infoPage>>, material: { name: string; synonym: string; cas: string }, makers: string[]): Promise<EnrichResult> {
+  if (at.plain) {
+    const { html, url } = await fetchSupplierHtml(at.page);
+    return { ok: true, suggestion: readShopPage(at.shop, html, material, makers), model: at.shop, sources: [{ title: `${at.shop}: ${material.name}`, url }] };
+  }
+  const read = await readShop(at);
+  return {
+    ok: true,
+    suggestion: readShopInfo(read.shop, read.html, read.product, material, makers),
+    model: read.shop,
+    sources: [{ title: `${read.shop}: ${String((read.product as { title?: unknown }).title ?? material.name)}`, url: read.url }],
+  };
+}
+
+/**
+ * What a material's own supplier links say about it: no AI, and no other site.
+ * The first page that is surely this material is used. `skip` names shops that
+ * have refused, which are not asked again.
+ */
+export async function readSupplierLinks(material: { name: string; synonym: string; cas: string; links: string[] }, skip: string[]): Promise<EnrichResult & { refused: string[] }> {
+  await requireSession();
+  const refused: string[] = [];
+  let doubtful: EnrichResult | null = null;
+  let error = "";
+  const makers = (await loadListNames()).maker;
+  for (const link of material.links) {
+    const at = infoPage(link);
+    if (!at) continue;
+    if (skip.includes(at.shop) || refused.includes(at.shop)) {
+      error ||= `${at.shop} is not letting the app read its pages right now. Try again later.`;
+      continue;
+    }
+    try {
+      await shopTurn(at.shop);
+      const read = await readDetails(at, material, makers);
+      if (read.suggestion?.confidence !== "low") return { ...read, refused };
+      doubtful ??= read;
+    } catch (err) {
+      if (err instanceof Error && /HTTP (?:403|429)/.test(err.message)) refused.push(at.shop);
+      error ||= shopFailure(at.shop, err, "Try again later.");
+    }
+  }
+  return doubtful ? { ...doubtful, refused } : { ok: false, error: error || "It has no link to a shop the app can read.", refused };
+}
+
 /**
  * Everything that can be read about a material without AI: its shop page, when
  * the link is for one we know, and The Good Scents Company for what the shop
@@ -111,14 +157,12 @@ export async function lookupMaterialInfo(material: { name: string; synonym: stri
   await requireSession();
   if (!material.name.trim()) return { ok: false, error: "Enter a material name first." };
   await loadSuppliers();
-  const product = shopProduct(String(material.link));
-  if (!product || !knownLayout(product.shop)) return lookupGoodScents(material);
+  const product = infoPage(String(material.link));
+  if (!product) return lookupGoodScents(material);
 
   let shop: EnrichResult;
   try {
-    const read = await readShop(product);
-    const suggestion = readShopInfo(read.shop, read.html, read.product, material);
-    shop = { ok: true, suggestion, model: read.shop, sources: [{ title: `${read.shop}: ${String((read.product as { title?: unknown }).title ?? material.name)}`, url: read.url }] };
+    shop = await readDetails(product, material, (await loadListNames()).maker);
   } catch (err) {
     const missed = shopFailure(product.shop, err, "");
     const other = await lookupGoodScents(material);

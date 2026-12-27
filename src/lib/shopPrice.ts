@@ -36,6 +36,26 @@ export function shopProduct(link: string): { shop: string; page: string } | null
 /** Whether a shop's product pages are laid out in a way readShopInfo knows. An added shop's page is left to the AI reader. */
 export const knownLayout = (shop: string) => Object.values(SHOPS).includes(shop);
 
+/** Shops without product data to read, only a page. Their prices are not read this way. */
+const PAGE_SHOPS: Record<string, string> = {
+  "perfumersworld.com": "PerfumersWorld",
+  "shop.perfumersapprentice.com": "Perfumer's Apprentice",
+};
+
+/** The shop behind a link whose product details can be read without AI, or null. `plain` is a page without product data. */
+export function infoPage(link: string): { shop: string; page: string; plain: boolean } | null {
+  const product = shopProduct(link);
+  if (product) return knownLayout(product.shop) ? { ...product, plain: false } : null;
+  let url: URL;
+  try {
+    url = new URL(link.trim());
+  } catch {
+    return null;
+  }
+  const shop = PAGE_SHOPS[hostOf(url.href)];
+  return shop && url.protocol === "https:" && url.pathname !== "/" ? { shop, page: url.href, plain: true } : null;
+}
+
 /** Grams in a pack's name. Null when it does not plainly say, as with "10 ml" or "2 x 10g". */
 export function packGrams(name: string): number | null {
   if (/\d\s*[x×]\s*\d/i.test(name)) return null;

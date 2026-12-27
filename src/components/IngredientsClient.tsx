@@ -13,6 +13,8 @@ import { MaterialImport } from "./MaterialImport";
 import { DilutionCalculator } from "./DilutionCalculator";
 import { adjustStock, bulkDelete, restoreItems } from "@/app/actions";
 import { AutoFillReview } from "./AutoFillReview";
+import { readSpec } from "@/lib/materialSpec";
+import { infoPage } from "@/lib/shopPrice";
 import { BulkEditModal } from "./BulkEditModal";
 import { ExportMenu } from "./ExportMenu";
 import {
@@ -205,6 +207,8 @@ export function IngredientsClient({
   const [isDeleting, setIsDeleting] = useState(false);
   const cascadeTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const [autoFillIds, setAutoFillIds] = useState<string[] | null>(null);
+  /** Reading only the materials' own supplier links, for the Identity boxes. */
+  const [fromLinks, setFromLinks] = useState(false);
   const [bulkEditOpen, setBulkEditOpen] = useState(false);
   const lastPicked = useRef<string | null>(null);
   const [photoIds, setPhotoIds] = useState<string[] | null>(null);
@@ -228,6 +232,7 @@ export function IngredientsClient({
   const handleBulkEnrich = () => {
     if (selected.size === 0) return;
     if (!confirm(`Auto-fill ${selected.size} items from the web? You choose what is saved.`)) return;
+    setFromLinks(false);
     setAutoFillIds(Array.from(selected));
   };
 
@@ -394,6 +399,10 @@ export function IngredientsClient({
    * has hidden cannot be exported by surprise.
    */
   const picked = selecting ? rows.filter((i) => selected.has(i.id)) : [];
+  /** The materials whose shop page could still fill an Identity box: the ticked ones, or else all of them. */
+  const linked = (picked.length > 0 ? picked : ingredients).filter(
+    (i) => i.suppliers.some((s) => s.url && infoPage(s.url)) && (!i.cas || !i.synonym || !i.maker || !i.origin || !readSpec(i.tags).fema),
+  );
   const allShown = rows.length > 0 && picked.length === rows.length;
 
   const totalPages = Math.ceil(rows.length / PAGE_SIZE);
@@ -461,6 +470,11 @@ export function IngredientsClient({
               label={picked.length > 0 ? `Export ${picked.length} selected` : "Export"}
             />
             <Button size="md" onClick={() => setDiluting(true)}>Dilute</Button>
+            {linked.length > 0 && (
+              <Button size="md" title="Reads the supplier links saved on your materials, without AI. You choose what is saved." onClick={() => { setFromLinks(true); setAutoFillIds(linked.map((i) => i.id)); }}>
+                Fill from links ({linked.length})
+              </Button>
+            )}
             <Button
               variant="primary"
               size="md"
@@ -746,6 +760,7 @@ export function IngredientsClient({
       {autoFillIds && (
         <AutoFillReview
           ids={autoFillIds}
+          identity={fromLinks}
           onClose={() => {
             setAutoFillIds(null);
             setSelected(new Set());
@@ -802,7 +817,7 @@ export function IngredientsClient({
         <SelectionBar count={selected.size} onClear={() => setSelected(new Set())} onDelete={handleBulkDelete}>
           <Button onClick={() => setBulkEditOpen(true)}>Edit</Button>
           <Button onClick={() => setPhotoIds(Array.from(selected))}>Get photos</Button>
-          <Button onClick={handleBulkEnrich}>Auto-fill AI</Button>
+          <Button onClick={handleBulkEnrich}>Auto-fill</Button>
         </SelectionBar>
       )}
 
