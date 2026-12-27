@@ -50,21 +50,23 @@ export function Modal({
   /** False on the server and for the browser's first match against it, since a dialog only exists in the browser. */
   const inBrowser = useSyncExternalStore(() => () => {}, () => true, () => false);
   /*
-   * The latest onClose, read at the moment it is needed. Callers often pass a
+   * The latest onClose and requireExplicitClose, read at the moment they are needed. Callers often pass a
    * fresh function each render; if the effect below depended on it, every
    * keystroke in a form would tear the dialog's focus handling down and move
    * the cursor back to the first control.
    */
   const closeRef = useRef(onClose);
+  const explicitRef = useRef(requireExplicitClose);
   useEffect(() => {
     closeRef.current = onClose;
+    explicitRef.current = requireExplicitClose;
   });
 
   const onKeyDown = useCallback(
     (e: KeyboardEvent) => {
       if (e.key === "Escape") {
         e.preventDefault();
-        if (!requireExplicitClose) {
+        if (!explicitRef.current) {
           closeRef.current();
         } else if (window.confirm("Are you sure you want to close? Any unsaved changes will be lost.")) {
           closeRef.current();
@@ -78,7 +80,11 @@ export function Modal({
       if (items.length === 0) return;
       const firstEl = items[0];
       const lastEl = items[items.length - 1];
-      if (e.shiftKey && document.activeElement === firstEl) {
+      if (document.activeElement === document.body) {
+        // The control that had the focus went off or away, as Save does once it has saved.
+        e.preventDefault();
+        firstEl.focus();
+      } else if (e.shiftKey && document.activeElement === firstEl) {
         e.preventDefault();
         lastEl.focus();
       } else if (!e.shiftKey && document.activeElement === lastEl) {
@@ -86,7 +92,7 @@ export function Modal({
         firstEl.focus();
       }
     },
-    [requireExplicitClose],
+    [],
   );
 
   useEffect(() => {

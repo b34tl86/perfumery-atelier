@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import React, { useState, type ReactNode } from "react";
+import { createPortal } from "react-dom";
 import { shownNumber } from "@/lib/format";
 import { useBenchPrefs } from "./bench-prefs";
 
@@ -1093,11 +1094,24 @@ export function DeleteConfirmModal({
   loading?: boolean;
 }) {
   const id = React.useId();
+  const box = React.useRef<HTMLDivElement>(null);
+  const opener = React.useRef<HTMLElement | null>(null);
+  React.useEffect(() => {
+    if (!open) return;
+    if (!box.current?.contains(document.activeElement)) opener.current = document.activeElement as HTMLElement | null;
+    box.current?.querySelector("button")?.focus();
+    // Back to what opened it, unless the answer has already moved the focus on.
+    return () => {
+      if (document.activeElement === document.body) opener.current?.focus?.();
+    };
+  }, [open]);
   if (!open) return null;
   const label = `${count} ${itemName}${count === 1 ? "" : "s"}`;
-  return (
+  // Over everything, a window that asked for it included.
+  return createPortal(
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-scrim/40 p-4"
+      ref={box}
+      className="fixed inset-0 z-[70] flex items-center justify-center bg-scrim/40 p-4"
       onKeyDown={(e) => {
         // The keys stay with this question, not with a window it may be shown over.
         if (e.key !== "Escape" && e.key !== "Tab") return;
@@ -1128,7 +1142,6 @@ export function DeleteConfirmModal({
         <div className="flex justify-end gap-2 pt-2 border-t border-ink-800">
           <button
             type="button"
-            autoFocus
             onClick={onCancel}
             disabled={loading}
             className="rounded border border-ink-700 bg-ink-800 px-3 py-1.5 text-xs font-medium text-dim hover:bg-ink-700 hover:text-bright transition-colors disabled:opacity-50"
@@ -1145,6 +1158,7 @@ export function DeleteConfirmModal({
           </button>
         </div>
       </div>
-    </div>
+    </div>,
+    document.body,
   );
 }

@@ -8,7 +8,7 @@ import { PermissionGrid } from "../src/components/PermissionGrid";
 import { parseLinkHash } from "../src/lib/linkHash";
 import { ALL_FULL, INVITE_DEFAULT, MODULES, parsePermissions, type Permissions } from "../src/lib/permissions";
 
-const read = (...p: string[]) => fs.readFileSync(path.join(__dirname, "..", "src", ...p), "utf8");
+const read = (...p: string[]) => fs.readFileSync(path.join(__dirname, "..", "src", ...p), "utf8").replace(/\r\n/g, "\n");
 
 /* ---- The grid */
 
@@ -173,6 +173,34 @@ test("the lists are read for the superadmin only, and carry nothing secret", () 
   const users = read("lib", "users.ts");
   assert.doesNotMatch(/export type UserRow = \{[\s\S]*?\n\};/.exec(users)![0], /hash|secret|recovery/i);
   assert.match(read("components", "SettingsClient.tsx"), /\{ id: "account", label: "My account" \},\s*\.\.\.\(isOwner \? \[\{ id: "users", label: "Users" \}\] : \[\]\),\s*\];/, "last, and only for the superadmin");
+});
+
+test("every way of closing a window asks when something would be lost", () => {
+  const panel = read("components", "UsersPanel.tsx");
+  assert.equal(panel.match(/onClose=\{close\}/g)?.length, 2);
+  assert.equal(panel.match(/onClick=\{close\}/g)?.length, 2);
+  assert.doesNotMatch(panel, /onClick=\{onClose\}|requireExplicitClose/);
+  assert.match(panel, /closing\(!copied\?\.ok && "[^"]*link[^"]*lost/);
+  assert.match(panel, /closing\(changed && "[^"]*not saved/);
+});
+
+test("a window takes the focus when it opens, never while somebody types in it", () => {
+  const modal = read("components", "Modal.tsx");
+  const [, deps] = /const onKeyDown = useCallback\([\s\S]*?\n    \[([^\]]*)\],\n  \);/.exec(modal)!;
+  assert.equal(deps, "", "or a changed setting tears the focus down");
+  assert.match(modal, /\}, \[open, onKeyDown\]\);/);
+});
+
+test("a question is drawn over any window, and gives the focus back", () => {
+  const ui = read("components", "ui.tsx");
+  const question = ui.slice(ui.indexOf("export function DeleteConfirmModal"));
+  assert.match(question, /createPortal\([\s\S]*z-\[70\][\s\S]*document\.body,\n  \)/);
+  assert.match(question, /opener\.current\?\.focus/);
+});
+
+test("requiring two-step ends the sessions of somebody without it, in the same statement", () => {
+  const rule = /export async function setTwoStepRequired[\s\S]*?\n\}/.exec(read("lib", "users.ts"))![0];
+  assert.match(rule, /twoStepRequired: true, sessionVersion: sql`case when \$\{users\.totpEnabledAt\} is null then \$\{users\.sessionVersion\} \+ 1/);
 });
 
 test("the link is told apart from the page's address, and deleting is told apart from the rest", () => {

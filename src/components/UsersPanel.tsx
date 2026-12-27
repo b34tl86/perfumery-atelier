@@ -20,6 +20,11 @@ const box = "w-full rounded border border-ink-700 bg-ink-950 px-3 py-2 text-[13p
 const when = (date: Date) => new Date(date).toLocaleString("en-GB", { day: "numeric", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" });
 const linkFor = (hash: string) => window.location.origin + "/invite" + hash;
 
+/** Every way of closing a window goes through this: it asks first when something would be lost. */
+const closing = (loses: string | false, onClose: () => void) => () => {
+  if (!loses || window.confirm(loses)) onClose();
+};
+
 /** Runs one action at a time and keeps its answer. */
 function useRun() {
   const [busy, start] = useTransition();
@@ -143,7 +148,7 @@ function InviteForm({ onLink }: { onLink: (link: NewLink) => void }) {
   );
 }
 
-/** Shows a link once. Until it is copied, the window closes only on purpose. */
+/** Shows a link once. Until it is copied, closing the window asks first. */
 function LinkWindow({ link, onClose }: { link: NewLink; onClose: () => void }) {
   const [copied, setCopied] = useState<Result | null>(null);
   const field = useRef<HTMLInputElement>(null);
@@ -157,15 +162,15 @@ function LinkWindow({ link, onClose }: { link: NewLink; onClose: () => void }) {
       setCopied({ ok: false, message: "Could not copy. The link is selected: copy it by hand." });
     }
   };
+  const close = closing(!copied?.ok && "The link was not copied. Close, and it is lost: it cannot be shown again.", onClose);
   return (
     <Modal
       open
-      onClose={onClose}
+      onClose={close}
       title={link.title}
       subtitle={<span className="break-words">For {link.email}</span>}
       width="card"
-      requireExplicitClose={!copied?.ok}
-      footer={<Button type="button" className="ml-auto" onClick={onClose}>Done</Button>}
+      footer={<Button type="button" className="ml-auto" onClick={close}>Done</Button>}
     >
       <div className="flex flex-col gap-3 px-4 pb-5 pt-2 sm:px-6">
         <div className="flex flex-wrap gap-2">
@@ -197,13 +202,8 @@ function ManageWindow({ user, onClose, onLink, onDeleted }: {
   const [twoStep, setTwoStep] = useState<keyof typeof TWO_STEP>(user.twoStepRequired ? "required" : "optional");
   const [question, setQuestion] = useState<Question | null>(null);
   const { busy, result, run } = useRun();
-  /** Where the keyboard goes when a question closes: back to its button, or to the answer. */
-  const asked = useRef<HTMLButtonElement>(null);
+  /** Where the keyboard goes after a yes: the button that asked is off while it works. */
   const said = useRef<HTMLParagraphElement>(null);
-  const ask = (next: Question, button: HTMLButtonElement) => {
-    asked.current = button;
-    setQuestion(next);
-  };
 
   const who = user.name || user.email;
   const saved = parsePermissions(user.permissions);
@@ -212,6 +212,7 @@ function ManageWindow({ user, onClose, onLink, onDeleted }: {
   const newPermissions = MODULES.some(({ key }) => permissions[key] !== saved[key]);
   const newRule = required !== user.twoStepRequired;
   const changed = newDetails || newPermissions || newRule;
+  const close = closing(changed && "Your changes are not saved. Close without saving?", onClose);
 
   /** Saves what was changed, and stops at the first thing refused. What was typed stays. */
   const save = () =>
@@ -261,16 +262,15 @@ function ManageWindow({ user, onClose, onLink, onDeleted }: {
   return (
     <Modal
       open
-      onClose={onClose}
+      onClose={close}
       title={who}
       subtitle={user.disabled ? "Switched off" : undefined}
       width="md"
       steady
-      requireExplicitClose={changed}
       footer={
         <>
           <Said ref={said} result={result} className="min-w-0 flex-1 basis-40" />
-          <Button type="button" onClick={onClose}>Close</Button>
+          <Button type="button" onClick={close}>Close</Button>
           <Button type="submit" form="manage-user" variant="primary" disabled={busy || !changed}>{busy ? "Working…" : "Save"}</Button>
         </>
       }
@@ -295,11 +295,12 @@ function ManageWindow({ user, onClose, onLink, onDeleted }: {
         </div>
         <div className="flex flex-wrap gap-2 border-t border-ink-800 pt-4">
           {questions.map((q) => (
-            <Button key={q.button} type="button" disabled={busy || (q.button === "Reset two-step" && !user.twoStep)} onClick={(e) => ask(q, e.currentTarget)}>{q.button}</Button>
+            <Button key={q.button} type="button" disabled={busy || (q.button === "Reset two-step" && !user.twoStep) || (q.button === "Reset link" && changed)} onClick={() => setQuestion(q)}>{q.button}</Button>
           ))}
+          {changed && <p className="basis-full text-[12px] text-dim">Save your changes before making a reset link.</p>}
         </div>
         <div className="border-t border-ink-800 pt-4">
-          <Button type="button" variant="danger" disabled={busy} onClick={(e) => ask(remove, e.currentTarget)}>{remove.button}</Button>
+          <Button type="button" variant="danger" disabled={busy} onClick={() => setQuestion(remove)}>{remove.button}</Button>
         </div>
       </form>
 
@@ -311,7 +312,7 @@ function ManageWindow({ user, onClose, onLink, onDeleted }: {
         danger={question?.danger ?? false}
         count={1}
         loading={busy}
-        onCancel={() => { setQuestion(null); asked.current?.focus(); }}
+        onCancel={() => setQuestion(null)}
         onConfirm={() => {
           if (!question) return;
           setQuestion(null);
