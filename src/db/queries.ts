@@ -423,7 +423,7 @@ export async function listDeleted() {
       .from(accords)
       .where(isNotNull(accords.deletedAt)),
     db
-      .select({ id: inspiredOils.id, name: inspiredOils.name, deletedAt: inspiredOils.deletedAt, supplier: inspiredOils.supplier })
+      .select({ id: inspiredOils.id, name: inspiredOils.name, internalName: inspiredOils.internalName, date: inspiredOils.date, deletedAt: inspiredOils.deletedAt, supplier: inspiredOils.supplier })
       .from(inspiredOils)
       .where(isNotNull(inspiredOils.deletedAt)),
   ]);
@@ -436,7 +436,7 @@ export async function listMaterialUses() {
   const [forms, accs, oils, made, runs] = await Promise.all([
     db.select({ id: formulas.id, name: formulas.name, deletedAt: formulas.deletedAt, components: formulas.components }).from(formulas),
     db.select({ id: accords.id, name: accords.name, deletedAt: accords.deletedAt, components: accords.components }).from(accords),
-    db.select({ name: inspiredOils.name, deletedAt: inspiredOils.deletedAt, additives: inspiredOils.additives }).from(inspiredOils),
+    db.select({ id: inspiredOils.id, name: inspiredOils.name, internalName: inspiredOils.internalName, date: inspiredOils.date, deletedAt: inspiredOils.deletedAt, additives: inspiredOils.additives }).from(inspiredOils),
     db.select({ code: batches.code, deductions: batches.deductions }).from(batches),
     db.select({ code: inspiredOilRuns.code, deductions: inspiredOilRuns.deductions }).from(inspiredOilRuns),
   ]);

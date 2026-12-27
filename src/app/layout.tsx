@@ -8,7 +8,7 @@ import { getNavCounts, getSettings, loadListNames } from "@/db/queries";
 import type { Lists } from "@/lib/materialLists";
 import { DEFAULT_BENCH_PREFS, toBenchPrefs } from "@/lib/benchPrefs";
 import { BenchPrefsProvider } from "@/components/bench-prefs";
-import { currentUser, permissionsOf } from "@/lib/auth";
+import { currentUser, isOwner, permissionsOf } from "@/lib/auth";
 import { mayName, parsePermissions } from "@/lib/permissions";
 import { visibleCounts } from "@/lib/visibleData";
 import { PaletteProvider } from "@/components/PaletteProvider";
@@ -73,11 +73,13 @@ export default async function RootLayout({ children }: { children: React.ReactNo
   let names: Lists | null = null;
   let currency = { code: BASE, aedPerUnit: 1 };
   let userName: string | null = null;
+  let userNote: string | null = null;
   let p = parsePermissions(null);
   try {
     const user = await currentUser();
     if (user) {
       userName = user.name || user.email;
+      userNote = isOwner(user) ? "Master perfumer" : user.name ? user.email : null;
       p = permissionsOf(user);
       const settings = await getSettings();
       prefs = toBenchPrefs(settings);
@@ -111,7 +113,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
         <BenchPrefsProvider value={prefs} permissions={p}>
           <ShownCurrency {...currency} />
           <SupplierList saved={suppliers} names={names} />
-          <Sidebar counts={counts} user={userName} />
+          <Sidebar counts={counts} user={userName} note={userNote} />
           <Shell>{children}</Shell>
           <PaletteProvider />
           <PWARegister />

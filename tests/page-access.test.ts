@@ -71,11 +71,11 @@ test("the library goes to no page, and not to the search, without being filtered
 });
 
 test("batches, evaluations, oils and label designs are read only for who may see them", () => {
-  /** Where the page itself is that module, or shows it. */
+  /** Where the page itself is that module, or shows it. Labels of in-house oils take their dates from the batch, through oilBatch. */
   const own: Record<string, string[]> = {
     "app/production/page.tsx": ["listBatches", "listInspiredOils"],
-    "app/inspired-oils/page.tsx": ["listInspiredOils"],
-    "app/labels/page.tsx": ["listLabelTemplates"],
+    "app/inspired-oils/page.tsx": ["listInspiredOils", "listBatches"],
+    "app/labels/page.tsx": ["listLabelTemplates", "listBatches"],
     "app/evaluations/page.tsx": ["listEvaluations"],
   };
   for (const file of pages) {
@@ -84,6 +84,7 @@ test("batches, evaluations, oils and label designs are read only for who may see
       if (own[file]?.includes(name)) continue;
       assert.match(source, new RegExp(`\\? ${name}\\(`), `${file}: ${name} is behind a permission`);
     }
+    if (/listInspiredOils\(|listDeleted\(/.test(source) && file !== "app/production/page.tsx") assert.match(source, /visibleOils\(/, `${file}: in-house oils give away formulas and batches`);
   }
 });
 

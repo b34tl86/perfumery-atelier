@@ -8,13 +8,19 @@ import { allows, mayName, moduleOf, visibleUse } from "@/lib/permissions";
 import { materialUse } from "@/lib/deletedItems";
 
 
-import { attachments, inspiredOils } from "@/db/schema";
+import { attachments, inspiredOilRuns, inspiredOils } from "@/db/schema";
 import { recordOilRun, setOilLeft, undoOilRun, type OilRunInput } from "@/lib/oilRuns";
 import { randomUUID as uuid } from "node:crypto";
 import { z } from "zod";
 
+/** What an update may write. Without Production an in-house oil's name and description are stand-ins, so the stored ones stay. */
+const oilPatch = <T extends object>(user: Parameters<typeof permissionsOf>[0], id: string, set: T) =>
+  isBatchOil(id) && !allows(permissionsOf(user), "production", "view")
+    ? (Object.fromEntries(Object.entries(set).filter(([key]) => key !== "name" && key !== "description")) as Partial<T>)
+    : set;
+
 export async function saveInspiredOil(formData: FormData) {
-  await requireAccess("oils", "edit");
+  const user = await requireAccess("oils", "edit");
   const db = getDb();
   const id = str(formData.get("id")) || uuid();
   
@@ -51,7 +57,7 @@ export async function saveInspiredOil(formData: FormData) {
   await db
     .insert(inspiredOils)
     .values({ ...row, createdAt: new Date() })
-    .onConflictDoUpdate({ target: inspiredOils.id, set: row });
+    .onConflictDoUpdate({ target: inspiredOils.id, set: oilPatch(user, id, row) });
 
   revalidateAll();
   return { ok: true, id };
@@ -76,12 +82,12 @@ const ImportedOils = z
 
 /** Adds and updates oils from an imported table, all of them or none. An update writes only what the table changes. */
 export async function importOils(input: z.input<typeof ImportedOils>) {
-  await requireAccess("oils", "edit");
+  const user = await requireAccess("oils", "edit");
   const db = getDb();
   const now = new Date();
   const [first, ...rest] = ImportedOils.parse(input).map(({ id, set }) =>
     id
-      ? db.update(inspiredOils).set({ ...set, updatedAt: now }).where(eq(inspiredOils.id, id))
+      ? db.update(inspiredOils).set({ ...oilPatch(user, id, set), updatedAt: now }).where(eq(inspiredOils.id, id))
       : db.insert(inspiredOils).values({ ...set, name: z.string().parse(set.name), id: uuid() }),
   );
   await db.batch([first, ...rest]);
@@ -153,7 +159,7 @@ import { BASE, FALLBACK_RATES, convertToAed } from "@/lib/currency";
 import { costOr, isValidTargetGrossMargin } from "@/lib/inspired-oil-costing";
 import { materialView } from "@/lib/format";
 import { labelFormat } from "@/lib/labels";
-import { batchOilRecord } from "@/lib/inspiredOils";
+import { batchOilRecord, isBatchOil } from "@/lib/inspiredOils";
 import { clearManualRate, getRates, setManualRate } from "@/lib/fx";
 
 const num = (v: FormDataEntryValue | null, fallback = 0) => {
@@ -1206,7 +1212,14 @@ export async function lookupStockTransactions(ingredientId: string, limit = 50) 
   const rows = await listStockTransactions(ingredientId, limit);
   // The note on a movement names the batch or the oil it was for.
   const hidden = (refType: string | null) => (refType === "batch" && !allows(p, "production", "view")) || (refType === "oil_run" && !mayName(p, "oils"));
-  return rows.map((t) => (hidden(t.refType) ? { ...t, refId: null, note: null } : t));
+  // A bottling's note has the oil's name in it, and an in-house oil's name gives away its formula and batch.
+  const runIds = allows(p, "production", "view") ? [] : rows.flatMap((t) => (t.refType === "oil_run" && t.refId && !hidden(t.refType) ? [t.refId] : []));
+  const runs = runIds.length ? await getDb().select({ id: inspiredOilRuns.id, oilId: inspiredOilRuns.inspiredOilId }).from(inspiredOilRuns).where(inArray(inspiredOilRuns.id, runIds)) : [];
+  const unnamed = (t: { refId: string | null; note: string | null }) => {
+    if (!t.refId || !runIds.includes(t.refId) || runs.some((r) => r.id === t.refId && !isBatchOil(r.oilId))) return t.note;
+    return /^Reversal on undone bottling run /.test(t.note ?? "") ? t.note : (/^Bottling \S+ × \S+ ml(?= of )/.exec(t.note ?? "")?.[0] ?? null);
+  };
+  return rows.map((t) => (hidden(t.refType) ? { ...t, refId: null, note: null } : { ...t, note: unnamed(t) }));
 }
 
 /* -------------------------------------------------------------------- rates */

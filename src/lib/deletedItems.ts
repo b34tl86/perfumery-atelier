@@ -1,4 +1,5 @@
 import { grams } from "./format";
+import { visibleOils } from "./inspiredOils";
 import { allows, mayName, type Permissions } from "./permissions";
 
 /**
@@ -31,7 +32,7 @@ type Drawn = { code: string; deductions: { ingredientId: string }[] };
 export interface MaterialUses {
   formulas: Refs[];
   accords: Refs[];
-  oils: { name: string; deletedAt: Date | null; additives: { ingredientId: string }[] }[];
+  oils: { id: string; name: string; internalName: string | null; date: Date; deletedAt: Date | null; additives: { ingredientId: string }[] }[];
   /** Batches and bottling runs: undoing one returns its materials to the shelf, so it needs them to exist. */
   made: Drawn[];
 }
@@ -42,7 +43,7 @@ export function hideNames({ formulas, accords, oils, made }: MaterialUses, p: Pe
   return {
     formulas: call(formulas, mayName(p, "formulas"), "a formula"),
     accords: call(accords, mayName(p, "accords"), "an accord"),
-    oils: call(oils, mayName(p, "oils"), "an inspired oil"),
+    oils: call(visibleOils(oils, p), mayName(p, "oils"), "an inspired oil"),
     // Batches and bottling runs come in one list, so a code is given only to who may open both.
     made: allows(p, "production", "view") && allows(p, "oils", "view") ? made : made.map((m) => ({ ...m, code: "" })),
   };

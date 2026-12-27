@@ -2,6 +2,7 @@ import { isOwner, permissionsOf, requireAny } from "@/lib/auth";
 import { DeletedClient } from "@/components/DeletedClient";
 import { listDeleted, listMaterialUses } from "@/db/queries";
 import { hideNames, materialUse, toDeletedRows } from "@/lib/deletedItems";
+import { visibleOils } from "@/lib/inspiredOils";
 import { allows, moduleOf } from "@/lib/permissions";
 
 export const dynamic = "force-dynamic";
@@ -11,6 +12,6 @@ export default async function DeletedPage() {
   const user = await requireAny(["materials", "view"], ["formulas", "view"], ["accords", "view"], ["oils", "view"]);
   const p = permissionsOf(user);
   const [deleted, uses] = await Promise.all([listDeleted(), listMaterialUses()]);
-  const rows = toDeletedRows(deleted, materialUse(hideNames(uses, p))).filter((r) => allows(p, moduleOf(r.kind)!, "view"));
+  const rows = toDeletedRows({ ...deleted, inspiredOils: visibleOils(deleted.inspiredOils, p) }, materialUse(hideNames(uses, p))).filter((r) => allows(p, moduleOf(r.kind)!, "view"));
   return <DeletedClient rows={rows} canEraseMaterials={isOwner(user)} />;
 }

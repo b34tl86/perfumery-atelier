@@ -66,7 +66,7 @@ test("a material is needed by anything live or made, and only missed by what is 
       { id: "a2", name: "Inside it", deletedAt: gone, components: ref("m4") },
       { id: "a3", name: "Unused accord", deletedAt: gone, components: ref("m5") },
     ],
-    oils: [{ name: "Oil", deletedAt: null, additives: [{ ingredientId: "m6" }] }],
+    oils: [{ id: "o1", internalName: null, date: gone, name: "Oil", deletedAt: null, additives: [{ ingredientId: "m6" }] }],
     made: [{ code: "B-1", deductions: [{ ingredientId: "m7" }] }],
   });
   const needed = (id: string) => [...(use.get(id)?.neededBy ?? [])];

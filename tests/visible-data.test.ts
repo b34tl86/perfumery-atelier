@@ -48,7 +48,7 @@ test("Deleted says a material is still needed without naming what may not be see
   const uses = {
     formulas: [{ id: "f", name: "Secret formula", deletedAt: null, components: [{ refId: "m" }, { refId: "a" }] }],
     accords: [{ id: "a", name: "Secret accord", deletedAt: null, components: [{ refId: "m" }] }],
-    oils: [{ name: "Secret oil", deletedAt: null, additives: [{ ingredientId: "m" }] }],
+    oils: [{ id: "o", internalName: null, date: new Date(0), name: "Secret oil", deletedAt: null, additives: [{ ingredientId: "m" }] }],
     made: [{ code: "SECRET-1", deductions: [{ ingredientId: "m" }] }],
   };
   const needed = (p: ReturnType<typeof only>) => [...materialUse(hideNames(uses, p)).get("m")!.neededBy];

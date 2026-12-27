@@ -32,7 +32,7 @@ import { PerfumeLookup } from "./PerfumeLookup";
 import { n2 } from "@/lib/format";
 import { isPriced } from "@/lib/material-costing";
 import { calculateTargetSellPrice, marginFromProfit, profitFromMargin } from "@/lib/inspired-oil-costing";
-import { oilLabelValues, oilMatchesSearch, recreationOf, suggestRecreation } from "@/lib/inspiredOils";
+import { isBatchOil, oilLabelValues, oilMatchesSearch, recreationOf, suggestRecreation, type OilBatch } from "@/lib/inspiredOils";
 import type { LabelTemplate } from "@/lib/labelTemplate";
 import type { AssetInfo } from "./LabelPreview";
 import { LabelPrintDialog } from "./LabelPrintDialog";
@@ -70,8 +70,6 @@ type InspiredOilSettings = {
   defaultOverheadPercent?: number;
   defaultTargetMargin?: number;
   defaultAdditives?: string;
-  maturationDays?: number;
-  macerationDays?: number;
 };
 
 type InspiredOil = {
@@ -194,8 +192,8 @@ export function InspiredOilsClient({
   /** Saved label templates: an oil prints only these, the built-in labels need a batch. */
   templates: LabelTemplate[];
   assets: AssetInfo[];
-  /** The batch that made an oil, by the oil's id. */
-  oilBatches: Record<string, { code: string; date: string }>;
+  /** For an oil a batch made, by its id. */
+  oilBatches: Record<string, OilBatch>;
 }) {
   const can = useCan();
   const canEdit = can("oils", "edit");
@@ -836,6 +834,8 @@ function CostingDashboard({
   const canEdit = can("oils", "edit");
   /** Without the formulas the link cannot be shown or chosen; a saved one is left as it is. */
   const seesFormulas = can("formulas", "view");
+  /** An oil a batch made comes with a stand-in name and no description without Production. The server keeps the real ones. */
+  const ownsWords = !isBatchOil(oil.id ?? "") || can("production", "view");
   const [targetVolume, setTargetVolume] = useState(oil.targetVolume ?? settings?.defaultTargetVolume ?? 100);
   const [name, setName] = useState(oil.name);
   const [internalName, setInternalName] = useState(oil.internalName || "");
@@ -1269,10 +1269,12 @@ function CostingDashboard({
                     <span className="text-mute">Supplier</span>
                     <div className="text-bright">{supplier || <span className="text-dim">—</span>}</div>
                   </div>
-                  <div>
-                    <span className="text-mute">Description</span>
-                    <div className="max-w-[65ch] whitespace-pre-line leading-relaxed text-bright">{description || <span className="text-dim">—</span>}</div>
-                  </div>
+                  {ownsWords && (
+                    <div>
+                      <span className="text-mute">Description</span>
+                      <div className="max-w-[65ch] whitespace-pre-line leading-relaxed text-bright">{description || <span className="text-dim">—</span>}</div>
+                    </div>
+                  )}
                   <div>
                     <span className="text-mute">Batch vol</span>
                     <div className="text-bright">{n2(quantity)} ml</div>
@@ -1324,10 +1326,12 @@ function CostingDashboard({
                       />
                     </div>
                   </div>
-                  <div>
-                    <label htmlFor="oil-name">Name</label>
-                    <input id="oil-name" value={name} onChange={e => setName(e.target.value)} />
-                  </div>
+                  {ownsWords && (
+                    <div>
+                      <label htmlFor="oil-name">Name</label>
+                      <input id="oil-name" value={name} onChange={e => setName(e.target.value)} />
+                    </div>
+                  )}
                   <div>
                     <label htmlFor="oil-internal">Internal name</label>
                     <input id="oil-internal" value={internalName} onChange={e => setInternalName(e.target.value)} maxLength={120} placeholder="Your own label for this oil" />
@@ -1346,13 +1350,15 @@ function CostingDashboard({
                     <label htmlFor="oil-supplier">Supplier</label>
                     <input id="oil-supplier" value={supplier} onChange={e => setSupplier(e.target.value)} />
                   </div>
-                  <div className="space-y-3 sm:col-span-2">
-                    <PerfumeLookup name={name} supplier={supplier} current={() => descriptionRef.current?.value ?? description} onChange={setDescription} onPhoto={(url) => { setPhotoError(null); setPhoto(url); }} />
-                    <div>
-                      <label htmlFor="oil-description">Description</label>
-                      <textarea id="oil-description" ref={descriptionRef} rows={6} value={description} onChange={e => setDescription(e.target.value)} className="w-full" />
+                  {ownsWords && (
+                    <div className="space-y-3 sm:col-span-2">
+                      <PerfumeLookup name={name} supplier={supplier} current={() => descriptionRef.current?.value ?? description} onChange={setDescription} onPhoto={(url) => { setPhotoError(null); setPhoto(url); }} />
+                      <div>
+                        <label htmlFor="oil-description">Description</label>
+                        <textarea id="oil-description" ref={descriptionRef} rows={6} value={description} onChange={e => setDescription(e.target.value)} className="w-full" />
+                      </div>
                     </div>
-                  </div>
+                  )}
                   <div className="grid grid-cols-2 gap-2.5">
                     <div>
                       <label htmlFor="oil-quantity">Batch vol (ml)</label>
@@ -1414,7 +1420,7 @@ function OilLabelDialog({
   onClose,
 }: {
   oil: InspiredOil;
-  batch: { code: string; date: string } | null;
+  batch: OilBatch | null;
   formulas: FormulaChoice[];
   settings?: InspiredOilSettings;
   templates: LabelTemplate[];
@@ -1438,8 +1444,6 @@ function OilLabelDialog({
         formula: formula ? { name: formula.name, version: formula.version } : null,
         made: new Date(oil.date ?? today).toLocaleDateString("en-CA"),
         batch,
-        maturationDays: settings?.maturationDays ?? 0,
-        macerationDays: settings?.macerationDays ?? 0,
       }),
     [oil, internalName, batch, formula, settings, today],
   );

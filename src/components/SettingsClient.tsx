@@ -1,7 +1,7 @@
 "use client";
 
 import { AI_MODELS, currentModel } from "@/lib/aiModels";
-import { useState, useTransition } from "react";
+import { useState, useSyncExternalStore, useTransition } from "react";
 import {
   Button,
   DeleteConfirmModal,
@@ -23,6 +23,7 @@ import type { SupplierRow } from "@/lib/suppliers";
 import { BASE, CURRENCIES, CURRENCY_COOKIE } from "@/lib/currency";
 import { useRouter } from "next/navigation";
 import { useCan } from "@/components/bench-prefs";
+import { getPrivacyServerSnapshot, getPrivacySnapshot, setPrivacy, subscribePrivacy } from "@/components/privacy-store";
 import { BackupPanel } from "@/components/BackupPanel";
 import { marginFromProfit, profitFromMargin } from "@/lib/inspired-oil-costing";
 import { MATERIAL_VIEWS } from "@/lib/format";
@@ -137,10 +138,7 @@ export function SettingsClient({
   const canUpload = canEdit || can("labels", "edit");
   const canDeleteAsset = can("settings", "full") || can("labels", "full");
   const [activeTab, setActiveTab] = useState(canView ? "bench" : "account");
-  const [privacy, setPrivacy] = useState<boolean>(() => {
-    if (typeof window === "undefined") return false;
-    return localStorage.getItem("privacy_mode") === "true";
-  });
+  const privacy = useSyncExternalStore(subscribePrivacy, getPrivacySnapshot, getPrivacyServerSnapshot);
   const [fixatives, setFixatives] = useState<string[]>(() => {
     const raw =
       typeof settings.customFixatives === "string"
@@ -206,8 +204,6 @@ export function SettingsClient({
   const togglePrivacy = () => {
     const next = !privacy;
     setPrivacy(next);
-    localStorage.setItem("privacy_mode", String(next));
-    window.dispatchEvent(new Event("storage"));
     showToast(next ? "Privacy mode enabled" : "Privacy mode disabled");
   };
 

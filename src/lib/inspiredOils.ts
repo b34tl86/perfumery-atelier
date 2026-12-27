@@ -3,6 +3,45 @@
  * leaves behind.
  */
 import { labelValues, type FieldKey } from "./labelFields";
+import { readyOn } from "./labels";
+import { allows, type Permissions } from "./permissions";
+
+/** Whether a production batch wrote this oil. Its stored name and description hold the formula's name and the batch code. */
+export const isBatchOil = (id: string) => id.startsWith("batch-");
+
+/**
+ * Oils as this person may know them. Production shows formulas and batches; without it
+ * an oil a batch made goes by its internal name, or "In-house oil", and has no description.
+ * Oils left with one name are told apart by the day they were made.
+ */
+export function visibleOils<T extends { id: string; name: string; internalName: string | null; date: Date }>(oils: T[], p: Permissions): T[] {
+  if (allows(p, "production", "view")) return oils;
+  const day = (o: T) => o.date.toISOString().slice(0, 10);
+  const called = oils.map((o) => (isBatchOil(o.id) ? o.internalName?.trim() || "In-house oil" : o.name));
+  return oils.map((o, i) => {
+    if (!isBatchOil(o.id)) return o;
+    const alike = oils.filter((_, k) => called[k] === called[i]);
+    const sameDay = alike.filter((x) => isBatchOil(x.id) && day(x) === day(o)).map((x) => x.id).sort();
+    const name = called[i] + (alike.length > 1 ? `, made ${day(o)}` : "") + (sameDay.length > 1 ? ` (${sameDay.indexOf(o.id) + 1})` : "");
+    return { ...o, name, ...("description" in o ? { description: null } : {}) };
+  });
+}
+
+/** What an oil's label takes from the batch that made it. */
+export type OilBatch = { code: string; made: string; ready: string };
+
+/** Null for a bought oil. Without its batch the ready date is not known, so it stays blank. */
+export function oilBatch(
+  oil: { id: string; date: Date },
+  batches: { id: string; code: string; date: string }[],
+  days: { maturationDays: number; macerationDays: number },
+  seesCode: boolean,
+): OilBatch | null {
+  if (!isBatchOil(oil.id)) return null;
+  const b = batches.find((x) => `batch-${x.id}` === oil.id);
+  if (!b) return { code: "", made: oil.date.toISOString().slice(0, 10), ready: "" };
+  return { code: seesCode ? b.code : "", made: b.date, ready: readyOn(b.date, days.maturationDays, days.macerationDays) };
+}
 
 /** Name, supplier, or the internal name the owner gave it. */
 export function oilMatchesSearch(
@@ -100,16 +139,14 @@ export function oilLabelValues(o: {
   formula: { name: string; version?: number | null } | null;
   /** The oil's saved date, YYYY-MM-DD. */
   made: string;
-  batch: { code: string; date: string } | null;
-  maturationDays: number;
-  macerationDays: number;
+  batch: OilBatch | null;
 }): Record<FieldKey, string> {
   const v = labelValues({
-    batch: { code: o.batch?.code ?? "", date: o.batch?.date ?? o.made, volumeMl: o.oil.targetVolume, concentration: o.oil.concentratePercent },
+    batch: { code: o.batch?.code ?? "", date: o.batch?.made ?? o.made, volumeMl: o.oil.targetVolume, concentration: o.oil.concentratePercent },
     formula: { name: o.formula?.name ?? "", version: o.formula?.version ?? 0 },
     title: o.oil.internalName?.trim() ?? "",
-    maturationDays: o.batch ? o.maturationDays : 0,
-    macerationDays: o.batch ? o.macerationDays : 0,
+    maturationDays: 0,
+    macerationDays: 0,
   });
-  return { ...v, version: o.formula?.version != null ? v.version : "" };
+  return { ...v, ...(o.batch && { ready: o.batch.ready }), version: o.formula?.version != null ? v.version : "" };
 }

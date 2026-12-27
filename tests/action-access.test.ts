@@ -285,7 +285,7 @@ const stub = (name: string, exports: object) => {
 };
 let user = { role: "member", permissions: "{}" };
 let rows: unknown[] = [];
-let writes: { op: string; table: unknown; values?: Record<string, unknown> }[] = [];
+let writes: { op: string; table: unknown; values?: Record<string, unknown>; onConflict?: Record<string, unknown> }[] = [];
 /** Answers every query with `rows` and keeps what was written. */
 const chain = (op: string, table?: unknown): unknown =>
   new Proxy(() => {}, {
@@ -293,6 +293,7 @@ const chain = (op: string, table?: unknown): unknown =>
       if (key === "then") return (ok: (v: unknown) => unknown, no: (e: unknown) => unknown) => Promise.resolve(rows).then(ok, no);
       return (...args: unknown[]) => {
         if (key === "insert" || key === "update" || key === "delete" || key === "execute" || key === "batch") writes.push({ op: String(key), table: args[0] });
+        if (key === "onConflictDoUpdate") writes.at(-1)!.onConflict = (args[0] as { set: Record<string, unknown> }).set;
         if (key === "values" || key === "set") writes.at(-1)!.values = args[0] as Record<string, unknown>;
         return chain(op, table);
       };
@@ -429,7 +430,7 @@ test("stock history names batches and oils only to those who may see them", asyn
   const { lookupStockTransactions } = load("index.ts");
   const history = [
     { id: "1", refType: "batch", refId: "b1", note: "Production draw for batch B-1", deltaG: -1 },
-    { id: "2", refType: "oil_run", refId: "r1", note: "Bottling of Secret", deltaG: -2 },
+    { id: "r1", oilId: "bought", refType: "oil_run", refId: "r1", note: "Bottling of Secret", deltaG: -2 },
     { id: "3", refType: "manual", refId: null, note: "Counted", deltaG: 3 },
   ];
   const notes = async (p: Record<string, string>) => {
@@ -440,4 +441,33 @@ test("stock history names batches and oils only to those who may see them", asyn
   assert.deepEqual(await notes({ materials: "view" }), [[null, null, -1], [null, null, -2], [null, "Counted", 3]]);
   assert.deepEqual(await notes({ materials: "view", oils: "view" }), [[null, null, -1], ["r1", "Bottling of Secret", -2], [null, "Counted", 3]]);
   assert.deepEqual(await notes({ materials: "view", production: "view" }), history.map((t) => [t.refId, t.note, t.deltaG]));
+  // Bottling an in-house oil writes its name, which holds the formula and the batch. Nothing here says what "r2" bottled.
+  history[1] = { ...history[1], oilId: "batch-2", id: "2", refId: "r2", note: "Bottling 3 × 50 ml of Secret (EDP) - Batch 2026-10 (OIL-1)" };
+  assert.deepEqual((await notes({ materials: "view", oils: "view" }))[1], ["r2", "Bottling 3 × 50 ml", -2]);
+  assert.equal((await notes({ materials: "view", production: "view" }))[1][1], history[1].note);
+});
+
+test("saving an in-house oil without Production never touches its name or description", async () => {
+  const { saveInspiredOil, importOils } = load("index.ts");
+  const typed = form({ id: "batch-1", name: "In-house oil", description: "typed", internalName: "Velvet", price: "5" });
+  as({ oils: "edit" });
+  await saveInspiredOil(typed);
+  const kept = writes.at(-1)!.onConflict!;
+  assert.ok(!("name" in kept) && !("description" in kept));
+  assert.deepEqual([kept.internalName, kept.price], ["Velvet", 5], "the rest is saved");
+  as({ oils: "edit" });
+  await saveInspiredOil(form({ id: "bought", name: "New name", description: "typed" }));
+  assert.equal(writes.at(-1)!.onConflict!.name, "New name", "a bought oil is theirs to rename");
+  as({ oils: "edit", production: "view" });
+  await saveInspiredOil(typed);
+  assert.equal(writes.at(-1)!.onConflict!.description, "typed", "who sees them may change them");
+
+  const row = { id: "batch-1", set: { name: "In-house oil", description: "typed", price: 7 } };
+  as({ oils: "edit" });
+  await importOils([row]);
+  const set = writes.find((w) => w.values)!.values!;
+  assert.ok(!("name" in set) && !("description" in set) && set.price === 7);
+  as({ oils: "edit", production: "view" });
+  await importOils([row]);
+  assert.equal(writes.find((w) => w.values)!.values!.name, "In-house oil");
 });

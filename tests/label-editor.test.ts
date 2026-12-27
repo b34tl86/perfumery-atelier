@@ -34,6 +34,7 @@ test("internal names come from oils, formulas and batches", () => {
     formulas: [formula("f1", "Tonka Type"), formula("f2", "Oud Type"), formula("f3", "Plain"), formula("f4", "Old", now)],
     batches: [{ id: "b", code: "2026-10", date: "2026-12-01", formulaId: "f2", volumeMl: 100, concentration: 20 }],
     settings: { maturationDays: 14, macerationDays: 28, defaultTargetVolume: 50 },
+    seesBatches: true,
   });
   const titles = (g: string) => names.filter((n) => n.group === g).map((n) => n.values.title);
   assert.deepEqual(titles("Inspired oils"), ["Layl", "Najm"], "named oils only");

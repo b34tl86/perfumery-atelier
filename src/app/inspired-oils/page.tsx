@@ -1,6 +1,7 @@
 import { permissionsOf, requireAccess } from "@/lib/auth";
 import { listInspiredOils, listInspiredOilRuns, getBenchData, listLabelTemplates, listBrandAssets, listBatches, listPhotoVersions } from "@/db/queries";
 import { analyseFormula } from "@/lib/calc";
+import { oilBatch, visibleOils } from "@/lib/inspiredOils";
 import { allows } from "@/lib/permissions";
 import { pageSettings, photosOf, visibleData } from "@/lib/visibleData";
 import { InspiredOilsClient } from "@/components/InspiredOilsClient";
@@ -12,16 +13,21 @@ export default async function InspiredOilsPage() {
   const p = permissionsOf(await requireAccess("oils", "view"));
   // The Bench's own read: deleted materials and accords still resolve, so a recreation's cost/g matches it there.
   const [oils, oilRuns, { ingredients, accords, formulas, settings }, templates, assets, batches, photos] = await Promise.all([
-    listInspiredOils(),
+    listInspiredOils().then((all) => visibleOils(all, p)),
     listInspiredOilRuns(),
     getBenchData().then((d) => visibleData(d, p, "oils")),
     allows(p, "labels", "view") ? listLabelTemplates() : [],
     allows(p, "labels", "view") ? listBrandAssets() : [],
-    allows(p, "production", "view") ? listBatches() : [],
+    listBatches(),
     listPhotoVersions(),
   ]);
-  // A batch writes its oil as "batch-<id>": its label takes that batch's code and dates.
-  const oilBatches = Object.fromEntries(batches.map((b) => [`batch-${b.id}`, { code: b.code, date: b.date }]));
+  // An oil's label takes the dates of the batch that made it, worked out here so they are right for everybody.
+  const oilBatches = Object.fromEntries(
+    oils.flatMap((o) => {
+      const batch = oilBatch(o, batches, settings, allows(p, "production", "view"));
+      return batch ? [[o.id, batch]] : [];
+    }),
+  );
   const recreations = formulas
     .filter((f) => !f.deletedAt)
     .map((f) => ({ f, a: analyseFormula(f.components, ingredients, accords, { concentration: f.concentration, alcoholPricePerG: settings.alcoholPricePerG }) }))

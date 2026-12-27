@@ -2,7 +2,7 @@
  * The internal names a label can be shown and printed for, from Inspired Oils, formulas and batches.
  * One without an internal name is left out: its oil or formula name never stands in. Pure.
  */
-import { oilLabelValues } from "./inspiredOils";
+import { oilBatch, oilLabelValues } from "./inspiredOils";
 import { labelValues, resolveTitle, type FieldKey, type TitleOil } from "./labelFields";
 
 export const NAME_GROUPS = ["Inspired oils", "Formulas", "Batches"] as const;
@@ -28,6 +28,8 @@ export function nameChoices(o: {
   formulas: Formula[];
   batches: Batch[];
   settings: { maturationDays: number; macerationDays: number; defaultTargetVolume: number };
+  /** Without this the batches only date the oils they made: no codes, and no names of their own. */
+  seesBatches: boolean;
 }): NameChoice[] {
   const { formulas, batches, settings } = o;
   const days = { maturationDays: settings.maturationDays, macerationDays: settings.macerationDays };
@@ -38,7 +40,7 @@ export function nameChoices(o: {
   const oils = o.oils
     .filter((x) => !x.deletedAt && x.internalName?.trim())
     .map((oil) => {
-      const batch = batches.find((b) => `batch-${b.id}` === oil.id) ?? null;
+      const batch = oilBatch(oil, batches, days, o.seesBatches);
       const formula = formulas.find((f) => f.id === oil.formulaId && !f.deletedAt) ?? null;
       const name = oil.internalName!.trim();
       return {
@@ -46,7 +48,7 @@ export function nameChoices(o: {
         group: "Inspired oils" as const,
         label: name,
         of: oil.name,
-        values: oilLabelValues({ oil, formula, made: oil.date.toISOString().slice(0, 10), batch, ...days }),
+        values: oilLabelValues({ oil, formula, made: oil.date.toISOString().slice(0, 10), batch }),
         source: `Inspired Oil '${oil.name}'`,
         ...(batch ? {} : { madeAt: oil.date.toISOString() }),
       };
@@ -77,7 +79,7 @@ export function nameChoices(o: {
       }];
     });
 
-  const fromBatches = batches.flatMap((batch) => {
+  const fromBatches = (o.seesBatches ? batches : []).flatMap((batch) => {
     const formula = formulas.find((f) => f.id === batch.formulaId);
     if (!formula) return [];
     const { title, source } = resolveTitle({ batchId: batch.id, formula, formulas, oils: o.oils });

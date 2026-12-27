@@ -140,7 +140,7 @@ const initials = (name: string) => {
   return ((words[0]?.[0] ?? "") + (words.length > 1 ? words[words.length - 1][0] : "")).toUpperCase();
 };
 
-export function Sidebar({ counts, user }: { counts: NavCounts; /** The signed-in name; null when signed out. */ user: string | null }) {
+export function Sidebar({ counts, user, note }: { counts: NavCounts; /** The signed-in name; null when signed out. */ user: string | null; /** Said under the name. */ note: string | null }) {
   const { houseName } = useBenchPrefs();
   const groups = menuFor(useCan());
   const pathname = usePathname();
@@ -159,7 +159,7 @@ export function Sidebar({ counts, user }: { counts: NavCounts; /** The signed-in
       </span>
       <span className="min-w-0 flex-1 leading-tight">
         <span className="block truncate text-[13.5px] font-medium text-bright">{user}</span>
-        <span className="block text-[12px] text-mute">Master perfumer</span>
+        {note && <span className="block truncate text-[12px] text-mute">{note}</span>}
       </span>
       <UpDown />
     </Link>
