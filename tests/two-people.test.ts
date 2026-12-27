@@ -76,6 +76,13 @@ test("a stock figure that was changed is a correction to the stock there now, wi
   assert.deepEqual(["owned", "stockG", "stockWas"].map((k) => edited({ owned: false }).get(k)), ["0", "100", "100"]);
 });
 
+test("an oil's bought amount and price are written only when they were sent", async () => {
+  await actions.saveInspiredOil(form({ id: "o", name: "Oil" }));
+  assert.doesNotMatch(/do update set([\s\S]*)/.exec(writes[0].query)![1], /"quantity"|"price"/);
+  await actions.saveInspiredOil(form({ id: "o", name: "Oil", quantity: "50", price: "9" }));
+  assert.match(/do update set([\s\S]*)/.exec(writes[1].query)![1], /"quantity"[\s\S]*"price"/);
+});
+
 test("a save on an older copy is refused by the write itself, and never adds a row", async () => {
   const saves: [string, () => Promise<unknown>][] = [
     ["material", () => actions.saveIngredient(edited({ notes: "x", stockG: "1", dilutions: [20, 10] }))],

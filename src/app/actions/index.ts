@@ -41,8 +41,9 @@ export async function saveInspiredOil(formData: FormData) {
     ...(formData.has("formulaId") ? { formulaId: nullable(formData.get("formulaId")) } : {}),
     supplier: str(formData.get("supplier")),
     description: str(formData.get("description")),
-    quantity: num(formData.get("quantity")) || 0,
-    price: num(formData.get("price")) || 0,
+    // Editing a batch moves its oil's amount and cost, so these too only when the form sent them.
+    ...(formData.has("quantity") ? { quantity: num(formData.get("quantity")) || 0 } : {}),
+    ...(formData.has("price") ? { price: num(formData.get("price")) || 0 } : {}),
     targetVolume: num(formData.get("targetVolume")) || 50,
     concentratePercent: num(formData.get("concentratePercent")) || 30,
     bottleCost: costOr(formData.get("bottleCost"), 2.5),

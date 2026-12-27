@@ -873,6 +873,8 @@ function CostingDashboard({
   };
   const [quantity, setQuantity] = useState(oil.quantity);
   const [price, setPrice] = useState(oil.price);
+  /** As last saved here. An amount nobody touched is not sent: the batch that made this oil may have changed it. */
+  const kept = useRef({ quantity, price });
   const [isEditingBase, setIsEditingBase] = useState(false);
 
   const [concentratePercent, setConcentratePercent] = useState(oil.concentratePercent ?? settings?.defaultConcentratePercent ?? 20);
@@ -944,8 +946,8 @@ function CostingDashboard({
     if (formulaId !== savedFormulaId.current) fd.append("formulaId", formulaId);
     fd.append("supplier", supplier ?? "");
     fd.append("description", description ?? "");
-    fd.append("quantity", String(quantity));
-    fd.append("price", String(price));
+    if (quantity !== kept.current.quantity) fd.append("quantity", String(quantity));
+    if (price !== kept.current.price) fd.append("price", String(price));
     
     fd.append("targetVolume", String(targetVolume));
     fd.append("concentratePercent", String(concentratePercent));
@@ -958,6 +960,7 @@ function CostingDashboard({
     
     await saveInspiredOil(fd);
     savedFormulaId.current = formulaId;
+    kept.current = { quantity, price };
     if (oil.id && photo !== keptPhoto.current) {
       const kept = await saveOilPhoto(oil.id, photo).catch(() => ({ ok: false as const, error: "No answer from the app." }));
       if (!kept.ok) throw new Error(`The details are saved, but the photo is not. ${kept.error}`);
