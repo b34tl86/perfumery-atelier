@@ -4,11 +4,35 @@
 import { useEffect } from "react";
 import { BASE, shownCode } from "@/lib/currency";
 
+/**
+ * Finds every text that names an amount, in AED or the currency shown, for the
+ * stylesheet to hide. The page itself is left as it is: React keeps hold of
+ * the nodes it drew, and fails when one was moved. A browser without
+ * highlights gets a mark on the element around the text instead.
+ */
+function hideAmounts() {
+  const found: Text[] = [];
+  if (document.body.classList.contains("privacy-mode")) {
+    const walk = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+    while (walk.nextNode()) {
+      const node = walk.currentNode as Text;
+      if (node.data.includes(`${BASE} `) || node.data.includes(`${shownCode()} `)) found.push(node);
+    }
+  }
+  if ("highlights" in CSS) {
+    CSS.highlights.set("amount", new Highlight(...found.map((node) => new StaticRange({ startContainer: node, startOffset: 0, endContainer: node, endOffset: node.length }))));
+    return;
+  }
+  const around = new Set(found.map((node) => node.parentElement));
+  for (const el of [...document.querySelectorAll("[data-amount]"), ...around]) el?.toggleAttribute("data-amount", around.has(el as HTMLElement));
+}
+
 export function PrivacyProvider() {
   useEffect(() => {
     const saved = localStorage.getItem("privacy_mode") === "true";
     if (saved) {
       document.body.classList.add("privacy-mode");
+      hideAmounts();
     }
 
     const handleToggle = (e: CustomEvent<{ active: boolean }>) => {
@@ -20,30 +44,12 @@ export function PrivacyProvider() {
         document.body.classList.remove("privacy-mode");
         localStorage.setItem("privacy_mode", "false");
       }
+      hideAmounts();
     };
     
     window.addEventListener("toggle-privacy", handleToggle as EventListener);
     
-    // Hide text that names an amount, in AED or the currency shown
-    const observer = new MutationObserver(() => {
-      if (!document.body.classList.contains("privacy-mode")) return;
-      
-      const walk = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT, null);
-      let node;
-      const toWrap = [];
-      while ((node = walk.nextNode())) {
-        if (node.nodeValue && (node.nodeValue.includes(`${BASE} `) || node.nodeValue.includes(`${shownCode()} `)) && node.parentElement && !node.parentElement.classList.contains("obfuscated")) {
-          toWrap.push(node);
-        }
-      }
-      
-      for (const node of toWrap) {
-        const span = document.createElement("span");
-        span.className = "obfuscated";
-        node.parentElement?.replaceChild(span, node);
-        span.appendChild(node);
-      }
-    });
+    const observer = new MutationObserver(hideAmounts);
     
     observer.observe(document.body, { childList: true, subtree: true, characterData: true });
 

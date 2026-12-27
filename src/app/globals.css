@@ -542,10 +542,14 @@
 
 
 /* ── Privacy Mode ─────────────────────────────────────────────────── */
-body.privacy-mode .obfuscated {
+::highlight(amount) {
+  color: transparent;
+  text-shadow: 0 0 10px var(--color-mute);
+}
+/* For browsers without highlights. */
+body.privacy-mode [data-amount] {
   filter: blur(5px);
   opacity: 0.5;
-  pointer-events: none;
   user-select: none;
 }
 
