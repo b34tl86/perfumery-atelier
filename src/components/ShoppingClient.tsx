@@ -766,15 +766,6 @@ export function ShoppingClient({
   const picked = selecting ? paginatedNeeds.filter((n) => selected.has(n.ingredient.id)) : [];
   const allShown = paginatedNeeds.length > 0 && picked.length === paginatedNeeds.length;
 
-  const toggleOne = (id: string) => {
-    setSelected((prev) => {
-      const next = new Set(prev);
-      if (next.has(id)) next.delete(id);
-      else next.add(id);
-      return next;
-    });
-  };
-
   // Ctrl/Shift multi-select, the same as Materials: Ctrl toggles one, Shift takes
   // the range from the last pick, in the order shown.
   const lastPicked = useRef<string | null>(null);
@@ -791,11 +782,11 @@ export function ShoppingClient({
     pickRow(id, e.shiftKey);
     return true;
   };
-  /** The tick box: a modifier click ranges/toggles here; a plain click falls to its own onChange. */
+  /** The tick box (capture phase, the same as Materials): a modifier click ranges/toggles here; a plain click falls through to the box's own onChange. */
   const pickBox = (id: string) => (e: React.MouseEvent) => {
-    e.stopPropagation();
     if (!(e.ctrlKey || e.metaKey || e.shiftKey)) return;
     e.preventDefault();
+    e.stopPropagation();
     pickRow(id, e.shiftKey);
   };
 
@@ -1547,11 +1538,11 @@ export function ShoppingClient({
                           {m.name}
                         </button>
                         {selecting && (
-                          <span onClick={pickBox(m.id)}>
+                          <span onClickCapture={pickBox(m.id)}>
                             <SelectionCheck
                               checked={selected.has(m.id)}
                               delayMs={cascadingSelection ? Math.min(index * 24, 480) : 0}
-                              onChange={() => toggleOne(m.id)}
+                              onChange={() => pickRow(m.id)}
                               ariaLabel={`Select ${m.name}`}
                             />
                           </span>
@@ -1625,13 +1616,15 @@ export function ShoppingClient({
                     className={`${m.id === focusId ? "outline outline-2 -outline-offset-2 outline-jade" : ""} ${selecting ? "select-none" : ""} ${isSkipped ? "opacity-50" : ""}`}
                   >
                     {selecting && (
-                      <Td align="center" onClick={pickBox(m.id)} className="w-8 shrink-0">
-                        <SelectionCheck
-                          checked={selected.has(m.id)}
-                          delayMs={cascadingSelection ? Math.min(index * 24, 480) : 0}
-                          onChange={() => toggleOne(m.id)}
-                          ariaLabel={`Select ${m.name}`}
-                        />
+                      <Td align="center" onClick={(e) => e.stopPropagation()} className="w-8 shrink-0">
+                        <span onClickCapture={pickBox(m.id)}>
+                          <SelectionCheck
+                            checked={selected.has(m.id)}
+                            delayMs={cascadingSelection ? Math.min(index * 24, 480) : 0}
+                            onChange={() => pickRow(m.id)}
+                            ariaLabel={`Select ${m.name}`}
+                          />
+                        </span>
                       </Td>
                     )}
                     <Td className="max-w-[260px]">
