@@ -1,13 +1,12 @@
+import { Button } from "./ui";
+
 /**
- * The frame around sign-in and sign-up: the form on the left, and beside it
- * the thing this app exists to work out — how a formula leaves the skin.
- * Top notes go in minutes, the heart in hours, the base is what is left.
+ * The frame around every screen shown before the bench opens: one centred
+ * window, over the thing this app exists to work out — how a formula leaves
+ * the skin. Top notes go in minutes, the heart in hours, the base is what is left.
  */
 
 const W = 640;
-const H = 420;
-const LEFT = 2;
-const RIGHT = W - 2;
 const FLOOR = 330;
 const CEILING = 70;
 
@@ -17,7 +16,7 @@ function curve(peakAt: number, height: number) {
   for (let i = 0; i <= 96; i++) {
     const t = i / 96;
     const level = peakAt === 0 ? Math.exp(-t / 0.085) : (t / peakAt) * Math.exp(1 - t / peakAt);
-    const x = LEFT + t * (RIGHT - LEFT);
+    const x = t * W;
     const y = FLOOR - level * height * (FLOOR - CEILING);
     points.push(`${i === 0 ? "M" : "L"}${x.toFixed(1)} ${y.toFixed(1)}`);
   }
@@ -25,28 +24,20 @@ function curve(peakAt: number, height: number) {
 }
 
 const NOTES = [
-  { name: "Bergamot", colour: "var(--color-top)", d: curve(0, 1), delay: 0, labelX: LEFT + 14, labelY: CEILING - 12 },
-  { name: "Jasmine absolute", colour: "var(--color-heart)", d: curve(0.2, 0.74), delay: 0.35, labelX: 150, labelY: 118 },
-  { name: "Vetiver", colour: "var(--color-base)", d: curve(0.58, 0.5), delay: 0.7, labelX: 352, labelY: 182 },
+  { name: "top", colour: "var(--color-top)", d: curve(0, 1), delay: 0 },
+  { name: "heart", colour: "var(--color-heart)", d: curve(0.2, 0.74), delay: 0.35 },
+  { name: "base", colour: "var(--color-base)", d: curve(0.58, 0.5), delay: 0.7 },
 ];
 
-const TICKS = [
-  { at: 0, label: "On skin" },
-  { at: 0.2, label: "30 min" },
-  { at: 0.58, label: "4 h" },
-  { at: 1, label: "Next day" },
-];
-
-/** The three curves alone, for screens too narrow to read the labelled chart. */
-function DryDownStrip() {
+/** The dry-down curves across the whole page, faint: decoration, so nothing reads it out. */
+function DryDown() {
   return (
     <svg
-      viewBox={`0 ${CEILING - 6} ${W} ${FLOOR - CEILING + 12}`}
-      preserveAspectRatio="none"
+      viewBox={`0 0 ${W} ${FLOOR + 40}`}
+      preserveAspectRatio="xMinYMid slice"
       aria-hidden="true"
-      className="h-20 w-full lg:hidden"
+      className="pointer-events-none absolute inset-0 h-full w-full opacity-15"
     >
-      <line x1={LEFT} x2={RIGHT} y1={FLOOR} y2={FLOOR} stroke="var(--color-ink-600)" strokeWidth="1" vectorEffect="non-scaling-stroke" />
       {NOTES.map((note) => (
         <path
           key={note.name}
@@ -54,10 +45,9 @@ function DryDownStrip() {
           pathLength={1}
           fill="none"
           stroke={note.colour}
-          strokeWidth="2"
+          strokeWidth="1.2"
           strokeLinecap="round"
           strokeDasharray="1"
-          vectorEffect="non-scaling-stroke"
           className="motion-safe:animate-[dry-down_1.8s_cubic-bezier(0.3,0,0.2,1)_backwards]"
           style={{ animationDelay: `${note.delay}s` }}
         />
@@ -66,91 +56,69 @@ function DryDownStrip() {
   );
 }
 
-function DryDown() {
+function Steps({ step }: { step: 1 | 2 }) {
   return (
-    <svg viewBox={`0 0 ${W} ${H}`} className="w-full max-w-[640px]" role="img" aria-labelledby="dry-down-title">
-      <title id="dry-down-title">
-        How three materials fade on skin: bergamot within minutes, jasmine absolute over hours, vetiver into the next day.
-      </title>
-      <line x1={LEFT} x2={RIGHT} y1={FLOOR} y2={FLOOR} stroke="var(--color-ink-600)" strokeWidth="1" />
-      {TICKS.map((tick) => {
-        const x = LEFT + tick.at * (RIGHT - LEFT);
+    <ol aria-label="Sign-in steps" className="mt-4 flex items-center gap-2.5 text-[12px]">
+      {["Password", "Code"].map((name, i) => {
+        const current = step === i + 1;
         return (
-          <g key={tick.label}>
-            <line x1={x} x2={x} y1={FLOOR} y2={FLOOR + 6} stroke="var(--color-ink-600)" strokeWidth="1" />
-            <text
-              x={x}
-              y={FLOOR + 24}
-              textAnchor={tick.at === 0 ? "start" : tick.at === 1 ? "end" : "middle"}
-              fill="var(--color-mute)"
-              fontSize="12"
+          <li
+            key={name}
+            aria-current={current ? "step" : undefined}
+            className={`flex items-center gap-2 ${current ? "font-medium text-bright" : "text-dim"} ${
+              i > 0 ? "before:mr-0.5 before:h-px before:w-7 before:bg-ink-500" : ""
+            }`}
+          >
+            <span
+              className={`num grid size-5 place-items-center rounded-full border text-[11px] leading-none ${
+                current ? "border-jade bg-jade text-ink-900" : "border-ink-500"
+              }`}
             >
-              {tick.label}
-            </text>
-          </g>
+              {i + 1}
+            </span>{" "}
+            {name}
+          </li>
         );
       })}
-      {NOTES.map((note) => (
-        <g key={note.name}>
-          <path
-            d={note.d}
-            pathLength={1}
-            fill="none"
-            stroke={note.colour}
-            strokeWidth="2"
-            strokeLinecap="round"
-            strokeDasharray="1"
-            className="motion-safe:animate-[dry-down_1.8s_cubic-bezier(0.3,0,0.2,1)_backwards]"
-            style={{ animationDelay: `${note.delay}s` }}
-          />
-          <text x={note.labelX} y={note.labelY} fill={note.colour} fontSize="13" fontWeight="500">
-            {note.name}
-          </text>
-        </g>
-      ))}
-    </svg>
+    </ol>
   );
 }
 
 export function AuthShell({
   title,
   lede,
+  step,
   children,
 }: {
   title: string;
   lede?: string;
+  /** Where the visitor is in a two-step sign-in. Left out on screens that are not part of one. */
+  step?: 1 | 2;
   children: React.ReactNode;
 }) {
   return (
     // Covers the navigation shell: nothing of the bench shows before sign-in.
-    <div className="fixed inset-0 z-[100] overflow-y-auto bg-ink-950">
-      <div className="grid min-h-full lg:grid-cols-[minmax(380px,5fr)_7fr]">
-        <div className="flex flex-col px-6 py-8 sm:px-12 lg:px-16">
-          <p className="text-[14px] font-semibold tracking-tight text-bright">Atelier</p>
-          <div className="flex flex-1 flex-col justify-center py-10">
-            <div className="mx-auto w-full max-w-[340px] lg:mx-0">
-              <div className="mb-8 lg:hidden">
-                <DryDownStrip />
-              </div>
-              <h1 className="text-[28px] font-light leading-tight tracking-tight text-bright">{title}</h1>
-              {lede && <p className="mt-3 text-[12px] leading-relaxed text-dim">{lede}</p>}
-              <div className="mt-8">{children}</div>
-            </div>
+    <div className="fixed inset-0 z-[100] bg-linear-to-b from-ink-950 to-(--m-ground-end)">
+      <DryDown />
+      {/* The window scrolls over the chart when it is taller than the screen. */}
+      <div className="absolute inset-0 overflow-y-auto">
+        <div className="flex min-h-full items-center justify-center p-4 pb-[max(1rem,env(safe-area-inset-bottom))] pt-[max(1rem,env(safe-area-inset-top))]">
+          <div className="ov-card w-full min-w-0 max-w-[420px] p-6 sm:p-8">
+            <p className="text-[14px] font-semibold tracking-tight text-dim">Atelier</p>
+            <h1 className="mt-1 text-[28px] font-light leading-tight tracking-tight text-bright">{title}</h1>
+            {step && <Steps step={step} />}
+            {lede && <p className="mt-3 text-[13px] leading-relaxed text-dim">{lede}</p>}
+            <div className="mt-6">{children}</div>
           </div>
-        </div>
-        <div className="hidden flex-col justify-center border-l border-ink-700 bg-ink-900 px-12 lg:flex">
-          <DryDown />
-          <p className="mt-3 max-w-[46ch] text-[12px] leading-relaxed text-dim">
-            Top notes leave first. The base is what stays.
-          </p>
         </div>
       </div>
     </div>
   );
 }
 
+// 16px on a touch screen stops iOS zooming in on focus. The border is 3:1 on the card in every scheme.
 const inputClass =
-  "w-full rounded-md border border-[#5a6b7a] bg-ink-900 px-3 py-2.5 text-[13px] text-bright outline-none transition-colors placeholder:text-mute";
+  "min-h-11 w-full border-mute/80 px-3 py-2.5 text-[14px] text-bright pointer-coarse:text-[16px] in-data-[scheme=atlas]:rounded-[2px]";
 
 export function AuthField({
   label,
@@ -164,27 +132,28 @@ export function AuthField({
   aside?: React.ReactNode;
 }) {
   const id = `auth-${input.name}`;
+  const hintId = hint && `${id}-hint`;
   return (
     <div className="flex flex-col gap-1.5">
       <div className="flex items-center justify-between">
-        <label htmlFor={id} className="text-[11px] font-medium text-dim">
+        <label htmlFor={id} className="text-[12px] font-medium text-dim">
           {label}
         </label>
         {aside}
       </div>
-      <input id={id} {...input} className={inputClass} />
-      {hint && <span className="text-[11px] leading-relaxed text-dim">{hint}</span>}
+      <input id={id} aria-describedby={hintId} {...input} className={inputClass} />
+      {hint && <span id={hintId} className="text-[12px] leading-relaxed text-dim">{hint}</span>}
     </div>
   );
 }
 
 export function AuthNotice({ children }: { children: React.ReactNode }) {
-  return <p className="text-[12px] leading-relaxed text-dim">{children}</p>;
+  return <p className="text-[13px] leading-relaxed text-dim">{children}</p>;
 }
 
 export function AuthError({ children }: { children: React.ReactNode }) {
   return (
-    <p role="alert" className="rounded-md border border-danger/30 bg-danger/10 px-3 py-2 text-[11px] text-danger">
+    <p role="alert" className="rounded-md border border-danger/30 bg-danger/10 px-3 py-2 text-[12px] text-danger in-data-[scheme=atlas]:rounded-[2px]">
       {children}
     </p>
   );
@@ -201,12 +170,20 @@ export function AuthSubmit({
   pendingLabel?: string;
 }) {
   return (
-    <button
-      type="submit"
-      disabled={pending}
-      className="mt-1 rounded-md border border-jade-dim bg-jade px-4 py-2.5 text-[13px] font-semibold text-ink-950 transition hover:brightness-110 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-jade disabled:opacity-60"
-    >
+    <Button type="submit" variant="primary" disabled={pending} className="mt-1 min-h-11 w-full disabled:opacity-60">
       {pending && pendingLabel ? pendingLabel : children}
-    </button>
+    </Button>
+  );
+}
+
+/** A quiet link under a form, 44px to tap without pushing the layout apart. */
+export function AuthLink({ href, children }: { href: string; children: React.ReactNode }) {
+  return (
+    <a
+      href={href}
+      className="-my-2 inline-flex min-h-11 items-center self-start rounded text-[12px] text-dim underline underline-offset-2 hover:text-bright"
+    >
+      {children}
+    </a>
   );
 }

@@ -10,19 +10,19 @@ const read = (...p: string[]) => fs.readFileSync(path.join(__dirname, "..", "src
 const h = React.createElement;
 
 describe("Sign-in page", () => {
-  it("keeps its identity below desktop width: a compact chart, and a centred form", () => {
-    const html = renderToStaticMarkup(h(AuthShell, { title: "Sign in to your bench", children: h("p", null, "form") }));
-    const compact = html.match(/<svg[^>]*lg:hidden[^>]*>/);
-    assert.ok(compact, "a chart is shown below lg");
-    assert.ok(compact![0].includes('aria-hidden="true"'), "the compact chart is decoration: the full one carries the description");
-    assert.ok(html.includes("mx-auto"), "the form column is centred on small screens");
+  it("is one window over one faint chart, and says which step this is", () => {
+    const html = renderToStaticMarkup(h(AuthShell, { title: "Sign in", step: 1, children: h("p", null, "form") }));
     assert.equal(html.match(/<h1/g)?.length, 1);
+    assert.equal(html.match(/<svg/g)?.length, 1, "one chart, behind the window");
+    assert.match(html, /<svg[^>]*aria-hidden="true"/);
+    assert.match(html, /aria-current="step"[^>]*>[^<]*(<[^>]+>)*1/);
+    assert.ok(!renderToStaticMarkup(h(AuthShell, { title: "x", children: null })).includes('aria-current="step"'));
   });
 
-  it("field borders and hints are readable", () => {
-    const html = renderToStaticMarkup(h(AuthField, { label: "Password", hint: "At least 12 characters.", name: "password" }));
-    assert.ok(!html.includes("border-ink-600"), "the 1.7:1 border is gone");
-    assert.ok(html.includes("text-[11px] leading-relaxed text-dim"), "hints are 11px in the secondary colour");
+  it("fields are 44px to tap and their hints are readable", () => {
+    const box = renderToStaticMarkup(h(AuthField, { label: "Password", hint: "At least 12 characters.", name: "password" }));
+    assert.ok(box.includes("min-h-11"), "44px to tap");
+    assert.ok(box.includes("text-dim"));
   });
 
   it("a wrong password costs one field, not two, and the form says what it is doing", () => {

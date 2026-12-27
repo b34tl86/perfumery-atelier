@@ -1,7 +1,7 @@
 import { redirect } from "next/navigation";
 import { hasSession } from "@/lib/auth";
 import { authConfigured, setupCodeConfigured } from "@/lib/session";
-import { AuthError, AuthField, AuthNotice, AuthShell, AuthSubmit } from "@/components/AuthShell";
+import { AuthError, AuthField, AuthLink, AuthNotice, AuthShell, AuthSubmit } from "@/components/AuthShell";
 import { resetPassword } from "@/app/login/actions";
 
 export const dynamic = "force-dynamic";
@@ -56,9 +56,7 @@ export default async function ResetPage({ searchParams }: { searchParams: Promis
         <AuthField label="Repeat new password" type="password" name="confirm" required autoComplete="new-password" />
         {error && MESSAGES[error] && <AuthError>{MESSAGES[error]}</AuthError>}
         <AuthSubmit>Set new password</AuthSubmit>
-        <a href="/login" className="self-start text-[11px] text-dim underline hover:text-bright">
-          Back to sign in
-        </a>
+        <AuthLink href="/login">Back to sign in</AuthLink>
       </form>
     </AuthShell>
   );

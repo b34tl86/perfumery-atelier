@@ -1,7 +1,7 @@
 "use client";
 
 import { useActionState, useState } from "react";
-import { AuthError, AuthField, AuthSubmit } from "@/components/AuthShell";
+import { AuthError, AuthField, AuthLink, AuthSubmit } from "@/components/AuthShell";
 import { signIn } from "./actions";
 import type { SignInState } from "./state";
 
@@ -43,19 +43,20 @@ export function SignInForm({ next }: { next: string }) {
             type="button"
             aria-pressed={shown}
             onClick={() => setShown((v) => !v)}
-            className="rounded px-1 py-0.5 text-[11px] font-medium text-dim hover:text-bright focus-visible:outline-2 focus-visible:outline-jade"
+            // 44px to tap; the negative margin keeps the label row its usual height.
+            className="group -mb-2.5 -mr-3 -mt-3.5 min-h-11 min-w-11 px-2 text-[12px] font-medium text-dim outline-none hover:text-bright"
           >
-            {shown ? "Hide" : "Show"}
+            <span className="rounded px-1 group-focus-visible:outline-2 group-focus-visible:outline-jade">
+              {shown ? "Hide" : "Show"}
+            </span>
           </button>
         }
       />
       {state.error && <AuthError>{MESSAGES[state.error]}</AuthError>}
       <AuthSubmit pending={pending} pendingLabel="Signing in…">
-        Sign in
+        Continue
       </AuthSubmit>
-      <a href="/reset" className="self-start text-[11px] text-dim underline hover:text-bright">
-        Forgot your password?
-      </a>
+      <AuthLink href="/reset">Forgot your password?</AuthLink>
     </form>
   );
 }

@@ -3,7 +3,7 @@ import { hasSession } from "@/lib/auth";
 import { authConfigured, devLoginEnabled } from "@/lib/session";
 import { devSignIn } from "./actions";
 import { countUsers } from "@/lib/users";
-import { AuthNotice, AuthShell } from "@/components/AuthShell";
+import { AuthNotice, AuthShell, AuthSubmit } from "@/components/AuthShell";
 import { SignInForm } from "./SignInForm";
 
 export const dynamic = "force-dynamic";
@@ -31,12 +31,10 @@ export default async function LoginPage({
   if (devLoginEnabled()) {
     return (
       <AuthShell title="Local development">
-        <form action={devSignIn} className="flex flex-col gap-3">
+        <form action={devSignIn} className="flex flex-col gap-4">
           <input type="hidden" name="next" value={typeof next === "string" ? next : ""} />
-          <p className="text-sm text-dim">Running under npm run dev with ATELIER_DEV_LOGIN=1. Nothing is stored.</p>
-          <button type="submit" className="min-h-11 rounded-lg bg-jade px-4 font-medium text-ink-950 hover:opacity-90">
-            Continue as local dev
-          </button>
+          <AuthNotice>Running under npm run dev with ATELIER_DEV_LOGIN=1. Nothing is stored.</AuthNotice>
+          <AuthSubmit>Continue as local dev</AuthSubmit>
         </form>
       </AuthShell>
     );
@@ -56,7 +54,7 @@ export default async function LoginPage({
   if (accounts === 0) redirect("/register");
 
   return (
-    <AuthShell title="Sign in to your bench">
+    <AuthShell title="Sign in" step={1}>
       <SignInForm next={typeof next === "string" ? next : ""} />
     </AuthShell>
   );
