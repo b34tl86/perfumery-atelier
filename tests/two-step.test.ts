@@ -39,9 +39,19 @@ test("who is asked for a code", () => {
 });
 
 test("after signing in, only a page of this app opens, and never a sign-in page", () => {
-  assert.equal(safeNext("/formulas?id=1"), "/formulas?id=1");
-  for (const bad of ["", "formulas", "//evil.example", "/\\evil.example", "/\t/evil.example", "https://evil.example", "/login", "/login/verify?next=/", "/login/setup", "/invite", "/register", "/reset"]) {
-    assert.equal(safeNext(bad), "/", JSON.stringify(bad));
+  const good = ["/", "/formulas", "/formulas?id=1", "/formulas/a%20b?next=//evil.example&q=a%2Fb"];
+  for (const path of good) assert.equal(safeNext(path), path);
+  const bad = [
+    "/x/..//evil.example",
+    "/.//evil.example/a",
+    "/.\\/evil.example",
+    "/x/..\\\\evil.example",
+    "/%2e//evil.example",
+    "", "formulas", "//evil.example", "/\\evil.example", "/\t/evil.example", "https://evil.example", "/login", "/login/verify?next=/", "/login/setup", "/invite", "/register", "/reset",
+  ];
+  for (const path of bad) assert.equal(safeNext(path), "/", JSON.stringify(path));
+  for (const path of [...good, ...bad]) {
+    assert.equal(new URL(safeNext(path), "https://atelier.example/login").origin, "https://atelier.example", JSON.stringify(path));
   }
 });
 
@@ -92,7 +102,8 @@ test("the pending step is tied to the account as it is now", () => {
 
 test("resetting with the setup code is the superadmin's only, and says so to nobody", () => {
   const reset = body(actions, "resetPassword");
-  inOrder(reset, ["setupCodeMatches(", 'role !== "owner"', "setPassword(", "clearTotp(", "continueSignIn("]);
+  // The password's own faults come first, or only the superadmin's email would ever show them.
+  inOrder(reset, ["setupCodeMatches(", "passwordProblem(", "error=mismatch", "findUserByEmail(", 'role !== "owner"', "setPassword(", "clearTotp(", "continueSignIn("]);
   assert.ok(!reset.includes("error=email"));
 });
 

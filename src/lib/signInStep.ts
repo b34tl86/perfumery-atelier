@@ -15,6 +15,8 @@ export function safeNext(raw: string): string {
     const url = new URL(raw, "http://atelier.invalid");
     if (url.origin !== "http://atelier.invalid") return "/";
     if (/^\/(login|register|reset|invite)(\/|$)/.test(url.pathname)) return "/";
+    // Tidying "/x/..//host" leaves "//host", which is another site.
+    if (url.pathname.startsWith("//")) return "/";
     return `${url.pathname}${url.search}`;
   } catch {
     return "/";

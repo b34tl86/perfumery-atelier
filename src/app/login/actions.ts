@@ -219,17 +219,19 @@ export async function resetPassword(formData: FormData) {
     redirect("/reset?error=code");
   }
 
-  // The same answer as a wrong setup code, so the page never says whose email is the superadmin's.
+  // Checked before the email is looked up, so the answer is the same whoever's it is.
   const email = normalEmail(field(formData, "email"));
+  const password = field(formData, "password");
+  const problem = passwordProblem(password, email);
+  if (problem) redirect(`/reset?error=${problem}`);
+  if (password !== field(formData, "confirm")) redirect("/reset?error=mismatch");
+
+  // The same answer as a wrong setup code, so the page never says whose email is the superadmin's.
   const user = Email.safeParse(email).success ? await findUserByEmail(email) : null;
   if (user?.role !== "owner") {
     await recordFailure(ip, now);
     redirect("/reset?error=code");
   }
-  const password = field(formData, "password");
-  const problem = passwordProblem(password, email);
-  if (problem) redirect(`/reset?error=${problem}`);
-  if (password !== field(formData, "confirm")) redirect("/reset?error=mismatch");
 
   failures.delete(ip);
   await setPassword(user.id, await hashPassword(password));
