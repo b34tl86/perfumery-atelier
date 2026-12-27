@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useMemo, useState, useSyncExternalStore, type CSSProperties, type ReactNode } from "react";
 import { FamilyTile, Icon } from "@/components/icons";
-import { IfraChip, LinkButton, NoteTag, PageHeader, SearchInput, Segmented, SortTh, TableWrap, Td, Tr } from "@/components/ui";
+import { IfraChip, LinkButton, MaybeLink, NoteTag, PageHeader, SearchInput, Segmented, SortTh, TableWrap, Td, Tr } from "@/components/ui";
 import { bucketActivity, PERIODS, type ActivityEvent, type Period } from "@/lib/activity";
 import { shownAmount, shownCode } from "@/lib/currency";
 import { useCan, type Can } from "@/components/bench-prefs";
@@ -23,7 +23,7 @@ export type BenchAlert = {
   /** For stock: the level it is held against. */
   need?: string;
   /** For stock: another entry on the shelf that may be the same material. */
-  twin?: { name: string; stock: string; by: "name" | "cas"; href: string };
+  twin?: { name: string; stock: string; by: "name" | "cas"; /** Left out for somebody who may not open Materials. */ href?: string };
 };
 export type BenchFormula = {
   id: string; name: string; version: number; concentration: number; status: string;
@@ -126,7 +126,7 @@ export function BenchOverview({ onHand, lowCount, outCount, ledger, near, over, 
           </span>
           <p className="min-w-60 flex-1 text-[14px] leading-snug text-bright">
             {review && <><strong className="font-medium">{review.name}</strong> is at {review.figure}{review.tag === "IFRA" ? " of its IFRA limit" : " from its retest date"}: {review.sub}. </>}
-            {order && <><strong className="font-medium">{order.name}</strong>: {order.figure} left, {order.sub}.</>}
+            {order && <><strong className="font-medium">{order.name}</strong>: {order.figure} left, {seesFormulas || !order.need ? order.sub : `needs ${order.need}`}.</>}
             {!review && !order && (alerts.length ? "A formula has a line to fix." : allWell(can))}
           </p>
           <div className="flex gap-2">
@@ -492,7 +492,7 @@ function NeedsYou({ alerts }: { alerts: BenchAlert[] }) {
               <p className="mt-1 text-[13px] text-dim">{a.sub}</p>
               {a.twin && (
                 <p className="mt-1 text-[13px] text-dim">
-                  You have {a.twin.stock} of <Link href={a.twin.href} className="font-medium text-bright underline underline-offset-2">{a.twin.name}</Link>{a.twin.by === "cas" && ", with the same CAS number"}. Is it the same material?
+                  You have {a.twin.stock} of <MaybeLink href={a.twin.href} className={`font-medium text-bright ${a.twin.href ? "underline underline-offset-2" : ""}`}>{a.twin.name}</MaybeLink>{a.twin.by === "cas" && ", with the same CAS number"}. Is it the same material?
                 </p>
               )}
               {i === 0 && (
