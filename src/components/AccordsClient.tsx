@@ -20,7 +20,8 @@ import {
   UndoToastBottom,
   NumberInput,
 } from "./ui";
-import { FAMILIES, labelize, n1, n2 } from "@/lib/format";
+import { labelize, n1, n2 } from "@/lib/format";
+import { familyNames } from "@/lib/materialLists";
 import { costMoney, shownCode } from "@/lib/currency";
 import { unpricedCount } from "@/lib/formulaHealth";
 
@@ -366,7 +367,7 @@ function AccordEditor({
           <div>
             <label>Family</label>
             <select name="family" defaultValue={accord?.family ?? "woody"}>
-              {FAMILIES.map((f) => (
+              {familyNames().map((f) => (
                 <option key={f} value={f}>
                   {labelize(f)}
                 </option>

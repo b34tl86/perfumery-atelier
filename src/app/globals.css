@@ -1010,8 +1010,12 @@ body.privacy-mode .obfuscated {
 /* Settings: a wide column and a narrow one, each card as tall as it needs. */
 .m-settings, .m-settings > div { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
 @media (width > 1200px) {
-  .m-settings { display: grid; grid-template-columns: minmax(0, 1.62fr) minmax(300px, 0.88fr); align-items: start; }
-  .m-settings > div:nth-child(2) form .grid { grid-template-columns: minmax(0, 1fr); }
+  .m-settings:not(.is-stack) { display: grid; grid-template-columns: minmax(0, 1.62fr) minmax(300px, 0.88fr); align-items: start; }
+  .m-settings:not(.is-stack) > div:nth-child(2) form .grid { grid-template-columns: minmax(0, 1fr); }
+}
+/* Full-width cards, then the small forms side by side. */
+@media (width > 900px) {
+  .m-settings.is-stack > div:nth-child(2) { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 .m-toolbar.m-compare { align-items: flex-start; }
 .m-compare select { width: 100%; max-width: none; }

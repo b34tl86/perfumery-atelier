@@ -66,14 +66,15 @@ export function readShopInfo(shop: string, html: string, product: unknown, mater
   const scent = after("scent profile") ?? "";
   const tags = shop === "Bulkaroma" && Array.isArray(p.tags) ? p.tags.map(String) : [];
   const listed = [...scent.split(","), ...tags].map((t) => t.trim().toLowerCase().replace(/^slightly /, "")).filter((t) => /^[a-z -]{3,20}$/.test(t));
-  const description = [profile, smells].find((t) => t && t.length > 20) ?? null;
+  const botanical = after("botanical name");
+  const plant = botanical && !/^ex\b/i.test(botanical) ? `Botanical source: ${botanical.replace(/\.$/, "")}.` : null;
+  const description = [[profile, smells].find((t) => t && t.length > 20), plant].filter(Boolean).join(" ") || null;
   const descriptors = [...new Set([...listed, ...odourIn([profile ?? "", smells])])].slice(0, 10);
 
   const familyText = (after("odour family", "scent family") ?? "").toLowerCase();
   const noteText = (after("classification", "note") ?? "").toLowerCase();
   const hours = Number(after("longevity")?.match(/(\d+(?:\.\d+)?) hours/i)?.[1]) || null;
   const appearance = after("appearance");
-  const botanical = after("botanical name");
   const vendor = String(p.vendor ?? "");
 
   const limitText = after("ifra 51") ?? "";
@@ -92,7 +93,7 @@ export function readShopInfo(shop: string, html: string, product: unknown, mater
     type: /aroma ?chem|aromatic chem/i.test(kind) ? "aroma-chemical" : (typeFrom(title, false) ?? (/essential oil/i.test(kind) ? "essential-oil" : null)),
     family: FAMILIES.find((f) => f === familyText) ?? familyFrom(descriptorsFrom([familyText])) ?? familyFrom(descriptors),
     note: noteText.match(/top|heart|base/)?.[0] ?? null,
-    origin: [botanical && !/^ex\b/i.test(botanical) ? botanical : null, after("origin")].filter(Boolean).join(", ") || null,
+    origin: after("origin"),
     colour: appearance,
     form: formFrom(appearance),
     description,

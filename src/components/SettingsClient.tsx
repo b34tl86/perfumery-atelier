@@ -15,6 +15,8 @@ import {
 } from "@/components/ui";
 import { Tooltip } from "@/components/Tooltip";
 import { SupplierPanel } from "@/components/SupplierPanel";
+import { MaterialListsPanel } from "@/components/MaterialListsPanel";
+import type { ListKey, ListRow } from "@/lib/materialLists";
 import type { SupplierRow } from "@/lib/suppliers";
 import { BASE, CURRENCIES, CURRENCY_COOKIE } from "@/lib/currency";
 import { useRouter } from "next/navigation";
@@ -70,6 +72,7 @@ export function SettingsClient({
   account,
   ingredients = [],
   suppliers = [],
+  lists,
   currency = BASE,
   scheme = "dark",
   accent = "periwinkle",
@@ -92,6 +95,8 @@ export function SettingsClient({
   hasAnthropicKey?: boolean;
   /** Every supplier, with how many materials use it. */
   suppliers?: SupplierRow[];
+  /** Makers, origins, types and families, with how many materials use each. */
+  lists: Record<ListKey, ListRow[]>;
   ingredients?: Array<{ id: string; name: string }>;
   /** Uploaded fonts and images, without their contents. */
   brandAssets?: Array<{ id: string; kind: string; name: string; size: number }>;
@@ -523,13 +528,17 @@ export function SettingsClient({
 
           {/* TAB 3: MATERIALS & INVENTORY */}
           {activeTab === "materials" && (
-            <div className="m-settings">
+            <div className="m-settings is-stack">
               <div>
-              <Panel title="Raw Material Stability & Re-Evaluation Alerts">
+              <SupplierPanel rows={suppliers} />
+              <MaterialListsPanel lists={lists} />
+              </div>
+              <div>
+              <Panel title="Stock and retest alerts">
                 <form action={handleSave} className="flex flex-col gap-5 p-4">
                   <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                     <Field
-                      label="Oxidation / Re-Test Alert (Days)"
+                      label="Retest alert (days)"
                       help="Materials whose retest date falls within this many days are listed under Requires retest on the Materials page."
                     >
                       <input
@@ -543,7 +552,7 @@ export function SettingsClient({
                     </Field>
 
                     <Field
-                      label="Low Stock Warning Threshold (g)"
+                      label="Low stock level (g)"
                       help="The reorder level for any material that has none of its own: below this weight it counts as low and appears on Shopping. Set 0 to switch off."
                     >
                       <input
@@ -559,19 +568,16 @@ export function SettingsClient({
 
                   <div className="border-t border-ink-800 pt-4 flex justify-end">
                     <Button type="submit" disabled={isPending}>
-                      {isPending ? "Saving..." : "Save Inventory Thresholds"}
+                      {isPending ? "Saving..." : "Save alerts"}
                     </Button>
                   </div>
                 </form>
               </Panel>
 
-              <SupplierPanel rows={suppliers} />
-              </div>
-              <div>
-              <Panel title="Catalog Density & Bench Display">
+              <Panel title="Tables">
                 <form action={handleSave} className="flex flex-col gap-5 p-4">
                   <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                    <Field label="Table Rows per Page" help="Number of items displayed per page in Materials, Formulas, Accords, and Shopping registries.">
+                    <Field label="Rows per page" help="Number of items displayed per page in Materials, Formulas, Accords, and Shopping registries.">
                       <select
                         name="tableRowsPerPage"
                         defaultValue={String(settings.tableRowsPerPage ?? 25)}
@@ -593,7 +599,7 @@ export function SettingsClient({
                       </select>
                     </Field>
 
-                    <Field label="Material Lists Open On" help="The stock view the Materials page starts with. You can still switch view there.">
+                    <Field label="Materials page opens on" help="The stock view the Materials page starts with. You can still switch view there.">
                       <select
                         name="materialsDefaultView"
                         defaultValue={valueText(settings.materialsDefaultView, "all")}
@@ -610,7 +616,7 @@ export function SettingsClient({
 
                   <div className="border-t border-ink-800 pt-4 flex justify-end">
                     <Button type="submit" disabled={isPending}>
-                      {isPending ? "Saving..." : "Save Display Preferences"}
+                      {isPending ? "Saving..." : "Save table settings"}
                     </Button>
                   </div>
                 </form>

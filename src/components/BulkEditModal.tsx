@@ -3,7 +3,8 @@
 import { useState } from "react";
 import { Modal } from "./Modal";
 import { Button } from "./ui";
-import { FAMILIES, NOTES, TYPES, STATUSES, labelize } from "@/lib/format";
+import { NOTES, STATUSES, labelize } from "@/lib/format";
+import { familyNames, typeNames } from "@/lib/materialLists";
 import { bulkEditIngredients } from "@/app/actions";
 
 type BulkEditValue = string | number;
@@ -78,7 +79,7 @@ export function BulkEditModal({
           <label className="text-[11px] font-medium text-mute">Family</label>
           <select value={updates.family ?? ""} onChange={(e) => handleUpdate("family", e.target.value)}>
             <option value="">— Keep existing —</option>
-            {FAMILIES.map(f => <option key={f} value={f}>{labelize(f)}</option>)}
+            {familyNames().map(f => <option key={f} value={f}>{labelize(f)}</option>)}
           </select>
         </div>
         
@@ -94,7 +95,7 @@ export function BulkEditModal({
           <label className="text-[11px] font-medium text-mute">Type</label>
           <select value={updates.type ?? ""} onChange={(e) => handleUpdate("type", e.target.value)}>
             <option value="">— Keep existing —</option>
-            {TYPES.map(t => <option key={t} value={t}>{labelize(t)}</option>)}
+            {typeNames().map(t => <option key={t} value={t}>{labelize(t)}</option>)}
           </select>
         </div>
 

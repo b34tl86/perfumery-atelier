@@ -2,6 +2,7 @@
 
 import { planImport } from "@/lib/formulaImport";
 import { formulaMetaPatch } from "@/lib/formulaMeta";
+import { spellMaterial } from "@/lib/materialLists";
 import { requireSession } from "@/lib/auth";
 import { materialUse } from "@/lib/deletedItems";
 
@@ -132,7 +133,7 @@ import {
   type Component,
   type SupplierOffer,
 } from "@/db/schema";
-import { getSettings, listMaterialUses, listStockTransactions, whereUsed as whereUsedQuery } from "@/db/queries";
+import { getSettings, loadListNames, listMaterialUses, listStockTransactions, whereUsed as whereUsedQuery } from "@/db/queries";
 import type { ImportRow } from "@/lib/importMaterials";
 import {
   applyStockMovements,
@@ -264,7 +265,7 @@ export async function saveIngredient(formData: FormData) {
     }
   }
 
-  const row = {
+  const row = spellMaterial({
     id,
     name: str(formData.get("name")),
     synonym: nullable(formData.get("synonym")),
@@ -305,7 +306,7 @@ export async function saveIngredient(formData: FormData) {
     owned,
     notes: nullable(formData.get("notes")),
     updatedAt: new Date(),
-  };
+  }, await loadListNames());
 
   const [saved] = await getDb()
     .insert(ingredients)
@@ -444,8 +445,9 @@ export async function importIngredients(rows: ImportRow[], fields: string[]) {
   const db = getDb();
   let created = 0;
   let updated = 0;
+  const names = await loadListNames();
 
-  for (const r of rows) {
+  for (const r of rows.map((row) => spellMaterial(row, names))) {
     const base = {
       name: r.name,
       synonym: r.synonym,
@@ -1311,9 +1313,11 @@ export async function bulkEditIngredients(ids: string[], updates: Partial<typeof
   const db = getDb();
   // Filter out undefined values to only update what was provided. A row's
   // identity and creation date are not something an edit may change.
-  const cleanUpdates = Object.fromEntries(
+  const given: Partial<typeof ingredients.$inferInsert> = Object.fromEntries(
     Object.entries(updates).filter(([k, v]) => v !== undefined && k !== "id" && k !== "createdAt"),
   );
+  const named = given.maker || given.origin || given.type || given.family;
+  const cleanUpdates = named ? spellMaterial(given, await loadListNames()) : given;
   if (Object.keys(cleanUpdates).length === 0) return;
   
   for (const id of ids) {

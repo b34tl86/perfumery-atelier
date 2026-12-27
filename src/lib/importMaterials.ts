@@ -1,4 +1,5 @@
 import { FAMILIES, NOTES, TYPES } from "./format";
+import { familyNames, readName, typeNames } from "./materialLists";
 
 /**
  * Reads a table of materials — whatever a supplier, a spreadsheet or this
@@ -153,6 +154,12 @@ function pickEnum(raw: string, allowed: readonly string[], fallback: string) {
   return loose ?? fallback;
 }
 
+/** A type or family from the file: a known one, or a new one kept as written. Only a blank gets the default. */
+function pickName(key: "type" | "family", raw: string, fallback: string) {
+  const known = (key === "type" ? typeNames() : familyNames()).find((n) => norm(n) === norm(raw));
+  return known || pickEnum(raw, key === "type" ? TYPES : FAMILIES, "") || readName(key, raw) || fallback;
+}
+
 function num(raw: string, fallback: number) {
   if (!raw) return fallback;
   // Tolerates "AED 1.20", "1,20" and "12 g".
@@ -292,8 +299,8 @@ export function readMaterials(
       cas,
       maker: text(at(cells, "maker")),
       origin: text(at(cells, "origin")),
-      type: pickEnum(at(cells, "type"), TYPES, "aroma-chemical"),
-      family: pickEnum(at(cells, "family"), FAMILIES, "woody"),
+      type: pickName("type", at(cells, "type"), "aroma-chemical"),
+      family: pickName("family", at(cells, "family"), "woody"),
       note: pickEnum(at(cells, "note"), NOTES, "heart"),
       impact: Math.min(10, Math.max(1, num(at(cells, "impact"), 5))),
       tenacity: num(at(cells, "tenacity"), 24),

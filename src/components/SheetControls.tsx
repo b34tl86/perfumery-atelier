@@ -1,7 +1,8 @@
 "use client";
 
 import type { ReactNode } from "react";
-import { FAMILIES, labelize } from "@/lib/format";
+import { labelize } from "@/lib/format";
+import { familyNames } from "@/lib/materialLists";
 import { SearchInput, NumberInput } from "./ui";
 
 /**
@@ -76,7 +77,7 @@ export function SheetControls({
           <option value="note:base">Base Note</option>
         </optgroup>
         <optgroup label="Family">
-          {FAMILIES.map((f) => (
+          {familyNames().map((f) => (
             <option key={`family:${f}`} value={`family:${f}`}>
               {labelize(f)} Family
             </option>

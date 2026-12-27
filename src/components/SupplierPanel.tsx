@@ -24,8 +24,8 @@ export function SupplierPanel({ rows }: { rows: SupplierRow[] }) {
   };
 
   return (
-    <Panel title="Suppliers">
-      <div className="flex flex-col gap-4 p-4">
+    <Panel title="Inventory suppliers">
+      <div className="grid gap-x-10 gap-y-5 p-4 lg:grid-cols-[minmax(0,1.5fr)_minmax(260px,1fr)]">
         <ul className="divide-y divide-ink-800">
           {rows.map((s) => (
             <li key={`${s.from} ${s.name}`} className="flex flex-wrap items-center gap-x-3 gap-y-1 py-2.5 first:pt-0">
@@ -52,7 +52,7 @@ export function SupplierPanel({ rows }: { rows: SupplierRow[] }) {
         </ul>
 
         <form
-          className="flex flex-col gap-3 border-t border-ink-800 pt-4"
+          className="flex flex-col gap-3 self-start border-t border-ink-800 pt-4 lg:border-t-0 lg:pt-0"
           onSubmit={(e) => {
             e.preventDefault();
             run(() => addSupplier(name, site), () => {
@@ -61,7 +61,7 @@ export function SupplierPanel({ rows }: { rows: SupplierRow[] }) {
             });
           }}
         >
-          <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-1">
             <label className="mb-0 flex flex-col gap-1.5 text-[11px] font-medium text-mute">
               Supplier name
               <input value={name} onChange={(e) => setName(e.target.value)} maxLength={60} required className={field} />

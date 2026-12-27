@@ -4,7 +4,8 @@ import { useState } from "react";
 import type { Accord } from "@/db/schema";
 import { saveAccord, convertAccordToFormula } from "@/app/actions";
 import { Button, Panel } from "./ui";
-import { CLASSIFICATIONS, FAMILIES, labelize } from "@/lib/format";
+import { CLASSIFICATIONS, labelize } from "@/lib/format";
+import { familyNames } from "@/lib/materialLists";
 
 export function AccordMeta({
   accord,
@@ -85,7 +86,7 @@ export function AccordMeta({
             <div>
               <label>Family</label>
               <select name="family" defaultValue={accord.family ?? "woody"}>
-                {FAMILIES.map((f) => (
+                {familyNames().map((f) => (
                   <option key={f} value={f}>
                     {labelize(f)}
                   </option>

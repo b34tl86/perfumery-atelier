@@ -93,7 +93,7 @@ export const ingredients = pgTable(
     tags: jsonb("tags").$type<string[]>().notNull().default(sql`'[]'::jsonb`),
     /** Long-form description of the material. */
     description: text("description"),
-    /** Botanical or geographic origin, e.g. "Haiti", "Cistaceae". */
+    /** Country or region it comes from, e.g. "Haiti". */
     origin: text("origin"),
     /**
      * Who makes the material — Firmenich, Givaudan, Symrise, a distiller. Not

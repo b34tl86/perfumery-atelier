@@ -35,7 +35,8 @@ import {
   type ViewMode,
 } from "./ui";
 import { useCompactRows } from "./compact-rows-store";
-import { CLASSIFICATIONS, FAMILIES, STATUSES, ago, labelize, n1 } from "@/lib/format";
+import { CLASSIFICATIONS, STATUSES, ago, labelize, n1 } from "@/lib/format";
+import { familyNames } from "@/lib/materialLists";
 import { costMoney, shownAmount, shownCode } from "@/lib/currency";
 
 type Tab = "all" | "formulas" | "accords" | "inspired";
@@ -438,7 +439,7 @@ export function LibraryClient({
           <div className="col-span-2">
             <label className="text-[11px] font-medium text-mute block mb-1">Family</label>
             <select name="family" defaultValue="woody" className="w-full bg-ink-900 border border-ink-700 rounded px-2 py-1.5 text-bright text-sm">
-              {FAMILIES.map((f) => <option key={f} value={f}>{labelize(f)}</option>)}
+              {familyNames().map((f) => <option key={f} value={f}>{labelize(f)}</option>)}
             </select>
           </div>
           <div className="col-span-2">
@@ -548,7 +549,7 @@ export function LibraryClient({
           <ToolField label="Families">
             <select value={family} onChange={(e) => { setFamily(e.target.value); setPage(1); }}>
               <option value="">All</option>
-              {FAMILIES.map((f) => <option key={f} value={f}>{labelize(f)}</option>)}
+              {familyNames().map((f) => <option key={f} value={f}>{labelize(f)}</option>)}
             </select>
           </ToolField>
           )}

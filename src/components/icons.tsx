@@ -227,7 +227,7 @@ export function FamilyTile({ family, size = "md" }: { family: string; size?: "sm
       aria-hidden
     >
       <svg width={size === "sm" ? 13 : 16} height={size === "sm" ? 13 : 16} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round">
-        {FAMILY_PATHS[family] ?? FAMILY_PATHS[NEAR[family]] ?? FAMILY_PATHS.woody}
+        {FAMILY_PATHS[family] ?? FAMILY_PATHS[NEAR[family]] ?? <circle cx="12" cy="12" r="7" />}
       </svg>
     </span>
   );

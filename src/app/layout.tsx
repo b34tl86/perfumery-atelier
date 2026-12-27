@@ -4,7 +4,8 @@ import { cookies } from "next/headers";
 import { ACCENT_COOKIE, accentOf, schemeOf, THEME_COOKIE } from "@/lib/theme";
 import { Geist_Mono, Outfit } from "next/font/google";
 import { Sidebar, type NavCounts } from "@/components/Sidebar";
-import { getNavCounts, getSettings } from "@/db/queries";
+import { getNavCounts, getSettings, loadListNames } from "@/db/queries";
+import type { Lists } from "@/lib/materialLists";
 import type { AIChoice } from "@/lib/aiModels";
 import { aiChoices, savedKeys } from "@/lib/aiWrapper";
 import { DEFAULT_BENCH_PREFS, toBenchPrefs } from "@/lib/benchPrefs";
@@ -70,6 +71,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
   let prefs = DEFAULT_BENCH_PREFS;
   let ai: AIChoice[] = [];
   let suppliers = "[]";
+  let names: Lists | null = null;
   let currency = { code: BASE, aedPerUnit: 1 };
   let userName: string | null = null;
   try {
@@ -81,7 +83,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
       suppliers = settings.supplierShops;
       currency = await loadShownCurrency();
       ai = aiChoices(savedKeys(settings));
-      counts = await getNavCounts(prefs.lowStockFloorG);
+      [counts, names] = await Promise.all([getNavCounts(prefs.lowStockFloorG), loadListNames()]);
     }
   } catch {
     /* fall back to zeroes and the default preferences */
@@ -103,7 +105,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
         </a>
         <BenchPrefsProvider value={prefs} ai={ai}>
           <ShownCurrency {...currency} />
-          <SupplierList saved={suppliers} />
+          <SupplierList saved={suppliers} names={names} />
           <Sidebar counts={counts} user={userName} />
           <Shell>{children}</Shell>
           <PaletteProvider />

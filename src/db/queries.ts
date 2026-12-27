@@ -1,4 +1,5 @@
 import { parseSuppliers, setAddedSuppliers } from "@/lib/suppliers";
+import { namesIn, parseLists, type Lists } from "@/lib/materialLists";
 import "server-only";
 import { cache } from "react";
 import { asc, desc, eq, gte, sql, isNull, isNotNull, and, like, getTableColumns } from "drizzle-orm";
@@ -82,6 +83,39 @@ export const getSettings = cache(async (): Promise<Settings> => {
 /** Tells the shop readers which suppliers were added in Settings. Every server action that reads a shop calls this first. */
 export async function loadSuppliers() {
   setAddedSuppliers(parseSuppliers((await getSettings()).supplierShops));
+}
+
+/**
+ * The names kept in Settings, as JSON.
+ * ponytail: read by hand, so every page still opens before scripts/add-material-lists.sql has been run. Once it has, make this a column of `settings` in the schema, which also puts it in backups.
+ */
+export async function savedLists(): Promise<string> {
+  try {
+    const { rows } = await getDb().execute<{ material_lists: string }>(sql`select material_lists from settings where id = 'settings'`);
+    return rows[0]?.material_lists ?? "{}";
+  } catch (err) {
+    if (missingColumn(err)) return "{}";
+    throw err;
+  }
+}
+
+export const missingColumn = (err: unknown): boolean => {
+  const e = err as { code?: string; cause?: { code?: string } } | null;
+  return (e?.code ?? e?.cause?.code) === "42703";
+};
+
+/** Every maker, origin, type, family and sub-family in use or kept in Settings. */
+export async function loadListNames(): Promise<Lists> {
+  const db = getDb();
+  const [saved, materials, blends] = await Promise.all([
+    savedLists(),
+    db
+      .select({ maker: ingredients.maker, origin: ingredients.origin, type: ingredients.type, family: ingredients.family, tags: ingredients.tags })
+      .from(ingredients)
+      .where(isNull(ingredients.deletedAt)),
+    db.selectDistinct({ family: accords.family }).from(accords).where(isNull(accords.deletedAt)),
+  ]);
+  return namesIn(materials, blends, parseLists(saved));
 }
 
 /**

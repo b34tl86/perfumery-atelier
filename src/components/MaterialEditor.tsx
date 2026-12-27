@@ -5,7 +5,8 @@ import type { Ingredient, SupplierOffer } from "@/db/schema";
 import type { WhereUsed } from "@/db/queries";
 import { enrichMaterial, lookupMaterialInfo, lookupMaterialOnline, type EnrichResult } from "@/app/actions/enrich";
 import { CURRENCIES, auditNote, convertToAed, shownCode, toShown } from "@/lib/currency";
-import { FAMILIES, NOTES, TYPES, grams, labelize } from "@/lib/format";
+import { NOTES, grams, labelize } from "@/lib/format";
+import { familyNames, listNames, subFamilyNames, typeNames } from "@/lib/materialLists";
 import {
   type DraftField,
   FIELD_SECTION,
@@ -25,7 +26,6 @@ import {
   type IfraStatus,
   PHYSICAL_FORMS,
   type PhysicalForm,
-  SUB_FAMILIES,
   allergenForCas,
 } from "@/lib/materialSpec";
 import { allergenNames, withAllergens } from "@/lib/materialFill";
@@ -644,7 +644,7 @@ export function MaterialEditor({
             <Field label="Material type" {...f("type")}>
               {(c) => (
                 <select {...c} value={d.type} onChange={(e) => set("type", e.target.value)}>
-                  {TYPES.map((t) => (
+                  {typeNames().map((t) => (
                     <option key={t} value={t}>
                       {labelize(t)}
                     </option>
@@ -654,11 +654,19 @@ export function MaterialEditor({
             </Field>
             <Field label="Maker" help="Who manufactures it, not who sells it." {...f("maker")}>
               {(c) => (
-                <input {...c} value={d.maker} onChange={(e) => set("maker", e.target.value)} placeholder="Firmenich, Givaudan" />
+                <>
+                  <input {...c} value={d.maker} onChange={(e) => set("maker", e.target.value)} list="material-makers" placeholder="Firmenich, Givaudan" />
+                  <datalist id="material-makers">{listNames("maker").map((x) => <option key={x} value={x} />)}</datalist>
+                </>
               )}
             </Field>
-            <Field label="Origin" help="Botanical source or producing region." {...f("origin")}>
-              {(c) => <input {...c} value={d.origin} onChange={(e) => set("origin", e.target.value)} />}
+            <Field label="Origin" help="The country or region it comes from." {...f("origin")}>
+              {(c) => (
+                <>
+                  <input {...c} value={d.origin} onChange={(e) => set("origin", e.target.value)} list="material-origins" />
+                  <datalist id="material-origins">{listNames("origin").map((x) => <option key={x} value={x} />)}</datalist>
+                </>
+              )}
             </Field>
             <Field label="Tags" span={4} help="Your own grouping. Press Enter or a comma to add one." {...f("tags")}>
               {(c) => (
@@ -716,7 +724,7 @@ export function MaterialEditor({
             <Field label="Odour family" {...f("family")}>
               {(c) => (
                 <select {...c} value={d.family} onChange={(e) => set("family", e.target.value)}>
-                  {FAMILIES.map((x) => (
+                  {familyNames().map((x) => (
                     <option key={x} value={x}>
                       {labelize(x)}
                     </option>
@@ -732,10 +740,10 @@ export function MaterialEditor({
                     value={d.subFamily}
                     onChange={(e) => set("subFamily", e.target.value)}
                     list="material-subfamilies"
-                    placeholder={SUB_FAMILIES[d.family]?.[0]}
+                    placeholder={subFamilyNames(d.family)[0]}
                   />
                   <datalist id="material-subfamilies">
-                    {(SUB_FAMILIES[d.family] ?? []).map((x) => (
+                    {subFamilyNames(d.family).map((x) => (
                       <option key={x} value={x} />
                     ))}
                   </datalist>

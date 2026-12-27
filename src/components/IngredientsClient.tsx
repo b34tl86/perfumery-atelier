@@ -37,7 +37,8 @@ import {
   ViewSwitch,
   type ViewMode,
 } from "./ui";
-import { FAMILIES, NOTES, TYPES, grams, labelize, n1, type MaterialView } from "@/lib/format";
+import { NOTES, grams, labelize, n1, type MaterialView } from "@/lib/format";
+import { familyNames, typeNames } from "@/lib/materialLists";
 import { isBelowLevel, isLowStock, isRetestDue, levelOf } from "@/lib/benchCounts";
 import { isPriced } from "@/lib/material-costing";
 import { userTags } from "@/lib/materialSpec";
@@ -487,7 +488,7 @@ export function IngredientsClient({
           <ToolField label="Family">
             <select value={family} onChange={(e) => handleFamilyChange(e.target.value)}>
               <option value="">All</option>
-              {FAMILIES.map((x) => <option key={x} value={x}>{labelize(x)}</option>)}
+              {familyNames().map((x) => <option key={x} value={x}>{labelize(x)}</option>)}
             </select>
           </ToolField>
           <ToolField label="Note">
@@ -499,7 +500,7 @@ export function IngredientsClient({
           <ToolField label="Type">
             <select value={type} onChange={(e) => handleTypeChange(e.target.value)}>
               <option value="">All</option>
-              {TYPES.map((x) => <option key={x} value={x}>{labelize(x)}</option>)}
+              {typeNames().map((x) => <option key={x} value={x}>{labelize(x)}</option>)}
             </select>
           </ToolField>
           <ToolField label="Inventory">
