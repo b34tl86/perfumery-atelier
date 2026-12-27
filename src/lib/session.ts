@@ -9,11 +9,17 @@ import { createHmac, randomBytes, timingSafeEqual } from "node:crypto";
  * early; lib/auth then confirms the user still exists and the version still
  * matches, so changing a password ends every older session.
  *
+ * A second, short-lived cookie of the same shape marks a sign-in that has the
+ * right password and still needs its code. It is signed differently, so it can
+ * never be read as a session.
+ *
  * Kept free of next/headers so the proxy can use it as well as the pages.
  */
 
 export const SESSION_COOKIE = "atelier_session";
 export const SESSION_MAX_AGE_S = 60 * 60 * 24 * 30;
+export const PENDING_COOKIE = "atelier_signin";
+export const PENDING_MAX_AGE_S = 900;
 
 const MIN_SECRET_LENGTH = 32;
 const MIN_SETUP_CODE_LENGTH = 12;
@@ -22,6 +28,8 @@ function secret(): string | null {
   const value = process.env.AUTH_SECRET ?? "";
   return value.length >= MIN_SECRET_LENGTH ? value : null;
 }
+
+export { secret as authSecret };
 
 /** False until AUTH_SECRET is set and long enough; nobody can sign in. */
 export const authConfigured = () => secret() !== null;
@@ -40,39 +48,49 @@ export interface SessionClaims {
   sessionVersion: number;
 }
 
-const mac = (payload: string, key: string) =>
-  createHmac("sha256", key).update(`atelier-session:${payload}`).digest();
+type Purpose = "session" | "pending";
 
-export function issueSession(claims: SessionClaims, now = Date.now()): string | null {
+const mac = (purpose: Purpose, payload: string, key: string) =>
+  createHmac("sha256", key).update(`atelier-${purpose}:${payload}`).digest();
+
+function issue(purpose: Purpose, maxAge: number, claims: SessionClaims, now: number): string | null {
   const key = secret();
   if (!key || !/^[\w-]{1,64}$/.test(claims.userId)) return null;
-  const expires = Math.floor(now / 1000) + SESSION_MAX_AGE_S;
+  const expires = Math.floor(now / 1000) + maxAge;
   const payload = [
-    "v2",
+    "v3",
     claims.userId,
     claims.sessionVersion,
     expires,
     randomBytes(16).toString("base64url"),
   ].join(".");
-  return `${payload}.${mac(payload, key).toString("base64url")}`;
+  return `${payload}.${mac(purpose, payload, key).toString("base64url")}`;
 }
 
-/** The claims of a token that is correctly signed and not yet expired. */
-export function readSession(token: string | null | undefined, now = Date.now()): SessionClaims | null {
+/** The claims of a token that is correctly signed for this purpose and not yet expired. */
+function read(purpose: Purpose, token: string | null | undefined, now: number): SessionClaims | null {
   const key = secret();
   if (!key || !token || token.length > 300) return null;
   const parts = token.split(".");
-  if (parts.length !== 6 || parts[0] !== "v2") return null;
+  if (parts.length !== 6 || parts[0] !== "v3") return null;
   const [, userId, version, expiry, , signature] = parts;
   const sessionVersion = Number(version);
   const expires = Number(expiry);
   if (!Number.isSafeInteger(sessionVersion) || !Number.isSafeInteger(expires)) return null;
   if (expires * 1000 <= now) return null;
   const given = Buffer.from(signature, "base64url");
-  const expected = mac(parts.slice(0, 5).join("."), key);
+  const expected = mac(purpose, parts.slice(0, 5).join("."), key);
   if (given.length !== expected.length || !timingSafeEqual(given, expected)) return null;
   return { userId, sessionVersion };
 }
+
+export const issueSession = (claims: SessionClaims, now = Date.now()) =>
+  issue("session", SESSION_MAX_AGE_S, claims, now);
+export const readSession = (token: string | null | undefined, now = Date.now()) => read("session", token, now);
+
+export const issuePending = (claims: SessionClaims, now = Date.now()) =>
+  issue("pending", PENDING_MAX_AGE_S, claims, now);
+export const readPending = (token: string | null | undefined, now = Date.now()) => read("pending", token, now);
 
 function setupCode(): string | null {
   const value = process.env.ATELIER_SETUP_CODE ?? "";

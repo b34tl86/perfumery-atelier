@@ -50,7 +50,7 @@ test("a session cannot be altered or forged", () => {
   assert.equal(readSession(swap(3, String(Number(parts[3]) + 1)), now), null);
   assert.equal(readSession(swap(5, parts[5].slice(0, -2) + "AA"), now), null);
   assert.equal(readSession(parts.slice(0, 5).join("."), now), null);
-  for (const junk of [undefined, null, "", "v2.a.1.9999999999.AAAA.AAAA", "v1.9999999999.AAAA.AAAA", "x".repeat(500)]) {
+  for (const junk of [undefined, null, "", "v3.a.1.9999999999.AAAA.AAAA", "v2.a.1.9999999999.AAAA.AAAA", "v1.9999999999.AAAA.AAAA", "x".repeat(500)]) {
     assert.equal(readSession(junk, now), null);
   }
   configure(`${SECRET}-rotated`);
