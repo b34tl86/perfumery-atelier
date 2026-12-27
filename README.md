@@ -62,31 +62,100 @@ npm run dev
 ### Sign-in
 
 The bench is private: every page and every server action needs a signed-in
-account. There is one account, the owner's, and it is created once.
+account. The first account is the **superadmin** (stored as `owner`). There is
+only ever one. Everybody else is a **user** and joins by the superadmin's invitation.
 
-1. Create the accounts table: run `scripts/create-users-table.sql` in the Neon
-   SQL editor. It only adds the `users` table.
+#### First time
+
+1. In the Neon SQL editor, run `scripts/create-users-table.sql`, then
+   `scripts/add-invited-users.sql`. Both only add, and running them twice is harmless.
 2. Set two environment variables, in Vercel for every environment and in
    `.env.local`:
 
    ```dotenv
    AUTH_SECRET=            # 32+ random characters: openssl rand -base64 48
-   ATELIER_SETUP_CODE=     # 12+ characters; needed once, to create the account
+   ATELIER_SETUP_CODE=     # 12+ characters; creates the superadmin and resets their sign-in
    ```
 
 3. Open the app. With no account yet it sends you to `/register`: enter your
-   name, email, a password of 12 characters or more, and the setup code.
+   name, email, a password of 12 characters or more, and the setup code. Then
+   set up two-step sign-in.
 
-After that, sign-up is closed and `/login` asks for the email and password.
-Until all three steps are done the app shows a "locked" notice and nothing else.
+**Updating a bench that has only the superadmin's account:** run
+`scripts/add-invited-users.sql` on the live database **before** you deploy this
+version, or nobody can sign in. Everybody is signed out once, and the superadmin
+sets up two-step at the next sign-in.
 
-- Sessions last 30 days. Changing the password (Settings → AI & System →
-  Account) signs every other device out; changing `AUTH_SECRET` signs out all
-  of them.
-- Ten wrong passwords pause the account for fifteen minutes.
-- Forgot the password? "Forgot your password?" on `/login` opens `/reset`:
-  enter the email, the setup code and a new password. Keep
-  `ATELIER_SETUP_CODE` set for this to work. There is no reset email.
+#### Users and permissions
+
+Settings → **Users**, which only the superadmin sees:
+
+- **Invite someone:** type an email, choose what they may do, and send them the
+  link yourself; the app sends no email. The link is shown once, works once, and
+  lasts 72 hours. A new link for the same email stops the older one.
+- **Manage** a person: name, email, permissions, the two-step rule, a password
+  reset link, reset two-step, sign out everywhere, switch off and on, delete.
+  Deleting an account keeps the person's work.
+
+Each module has one level per person:
+
+| Level | They can |
+|---|---|
+| No access | Not open it |
+| View | Read, print and export |
+| Edit | Also add and change |
+| Full | Also delete and put back |
+
+A change counts from the person's next click. A module they have just been given
+shows in their menu after they reload the page.
+
+A module also shows what it needs from others: Production shows recipes with
+their quantities and costs, and Formulas shows materials and their costs. The
+note under the permissions says so.
+
+Only the superadmin can manage users, set AI keys and the AI model, make and
+restore backups, and erase materials for good.
+
+#### Two-step sign-in
+
+After the password, the app asks for a 6-digit code from an authenticator app.
+It is always required for the superadmin. For each user the superadmin sets it to
+Required or Optional. At setup everybody gets 10 recovery codes; each one replaces
+a code once.
+
+| Lost or changed | What to do |
+|---|---|
+| New phone, old one at hand | Settings → My account → **Move to a new phone**. The old phone works until the first code from the new one is right. |
+| A user's phone | Sign in with a recovery code, then Move to a new phone with another one. No codes left: the superadmin uses **Reset two-step**. |
+| A user's password | The superadmin makes a **reset link** in Users. It lasts 72 hours. |
+| The superadmin's password | `/reset` with the email and the setup code |
+| The superadmin's phone and recovery codes | `/reset`, and tick **I also lost my authenticator** |
+
+Keep `ATELIER_SETUP_CODE` set, and as safe as a password: whoever has it and the
+superadmin's email can take over that account.
+
+#### Good to know
+
+- A device stays signed in for 30 days. Changing the password (Settings → My
+  account) signs the other devices out.
+- Ten wrong passwords or codes pause the account for fifteen minutes. Too many
+  from one address are also paused for fifteen minutes.
+- **Changing `AUTH_SECRET`** signs everybody out and makes every authenticator and
+  recovery code stop working. The superadmin then uses `/reset` with the tick, and
+  Reset two-step for each user who has it.
+
+#### Checking the accounts code
+
+`scripts/check-accounts.ts` tests accounts, links and codes on a real database.
+Use a separate Neon branch, never the live one. Put its address in `.env.check`
+as `CHECK_DATABASE_URL`, then run:
+
+```bash
+npx tsx --conditions=react-server scripts/check-accounts.ts
+```
+
+It stops if that address is the live database in `.env.local`, and removes the
+accounts it makes.
 
 OmniRoute is not a dependency of this app: it talks to a router over HTTP and
 never imports one. Install and run OmniRoute separately (`npm i -g omniroute`),

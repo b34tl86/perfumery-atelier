@@ -54,7 +54,7 @@ export default async function RegisterPage({
   return (
     <AuthShell
       title="Create your account"
-      lede="This is the only account this bench will have. Once it exists, sign-up closes."
+      lede="This is the superadmin account. Everyone else joins by your invitation."
     >
       <form action={register} className="flex flex-col gap-4">
         <AuthField label="Name" type="text" name="name" autoComplete="name" maxLength={120} autoFocus />
