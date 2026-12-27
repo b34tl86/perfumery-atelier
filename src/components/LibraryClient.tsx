@@ -309,13 +309,6 @@ export function LibraryClient({
     }
   };
 
-  const toggleOne = (id: string) => {
-    const next = new Set(selected);
-    if (next.has(id)) next.delete(id);
-    else next.add(id);
-    setSelected(next);
-  };
-
   // Ctrl/Shift multi-select, the same as Materials: Ctrl toggles one, Shift takes
   // the range from the last pick, in the order shown.
   const lastPicked = useRef<string | null>(null);
@@ -332,11 +325,11 @@ export function LibraryClient({
     pickRow(id, e.shiftKey);
     return true;
   };
-  /** The tick box: a modifier click ranges/toggles here; a plain click falls to its own onChange. */
+  /** The tick box (capture phase, the same as Materials): a modifier click ranges/toggles here; a plain click falls through to the box's own onChange. */
   const pickBox = (id: string) => (e: React.MouseEvent) => {
-    e.stopPropagation();
     if (!(e.ctrlKey || e.metaKey || e.shiftKey)) return;
     e.preventDefault();
+    e.stopPropagation();
     pickRow(id, e.shiftKey);
   };
 
@@ -730,13 +723,15 @@ export function LibraryClient({
                     className={`group cursor-pointer hover:bg-ink-900/40 transition-colors ${selecting ? "select-none" : ""}`}
                   >
                     {selecting && (
-                      <Td align="center" className="w-8 shrink-0" onClick={pickBox(r.id)}>
-                        <SelectionCheck
-                          checked={selected.has(r.id)}
-                          delayMs={cascadingSelection ? Math.min(index * 24, 480) : 0}
-                          onChange={() => toggleOne(r.id)}
-                          ariaLabel={`Select ${r.name}`}
-                        />
+                      <Td align="center" className="w-8 shrink-0" onClick={(e) => e.stopPropagation()}>
+                        <span onClickCapture={pickBox(r.id)}>
+                          <SelectionCheck
+                            checked={selected.has(r.id)}
+                            delayMs={cascadingSelection ? Math.min(index * 24, 480) : 0}
+                            onChange={() => pickRow(r.id)}
+                            ariaLabel={`Select ${r.name}`}
+                          />
+                        </span>
                       </Td>
                     )}
                     <Td className="max-w-[320px]">

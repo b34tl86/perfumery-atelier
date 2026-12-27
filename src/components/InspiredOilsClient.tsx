@@ -237,7 +237,6 @@ export function InspiredOilsClient({
   const [undoing, setUndoing] = useState(false);
   const [cascadingSelection, setCascadingSelection] = useState(false);
   const lastSelectedId = useRef<string | null>(null);
-  const shiftRange = useRef(false);
   const cascadeTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const nextUndoId = useRef(0);
   const PAGE_SIZE = settings?.tableRowsPerPage || 25;
@@ -463,7 +462,7 @@ export function InspiredOilsClient({
                   <div className="flex items-center justify-between gap-3">
                     <div className="flex min-w-0 items-center gap-2.5">
                       {selecting && oil.id && (
-                        <span onClick={(e) => e.stopPropagation()}>
+                        <span onClick={(e) => e.stopPropagation()} onClickCapture={(e) => { if (e.shiftKey || e.ctrlKey || e.metaKey) { e.preventDefault(); e.stopPropagation(); if (oil.id) selectRow(oil.id, e.shiftKey); } }}>
                           <SelectionCheck ariaLabel={`Select ${oil.name}`} checked={selected.has(oil.id)} onChange={() => oil.id && selectRow(oil.id)} />
                         </span>
                       )}
@@ -565,15 +564,14 @@ export function InspiredOilsClient({
                 >
                   {selecting && (
                     <Td onClick={(event) => event.stopPropagation()} className="w-10 text-center">
-                      <SelectionCheck
-                        ariaLabel={`Select ${oil.name}`}
-                        checked={selected.has(oil.id as string)}
-                        delayMs={cascadingSelection ? Math.min(index * 24, 480) : 0}
-                        onChange={() => {
-                          if (oil.id) selectRow(oil.id, shiftRange.current);
-                          shiftRange.current = false;
-                        }}
-                      />
+                      <span onClickCapture={(event) => { if (event.shiftKey || event.ctrlKey || event.metaKey) { event.preventDefault(); event.stopPropagation(); if (oil.id) selectRow(oil.id, event.shiftKey); } }}>
+                        <SelectionCheck
+                          ariaLabel={`Select ${oil.name}`}
+                          checked={selected.has(oil.id as string)}
+                          delayMs={cascadingSelection ? Math.min(index * 24, 480) : 0}
+                          onChange={() => { if (oil.id) selectRow(oil.id); }}
+                        />
+                      </span>
                     </Td>
                   )}
                   <Td className="max-w-[320px]">
