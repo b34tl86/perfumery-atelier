@@ -61,6 +61,12 @@ test("a record's name is in the tab's title only for somebody who may open it", 
   }
 });
 
+test("being refused also brings the menu, the search and the buttons up to date", () => {
+  // They are in the layout, which stays as it was from page to page.
+  assert.match(read("app/no-access/page.tsx"), /<RefreshLayout \/>/);
+  assert.match(read("components/RefreshLayout.tsx"), /useEffect\(\(\) => router\.refresh\(\), \[router\]\)/);
+});
+
 test("the library goes to no page, and not to the search, without being filtered", () => {
   for (const file of [...pages, "components/PaletteProvider.tsx", "app/layout.tsx"]) {
     const source = read(file);
