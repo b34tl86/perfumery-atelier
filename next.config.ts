@@ -19,6 +19,8 @@ const securityHeaders = [
 const nextConfig: NextConfig = {
   // Development only. Without it, buttons do nothing when the app is opened at 127.0.0.1 instead of localhost.
   allowedDevOrigins: ["127.0.0.1"],
+  // Development only. It would print what every server action is sent, one-time link tokens included.
+  logging: { serverFunctions: false },
   devIndicators: {
     position: "bottom-right",
   },

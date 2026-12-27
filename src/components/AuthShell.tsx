@@ -161,9 +161,9 @@ export function AuthNotice({ children }: { children: React.ReactNode }) {
   return <p className="text-[13px] leading-relaxed text-dim">{children}</p>;
 }
 
-export function AuthError({ children }: { children: React.ReactNode }) {
+export function AuthError({ id, children }: { id?: string; children: React.ReactNode }) {
   return (
-    <p role="alert" className="rounded-md border border-danger/30 bg-danger/10 px-3 py-2 text-[12px] text-danger in-data-[scheme=atlas]:rounded-[2px]">
+    <p id={id} role="alert" className="rounded-md border border-danger/30 bg-danger/10 px-3 py-2 text-[12px] text-danger in-data-[scheme=atlas]:rounded-[2px]">
       {children}
     </p>
   );
