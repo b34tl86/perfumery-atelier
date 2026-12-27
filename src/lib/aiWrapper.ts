@@ -3,6 +3,7 @@ import { createGoogleGenerativeAI } from "@ai-sdk/google";
 import { createOpenAI } from "@ai-sdk/openai";
 import type { generateText, LanguageModel, ToolSet } from "ai";
 import { AI_MODELS, currentModel, DEFAULT_CLAUDE, type AIChoice } from "./aiModels";
+import { openSecret } from "./totp";
 
 export interface AIKeys {
   googleKey?: string;
@@ -26,11 +27,14 @@ const withEnv = (keys: AIKeys) => ({
   anthropic: keys.anthropicKey || process.env.ANTHROPIC_API_KEY,
 });
 
-/** The keys as they are saved in Settings. */
+/** A stored key is sealed (AES-GCM); older ones may still be plaintext, so fall back to the value itself. */
+const openKey = (v: string) => (v ? openSecret(v, "atelier-apikey") ?? v : "");
+
+/** The keys as they are saved in Settings, unsealed for use. */
 export const savedKeys = (s: { googleApiKey: string; openaiApiKey: string; anthropicApiKey: string }): AIKeys => ({
-  googleKey: s.googleApiKey,
-  openaiKey: s.openaiApiKey,
-  anthropicKey: s.anthropicApiKey,
+  googleKey: openKey(s.googleApiKey),
+  openaiKey: openKey(s.openaiApiKey),
+  anthropicKey: openKey(s.anthropicApiKey),
 });
 
 /** The models that have a key, for the menu beside a lookup. */

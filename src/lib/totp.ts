@@ -85,7 +85,7 @@ const IV_BYTES = 12;
 const TAG_BYTES = 16;
 
 /** Each use has a key of its own, so what was sealed for one never opens as another. */
-type SealedFor = "atelier-totp" | "atelier-new-phone";
+type SealedFor = "atelier-totp" | "atelier-new-phone" | "atelier-apikey";
 
 function sealKey(use: SealedFor): Buffer | null {
   const value = authSecret();
