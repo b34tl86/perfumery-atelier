@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import type { Ingredient } from "@/db/schema";
 import { labelize } from "@/lib/format";
+import { useCan } from "./bench-prefs";
 import { MaterialModal } from "./MaterialModal";
 
 /**
@@ -30,6 +31,8 @@ export function MaterialHover({
   library?: Ingredient[];
   children: React.ReactNode;
 }) {
+  /** Without it the card still answers, but there is no window behind the name. */
+  const canOpen = useCan()("materials", "view");
   const [shown, setShown] = useState(false);
   const [modalOpen, setModalOpen] = useState(false);
   const [coords, setCoords] = useState<{ top: number; left: number } | null>(null);
@@ -97,25 +100,28 @@ export function MaterialHover({
       <span
         ref={wrapRef}
         className="relative inline-flex"
+        tabIndex={canOpen ? undefined : 0}
         onMouseEnter={() => setShown(true)}
         onMouseLeave={() => setShown(false)}
         onFocus={() => setShown(true)}
         onBlur={() => setShown(false)}
         onTouchStart={() => setShown((v) => !v)}
       >
-        <button
-          type="button"
-          onClick={(e) => {
-            e.preventDefault();
-            e.stopPropagation();
-            setShown(false);
-            setModalOpen(true);
-          }}
-          className="cursor-pointer hover:text-jade focus-visible:text-jade text-left"
-          title={`Open ${material.name} details`}
-        >
-          {children}
-        </button>
+        {canOpen ? (
+          <button
+            type="button"
+            onClick={(e) => {
+              e.preventDefault();
+              e.stopPropagation();
+              setShown(false);
+              setModalOpen(true);
+            }}
+            className="cursor-pointer hover:text-jade focus-visible:text-jade text-left"
+            title={`Open ${material.name} details`}
+          >
+            {children}
+          </button>
+        ) : children}
       </span>
 
       {mounted && shown && !modalOpen && coords &&
@@ -144,9 +150,11 @@ export function MaterialHover({
                 </span>
               ))}
             </span>
-            <span className="mt-2 block border-t border-ink-700 pt-1.5 text-[11px] text-mute">
-              Click to open full details
-            </span>
+            {canOpen && (
+              <span className="mt-2 block border-t border-ink-700 pt-1.5 text-[11px] text-mute">
+                Click to open full details
+              </span>
+            )}
           </div>,
           document.body,
         )}

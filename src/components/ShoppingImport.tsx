@@ -7,12 +7,16 @@ import { fileKind } from "@/lib/formulaImport";
 import { matchBuyLines, readBuyList, type BuyList, type BuyRow } from "@/lib/importShopping";
 import { Modal } from "./Modal";
 import { cannotRead, scanFile } from "./scanImage";
+import { useCan } from "./bench-prefs";
 import { Button, TableWrap, Td, Th, Tr } from "./ui";
 
 const NOTHING: BuyList = { rows: [], skipped: [] };
 
 /** Puts a list of materials to buy into the batch plan. Nothing is saved to the library. */
 export function ShoppingImport({ library, onAdd, onClose }: { library: Ingredient[]; onAdd: (rows: BuyRow[]) => void; onClose: () => void }) {
+  const can = useCan();
+  /** Images and PDFs go to the AI service, which only people who add things may use. */
+  const canScan = (["materials", "oils", "formulas", "accords"] as const).some((m) => can(m, "edit"));
   const [raw, setRaw] = useState("");
   const [list, setList] = useState<BuyList>(NOTHING);
   const [off, setOff] = useState<Set<string>>(new Set());
@@ -35,6 +39,7 @@ export function ShoppingImport({ library, onAdd, onClose }: { library: Ingredien
     const kind = fileKind(file.name, file.type);
     if (!kind) return setError(cannotRead(file.name));
     if (kind === "text") return read(await file.text());
+    if (!canScan) return setError("Choose a CSV or text file, or paste the list.");
     setBusy(true);
     setError(null);
     try {
@@ -76,7 +81,7 @@ export function ShoppingImport({ library, onAdd, onClose }: { library: Ingredien
             <input
               ref={fileRef}
               type="file"
-              accept=".csv,.txt,.tsv,.md,.pdf,image/*"
+              accept={`.csv,.txt,.tsv,.md${canScan ? ",.pdf,image/*" : ""}`}
               className="hidden"
               aria-label="Shopping list file"
               onChange={(e) => {
@@ -96,7 +101,7 @@ export function ShoppingImport({ library, onAdd, onClose }: { library: Ingredien
             className="w-full font-mono text-[11px]"
           />
           <p className="mt-1 text-mute">
-            CSV, text, an image or a PDF. Images and PDFs are read by your AI service. Amounts are grams. A material already picked in the plan takes the new amount.
+            {canScan ? "CSV, text, an image or a PDF. Images and PDFs are read by your AI service." : "CSV or text."} Amounts are grams. A material already picked in the plan takes the new amount.
           </p>
         </div>
 

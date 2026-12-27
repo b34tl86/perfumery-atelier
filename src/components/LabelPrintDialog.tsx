@@ -12,6 +12,7 @@ import type { LabelTemplate } from "@/lib/labelTemplate";
 import { connectPrinter, currentPrinter, directPrintSupported, printCanvas, type PrinterInfo } from "@/lib/niimbot";
 import { issueText, LabelPreview, renderErrorText, type AssetInfo } from "./LabelPreview";
 import { Modal } from "./Modal";
+import { useCan } from "./bench-prefs";
 import { Button, Segmented } from "./ui";
 
 /** The last label and paper, and the printer's density and label type, remembered per browser. */
@@ -77,6 +78,7 @@ export function LabelPrintDialog({
   defaultCopies?: number;
   onClose: () => void;
 }) {
+  const canDesign = useCan()("labels", "edit");
   /** A built-in label's key or a template's id. */
   const [prefs, setPrefs] = useState<Prefs>(loadPrefs);
   const [choice, setChoice] = useState(() =>
@@ -258,7 +260,7 @@ export function LabelPrintDialog({
           {nameField}
           <p className="text-[12px] text-dim">
             This prints on a saved label template, and there are none yet.{" "}
-            <Link href="/labels" className="text-dim underline hover:text-jade">Design one in Labels</Link>
+            {canDesign && <Link href="/labels" className="text-dim underline hover:text-jade">Design one in Labels</Link>}
           </p>
         </div>
       ) : (

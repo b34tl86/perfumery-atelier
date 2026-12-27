@@ -1,21 +1,23 @@
-import { requireSession } from "@/lib/auth";
+import { permissionsOf, requireAccess } from "@/lib/auth";
 import { listInspiredOils, listInspiredOilRuns, getBenchData, listLabelTemplates, listBrandAssets, listBatches, listPhotoVersions } from "@/db/queries";
 import { analyseFormula } from "@/lib/calc";
+import { allows } from "@/lib/permissions";
+import { pageSettings, photosOf, visibleData } from "@/lib/visibleData";
 import { InspiredOilsClient } from "@/components/InspiredOilsClient";
 
 export const dynamic = "force-dynamic";
 export const metadata = { title: "Inspired Oils — Atelier" };
 
 export default async function InspiredOilsPage() {
-  await requireSession();
+  const p = permissionsOf(await requireAccess("oils", "view"));
   // The Bench's own read: deleted materials and accords still resolve, so a recreation's cost/g matches it there.
   const [oils, oilRuns, { ingredients, accords, formulas, settings }, templates, assets, batches, photos] = await Promise.all([
     listInspiredOils(),
     listInspiredOilRuns(),
-    getBenchData(),
-    listLabelTemplates(),
-    listBrandAssets(),
-    listBatches(),
+    getBenchData().then((d) => visibleData(d, p, "oils")),
+    allows(p, "labels", "view") ? listLabelTemplates() : [],
+    allows(p, "labels", "view") ? listBrandAssets() : [],
+    allows(p, "production", "view") ? listBatches() : [],
     listPhotoVersions(),
   ]);
   // A batch writes its oil as "batch-<id>": its label takes that batch's code and dates.
@@ -39,9 +41,9 @@ export default async function InspiredOilsPage() {
       runs={oilRuns}
       ingredients={ingredients.filter((i) => !i.deletedAt)}
       formulas={recreations}
-      settings={settings}
+      settings={pageSettings(settings)}
       templates={templates}
-      photos={photos}
+      photos={photosOf(photos, oils)}
       oilBatches={oilBatches}
       assets={assets.map(({ id, kind, name }) => ({ id, kind, name }))}
     />

@@ -4,6 +4,7 @@ import { useState } from "react";
 import { deleteOilBottlingRun, recordOilBottlingRun, saveOilLeft } from "@/app/actions";
 import { n2 } from "@/lib/format";
 import { ALCOHOL_G_PER_ML, computeOilBottlingDraw, oilRunProblem, type OilAdditive, type StockIngredientLike } from "@/lib/inspiredOilStock";
+import { useCan } from "./bench-prefs";
 import { Button } from "./ui";
 
 export type OilRun = {
@@ -36,6 +37,8 @@ export function OilBottling({
   concentratePercent: number;
   additives: OilAdditive[];
 }) {
+  const can = useCan();
+  const canEdit = can("oils", "edit");
   const [units, setUnits] = useState("1");
   const [code, setCode] = useState("");
   const [date, setDate] = useState(() => new Date().toISOString().slice(0, 10));
@@ -95,9 +98,9 @@ export function OilBottling({
     );
 
   return (
-    <details className="m-fold" role="group" aria-label="Record bottling">
+    <details className="m-fold" role="group" aria-label={canEdit ? "Record bottling" : "Bottling"}>
       <summary>
-        <span>Record bottling</span>
+        <span>{canEdit ? "Record bottling" : "Bottling"}</span>
         <span className={`m-fold-note ${draw.oilAvailableMl <= 0 ? "!text-danger" : ""}`}>{n2(draw.oilAvailableMl)} ml left{runs.length > 0 ? `, ${runs.length} ${runs.length === 1 ? "run" : "runs"}` : ""}</span>
       </summary>
       <div className="space-y-3 pb-4">
@@ -108,23 +111,25 @@ export function OilBottling({
               <span className={`num font-medium ${draw.oilAvailableMl <= 0 ? "text-danger" : "text-bright"}`}>{n2(draw.oilAvailableMl)} ml</span> left of{" "}
               {n2(oil.quantity)} ml bought
             </span>
-            {left === null && (
+            {canEdit && left === null && (
               <button type="button" onClick={() => setLeft(String(Number(draw.oilAvailableMl.toFixed(2))))} className="font-medium text-jade hover:text-bright">
                 Correct
               </button>
             )}
           </div>
         </div>
-        <div className="flex flex-wrap items-center gap-3 text-[12px] text-dim">
-          <label className="!mb-0 flex cursor-pointer items-center gap-1.5">
-            <input type="checkbox" checked={includeAlcohol} onChange={(e) => setIncludeAlcohol(e.target.checked)} className="h-3.5 w-3.5" />
-            Take alcohol
-          </label>
-          <label className="!mb-0 flex cursor-pointer items-center gap-1.5">
-            <input type="checkbox" checked={skipStock} onChange={(e) => setSkipStock(e.target.checked)} className="h-3.5 w-3.5" />
-            Skip stock
-          </label>
-        </div>
+        {canEdit && (
+          <div className="flex flex-wrap items-center gap-3 text-[12px] text-dim">
+            <label className="!mb-0 flex cursor-pointer items-center gap-1.5">
+              <input type="checkbox" checked={includeAlcohol} onChange={(e) => setIncludeAlcohol(e.target.checked)} className="h-3.5 w-3.5" />
+              Take alcohol
+            </label>
+            <label className="!mb-0 flex cursor-pointer items-center gap-1.5">
+              <input type="checkbox" checked={skipStock} onChange={(e) => setSkipStock(e.target.checked)} className="h-3.5 w-3.5" />
+              Skip stock
+            </label>
+          </div>
+        )}
       </div>
 
       {left !== null && (
@@ -138,22 +143,24 @@ export function OilBottling({
         </div>
       )}
 
-      <div className="flex max-w-[560px] flex-wrap items-end gap-2">
-        <div className="w-20">
-          <label htmlFor="run-units">Bottles</label>
-          <input id="run-units" type="number" min="1" step="1" value={units} onChange={(e) => setUnits(e.target.value)} className="num text-right" />
+      {canEdit && (
+        <div className="flex max-w-[560px] flex-wrap items-end gap-2">
+          <div className="w-20">
+            <label htmlFor="run-units">Bottles</label>
+            <input id="run-units" type="number" min="1" step="1" value={units} onChange={(e) => setUnits(e.target.value)} className="num text-right" />
+          </div>
+          <div className="w-36">
+            <label htmlFor="run-date">Date</label>
+            <input id="run-date" type="date" value={date} onChange={(e) => setDate(e.target.value)} />
+          </div>
+          <div className="min-w-[130px] flex-1">
+            <label htmlFor="run-code">Batch code (optional)</label>
+            <input id="run-code" maxLength={60} value={code} onChange={(e) => setCode(e.target.value)} placeholder="Automatic" />
+          </div>
         </div>
-        <div className="w-36">
-          <label htmlFor="run-date">Date</label>
-          <input id="run-date" type="date" value={date} onChange={(e) => setDate(e.target.value)} />
-        </div>
-        <div className="min-w-[130px] flex-1">
-          <label htmlFor="run-code">Batch code (optional)</label>
-          <input id="run-code" maxLength={60} value={code} onChange={(e) => setCode(e.target.value)} placeholder="Automatic" />
-        </div>
-      </div>
+      )}
 
-      {problem ? (
+      {!canEdit ? null : problem ? (
         <p role="alert" className="text-[12px] text-danger">{problem}</p>
       ) : (
         <div className="grid max-w-[560px] gap-1 text-[12px]">
@@ -183,16 +190,18 @@ export function OilBottling({
         </div>
       )}
 
-      {!problem && !skipStock && draw.shortCount > 0 && (
+      {canEdit && !problem && !skipStock && draw.shortCount > 0 && (
         <label className="!mb-3 flex cursor-pointer items-center gap-2 rounded-[10px] border border-warn/30 bg-warn/10 px-2.5 py-2 text-[12px] text-bright">
           <input type="checkbox" checked={!needsYes} onChange={(e) => setAcceptedFor(e.target.checked ? runKey : "")} className="h-4 w-4 shrink-0" />
           Set the {draw.shortCount} short to zero
         </label>
       )}
 
-      <Button type="button" disabled={busy || !!problem || needsYes} onClick={record}>
-        {busy ? "Saving…" : skipStock ? "Record only" : "Record and take from stock"}
-      </Button>
+      {canEdit && (
+        <Button type="button" disabled={busy || !!problem || needsYes} onClick={record}>
+          {busy ? "Saving…" : skipStock ? "Record only" : "Record and take from stock"}
+        </Button>
+      )}
 
       <p role="status" className={`text-[12px] ${message?.bad ? "text-danger" : "text-bright"} ${message ? "" : "hidden"}`}>{message?.text}</p>
 
@@ -209,15 +218,17 @@ export function OilBottling({
                   </span>{" "}
                   <span className="num text-mute">{r.date}</span>
                 </span>
-                <Button
-                  type="button"
-                  size="sm"
-                  disabled={busy}
-                  aria-label={`Undo ${r.code}`}
-                  onClick={() => act(() => deleteOilBottlingRun(r.id), () => `${r.code} undone. What it took is back in stock.`)}
-                >
-                  Undo
-                </Button>
+                {can("oils", "full") && (
+                  <Button
+                    type="button"
+                    size="sm"
+                    disabled={busy}
+                    aria-label={`Undo ${r.code}`}
+                    onClick={() => act(() => deleteOilBottlingRun(r.id), () => `${r.code} undone. What it took is back in stock.`)}
+                  >
+                    Undo
+                  </Button>
+                )}
               </li>
             ))}
           </ul>

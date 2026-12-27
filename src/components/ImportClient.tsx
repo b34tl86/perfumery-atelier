@@ -12,6 +12,7 @@ import { Modal } from "./Modal";
 import type { ScannedDoc } from "@/app/actions/extract";
 import { cannotRead, scanFile } from "./scanImage";
 import { Button, NumberInput, PageHeader } from "./ui";
+import { useCan } from "./bench-prefs";
 
 type Target = "formula" | "accord";
 /** What the lines were read from, kept beside them so they can be compared. */
@@ -35,7 +36,9 @@ export function ImportClient({ ingredients, onClose, initialTarget = "formula" }
   initialTarget?: Target;
 }) {
   const router = useRouter();
-  const [target, setTarget] = useState<Target>(initialTarget);
+  const can = useCan();
+  const targets = (["formula", "accord"] as const).filter((t) => can(`${t}s`, "edit"));
+  const [target, setTarget] = useState<Target>(targets.includes(initialTarget) ? initialTarget : (targets[0] ?? initialTarget));
   const [name, setName] = useState("");
   const [text, setText] = useState("");
   const [files, setFiles] = useState<File[]>([]);
@@ -318,13 +321,15 @@ export function ImportClient({ ingredients, onClose, initialTarget = "formula" }
             Name
             <input value={name} onChange={(e) => setName(e.target.value)} placeholder="Imported composition" className="mt-1 w-full" />
           </label>
-          <div className="m-seg" role="group" aria-label="Create as">
-            {(["formula", "accord"] as const).map((t) => (
-              <button key={t} type="button" aria-pressed={t === target} onClick={() => setTarget(t)} className={t === target ? "m-bevel-raised font-medium !text-bright" : ""}>
-                {t === "formula" ? "Formula" : "Accord"}
-              </button>
-            ))}
-          </div>
+          {targets.length > 1 && (
+            <div className="m-seg" role="group" aria-label="Create as">
+              {targets.map((t) => (
+                <button key={t} type="button" aria-pressed={t === target} onClick={() => setTarget(t)} className={t === target ? "m-bevel-raised font-medium !text-bright" : ""}>
+                  {t === "formula" ? "Formula" : "Accord"}
+                </button>
+              ))}
+            </div>
+          )}
         </div>
 
         <div aria-hidden className={`${ROW} mt-5 border-b border-ink-700 pb-1.5 text-[11px] text-dim max-sm:hidden`}>

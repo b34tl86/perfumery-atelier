@@ -22,6 +22,7 @@ import type { ListKey, ListRow } from "@/lib/materialLists";
 import type { SupplierRow } from "@/lib/suppliers";
 import { BASE, CURRENCIES, CURRENCY_COOKIE } from "@/lib/currency";
 import { useRouter } from "next/navigation";
+import { useCan } from "@/components/bench-prefs";
 import { BackupPanel } from "@/components/BackupPanel";
 import { marginFromProfit, profitFromMargin } from "@/lib/inspired-oil-costing";
 import { MATERIAL_VIEWS } from "@/lib/format";
@@ -60,6 +61,24 @@ function Field({
   );
 }
 
+/** Settings that can be read by everybody who opens them, and changed with Edit. */
+function SettingsForm({ action, className, children }: { action: (data: FormData) => void; className: string; children: React.ReactNode }) {
+  const canEdit = useCan()("settings", "edit");
+  return (
+    <form action={action} className={className}>
+      <fieldset disabled={!canEdit} className="contents">{children}</fieldset>
+    </form>
+  );
+}
+
+function SaveRow({ pending, className = "", children }: { pending: boolean; className?: string; children: string }) {
+  if (!useCan()("settings", "edit")) return null;
+  return (
+    <div className={`${className} border-t border-ink-800 pt-4 flex justify-end`}>
+      <Button type="submit" disabled={pending}>{pending ? "Saving..." : children}</Button>
+    </div>
+  );
+}
 
 type SettingsRecord = Record<string, string | number | boolean | null | undefined>;
 type RateEntry = { code: string; label: string; rate: number; manual?: boolean };
@@ -67,11 +86,12 @@ type RateEntry = { code: string; label: string; rate: number; manual?: boolean }
 export function SettingsClient({
   settings,
   entries,
-  aiGatewayConnected,
+  aiGatewayConnected = false,
   hasGoogleKey = false,
   hasOpenaiKey = false,
   hasAnthropicKey = false,
   account,
+  isOwner = false,
   ingredients = [],
   suppliers = [],
   lists,
@@ -89,9 +109,11 @@ export function SettingsClient({
   accent?: Accent;
   /** The signed-in account, for the Account panel. */
   account?: { email: string; name: string };
+  /** The superadmin, who alone sees the AI keys and the backups. */
+  isOwner?: boolean;
   settings: SettingsRecord;
   entries: RateEntry[];
-  aiGatewayConnected: boolean;
+  aiGatewayConnected?: boolean;
   /** Whether a key is saved. The key itself is never sent to the browser. */
   hasGoogleKey?: boolean;
   hasOpenaiKey?: boolean;
@@ -109,7 +131,12 @@ export function SettingsClient({
   const router = useRouter();
   const [isPending, startTransition] = useTransition();
   const [toast, setToast] = useState<string | null>(null);
-  const [activeTab, setActiveTab] = useState("bench");
+  const can = useCan();
+  const canView = can("settings", "view");
+  const canEdit = can("settings", "edit");
+  const canUpload = canEdit || can("labels", "edit");
+  const canDeleteAsset = can("settings", "full") || can("labels", "full");
+  const [activeTab, setActiveTab] = useState(canView ? "bench" : "account");
   const [privacy, setPrivacy] = useState<boolean>(() => {
     if (typeof window === "undefined") return false;
     return localStorage.getItem("privacy_mode") === "true";
@@ -185,18 +212,23 @@ export function SettingsClient({
   };
 
   const tabs = [
-    { id: "bench", label: "Atelier & Bench" },
-    { id: "safety", label: "Quick-Add Materials" },
-    { id: "materials", label: "Materials & Inventory" },
-    { id: "costing", label: "Costing & Currencies" },
-    { id: "intelligence", label: "AI & System" },
+    ...(canView
+      ? [
+          { id: "bench", label: "Atelier & Bench" },
+          { id: "safety", label: "Quick-Add Materials" },
+          { id: "materials", label: "Materials & Inventory" },
+          { id: "costing", label: "Costing & Currencies" },
+        ]
+      : []),
+    ...(isOwner ? [{ id: "intelligence", label: "AI & System" }] : []),
+    { id: "account", label: "My account" },
   ];
 
   return (
     <div className="space-y-[18px] pb-16">
       <PageHeader
         title="Settings"
-        meta="Appearance, accent signal & laboratory bench defaults"
+        meta={canEdit ? "Appearance, accent signal & laboratory bench defaults" : canView ? "You can read these settings, not change them" : "Your account and privacy"}
         actions={
           <nav aria-label="Settings sections" className="m-seg max-w-full overflow-x-auto">
             {tabs.map((tab) => {
@@ -227,7 +259,7 @@ export function SettingsClient({
               <div>
               <ThemePicker scheme={scheme} accent={accent} />
               <Panel title="Compounding & Laboratory Precision">
-                <form action={handleSave} className="flex flex-col gap-5 p-4">
+                <SettingsForm action={handleSave} className="flex flex-col gap-5 p-4">
                   <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                     <Field label="Maison / House Name" help="Shown under the app name in the sidebar.">
                       <input
@@ -288,16 +320,12 @@ export function SettingsClient({
                     </Field>
                   </div>
 
-                  <div className="border-t border-ink-800 pt-4 flex justify-end">
-                    <Button type="submit" disabled={isPending}>
-                      {isPending ? "Saving..." : "Save Compounding Defaults"}
-                    </Button>
-                  </div>
-                </form>
+                  <SaveRow pending={isPending}>Save Compounding Defaults</SaveRow>
+                </SettingsForm>
               </Panel>
 
               <Panel title="Maturation & Aging Timelines">
-                <form action={handleSave} className="flex flex-col gap-5 p-4">
+                <SettingsForm action={handleSave} className="flex flex-col gap-5 p-4">
                   <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                     <Field label="Concentrate Maturation (Days)" help="Days the concentrate rests before dilution. Added, with maceration, to a batch date to give its Ready date on Production.">
                       <input
@@ -322,18 +350,14 @@ export function SettingsClient({
                     </Field>
                   </div>
 
-                  <div className="border-t border-ink-800 pt-4 flex justify-end">
-                    <Button type="submit" disabled={isPending}>
-                      {isPending ? "Saving..." : "Save Maturation Schedules"}
-                    </Button>
-                  </div>
-                </form>
+                  <SaveRow pending={isPending}>Save Maturation Schedules</SaveRow>
+                </SettingsForm>
               </Panel>
 
               </div>
               <div>
               <Panel title="Lot & Batch Identification">
-                <form action={handleSave} className="flex flex-col gap-5 p-4">
+                <SettingsForm action={handleSave} className="flex flex-col gap-5 p-4">
                   <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                     <Field label="Lot Prefix" help="Prefix prepended to automatically generated compounding batch records.">
                       <input
@@ -379,25 +403,23 @@ export function SettingsClient({
                     </span>
                   </div>
 
-                  <div className="border-t border-ink-800 pt-4 flex justify-end">
-                    <Button type="submit" disabled={isPending}>
-                      {isPending ? "Saving..." : "Save Lot Configuration"}
-                    </Button>
-                  </div>
-                </form>
+                  <SaveRow pending={isPending}>Save Lot Configuration</SaveRow>
+                </SettingsForm>
               </Panel>
 
               <Panel title="Brand">
                 <div className="flex flex-col gap-5 p-4">
-                  <form action={handleUpload} className="grid grid-cols-1 md:grid-cols-3 gap-3 items-end">
-                    <Field label="Font or image" help="TTF, OTF, WOFF, WOFF2 up to 2 MB; PNG, JPG, SVG up to 1 MB.">
-                      <input type="file" name="file" required accept=".ttf,.otf,.woff,.woff2,.png,.jpg,.jpeg,.svg" className="w-full text-[11px] text-dim" />
-                    </Field>
-                    <Field label="Name">
-                      <input type="text" name="name" placeholder="Defaults to the file name" className="w-full bg-ink-950 border border-ink-700 rounded px-3 py-2 text-[11px] text-bright focus:border-jade outline-none" />
-                    </Field>
-                    <Button type="submit" disabled={isPending}>{isPending ? "Uploading..." : "Upload"}</Button>
-                  </form>
+                  {canUpload && (
+                    <form action={handleUpload} className="grid grid-cols-1 md:grid-cols-3 gap-3 items-end">
+                      <Field label="Font or image" help="TTF, OTF, WOFF, WOFF2 up to 2 MB; PNG, JPG, SVG up to 1 MB.">
+                        <input type="file" name="file" required accept=".ttf,.otf,.woff,.woff2,.png,.jpg,.jpeg,.svg" className="w-full text-[11px] text-dim" />
+                      </Field>
+                      <Field label="Name">
+                        <input type="text" name="name" placeholder="Defaults to the file name" className="w-full bg-ink-950 border border-ink-700 rounded px-3 py-2 text-[11px] text-bright focus:border-jade outline-none" />
+                      </Field>
+                      <Button type="submit" disabled={isPending}>{isPending ? "Uploading..." : "Upload"}</Button>
+                    </form>
+                  )}
 
                   {brandAssets.length > 0 && (
                     <ul className="divide-y divide-ink-800 rounded border border-ink-800 text-[11px]">
@@ -405,7 +427,7 @@ export function SettingsClient({
                         <li key={a.id} className="flex items-center justify-between gap-3 px-3 py-2">
                           <span className="text-bright">{a.name}</span>
                           <span className="text-mute">{a.kind} · {Math.max(1, Math.round(a.size / 1024))} KB</span>
-                          <Button type="button" disabled={isPending} onClick={() => setAssetToDelete({ id: a.id, name: a.name })}>Delete</Button>
+                          {canDeleteAsset && <Button type="button" disabled={isPending} onClick={() => setAssetToDelete({ id: a.id, name: a.name })}>Delete</Button>}
                         </li>
                       ))}
                     </ul>
@@ -422,7 +444,7 @@ export function SettingsClient({
                     onConfirm={() => assetToDelete && handleDeleteAsset(assetToDelete.id)}
                   />
 
-                  <form action={handleSave} className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                  <SettingsForm action={handleSave} className="grid grid-cols-1 md:grid-cols-2 gap-4">
                     <Field label="Print font" help="Used on table PDFs, built-in labels and formula and accord print sheets.">
                       <select name="printFontId" defaultValue={valueText(settings.printFontId)} className="w-full bg-ink-950 border border-ink-700 rounded px-3 py-2 text-[11px] text-bright focus:border-jade outline-none">
                         <option value="">System font</option>
@@ -439,10 +461,8 @@ export function SettingsClient({
                         ))}
                       </select>
                     </Field>
-                    <div className="md:col-span-2 border-t border-ink-800 pt-4 flex justify-end">
-                      <Button type="submit" disabled={isPending}>{isPending ? "Saving..." : "Save Brand"}</Button>
-                    </div>
-                  </form>
+                    <SaveRow pending={isPending} className="md:col-span-2">Save Brand</SaveRow>
+                  </SettingsForm>
                 </div>
               </Panel>
               </div>
@@ -454,7 +474,7 @@ export function SettingsClient({
             <div className="m-settings">
               <div>
               <Panel title="Fixatives & Modifiers Quick-Add Library">
-                <form action={handleSave} className="flex flex-col gap-4 p-4">
+                <SettingsForm action={handleSave} className="flex flex-col gap-4 p-4">
                   <Field
                     label="Active Quick-Add Materials"
                     help="Frequently used heavy molecules (e.g. Ambroxan, Iso E Super) available as 1-click additions on formula and inspired oils screens."
@@ -468,64 +488,64 @@ export function SettingsClient({
                           className="flex items-center gap-1.5 bg-ink-850 border border-ink-700 rounded px-2.5 py-1 text-xs text-bright transition-colors hover:border-ink-600"
                         >
                           <span>{f}</span>
-                          <button
-                            type="button"
-                            onClick={() => setFixatives(fixatives.filter((x: string) => x !== f))}
-                            className="text-mute hover:text-danger ml-1 transition-colors leading-none"
-                            aria-label={`Remove ${f}`}
-                          >
-                            &times;
-                          </button>
+                          {canEdit && (
+                            <button
+                              type="button"
+                              onClick={() => setFixatives(fixatives.filter((x: string) => x !== f))}
+                              className="text-mute hover:text-danger ml-1 transition-colors leading-none"
+                              aria-label={`Remove ${f}`}
+                            >
+                              &times;
+                            </button>
+                          )}
                         </div>
                       ))}
                     </div>
 
-                    <div className="relative">
-                      <SearchInput
-                        value={fixativeSearch}
-                        onChange={(e) => setFixativeSearch(e.target.value)}
-                        onClear={() => setFixativeSearch("")}
-                        placeholder="Search your raw materials inventory to add..."
-                      />
-                      {fixativeSearch && (
-                        <div className="absolute top-full left-0 right-0 mt-1 bg-ink-900 border border-ink-700 rounded shadow-xl z-20 max-h-48 overflow-y-auto">
-                          {ingredients
-                            .filter(
+                    {canEdit && (
+                      <div className="relative">
+                        <SearchInput
+                          value={fixativeSearch}
+                          onChange={(e) => setFixativeSearch(e.target.value)}
+                          onClear={() => setFixativeSearch("")}
+                          placeholder="Search your raw materials inventory to add..."
+                        />
+                        {fixativeSearch && (
+                          <div className="absolute top-full left-0 right-0 mt-1 bg-ink-900 border border-ink-700 rounded shadow-xl z-20 max-h-48 overflow-y-auto">
+                            {ingredients
+                              .filter(
+                                (i) =>
+                                  i.name.toLowerCase().includes(fixativeSearch.toLowerCase()) &&
+                                  !fixatives.includes(i.name)
+                              )
+                              .slice(0, 8)
+                              .map((i) => (
+                                <div
+                                  key={i.id}
+                                  onClick={() => {
+                                    setFixatives([...fixatives, i.name]);
+                                    setFixativeSearch("");
+                                  }}
+                                  className="p-2 hover:bg-ink-800 cursor-pointer text-xs text-bright transition-colors"
+                                >
+                                  {i.name}
+                                </div>
+                              ))}
+                            {ingredients.filter(
                               (i) =>
                                 i.name.toLowerCase().includes(fixativeSearch.toLowerCase()) &&
                                 !fixatives.includes(i.name)
-                            )
-                            .slice(0, 8)
-                            .map((i) => (
-                              <div
-                                key={i.id}
-                                onClick={() => {
-                                  setFixatives([...fixatives, i.name]);
-                                  setFixativeSearch("");
-                                }}
-                                className="p-2 hover:bg-ink-800 cursor-pointer text-xs text-bright transition-colors"
-                              >
-                                {i.name}
-                              </div>
-                            ))}
-                          {ingredients.filter(
-                            (i) =>
-                              i.name.toLowerCase().includes(fixativeSearch.toLowerCase()) &&
-                              !fixatives.includes(i.name)
-                          ).length === 0 && (
-                            <div className="p-2.5 text-xs text-dim">No matching materials found.</div>
-                          )}
-                        </div>
-                      )}
-                    </div>
+                            ).length === 0 && (
+                              <div className="p-2.5 text-xs text-dim">No matching materials found.</div>
+                            )}
+                          </div>
+                        )}
+                      </div>
+                    )}
                   </Field>
 
-                  <div className="border-t border-ink-800 pt-4 flex justify-end">
-                    <Button type="submit" disabled={isPending}>
-                      {isPending ? "Saving..." : "Save Fixatives List"}
-                    </Button>
-                  </div>
-                </form>
+                  <SaveRow pending={isPending}>Save Fixatives List</SaveRow>
+                </SettingsForm>
               </Panel>
               </div>
             </div>
@@ -542,7 +562,7 @@ export function SettingsClient({
               <LookupOrderPanel saved={lookup} />
               <div className="flex min-w-0 flex-col gap-4">
               <Panel title="Stock and retest alerts">
-                <form action={handleSave} className="flex flex-col gap-5 p-4">
+                <SettingsForm action={handleSave} className="flex flex-col gap-5 p-4">
                   <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                     <Field
                       label="Retest alert (days)"
@@ -573,16 +593,12 @@ export function SettingsClient({
                     </Field>
                   </div>
 
-                  <div className="border-t border-ink-800 pt-4 flex justify-end">
-                    <Button type="submit" disabled={isPending}>
-                      {isPending ? "Saving..." : "Save alerts"}
-                    </Button>
-                  </div>
-                </form>
+                  <SaveRow pending={isPending}>Save alerts</SaveRow>
+                </SettingsForm>
               </Panel>
 
               <Panel title="Tables">
-                <form action={handleSave} className="flex flex-col gap-5 p-4">
+                <SettingsForm action={handleSave} className="flex flex-col gap-5 p-4">
                   <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                     <Field label="Rows per page" help="Number of items displayed per page in Materials, Formulas, Accords, and Shopping registries.">
                       <select
@@ -621,12 +637,8 @@ export function SettingsClient({
                     </Field>
                   </div>
 
-                  <div className="border-t border-ink-800 pt-4 flex justify-end">
-                    <Button type="submit" disabled={isPending}>
-                      {isPending ? "Saving..." : "Save table settings"}
-                    </Button>
-                  </div>
-                </form>
+                  <SaveRow pending={isPending}>Save table settings</SaveRow>
+                </SettingsForm>
               </Panel>
               </div>
               </div>
@@ -638,7 +650,7 @@ export function SettingsClient({
             <div className="m-settings">
               <div>
               <Panel title="Compounding & Packaging Costing Defaults">
-                <form action={handleSave} className="flex flex-col gap-5 p-4">
+                <SettingsForm action={handleSave} className="flex flex-col gap-5 p-4">
                   <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                     <Field label="Default Target Volume (ml)" help="Standard finished bottle size for dilution and cost estimation.">
                       <input
@@ -718,12 +730,8 @@ export function SettingsClient({
                     </Field>
                   </div>
 
-                  <div className="border-t border-ink-800 pt-4 flex justify-end">
-                    <Button type="submit" disabled={isPending}>
-                      {isPending ? "Saving..." : "Save Costing Defaults"}
-                    </Button>
-                  </div>
-                </form>
+                  <SaveRow pending={isPending}>Save Costing Defaults</SaveRow>
+                </SettingsForm>
               </Panel>
 
               <Panel title="Currency Exchange Rates (AED per 1 Unit)">
@@ -747,27 +755,31 @@ export function SettingsClient({
                           {e.rate.toFixed(4)}
                         </Td>
                         <Td align="right">
-                          <form action={handlePinRate} className="flex justify-end items-center gap-2">
-                            <input type="hidden" name="code" value={e.code} />
-                            <input
-                              key={e.manual ? e.rate : "auto"}
-                              type="number"
-                              step="any"
-                              min="0"
-                              required
-                              name="aedPerUnit"
-                              aria-label={`AED for 1 ${e.code}`}
-                              defaultValue={e.manual ? e.rate.toFixed(4) : ""}
-                              placeholder="Auto"
-                              className="num w-24 rounded border border-ink-700 bg-ink-950 px-2 py-1 text-right text-[11px] text-bright focus:border-jade outline-none"
-                            />
-                            <Button type="submit" variant="default" className="!py-1">
-                              Pin
-                            </Button>
-                          </form>
+                          {canEdit ? (
+                            <form action={handlePinRate} className="flex justify-end items-center gap-2">
+                              <input type="hidden" name="code" value={e.code} />
+                              <input
+                                key={e.manual ? e.rate : "auto"}
+                                type="number"
+                                step="any"
+                                min="0"
+                                required
+                                name="aedPerUnit"
+                                aria-label={`AED for 1 ${e.code}`}
+                                defaultValue={e.manual ? e.rate.toFixed(4) : ""}
+                                placeholder="Auto"
+                                className="num w-24 rounded border border-ink-700 bg-ink-950 px-2 py-1 text-right text-[11px] text-bright focus:border-jade outline-none"
+                              />
+                              <Button type="submit" variant="default" className="!py-1">
+                                Pin
+                              </Button>
+                            </form>
+                          ) : (
+                            <span className="text-mute">{e.manual ? "Set by hand" : "Auto"}</span>
+                          )}
                         </Td>
                         <Td align="right">
-                          {e.manual && (
+                          {e.manual && canEdit && (
                             <form action={handleClearRate}>
                               <input type="hidden" name="code" value={e.code} />
                               <Button type="submit" variant="danger" className="!py-1">
@@ -810,11 +822,11 @@ export function SettingsClient({
           )}
 
           {/* TAB 5: AI & SYSTEM */}
-          {activeTab === "intelligence" && (
+          {isOwner && activeTab === "intelligence" && (
             <div className="m-settings">
               <div>
               <Panel title="Olfactory AI Intelligence">
-                <form action={handleSave} className="flex flex-col gap-5 p-4">
+                <SettingsForm action={handleSave} className="flex flex-col gap-5 p-4">
                   <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                     <Field
                       label="Aromachemical Identification Model"
@@ -886,12 +898,8 @@ export function SettingsClient({
                     </Field>
                   </div>
 
-                  <div className="border-t border-ink-800 pt-4 flex justify-end">
-                    <Button type="submit" disabled={isPending}>
-                      {isPending ? "Saving..." : "Save AI Configuration"}
-                    </Button>
-                  </div>
-                </form>
+                  <SaveRow pending={isPending}>Save AI Configuration</SaveRow>
+                </SettingsForm>
               </Panel>
 
               <BackupPanel />
@@ -917,6 +925,12 @@ export function SettingsClient({
                 </dl>
               </Panel>
               </div>
+            </div>
+          )}
+
+          {/* TAB 6: MY ACCOUNT, open to everybody. The rest of Settings needs its permission. */}
+          {activeTab === "account" && (
+            <div className="m-settings">
               <div>
               <Panel title="Security & Confidentiality">
                 <div className="flex items-center justify-between gap-4 p-4">
@@ -985,7 +999,6 @@ export function SettingsClient({
             </div>
           )}
 
-          {/* TAB 6: PROFILE & IDENTITY */}
         </div>
       </div>
 

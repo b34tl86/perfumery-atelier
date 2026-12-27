@@ -1,5 +1,7 @@
-import { requireSession } from "@/lib/auth";
-import { LinkButton, Panel } from "@/components/ui";
+import { permissionsOf, requireSession } from "@/lib/auth";
+import { MODULES, allows, type ModuleKey } from "@/lib/permissions";
+import { visibleData } from "@/lib/visibleData";
+import { LinkButton, PageHeader, Panel } from "@/components/ui";
 import { BenchDashboard } from "@/components/BenchDashboard";
 import { getBenchData, listBatches, listEvaluations, listStockMoveTimes } from "@/db/queries";
 import type { ActivityEvent } from "@/lib/activity";
@@ -11,15 +13,27 @@ import { loadShownCurrency } from "@/lib/fx";
 export const dynamic = "force-dynamic";
 
 export default async function Dashboard() {
-  await requireSession();
+  const p = permissionsOf(await requireSession());
+  const sees = (module: ModuleKey) => allows(p, module, "view");
+  // Shopping shows the shelf too. With neither, a formula's materials are read for its own figures only.
+  const shelf = sees("materials") || sees("shopping");
+  if (!shelf && !["formulas", "production", "evaluations"].some((m) => sees(m as ModuleKey)))
+    return (
+      <div className="space-y-4">
+        <PageHeader title="Overview" />
+        <p className="text-dim">
+          {MODULES.some(({ key }) => sees(key)) ? "Choose a page from the menu to start." : "You do not have access to any part of the bench yet. Ask the superadmin."}
+        </p>
+      </div>
+    );
   // A day more than the chart's longest period, so no time zone falls short.
   const since = new Date(new Date().getTime() - 31 * 86_400_000);
   const [{ ingredients, accords, formulas, settings }, evaluations, batches, stockMoves] =
     await Promise.all([
-      getBenchData(),
-      listEvaluations(),
-      listBatches(),
-      listStockMoveTimes(since),
+      getBenchData().then((d) => visibleData(d, p, sees("formulas") ? "formulas" : "shopping")),
+      sees("evaluations") ? listEvaluations() : [],
+      sees("production") ? listBatches() : [],
+      shelf ? listStockMoveTimes(since) : [],
       loadShownCurrency(),
     ]);
 
@@ -48,8 +62,9 @@ export default async function Dashboard() {
   const today = new Date().toISOString().slice(0, 10);
   const readyLots = batches.filter((b) => readyOn(b.date, settings.maturationDays, settings.macerationDays) <= today).length;
 
+  // Said only to somebody who sees all three lists.
   const empty =
-    liveIngredients.length === 0 && liveFormulas.length === 0 && liveAccords.length === 0;
+    liveIngredients.length === 0 && liveFormulas.length === 0 && liveAccords.length === 0 && (["materials", "formulas", "accords"] as const).every(sees);
 
   if (empty) {
     return (
@@ -62,8 +77,8 @@ export default async function Dashboard() {
             and costing all build on that library.
           </p>
           <div className="flex justify-center gap-2 pt-2">
-            <LinkButton href="/ingredients">Add materials</LinkButton>
-            <LinkButton href="/formulas">Create a formula</LinkButton>
+            {allows(p, "materials", "edit") && <LinkButton href="/ingredients">Add materials</LinkButton>}
+            {allows(p, "formulas", "edit") && <LinkButton href="/formulas">Create a formula</LinkButton>}
           </div>
         </div>
       </Panel>
@@ -72,6 +87,7 @@ export default async function Dashboard() {
 
   return (
     <BenchDashboard
+      permissions={p}
       ingredients={ingredients}
       accords={accords}
       formulas={formulas}

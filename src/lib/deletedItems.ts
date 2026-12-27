@@ -1,4 +1,5 @@
 import { grams } from "./format";
+import { allows, mayName, type Permissions } from "./permissions";
 
 /**
  * Deleting on the bench hides a record; it does not erase it. This turns the
@@ -35,6 +36,18 @@ export interface MaterialUses {
   made: Drawn[];
 }
 
+/** The same uses, with "a formula" in place of a name this person may not know. */
+export function hideNames({ formulas, accords, oils, made }: MaterialUses, p: Permissions): MaterialUses {
+  const call = <T extends { name: string }>(rows: T[], known: boolean, name: string) => (known ? rows : rows.map((r) => ({ ...r, name })));
+  return {
+    formulas: call(formulas, mayName(p, "formulas"), "a formula"),
+    accords: call(accords, mayName(p, "accords"), "an accord"),
+    oils: call(oils, mayName(p, "oils"), "an inspired oil"),
+    // Batches and bottling runs come in one list, so a code is given only to who may open both.
+    made: allows(p, "production", "view") && allows(p, "oils", "view") ? made : made.map((m) => ({ ...m, code: "" })),
+  };
+}
+
 /** Where each material is used, split by whether erasing it would break something or only something already deleted. */
 export function materialUse({ formulas, accords, oils, made }: MaterialUses): Map<string, { neededBy: Set<string>; missedBy: Set<string> }> {
   const use = new Map<string, { neededBy: Set<string>; missedBy: Set<string> }>();
@@ -51,7 +64,7 @@ export function materialUse({ formulas, accords, oils, made }: MaterialUses): Ma
   }
   for (const r of recipes) for (const c of r.components) note(c.refId, needed.has(r.id), r.name);
   for (const o of oils) for (const a of o.additives) note(a.ingredientId, !o.deletedAt, o.name);
-  for (const m of made) for (const d of m.deductions) note(d.ingredientId, true, `batch ${m.code}`);
+  for (const m of made) for (const d of m.deductions) note(d.ingredientId, true, m.code ? `batch ${m.code}` : "a batch");
   return use;
 }
 

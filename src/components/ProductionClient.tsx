@@ -1,11 +1,11 @@
 "use client";
 
-import { useBenchPrefs } from "./bench-prefs";
+import { useBenchPrefs, useCan } from "./bench-prefs";
 import { useCompactRows } from "./compact-rows-store";
 import { printBrand } from "@/lib/brandAssets";
 import { useEffect, useMemo, useState, type ReactNode } from "react";
-import Link from "next/link";
-import type { Accord, Batch, Ingredient, Settings, FormulaSummary } from "@/db/schema";
+import type { Accord, Batch, Ingredient, FormulaSummary } from "@/db/schema";
+import type { PageSettings } from "@/lib/visibleData";
 import { analyseFormula, costBatch, stockDraw } from "@/lib/calc";
 import type { Bottle } from "@/lib/dilutionBottles";
 import { findAlcoholIngredient } from "@/lib/inspiredOilStock";
@@ -25,6 +25,7 @@ import {
   Th,
   ToolField,
   Tr,
+  MaybeLink,
   MoreMenu,
   ViewSwitch,
   type ViewMode,
@@ -64,7 +65,7 @@ export function ProductionClient({
   formulas: FormulaSummary[];
   ingredients: Ingredient[];
   accords: Accord[];
-  settings: Settings;
+  settings: PageSettings;
   /** Diluted bottles: a batch uses these before the neat material. */
   bottles: Bottle[];
   /** Saved label templates, offered after the built-in labels. */
@@ -77,6 +78,7 @@ export function ProductionClient({
   /** Deep link: ?formula=<id> also preselects that formula. */
   startFormulaId?: string;
 }) {
+  const can = useCan();
   const [open, setOpen] = useState(startOpen);
   const [query, setQuery] = useState("");
   const [view, setView] = useState<ViewMode>("list");
@@ -192,9 +194,11 @@ export function ProductionClient({
         actions={
           <>
             <ExportMenu rows={rows} columns={batchColumns} title="Production batches" />
-            <Button variant="primary" size="md" onClick={() => setOpen((o) => !o)}>
-              {open ? "Cancel" : "+ Record batch"}
-            </Button>
+            {can("production", "edit") && (
+              <Button variant="primary" size="md" onClick={() => setOpen((o) => !o)}>
+                {open ? "Cancel" : "+ Record batch"}
+              </Button>
+            )}
           </>
         }
       />
@@ -251,9 +255,9 @@ export function ProductionClient({
                     <div className="flex min-w-0 items-center gap-2.5">
                       <IdTag>{b.code}</IdTag>
                       {f ? (
-                        <Link href={`/formulas/${f.id}`} className={`${cards ? "min-w-0 [overflow-wrap:anywhere]" : "truncate"} text-[14.5px] font-medium text-bright hover:text-jade`}>
+                        <MaybeLink href={can("formulas", "view") ? `/formulas/${f.id}` : undefined} className={`${cards ? "min-w-0 [overflow-wrap:anywhere]" : "truncate"} text-[14.5px] font-medium text-bright hover:text-jade`}>
                           {f.name} v{f.version}
-                        </Link>
+                        </MaybeLink>
                       ) : (
                         <span className="text-danger">· deleted ·</span>
                       )}
@@ -269,9 +273,11 @@ export function ProductionClient({
                       >
                         Label
                       </Button>
-                      <MoreMenu about={`More for batch ${b.code}`}>
-                        <button type="button" className={`${menuItem} !text-danger`} onClick={() => setDeleteTarget(b)}>Delete batch</button>
-                      </MoreMenu>
+                      {can("production", "full") && (
+                        <MoreMenu about={`More for batch ${b.code}`}>
+                          <button type="button" className={`${menuItem} !text-danger`} onClick={() => setDeleteTarget(b)}>Delete batch</button>
+                        </MoreMenu>
+                      )}
                     </div>
                   </div>
                   <div className="m-bar h-1.5 overflow-hidden rounded-full bg-ink-800" role="img" aria-label={status}>
@@ -304,8 +310,7 @@ export function ProductionClient({
           </p>
           <p>
             <span className="text-dim">Ready</span> adds {settings.maturationDays} days of concentrate
-            maturation and {settings.macerationDays} days of maceration to the batch date. Change
-            either in Settings.
+            maturation and {settings.macerationDays} days of maceration to the batch date.{can("settings", "edit") && " Change either in Settings."}
           </p>
           <p>
             <span className="text-dim">Stock.</span> Recording a batch draws its materials
@@ -372,7 +377,7 @@ function LabelDialog({
   batch: Batch;
   formula: FormulaSummary;
   formulas: FormulaSummary[];
-  settings: Settings;
+  settings: PageSettings;
   templates: LabelTemplate[];
   assets: AssetInfo[];
   oils: TitleOil[];
@@ -380,6 +385,7 @@ function LabelDialog({
 }) {
   const format = labelFormat(settings.labelFormat);
   const prefs = useBenchPrefs();
+  const can = useCan();
 
   const { title, source } = useMemo(() => resolveTitle({ batchId: b.id, formula: f, formulas, oils }), [b.id, f, formulas, oils]);
   const savedName = oils.find((o) => o.id === `batch-${b.id}` && !o.deletedAt)?.internalName ?? "";
@@ -403,11 +409,13 @@ function LabelDialog({
       title={`Labels for ${b.code}`}
       subtitle={`${f.name} v${f.version}`}
       nameField={
-        <InternalNameField
-          saved={savedName}
-          save={(name) => saveBatchInternalName(b.id, name)}
-          hint="Saved on this batch, for every label printed from it."
-        />
+        can("production", "edit") && (
+          <InternalNameField
+            saved={savedName}
+            save={(name) => saveBatchInternalName(b.id, name)}
+            hint="Saved on this batch, for every label printed from it."
+          />
+        )
       }
       builtIn={[
         { key: "bench", name: "Bench (built-in)", hint: "Formula, batch code, made and ready dates, size and strength", format, html: html("bench") },
@@ -439,7 +447,7 @@ function BatchForm({
   formulas: FormulaSummary[];
   ingredients: Ingredient[];
   accords: Accord[];
-  settings: Settings;
+  settings: PageSettings;
   bottles: Bottle[];
   startFormulaId?: string;
   onDone: () => void;

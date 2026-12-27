@@ -1,10 +1,11 @@
 "use client";
 
-import Link from "next/link";
+import { MaybeLink } from "./ui";
 import { findSubstitutes } from "@/lib/calc";
 import type { Ingredient } from "@/db/schema";
 import { grams } from "@/lib/format";
 import type { VisibleUse } from "@/lib/permissions";
+import { useCan } from "./bench-prefs";
 
 function Count({ n, one, many }: { n: number; one: string; many: string }) {
   return (
@@ -30,6 +31,7 @@ export function UsedIn({
   library: Ingredient[];
   loading: boolean;
 }) {
+  const can = useCan();
   const subs = findSubstitutes(material, library, { limit: 4 });
 
   if (loading) {
@@ -70,15 +72,15 @@ export function UsedIn({
           <div className="mb-1 text-[11px] font-medium text-mute">Formulas</div>
           <div className="flex flex-wrap gap-1.5">
             {used.formulas.map((f) => (
-              <Link
+              <MaybeLink
                 key={f.id}
-                href={`/formulas/${f.id}`}
+                href={can("formulas", "view") ? `/formulas/${f.id}` : undefined}
                 className="rounded border border-ink-600 bg-ink-800 px-1.5 py-0.5 text-[11px] text-dim hover:text-bright"
                 title={f.direct ? "dosed directly" : `via ${f.via.join(", ")}`}
               >
                 {f.name} v{f.version}
                 {!f.direct && <span className="ml-1 text-mute">via {f.via.join(", ")}</span>}
-              </Link>
+              </MaybeLink>
             ))}
           </div>
         </div>
@@ -89,13 +91,13 @@ export function UsedIn({
           <div className="mb-1 text-[11px] font-medium text-mute">Accords</div>
           <div className="flex flex-wrap gap-1.5">
             {used.accords.map((a) => (
-              <Link
+              <MaybeLink
                 key={a.id}
-                href={`/accords?open=${a.id}`}
+                href={can("accords", "view") ? `/accords?open=${a.id}` : undefined}
                 className="rounded border border-jade-dim bg-jade-muted px-1.5 py-0.5 text-[11px] text-jade hover:bg-jade-muted"
               >
                 {a.name}
-              </Link>
+              </MaybeLink>
             ))}
           </div>
         </div>
@@ -125,16 +127,16 @@ export function UsedIn({
           </div>
           <div className="flex flex-wrap gap-1.5">
             {subs.map((s) => (
-              <Link
+              <MaybeLink
                 key={s.ingredient.id}
-                href={`/ingredients?open=${s.ingredient.id}`}
+                href={can("materials", "view") ? `/ingredients?open=${s.ingredient.id}` : undefined}
                 title={s.why.join(" · ")}
                 className={`rounded border border-ink-700 px-1.5 py-0.5 text-[11px] ${
                   s.inStock ? "text-dim hover:text-bright" : "text-mute"
                 }`}
               >
                 {s.ingredient.name}
-              </Link>
+              </MaybeLink>
             ))}
           </div>
         </div>

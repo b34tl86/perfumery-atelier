@@ -1,8 +1,9 @@
-import { requireSession } from "@/lib/auth";
+import { requireAccess } from "@/lib/auth";
 import { IngredientsClient } from "@/components/IngredientsClient";
 import { listIngredients, listPhotoVersions, getSettings } from "@/db/queries";
 import { getRates } from "@/lib/fx";
 import { materialView } from "@/lib/format";
+import { photosOf } from "@/lib/visibleData";
 
 export const dynamic = "force-dynamic";
 export const metadata = { title: "Materials — Atelier" };
@@ -12,7 +13,7 @@ export default async function IngredientsPage({
 }: {
   searchParams: Promise<{ open?: string; new?: string; own?: string }>;
 }) {
-  await requireSession();
+  await requireAccess("materials", "view");
   const [ingredients, photos, settings, rates, { open, new: isNew, own }] = await Promise.all([
     listIngredients(),
     listPhotoVersions(),
@@ -25,7 +26,7 @@ export default async function IngredientsPage({
   return (
     <IngredientsClient
       ingredients={ingredients}
-      photos={photos}
+      photos={photosOf(photos, ingredients)}
       openId={open}
       startNew={isNew === "1"}
       startOwnership={own ?? ""}

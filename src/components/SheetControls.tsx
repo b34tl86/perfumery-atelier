@@ -3,6 +3,7 @@
 import type { ReactNode } from "react";
 import { labelize } from "@/lib/format";
 import { familyNames } from "@/lib/materialLists";
+import { useCan } from "./bench-prefs";
 import { SearchInput, NumberInput } from "./ui";
 
 /**
@@ -52,6 +53,7 @@ export function SheetControls({
   /** What only one sheet has, such as a formula's concentration. */
   extra?: ReactNode;
 }) {
+  const canEdit = useCan()(`${noun}s`, "edit");
   const segment = (on: boolean) =>
     `rounded-[8px] px-2.5 py-1 text-[11px] font-medium transition-all ${
       on ? "m-bevel-raised text-bright" : "border border-transparent text-mute hover:text-bright"
@@ -96,52 +98,64 @@ export function SheetControls({
         <option value="tenacity">Tenacity</option>
         <option value="cost">Cost contribution</option>
       </select>
-      <select value={norm} onChange={(e) => onNorm(e.target.value)} disabled={normDisabled} className="shrink-0" aria-label="Normalise the parts">
-        <option value="">Normalise…</option>
-        <option value="1000">to 1000 parts</option>
-        <option value="100">to 100%</option>
-        <option value="anchor">around a material…</option>
-      </select>
+      {canEdit && (
+        <select value={norm} onChange={(e) => onNorm(e.target.value)} disabled={normDisabled} className="shrink-0" aria-label="Normalise the parts">
+          <option value="">Normalise…</option>
+          <option value="1000">to 1000 parts</option>
+          <option value="100">to 100%</option>
+          <option value="anchor">around a material…</option>
+        </select>
+      )}
 
       {/* How the batch is made: kept together, so a wrap never splits it. */}
       <div className="flex basis-full flex-wrap items-center gap-x-2.5 gap-y-2">
-        <div className="m-well flex items-center rounded-[11px] p-0.5" role="group" aria-label="When a dilution changes, keep">
-          <button
-            type="button"
-            aria-pressed={holdNeat}
-            onClick={() => onHoldNeat(true)}
-            className={segment(holdNeat)}
-            title="Keep the neat amount: changing a line's dilution adjusts its parts, so the material in the batch stays the same."
-          >
-            <span>Neat</span>
-          </button>
-          <button
-            type="button"
-            aria-pressed={!holdNeat}
-            onClick={() => onHoldNeat(false)}
-            className={segment(!holdNeat)}
-            title="Keep the line weight: changing a line's dilution leaves its parts alone, so the line weighs the same but carries more or less material."
-          >
-            <span>Weigh</span>
-          </button>
-        </div>
+        {canEdit && (
+          <div className="m-well flex items-center rounded-[11px] p-0.5" role="group" aria-label="When a dilution changes, keep">
+            <button
+              type="button"
+              aria-pressed={holdNeat}
+              onClick={() => onHoldNeat(true)}
+              className={segment(holdNeat)}
+              title="Keep the neat amount: changing a line's dilution adjusts its parts, so the material in the batch stays the same."
+            >
+              <span>Neat</span>
+            </button>
+            <button
+              type="button"
+              aria-pressed={!holdNeat}
+              onClick={() => onHoldNeat(false)}
+              className={segment(!holdNeat)}
+              title="Keep the line weight: changing a line's dilution leaves its parts alone, so the line weighs the same but carries more or less material."
+            >
+              <span>Weigh</span>
+            </button>
+          </div>
+        )}
         <label className="flex items-center gap-1.5">
           <span className="text-[11px] font-medium text-mute">Batch</span>
           {/* One field: type any amount, or pick a usual size from its list. */}
-          <NumberInput
-            step="0.1"
-            min="0"
-            list={`${noun}-batch-sizes`}
-            value={batchSize}
-            onChange={(e) => onBatchSize(Number(e.target.value))}
-            aria-label="Batch size in grams"
-            className="num w-[4.5rem] text-right text-xs"
-          />
-          <datalist id={`${noun}-batch-sizes`}>
-            {batchPresets.map((size) => (
-              <option key={size} value={size} />
-            ))}
-          </datalist>
+          {canEdit ? (
+            <>
+              <NumberInput
+                step="0.1"
+                min="0"
+                list={`${noun}-batch-sizes`}
+                value={batchSize}
+                onChange={(e) => onBatchSize(Number(e.target.value))}
+                aria-label="Batch size in grams"
+                className="num w-[4.5rem] text-right text-xs"
+              />
+              <datalist id={`${noun}-batch-sizes`}>
+                {batchPresets.map((size) => (
+                  <option key={size} value={size} />
+                ))}
+              </datalist>
+            </>
+          ) : (
+            <select value={batchSize} onChange={(e) => onBatchSize(Number(e.target.value))} aria-label="Batch size in grams">
+              {[...new Set([...batchPresets, batchSize])].sort((a, b) => a - b).map((size) => <option key={size} value={size}>{size}</option>)}
+            </select>
+          )}
           <span className="text-[11px] text-mute">g</span>
         </label>
         {extra}

@@ -6,12 +6,14 @@ import { saveAccord, convertAccordToFormula } from "@/app/actions";
 import { Button, Panel } from "./ui";
 import { CLASSIFICATIONS, labelize } from "@/lib/format";
 import { familyNames } from "@/lib/materialLists";
+import { useCan } from "./bench-prefs";
 
 export function AccordMeta({
   accord,
 }: {
   accord: Accord;
 }) {
+  const canEdit = useCan()("accords", "edit");
   const [editing, setEditing] = useState(false);
 
   return (
@@ -23,7 +25,7 @@ export function AccordMeta({
           <span className="rounded-full border border-jade-dim bg-jade-muted px-2 py-0.5 text-[11px] font-medium text-jade">
             Editing
           </span>
-        ) : (
+        ) : canEdit && (
           <div className="flex items-center gap-2">
             <Button
               onClick={(e) => {
@@ -53,7 +55,7 @@ export function AccordMeta({
           {accord.notes ? (
             <p className="whitespace-pre-wrap text-[12px] leading-relaxed text-dim">{accord.notes}</p>
           ) : (
-            <p className="text-[11px] text-mute">No notes yet. Use Edit details to describe this accord.</p>
+            <p className="text-[11px] text-mute">No notes yet.{canEdit && " Use Edit details to describe this accord."}</p>
           )}
           {accord.sourceUrl && (
             <a href={accord.sourceUrl} target="_blank" rel="noreferrer" className="block truncate text-[11px] text-jade hover:underline">

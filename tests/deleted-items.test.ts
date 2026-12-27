@@ -42,7 +42,7 @@ test("nothing deleted gives an empty list, and a row without a date sorts last i
 test("the page is behind sign-in, lists only deleted records, and is in the sidebar", () => {
   const read = (...p: string[]) => fs.readFileSync(path.join(__dirname, "..", "src", ...p), "utf8");
   const page = read("app", "deleted", "page.tsx");
-  assert.ok(page.indexOf("await requireSession()") > -1 && page.indexOf("await requireSession()") < page.indexOf("listDeleted("), "session first, then the data");
+  assert.ok(page.indexOf("await requireAny(") > -1 && page.indexOf("await requireAny(") < page.indexOf("listDeleted("), "permission first, then the data");
   const queries = read("db", "queries.ts");
   const fn = queries.slice(queries.indexOf("export async function listDeleted"));
   assert.equal((fn.slice(0, fn.indexOf("\n}\n")).match(/isNotNull\(\w+\.deletedAt\)/g) ?? []).length, 4, "all four tables, deleted rows only");

@@ -1,10 +1,10 @@
 "use client";
 
-import Link from "next/link";
 import { useState } from "react";
 import type { Evaluation } from "@/db/schema";
 import { labelize } from "@/lib/format";
-import { Empty, IdTag, SearchInput, SortField, ToolField } from "./ui";
+import { useCan } from "./bench-prefs";
+import { Empty, IdTag, MaybeLink, SearchInput, SortField, ToolField } from "./ui";
 
 type Row = Pick<Evaluation, "id" | "formulaId" | "date" | "timepoint" | "substrate" | "rating" | "impression" | "action"> & {
   /** Null once the formula is deleted. */
@@ -13,6 +13,8 @@ type Row = Pick<Evaluation, "id" | "formulaId" | "date" | "timepoint" | "substra
 
 /** Every assessment as a card, newest first until sorted otherwise. */
 export function EvaluationsList({ rows }: { rows: Row[] }) {
+  const can = useCan();
+  const canOpen = can("formulas", "view");
   const [q, setQ] = useState("");
   const [sort, setSort] = useState<"date" | "rating" | "timepoint" | "formula">("date");
   const [desc, setDesc] = useState(true);
@@ -36,7 +38,7 @@ export function EvaluationsList({ rows }: { rows: Row[] }) {
       </div>
       {shown.length === 0 && (
         <section className="ov-card m-section">
-          <Empty>{rows.length ? "No matching evaluations." : "No assessments yet. Log them from a formula's page as it develops on the blotter."}</Empty>
+          <Empty>{rows.length ? "No matching evaluations." : `No assessments yet.${canOpen && can("evaluations", "edit") ? " Log them from a formula's page as it develops on the blotter." : ""}`}</Empty>
         </section>
       )}
       <div className="m-cards">
@@ -44,7 +46,7 @@ export function EvaluationsList({ rows }: { rows: Row[] }) {
           <article key={e.id} className="ov-card m-section min-w-0">
             <div className="flex flex-wrap items-center justify-between gap-3">
               <h2 className="text-[18px] font-medium tracking-[-0.01em]">
-                {e.formula ? <Link href={`/formulas/${e.formulaId}`} className="text-bright hover:text-jade">{e.formula}</Link> : <span className="text-danger">· deleted ·</span>}
+                {e.formula ? <MaybeLink href={canOpen ? `/formulas/${e.formulaId}` : undefined} className="text-bright hover:text-jade">{e.formula}</MaybeLink> : <span className="text-danger">· deleted ·</span>}
               </h2>
               <IdTag>{labelize(e.substrate)} +{e.timepoint}h</IdTag>
             </div>

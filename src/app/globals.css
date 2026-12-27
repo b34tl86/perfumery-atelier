@@ -697,6 +697,7 @@ body.privacy-mode .obfuscated {
     color: var(--color-mute);
   }
   .sheet .sheet-comment:has(input:placeholder-shown):not(:focus-within),
+  .sheet .sheet-comment:has(span:empty),
   .sheet th:is(.sheet-comment, .sheet-actions),
   .sheet :is(.sheet-sub, .sheet-total) :is(.sheet-comment, .sheet-actions) {
     display: none;

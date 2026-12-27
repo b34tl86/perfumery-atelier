@@ -3,6 +3,7 @@
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { restoreItems } from "@/app/actions";
+import { useCan } from "./bench-prefs";
 
 /**
  * Puts a deleted material back in the library from wherever it is seen: a
@@ -19,6 +20,8 @@ export function PutBackButton({
   const router = useRouter();
   const [pending, start] = useTransition();
   const [failed, setFailed] = useState(false);
+  const canPutBack = useCan()("materials", "full");
+  if (!canPutBack) return null;
 
   return (
     <button

@@ -1,14 +1,15 @@
-import { requireSession } from "@/lib/auth";
+import { permissionsOf, requireAccess } from "@/lib/auth";
 import { EvaluationsList } from "@/components/EvaluationsList";
 import { LinkButton, PageHeader } from "@/components/ui";
 import { listEvaluations, listFormulas } from "@/db/queries";
 import { n1 } from "@/lib/format";
+import { allows } from "@/lib/permissions";
 
 export const dynamic = "force-dynamic";
 export const metadata = { title: "Evaluations — Atelier" };
 
 export default async function EvaluationsPage() {
-  await requireSession();
+  const p = permissionsOf(await requireAccess("evaluations", "view"));
   const [evaluations, formulas] = await Promise.all([listEvaluations(), listFormulas()]);
   const byId = new Map(formulas.map((f) => [f.id, f]));
 
@@ -27,7 +28,7 @@ export default async function EvaluationsPage() {
             ? "Wear tests and blotter notes"
             : `${evaluations.length} assessments of ${new Set(evaluations.map((e) => e.formulaId)).size} formulas · mean rating ${n1(avg)} · ${withActions.length} open actions`
         }
-        actions={<LinkButton href="/formulas" variant="primary">Choose a formula to assess</LinkButton>}
+        actions={allows(p, "evaluations", "edit") && allows(p, "formulas", "view") && <LinkButton href="/formulas" variant="primary">Choose a formula to assess</LinkButton>}
       />
       <EvaluationsList
         rows={evaluations.map((e) => {

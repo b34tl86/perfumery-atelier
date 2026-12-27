@@ -5,7 +5,7 @@ import Link from "next/link";
 import { Modal } from "./Modal";
 import { Button, Empty, NoteTag } from "./ui";
 import { grams, n1, n2 } from "@/lib/format";
-import { useBenchPrefs } from "./bench-prefs";
+import { useBenchPrefs, useCan } from "./bench-prefs";
 import { recordWeighBatch } from "@/app/actions";
 import { gramsIn, loadProgress, makeProgress, restoreProgress, sameGrams, scaleUp, storeProgress, type WeighProgress } from "@/lib/weighProgress";
 
@@ -102,6 +102,7 @@ function WeighSession({
 }: WeighModeProps) {
   // The balance's precision, from Settings. Stock is still kept to the milligram.
   const { weighDecimals } = useBenchPrefs();
+  const canRecord = useCan()("production", "edit");
   const g = (v: number) => grams(v, weighDecimals);
   const [order, setOrder] = useState<"note" | "weight">("note");
   const awake = useScreenAwake();
@@ -268,7 +269,7 @@ function WeighSession({
             <Button type="button" className="ml-auto" onClick={onClose}>
               Close
             </Button>
-            {formulaId ? (
+            {!canRecord ? null : formulaId ? (
               <Button
                 type="button"
                 variant="primary"

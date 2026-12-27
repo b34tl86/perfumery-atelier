@@ -88,7 +88,7 @@ export async function loadSuppliers() {
 }
 
 /** Every maker, origin, type, family and sub-family in use or kept in Settings. */
-export async function loadListNames(): Promise<Lists> {
+export async function loadListNames(withAccords = true): Promise<Lists> {
   const db = getDb();
   const [saved, materials, blends] = await Promise.all([
     getSettings(),
@@ -96,7 +96,7 @@ export async function loadListNames(): Promise<Lists> {
       .select({ maker: ingredients.maker, origin: ingredients.origin, type: ingredients.type, family: ingredients.family, tags: ingredients.tags })
       .from(ingredients)
       .where(isNull(ingredients.deletedAt)),
-    db.selectDistinct({ family: accords.family }).from(accords).where(isNull(accords.deletedAt)),
+    withAccords ? db.selectDistinct({ family: accords.family }).from(accords).where(isNull(accords.deletedAt)) : [],
   ]);
   return namesIn(materials, blends, parseLists(saved.materialLists));
 }

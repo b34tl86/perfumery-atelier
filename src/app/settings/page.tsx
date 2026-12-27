@@ -1,10 +1,11 @@
 import { aiChoices, savedKeys } from "@/lib/aiWrapper";
-import { requireSession } from "@/lib/auth";
+import { isOwner, permissionsOf, requireSession } from "@/lib/auth";
+import { allows } from "@/lib/permissions";
 import { getSettings, listAccords, listBrandAssets, listIngredients, toClientSettings } from "@/db/queries";
 import { CURRENCY_COOKIE, currencyOf, BASE, CURRENCIES, FALLBACK_RATES } from "@/lib/currency";
 import { getRates, listRates } from "@/lib/fx";
 import { LIST_KEYS, listRows, parseLists, type ListKey, type ListRow } from "@/lib/materialLists";
-import { parseLookup } from "@/lib/lookupSettings";
+import { DEFAULT_LOOKUP, parseLookup } from "@/lib/lookupSettings";
 import { parseSuppliers, supplierRows } from "@/lib/suppliers";
 import { cookies } from "next/headers";
 import { SettingsClient } from "@/components/SettingsClient";
@@ -15,6 +16,19 @@ export const metadata = { title: "Settings — Atelier" };
 
 export default async function SettingsPage() {
   const account = await requireSession();
+  const owner = isOwner(account);
+  // Without Settings access there is only My account, so nothing else is read or sent.
+  if (!allows(permissionsOf(account), "settings", "view")) {
+    return (
+      <SettingsClient
+        settings={{}}
+        account={{ email: account.email, name: account.name }}
+        entries={[]}
+        lists={{ maker: [], origin: [], type: [], family: [], sub: [] }}
+        lookup={DEFAULT_LOOKUP}
+      />
+    );
+  }
   const jar = await cookies();
   const [settings, rates, rows, ingredients, brandAssets, accords] = await Promise.all([getSettings(), getRates(), listRates(), listIngredients(), listBrandAssets(), listAccords()]);
   const kept = parseLists(settings.materialLists);
@@ -31,24 +45,25 @@ export default async function SettingsPage() {
     };
   });
 
-  const aiGatewayConnected = !!(
+  const aiGatewayConnected = owner && !!(
     process.env.OMNIROUTE_API_KEY ||
     aiChoices(savedKeys(settings)).length
   );
 
   return (
     <SettingsClient 
-      settings={toClientSettings(settings)}
-      hasGoogleKey={!!settings.googleApiKey}
-      hasOpenaiKey={!!settings.openaiApiKey}
-      hasAnthropicKey={!!settings.anthropicApiKey}
+      settings={{ ...toClientSettings(settings), aiModel: owner ? settings.aiModel : null }}
+      isOwner={owner}
+      hasGoogleKey={owner && !!settings.googleApiKey}
+      hasOpenaiKey={owner && !!settings.openaiApiKey}
+      hasAnthropicKey={owner && !!settings.anthropicApiKey}
       account={{ email: account.email, name: account.name }}
       entries={entries} 
       aiGatewayConnected={aiGatewayConnected}
       suppliers={supplierRows(ingredients, parseSuppliers(settings.supplierShops))}
       lists={lists}
       lookup={parseLookup(settings.lookupOrder)}
-      ingredients={ingredients}
+      ingredients={ingredients.map(({ id, name }) => ({ id, name }))}
       brandAssets={brandAssets}
       scheme={schemeOf(jar.get(THEME_COOKIE)?.value)}
       currency={currencyOf(jar.get(CURRENCY_COOKIE)?.value)}

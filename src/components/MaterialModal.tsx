@@ -9,6 +9,7 @@ import { FamilyTile } from "./icons";
 import { MaterialEditor, useMaterialEditor } from "./MaterialEditor";
 import { type MaterialPhotoState, PhotoView, useMaterialPhoto } from "./MaterialPhoto";
 import { UsedIn } from "./UsedIn";
+import { useCan } from "./bench-prefs";
 import { DilutionBottles } from "./DilutionBottles";
 import { Button, DeleteConfirmModal, NoteTag, Tag, NumberInput } from "./ui";
 import { grams, labelize } from "@/lib/format";
@@ -69,6 +70,9 @@ function MaterialView({
   onEnrich: () => void;
   rates?: Record<string, number>;
 }) {
+  const can = useCan();
+  const canEdit = can("materials", "edit");
+  const canMove = canEdit || can("shopping", "edit");
   const preferred = i.suppliers.find((o) => o.preferred) ?? i.suppliers[0];
   /** A supplier's price in AED for one gram, at today's rate when the rates are here. */
   const perGram = (o: SupplierOffer) =>
@@ -193,7 +197,7 @@ function MaterialView({
           </button>
         </div>
 
-        {viewTab === "ledger" && (
+        {viewTab === "ledger" && canMove && (
           <Button
             type="button"
             onClick={() => setQuickAdjustOpen((v) => !v)}
@@ -211,7 +215,7 @@ function MaterialView({
             photo={photo}
             name={i.name}
             hasLink={photoPages(i.suppliers.map((o) => o.url ?? "")).length > 0}
-            onFind={onFindPhoto}
+            onFind={canEdit ? onFindPhoto : undefined}
             onAddLink={() => onEdit("inventory")}
           />
           {/* What decides whether and how much to use: read these first. */}
@@ -225,7 +229,7 @@ function MaterialView({
             <Stat
               label="Price per gram"
               value={costPerG > 0 ? costMoney(costPerG, 0, { decimals: 2 }) : "No price"}
-              note={preferred ? [preferred.name, preferred.packSizeG && `${preferred.packSizeG} g pack`].filter(Boolean).join(" · ") : costPerG > 0 ? "Typed in, no supplier" : "Add a supplier"}
+              note={preferred ? [preferred.name, preferred.packSizeG && `${preferred.packSizeG} g pack`].filter(Boolean).join(" · ") : costPerG > 0 ? "Typed in, no supplier" : canEdit ? "Add a supplier" : "No supplier"}
               tone={costPerG > 0 ? undefined : "text-warn"}
             />
             <Stat
@@ -279,22 +283,22 @@ function MaterialView({
                 </span>
                 <p className="text-[11px] text-mute mt-0.5">
                   {!effectiveOwned
-                    ? "Record a delivery when it arrives."
+                    ? canMove && "Record a delivery when it arrives."
                     : effectiveLowStock
                       ? `Used in ${formulaCount} ${formulaCount === 1 ? "recipe" : "recipes"}. Order before you weigh the next batch.`
                       : isExpired
                         ? "Smell it and check the colour before you use it."
-                        : "Find information can fill what is missing."}
+                        : canEdit && "Find information can fill what is missing."}
                 </p>
               </div>
             </div>
             <div className="flex items-center gap-1.5 shrink-0 self-end sm:self-auto">
-              {isMissingSafety && (
+              {isMissingSafety && canEdit && (
                 <Button type="button" variant="default" className="!py-1 !text-[11px]" onClick={onEnrich}>
                   Find information
                 </Button>
               )}
-              {(!effectiveOwned || effectiveLowStock) && (
+              {(!effectiveOwned || effectiveLowStock) && canMove && (
                 <Button
                   type="button"
                   className="!py-1 !text-[11px]"
@@ -361,10 +365,12 @@ function MaterialView({
             </div>
             {i.description ? (
               <p className="max-w-[68ch] text-[13.5px] leading-relaxed text-bright">{i.description}</p>
-            ) : (
+            ) : canEdit ? (
               <button type="button" onClick={onEnrich} className="text-left text-[12.5px] font-medium text-jade hover:underline">
                 No description yet. Find information
               </button>
+            ) : (
+              <p className="text-[12.5px] text-mute">No description yet.</p>
             )}
             {i.descriptors.length > 0 && (
               <div className="mt-3 flex flex-wrap gap-1">
@@ -414,9 +420,11 @@ function MaterialView({
           <section className="m-box p-4">
             <div className="mb-2 flex items-center justify-between gap-2">
               <h3 className="text-[14px] font-medium text-bright">Suppliers and prices</h3>
-              <button type="button" onClick={() => onEdit("inventory")} className="text-[11.5px] font-medium text-jade hover:underline">
-                {i.suppliers.length ? "Update prices" : "Add supplier"}
-              </button>
+              {canEdit && (
+                <button type="button" onClick={() => onEdit("inventory")} className="text-[11.5px] font-medium text-jade hover:underline">
+                  {i.suppliers.length ? "Update prices" : "Add supplier"}
+                </button>
+              )}
             </div>
             {i.suppliers.length === 0 ? (
               <p className="text-[12px] text-mute">No supplier yet.</p>
@@ -466,9 +474,11 @@ function MaterialView({
           <section className="m-box p-4">
             <div className="mb-2 flex items-center justify-between gap-2">
               <h3 className="text-[14px] font-medium text-bright">Safety and data</h3>
-              <button type="button" onClick={() => onEdit("safety")} className="text-[11.5px] font-medium text-jade hover:underline">
-                Edit
-              </button>
+              {canEdit && (
+                <button type="button" onClick={() => onEdit("safety")} className="text-[11.5px] font-medium text-jade hover:underline">
+                  Edit
+                </button>
+              )}
             </div>
             {i.safetyNotes && <p className="mb-2 text-[12px] leading-relaxed text-dim">{i.safetyNotes}</p>}
             <div className="m-ledger">
@@ -707,6 +717,8 @@ export function MaterialModal({
   shoppingMode?: boolean;
   rates?: Record<string, number>;
 }) {
+  const can = useCan();
+  const canEdit = can("materials", "edit");
   /** What the last save here wrote. The window stays open, so it has to move on from the record it was opened with. */
   const [saved, setSaved] = useState<Ingredient | null>(null);
   const opened = saved ?? material;
@@ -714,7 +726,7 @@ export function MaterialModal({
   const listed = opened && library.find((m) => m.id === opened.id);
   const i = listed && !(saved && new Date(listed.updatedAt) < new Date(saved.updatedAt)) ? listed : opened;
   // A new material has nothing to view, so it opens ready to fill in.
-  const [mode, setMode] = useState<Mode>(shoppingMode ? "edit" : (material ? "view" : "edit"));
+  const [mode, setMode] = useState<Mode>(material && !(shoppingMode && canEdit) ? "view" : "edit");
   const editor = useMaterialEditor(material, defaultTab === "purchasing" ? "inventory" : "identity");
   const photo = useMaterialPhoto(i?.id ?? null, open);
   const nameRef = useRef<HTMLInputElement>(null);
@@ -898,24 +910,26 @@ export function MaterialModal({
             <Button type="button" className="ml-auto" onClick={onClose}>
               Close
             </Button>
-            <Button
-              ref={editRef}
-              type="button"
-              variant="primary"
-              onClick={(e) => {
-                // Belt and braces with the keyed footer above: cancel this
-                // event's activation behaviour before the mode switches.
-                e.preventDefault();
-                startEditing();
-              }}
-              onKeyDown={(e) => {
-                if (e.key !== "Enter" && e.key !== " ") return;
-                e.preventDefault();
-                startEditing();
-              }}
-            >
-              Edit material
-            </Button>
+            {canEdit && (
+              <Button
+                ref={editRef}
+                type="button"
+                variant="primary"
+                onClick={(e) => {
+                  // Belt and braces with the keyed footer above: cancel this
+                  // event's activation behaviour before the mode switches.
+                  e.preventDefault();
+                  startEditing();
+                }}
+                onKeyDown={(e) => {
+                  if (e.key !== "Enter" && e.key !== " ") return;
+                  e.preventDefault();
+                  startEditing();
+                }}
+              >
+                Edit material
+              </Button>
+            )}
           </div>
         ) : leaving ? (
           <div key="discard-actions" role="alertdialog" aria-label="Unsaved changes" className="contents">
@@ -933,7 +947,7 @@ export function MaterialModal({
           <div key="edit-actions" className="contents">
             {/* Deleting lives in edit mode: looking at a material should not
                 put a destructive action under the cursor. */}
-            {i && (
+            {i && can("materials", "full") && (
               <Button
                 type="button"
                 variant="danger"
@@ -963,8 +977,8 @@ export function MaterialModal({
         <div role="status" className="flex flex-wrap items-center justify-between gap-2 border-b border-warn/30 bg-warn/10 px-4 py-2.5">
           <p className="text-[11px] text-warn">
             This material is not in your library. It was removed on {new Date(i.deletedAt).toLocaleDateString()}; formulas
-            and accords that use it keep all of its details, and changes saved here apply to it as it is.
-            {liveCopy && (
+            and accords that use it keep all of its details{canEdit && ", and changes saved here apply to it as it is"}.
+            {liveCopy && canEdit && (
               <>
                 {" "}Your library already has <strong>{liveCopy.name}</strong>: on a formula, use that instead of putting
                 this one back, or you will have two copies.

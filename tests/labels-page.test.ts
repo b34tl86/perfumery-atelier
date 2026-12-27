@@ -47,7 +47,7 @@ test("the template and asset lists never read file contents or deleted templates
 });
 
 test("the page is signed-in only and unsaved work is guarded", () => {
-  assert.ok(src("src/app/labels/page.tsx").includes("await requireSession()"));
+  assert.ok(src("src/app/labels/page.tsx").includes('await requireAccess("labels", "view")'));
   const client = src("src/components/LabelsClient.tsx");
   assert.ok(client.includes('"beforeunload"'));
   assert.ok(/confirm\(/.test(client), "switching templates with unsaved changes asks first");

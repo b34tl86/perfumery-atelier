@@ -16,7 +16,7 @@ test("a formula line says plainly that its material is not in the library", () =
 
 test("the line keeps the material's details and offers to put it back", () => {
   const bench = read("components", "FormulaBench.tsx");
-  assert.ok(/ing && ing\.deletedAt && \(\(\) => \{/.test(bench) && bench.includes("<PutBackButton material={ing}"), "a Put back button on the line");
+  assert.ok(/ing && ing\.deletedAt && canEdit && \(\(\) => \{/.test(bench) && bench.includes("<PutBackButton material={ing}"), "a Put back button on the line");
   assert.ok(!/ing\.deletedAt \? ['"`]text-danger line-through/.test(bench), "the name is no longer struck through as if removed from the formula");
   assert.ok(bench.includes('"Not in your library"'), "and its tooltip says why it is marked");
 });

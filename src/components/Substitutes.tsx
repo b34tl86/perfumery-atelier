@@ -1,10 +1,11 @@
 "use client";
 
-import Link from "next/link";
 import { useState } from "react";
 import type { Ingredient } from "@/db/schema";
 import { findSubstitutes } from "@/lib/calc";
 import { grams } from "@/lib/format";
+import { useCan } from "./bench-prefs";
+import { MaybeLink } from "./ui";
 
 /**
  * Candidate stand-ins for a material, offered at the moment you discover you
@@ -25,6 +26,7 @@ export function Substitutes({
    */
   onSwap?: (replacementId: string) => void;
 }) {
+  const canOpen = useCan()("materials", "view");
   const [open, setOpen] = useState(false);
   const subs = findSubstitutes(target, library, { neededG });
 
@@ -42,12 +44,12 @@ export function Substitutes({
         <ul className="mt-1 space-y-1">
           {subs.map((s) => (
             <li key={s.ingredient.id} className="flex items-baseline gap-2">
-              <Link
-                href={`/ingredients?open=${s.ingredient.id}`}
+              <MaybeLink
+                href={canOpen ? `/ingredients?open=${s.ingredient.id}` : undefined}
                 className={`text-[11px] ${s.inStock ? "text-bright" : "text-mute"} hover:text-jade`}
               >
                 {s.ingredient.name}
-              </Link>
+              </MaybeLink>
               <span
                 className={`num text-[11px] ${s.inStock ? "text-ok" : "text-mute"}`}
                 title={s.inStock ? "enough on the shelf" : "not enough in stock either"}

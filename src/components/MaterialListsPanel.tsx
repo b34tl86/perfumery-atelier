@@ -2,6 +2,7 @@
 
 import { useState, useTransition } from "react";
 import { addListName, changeListName, keepListNames, removeListName, type ListResult } from "@/app/actions/materialLists";
+import { useCan } from "@/components/bench-prefs";
 import { labelize } from "@/lib/format";
 import { familyOf, MAX_NAME, nameOf, showName, type ListKey, type ListRow } from "@/lib/materialLists";
 import { Button, Panel, SearchInput } from "./ui";
@@ -18,6 +19,8 @@ const count = (n: number, one: string) => `${n} ${n === 1 ? one : `${one}s`}`;
 
 /** Settings: the names materials may use, taken from the materials themselves and added by hand. */
 export function MaterialListsPanel({ lists }: { lists: Record<ListKey, ListRow[]> }) {
+  const can = useCan();
+  const canEdit = can("settings", "edit");
   const [tab, setTab] = useState<ListKey>("maker");
   const [q, setQ] = useState("");
   const [name, setName] = useState("");
@@ -66,25 +69,27 @@ export function MaterialListsPanel({ lists }: { lists: Record<ListKey, ListRow[]
         <div className="flex min-w-0 flex-col gap-3">
         <div className="flex flex-wrap items-end gap-x-6 gap-y-3">
           <SearchInput value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search this list…" aria-label="Search this list" containerClassName="min-w-0 flex-1 basis-48" />
-          <form
-            className="flex min-w-0 flex-[2] basis-72 flex-wrap items-center gap-2"
-            onSubmit={(e) => { e.preventDefault(); run(() => addListName(tab, name, family), () => setName("")); }}
-          >
-            {tab === "sub" && (
-              <select value={family} onChange={(e) => setFamily(e.target.value)} aria-label="Odour family it belongs to" className={`${field} flex-1 basis-28`}>
-                {lists.family.map((f) => <option key={f.id} value={f.id}>{labelize(f.id)}</option>)}
-              </select>
-            )}
-            <input value={name} onChange={(e) => setName(e.target.value)} maxLength={MAX_NAME} placeholder={`New ${one}`} aria-label={`New ${one}`} className={`${field} min-w-0 flex-[2] basis-32`} />
-            <Button type="submit" disabled={busy || !name.trim()}>Add</Button>
-          </form>
+          {canEdit && (
+            <form
+              className="flex min-w-0 flex-[2] basis-72 flex-wrap items-center gap-2"
+              onSubmit={(e) => { e.preventDefault(); run(() => addListName(tab, name, family), () => setName("")); }}
+            >
+              {tab === "sub" && (
+                <select value={family} onChange={(e) => setFamily(e.target.value)} aria-label="Odour family it belongs to" className={`${field} flex-1 basis-28`}>
+                  {lists.family.map((f) => <option key={f.id} value={f.id}>{labelize(f.id)}</option>)}
+                </select>
+              )}
+              <input value={name} onChange={(e) => setName(e.target.value)} maxLength={MAX_NAME} placeholder={`New ${one}`} aria-label={`New ${one}`} className={`${field} min-w-0 flex-[2] basis-32`} />
+              <Button type="submit" disabled={busy || !name.trim()}>Add</Button>
+            </form>
+          )}
         </div>
 
         <div className="flex min-h-8 flex-wrap items-center justify-between gap-3">
           <p role="status" className={`min-w-0 flex-1 basis-48 text-[11px] ${result ? (result.ok ? "text-jade" : "text-warn") : "text-mute"}`}>
-            {result?.message ?? (busy ? "Saving…" : "Names from your materials show here by themselves. Rename and Merge update every material.")}
+            {result?.message ?? (busy ? "Saving…" : "Names from your materials show here by themselves." + (canEdit ? " Rename and Merge update every material." : ""))}
           </p>
-          {fresh.length > 1 && <Button type="button" disabled={busy} onClick={() => run(() => keepListNames(tab, fresh.map((r) => r.id)))}>Keep all {fresh.length} new</Button>}
+          {canEdit && fresh.length > 1 && <Button type="button" disabled={busy} onClick={() => run(() => keepListNames(tab, fresh.map((r) => r.id)))}>Keep all {fresh.length} new</Button>}
         </div>
 
         <ul className="max-h-[440px] divide-y divide-ink-800 overflow-y-auto border-t border-ink-800 pr-2">
@@ -119,18 +124,18 @@ export function MaterialListsPanel({ lists }: { lists: Record<ListKey, ListRow[]
                     <Button type="button" size="sm" onClick={() => setEdit(null)}>Cancel</Button>
                     {edit.merge && <p className="basis-full text-[11px] text-mute">A merge cannot be undone.</p>}
                   </form>
-                ) : !r.builtIn && (
+                ) : canEdit && !r.builtIn && (
                   <div className="flex flex-wrap gap-2">
                     {r.isNew && <Button type="button" size="sm" disabled={busy} aria-label={`Keep ${label}`} onClick={() => run(() => keepListNames(tab, [r.id]))}>Keep</Button>}
                     <Button type="button" size="sm" disabled={busy} aria-label={`Rename ${label}`} onClick={() => setEdit({ id: r.id, merge: false, value: label })}>Rename</Button>
                     {others.length > 0 && <Button type="button" size="sm" disabled={busy} aria-label={`Merge ${label}`} onClick={() => setEdit({ id: r.id, merge: true, value: "" })}>Merge</Button>}
-                    {r.materials + r.accords === 0 && <Button type="button" size="sm" disabled={busy} aria-label={`Remove ${label}`} onClick={() => run(() => removeListName(tab, r.id))}>Remove</Button>}
+                    {can("settings", "full") && r.materials + r.accords === 0 && <Button type="button" size="sm" disabled={busy} aria-label={`Remove ${label}`} onClick={() => run(() => removeListName(tab, r.id))}>Remove</Button>}
                   </div>
                 )}
               </li>
             );
           })}
-          {!shown.length && <li className="py-6 text-[11px] text-mute">{needle ? "Nothing matches that search." : `No ${one} yet. Add one above, or save a material that has one.`}</li>}
+          {!shown.length && <li className="py-6 text-[11px] text-mute">{needle ? "Nothing matches that search." : `No ${one} yet.${canEdit ? " Add one above, or save a material that has one." : ""}`}</li>}
         </ul>
         </div>
       </div>

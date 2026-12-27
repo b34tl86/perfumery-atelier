@@ -119,7 +119,7 @@ export function CommandPalette({ items }: { items: PaletteItem[] }) {
               go(results[cursor]);
             }
           }}
-          placeholder="Search materials, accords, formulas, pages…"
+          placeholder={`Search ${["Materials", "Accords", "Formulas", "Pages"].filter((g) => items.some((it) => it.group === g)).join(", ").toLowerCase()}…`}
           className="rounded-none border-0 border-b border-ink-700 bg-transparent px-4 py-3 text-sm"
           aria-label="Command palette search"
         />

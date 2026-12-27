@@ -43,7 +43,7 @@ test("accords have a compare page, and it tolerates ids that do not exist", () =
   const file = path.join(__dirname, "..", "src", "app", "accords", "compare", "page.tsx");
   assert.ok(fs.existsSync(file), "the page exists");
   const page = read("app", "accords", "compare", "page.tsx");
-  assert.ok(page.includes("requireSession()") && page.includes('basePath="/accords/compare"'));
+  assert.ok(page.includes('requireAccess("accords", "view")') && page.includes('basePath="/accords/compare"'));
   assert.ok(page.includes("concentration: 100"), "an accord is compared neat, as on its bench");
   const client = read("components", "CompareClient.tsx");
   assert.ok(client.includes("router.replace(`${basePath}?"), "pickers stay on the page they belong to");

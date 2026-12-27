@@ -6,6 +6,11 @@ import React, { useState, type ReactNode } from "react";
 import { shownNumber } from "@/lib/format";
 import { useBenchPrefs } from "./bench-prefs";
 
+/** A link, or the same text without one for somebody who may not open the page. */
+export function MaybeLink({ href, ...rest }: Omit<React.ComponentProps<typeof Link>, "href"> & { href: string | undefined }) {
+  return href ? <Link href={href} {...rest} /> : <span title={rest.title} className={rest.className?.replace(/hover:\S+/g, "")}>{rest.children}</span>;
+}
+
 /** A number box that can be emptied and retyped: its 0 comes back only when the box is left. */
 export function NumberInput({ value, onChange, onBlur, ...rest }: Omit<React.InputHTMLAttributes<HTMLInputElement>, "value" | "type"> & { value: number | string }) {
   const [typed, setTyped] = useState<string | null>(null);
@@ -997,7 +1002,8 @@ export function UndoToastBottom({
   message: string;
   submessage?: string;
   secondsLeft: number;
-  onUndo: () => void;
+  /** Left out for somebody who may not undo it: the message is still shown. */
+  onUndo?: () => void;
   onDismiss: () => void;
   undoing?: boolean;
 }) {
@@ -1020,25 +1026,27 @@ export function UndoToastBottom({
             <div className="min-w-0">
               <div className="text-xs font-semibold text-bright truncate">{message}</div>
               <div className="text-[11px] text-mute font-mono">
-                {submessage || `Moved to trash · Auto-permanent in ${secondsLeft}s`}
+                {submessage || (onUndo && `Moved to trash · Auto-permanent in ${secondsLeft}s`)}
               </div>
             </div>
           </div>
 
           <div className="flex shrink-0 items-center gap-2">
-            <button
-              type="button"
-              onClick={onUndo}
-              disabled={undoing}
-              className="flex items-center gap-1.5 rounded-md bg-jade/15 hover:bg-jade/25 text-jade px-2.5 py-1 text-xs font-semibold border border-jade/30 transition-all active:scale-95 disabled:opacity-50"
-            >
-              <svg xmlns="http://www.w3.org/2000/svg" width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
-                <path d="M3 7v6h6"/>
-                <path d="M21 17a9 9 0 0 0-9-9 9 9 0 0 0-6 2.3L3 13"/>
-              </svg>
-              <span>{undoing ? "Restoring…" : "Undo"}</span>
-              <span className="font-mono text-[11px] text-jade/80">({secondsLeft}s)</span>
-            </button>
+            {onUndo && (
+              <button
+                type="button"
+                onClick={onUndo}
+                disabled={undoing}
+                className="flex items-center gap-1.5 rounded-md bg-jade/15 hover:bg-jade/25 text-jade px-2.5 py-1 text-xs font-semibold border border-jade/30 transition-all active:scale-95 disabled:opacity-50"
+              >
+                <svg xmlns="http://www.w3.org/2000/svg" width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
+                  <path d="M3 7v6h6"/>
+                  <path d="M21 17a9 9 0 0 0-9-9 9 9 0 0 0-6 2.3L3 13"/>
+                </svg>
+                <span>{undoing ? "Restoring…" : "Undo"}</span>
+                <span className="font-mono text-[11px] text-jade/80">({secondsLeft}s)</span>
+              </button>
+            )}
             <button
               type="button"
               aria-label="Dismiss undo message"

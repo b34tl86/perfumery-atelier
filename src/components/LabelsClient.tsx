@@ -10,7 +10,7 @@ import type { AlignTo } from "@/lib/labelAlign";
 import type { LayoutIssue } from "@/lib/labelLayout";
 import { starterTemplate, type LabelElement, type LabelTemplate } from "@/lib/labelTemplate";
 import { setLeaveGuard } from "@/lib/leaveGuard";
-import { useBenchPrefs } from "./bench-prefs";
+import { useBenchPrefs, useCan } from "./bench-prefs";
 import { Icon } from "./icons";
 import { LabelCanvas } from "./LabelCanvas";
 import { LabelEditor, MAX_ELEMENTS, type EditorTab } from "./LabelEditor";
@@ -36,6 +36,8 @@ export function LabelsClient({
   unnamedOils: number;
 }) {
   const { houseName } = useBenchPrefs();
+  const can = useCan();
+  const canEdit = can("labels", "edit");
   const [draft, setDraft] = useState<LabelTemplate | null>(templates[0] ?? null);
   /** Paper and layout as last saved; the name is saved on its own by Rename. */
   const [saved, setSaved] = useState(draft ? body(draft) : "");
@@ -103,7 +105,7 @@ export function LabelsClient({
 
   // Ctrl+Z, Ctrl+Y and Ctrl+Shift+Z, while no window is open over the page.
   useEffect(() => {
-    if (renaming || deleting || printing) return;
+    if (!canEdit || renaming || deleting || printing) return;
     const onKey = (e: KeyboardEvent) => {
       if (!(e.ctrlKey || e.metaKey) || e.altKey) return;
       if (e.target !== document.body && !page.current?.contains(e.target as Node)) return;
@@ -236,9 +238,11 @@ export function LabelsClient({
         title="Labels"
         meta={`${list.length} template${list.length === 1 ? "" : "s"}`}
         actions={
-          <Button variant="primary" size="md" onClick={create} disabled={pending}>
-            + New label
-          </Button>
+          canEdit && (
+            <Button variant="primary" size="md" onClick={create} disabled={pending}>
+              + New label
+            </Button>
+          )
         }
       />
 
@@ -270,11 +274,13 @@ export function LabelsClient({
                 })}
               </ul>
             </MoreMenu>
-            <MoreMenu side="left" about={`More for ${draft.name}`}>
-              <button type="button" className={menuItem} onClick={() => setRenaming({ id: draft.id, name: draft.name })} disabled={pending}>Rename</button>
-              <button type="button" className={menuItem} onClick={() => duplicate(templates.find((t) => t.id === draft.id) ?? draft)} disabled={pending}>Duplicate</button>
-              <button type="button" className={`${menuItem} !text-danger`} onClick={() => setDeleting(draft)} disabled={pending}>Delete</button>
-            </MoreMenu>
+            {canEdit && (
+              <MoreMenu side="left" about={`More for ${draft.name}`}>
+                <button type="button" className={menuItem} onClick={() => setRenaming({ id: draft.id, name: draft.name })} disabled={pending}>Rename</button>
+                <button type="button" className={menuItem} onClick={() => duplicate(templates.find((t) => t.id === draft.id) ?? draft)} disabled={pending}>Duplicate</button>
+                {can("labels", "full") && <button type="button" className={`${menuItem} !text-danger`} onClick={() => setDeleting(draft)} disabled={pending}>Delete</button>}
+              </MoreMenu>
+            )}
           </div>
           <label className="!mb-0 flex min-w-0 flex-1 basis-60 items-center gap-2 sm:max-w-96">
             <span className="shrink-0 text-[12px] text-dim">Internal name</span>
@@ -282,17 +288,30 @@ export function LabelsClient({
           </label>
           <div className="ml-auto flex flex-wrap items-center gap-1.5">
             {dirty && <span className="mr-1 text-[12px] text-warn" role="status">Not saved</span>}
-            <Button size="md" onClick={() => step(undo)} disabled={!history.past.length} title="Undo (Ctrl+Z)" className="inline-flex items-center gap-1.5"><Icon name="undo" width={14} height={14} />Undo</Button>
-            <Button size="md" onClick={() => step(redo)} disabled={!history.future.length} title="Redo (Ctrl+Y)" className="inline-flex items-center gap-1.5"><Icon name="redo" width={14} height={14} />Redo</Button>
+            {canEdit && (
+              <Button size="md" onClick={() => step(undo)} disabled={!history.past.length} title="Undo (Ctrl+Z)" className="inline-flex items-center gap-1.5"><Icon name="undo" width={14} height={14} />Undo</Button>
+            )}
+            {canEdit && (
+              <Button size="md" onClick={() => step(redo)} disabled={!history.future.length} title="Redo (Ctrl+Y)" className="inline-flex items-center gap-1.5"><Icon name="redo" width={14} height={14} />Redo</Button>
+            )}
             <Button size="md" onClick={() => setPrinting(true)}>Print</Button>
-            <Button variant="primary" size="md" onClick={save} disabled={pending || !dirty}>
-              {pending ? "Saving..." : "Save"}
-            </Button>
+            {canEdit && (
+              <Button variant="primary" size="md" onClick={save} disabled={pending || !dirty}>
+                {pending ? "Saving..." : "Save"}
+              </Button>
+            )}
           </div>
         </section>
       )}
 
-      {draft ? (
+      {draft && !canEdit ? (
+        <Panel>
+          <div className="space-y-3 p-3 sm:p-4">
+            <LabelPreview key={draft.id} template={draft} values={values} assets={assets} stage />
+            <span className="num text-[11.5px] text-dim">{paperSize(draft)}</span>
+          </div>
+        </Panel>
+      ) : draft ? (
         <LabelEditor
           template={draft}
           onChange={(t) => edit(t)}
@@ -337,7 +356,7 @@ export function LabelsClient({
         />
       ) : (
         <Panel>
-          <Empty>No labels yet. New label starts from a ready-made one.</Empty>
+          <Empty>No labels yet.{canEdit && " New label starts from a ready-made one."}</Empty>
         </Panel>
       )}
 

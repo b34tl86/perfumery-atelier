@@ -6,6 +6,7 @@ import Link from "next/link";
 import { OdourProfile, TemporalArcCard } from "./FormulaVisuals";
 import { ImportClient } from "./ImportClient";
 import { ExportMenu } from "./ExportMenu";
+import { useCan } from "./bench-prefs";
 import type { Accord, Component, Ingredient, FormulaSummary } from "@/db/schema";
 import { analyseFormula } from "@/lib/calc";
 import { deleteFormula, deleteAccord, saveFormula, saveAccord, bulkDelete, restoreItems, convertFormulaToAccord, convertAccordToFormula, bulkConvertFormulasToAccords, bulkConvertAccordsToFormulas, duplicateItem, saveFormulaMeta } from "@/app/actions";
@@ -61,13 +62,15 @@ interface LibraryItem {
   analysis: ReturnType<typeof analyseFormula>;
 }
 
+const moduleFor = (type: ItemType) => (type === "accord" ? "accords" : "formulas");
+
 /** Lines whose material is out of stock or no longer exists. */
 const missingOf = (r: LibraryItem) =>
   r.analysis.lines.filter((l) => l.ingredient.stockG <= 0).length + r.analysis.unresolved.length;
 /** The tightest IFRA limit it meets, as a share of that limit. */
 const ratioOf = (r: LibraryItem) => (r.analysis.ifra.length ? Math.max(...r.analysis.ifra.map((x) => x.ratio)) : null);
 
-function FormulaFigures({ items, summary }: { items: LibraryItem[]; summary?: { newThisMonth: number; macerating: number; nextReadyDays: number | null } }) {
+function FormulaFigures({ items, summary }: { items: LibraryItem[]; summary?: { newThisMonth: number; /** Null for somebody who may not see Production. */ macerating: number | null; nextReadyDays: number | null } }) {
   const ratios = items.map(ratioOf);
   const over = ratios.filter((x) => x !== null && x > 1).length;
   const unchecked = ratios.filter((x) => x === null).length;
@@ -82,7 +85,7 @@ function FormulaFigures({ items, summary }: { items: LibraryItem[]; summary?: { 
         sub={over ? <span className="text-danger">{over} over a limit</span> : unchecked ? `${unchecked} not checked` : "all checked"}
       />
       <Stat label="Avg cost / g" value={priced.length ? shownAmount(average) : "—"} sub={`${shownCode()}, over the ${priced.length} fully priced`} />
-      {summary && (
+      {summary && summary.macerating !== null && (
         <Stat label="In maceration" value={summary.macerating} sub={summary.nextReadyDays === null ? "nothing resting" : `next ready in ${summary.nextReadyDays}d`} />
       )}
     </div>
@@ -149,8 +152,16 @@ export function LibraryClient({
   tableRowsPerPage?: number;
   startNew?: boolean;
   /** What the page read from the clock and the batches, for the figures over the formulas. */
-  summary?: { newThisMonth: number; macerating: number; nextReadyDays: number | null };
+  summary?: { newThisMonth: number; /** Null for somebody who may not see Production. */ macerating: number | null; nextReadyDays: number | null };
 }) {
+  const can = useCan();
+  /** Moving takes an item out of one list, which is a delete, and puts it in the other. */
+  const canMove = (type: ItemType) => (type === "accord" ? can("accords", "full") && can("formulas", "edit") : can("formulas", "full") && can("accords", "edit"));
+  const canUndoMove = can("formulas", "full") && can("accords", "full");
+  /** The list on this page. */
+  const own = initialTab === "accords" ? "accords" : "formulas";
+  const canEdit = can(own, "edit");
+  const canDelete = can(own, "full");
   const [tab] = useState<Tab>(initialTab);
   const [search, setSearch] = useState("");
   const [page, setPage] = useState(1);
@@ -162,7 +173,7 @@ export function LibraryClient({
   const [compact, setCompactRows] = useCompactRows(initialTab === "accords" ? "accords" : "formulas", true);
   const [viewMode, setViewMode] = useState<ViewMode>(initialTab === "accords" ? "cards" : "list");
   const [importing, setImporting] = useState(false);
-  const [creating, setCreating] = useState<"formula" | "accord" | null>(startNew ? (initialTab === "accords" ? "accord" : "formula") : null);
+  const [creating, setCreating] = useState<"formula" | "accord" | null>(startNew && canEdit ? (initialTab === "accords" ? "accord" : "formula") : null);
   const [previewItem, setPreviewItem] = useState<LibraryItem | null>(null);
   const [previewEditing, setPreviewEditing] = useState(false);
   const [previewVisualMode, setPreviewVisualMode] = useState<"odour" | "temporal">("odour");
@@ -171,7 +182,7 @@ export function LibraryClient({
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [deleteIds, setDeleteIds] = useState<string[] | null>(null);
   const [isDeleting, setIsDeleting] = useState(false);
-  const [undoToast, setUndoToast] = useState<{ ids: string[]; message: string; expiresAt: number; count: number; undo: () => Promise<void> } | null>(null);
+  const [undoToast, setUndoToast] = useState<{ ids: string[]; message: string; expiresAt: number; count: number; undo?: () => Promise<void> } | null>(null);
   const [undoNow, setUndoNow] = useState(0);
   const [cascadingSelection, setCascadingSelection] = useState(false);
   const cascadeTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -257,7 +268,7 @@ export function LibraryClient({
   };
 
   const handleUndo = async () => {
-    if (!undoToast) return;
+    if (!undoToast?.undo) return;
     await undoToast.undo();
     setUndoToast(null);
   };
@@ -280,7 +291,7 @@ export function LibraryClient({
         count: moved.length,
         expiresAt: at + 10000,
         message: `Moved ${moved.length} to ${to}`,
-        undo: async () => {
+        undo: !canUndoMove ? undefined : async () => {
           await restoreItems(from, moved.map((m) => m.id));
           await bulkDelete(to, moved.map((m) => m.newId));
         },
@@ -502,20 +513,20 @@ export function LibraryClient({
             )}
 
             <ExportMenu
-              onImport={() => setImporting(true)}
+              onImport={canEdit ? () => setImporting(true) : undefined}
               rows={picked.length > 0 ? picked : sortedFiltered}
               columns={EXPORT_COLUMNS}
               title={tab === "accords" ? "Accords" : "Formulas"}
               label={picked.length > 0 ? `Export ${picked.length} selected` : "Export"}
             />
             <LinkButton href={`/${noun}s/compare`}>Compare</LinkButton>
-            <Button
+            {canEdit && <Button
               variant="primary"
               size="md"
               onClick={() => setCreating(creating ? null : (tab === "accords" ? "accord" : "formula"))}
             >
               {creating ? "Cancel" : (tab === "accords" ? "+ New accord" : "+ New formula")}
-            </Button>
+            </Button>}
           </>
         }
       />
@@ -681,7 +692,7 @@ export function LibraryClient({
                 <SortTh k="cost" sort={sort} desc={desc} onSort={toggleSort} align="right">Cost / g</SortTh>
                 <SortTh k="updatedAt" sort={sort} desc={desc} onSort={toggleSort} align="right">Updated</SortTh>
                 <SortTh k="ifra" sort={sort} desc={desc} onSort={toggleSort} align="right">Safety</SortTh>
-                <Th />
+                {canDelete && <Th />}
               </tr>
             </thead>
             <tbody>
@@ -747,9 +758,9 @@ export function LibraryClient({
                       <time dateTime={r.updatedAt.toISOString()} title={r.updatedAt.toISOString().split("T")[0]} suppressHydrationWarning>{ago(r.updatedAt)}</time>
                     </Td>
                     <Td align="right"><IfraChip ratio={ratioOf(r)} /></Td>
-                    <Td align="right">
+                    {canDelete && <Td align="right">
                       <DeleteItem item={r} onDelete={() => setDeleteIds([r.id])} />
-                    </Td>
+                    </Td>}
                   </Tr>
                 );
               })}
@@ -775,7 +786,7 @@ export function LibraryClient({
         <UndoToastBottom
           message={undoToast.message}
           secondsLeft={Math.max(0, Math.ceil((undoToast.expiresAt - undoNow) / 1000))}
-          onUndo={handleUndo}
+          onUndo={undoToast.undo && handleUndo}
           onDismiss={() => setUndoToast(null)}
         />
       )}
@@ -790,10 +801,10 @@ export function LibraryClient({
       />
 
       {selecting && selected.size > 0 && (
-        <SelectionBar count={selected.size} onClear={() => setSelected(new Set())} onDelete={handleBulkDelete}>
+        <SelectionBar count={selected.size} onClear={() => setSelected(new Set())} onDelete={canDelete ? handleBulkDelete : undefined}>
           {moveError && <span role="alert" className="text-xs text-danger">Not everything was moved. Try again.</span>}
-          {pickedOf("formula").length > 0 && <Button onClick={() => handleMove("formulas")} disabled={moving}>{moving ? "Moving…" : "Move to accords"}</Button>}
-          {pickedOf("accord").length > 0 && <Button onClick={() => handleMove("accords")} disabled={moving}>{moving ? "Moving…" : "Move to formulas"}</Button>}
+          {canMove("formula") && pickedOf("formula").length > 0 && <Button onClick={() => handleMove("formulas")} disabled={moving}>{moving ? "Moving…" : "Move to accords"}</Button>}
+          {canMove("accord") && pickedOf("accord").length > 0 && <Button onClick={() => handleMove("accords")} disabled={moving}>{moving ? "Moving…" : "Move to formulas"}</Button>}
         </SelectionBar>
       )}
 
@@ -885,12 +896,12 @@ export function LibraryClient({
                   <span className="block text-[11px] font-medium text-mute tracking-wider mb-1">Brief / Notes</span>
                   <span className="text-dim leading-relaxed">{previewItem.brief || previewItem.notes || "—"}</span>
                 </div>
-                <button 
+                {can(moduleFor(previewItem.type), "edit") && <button 
                   onClick={() => setPreviewEditing(true)}
                   className="absolute -top-1 -right-1 text-[11px] bg-ink-800 hover:bg-ink-700 text-mute hover:text-bright px-2 py-1 rounded border border-ink-700 transition-colors"
                 >
                   Edit Details
-                </button>
+                </button>}
               </div>
             )}
 
@@ -959,12 +970,12 @@ export function LibraryClient({
               <div className="flex flex-col -space-y-px">
                 <Link 
                   href={`/${previewItem.type}s/${previewItem.id}`}
-                  className="flex items-center relative justify-center h-8 px-3 text-xs font-medium rounded-none rounded-t-md focus:z-10 bg-ink-900 border border-ink-700 text-bright hover:bg-ink-800 transition-colors"
+                  className={`flex items-center relative justify-center h-8 px-3 text-xs font-medium ${can(moduleFor(previewItem.type), "edit") ? "rounded-none rounded-t-md" : "rounded-md"} focus:z-10 bg-ink-900 border border-ink-700 text-bright hover:bg-ink-800 transition-colors`}
                 >
-                  Edit on Bench
+                  {can(moduleFor(previewItem.type), "edit") ? "Edit on Bench" : "Open on Bench"}
                 </Link>
                 
-                {previewItem.type === "formula" ? (
+                {canMove(previewItem.type) && (previewItem.type === "formula" ? (
                   <form action={convertFormulaToAccord} className="flex flex-col m-0" onSubmit={() => setPreviewItem(null)}>
                     <input type="hidden" name="id" value={previewItem.id} />
                     <Button type="submit" className="relative justify-center rounded-none focus:z-10 w-full">Move to accords</Button>
@@ -974,15 +985,15 @@ export function LibraryClient({
                     <input type="hidden" name="id" value={previewItem.id} />
                     <Button type="submit" className="relative justify-center rounded-none focus:z-10 w-full">Move to formulas</Button>
                   </form>
-                )}
+                ))}
 
-                <form action={duplicateItem} className="flex flex-col m-0" onSubmit={() => setPreviewItem(null)}>
+                {can(moduleFor(previewItem.type), "edit") && <form action={duplicateItem} className="flex flex-col m-0" onSubmit={() => setPreviewItem(null)}>
                   <input type="hidden" name="id" value={previewItem.id} />
                   <input type="hidden" name="type" value={previewItem.type} />
                   <Button type="submit" className="relative justify-center rounded-none rounded-b-md focus:z-10 w-full">Duplicate</Button>
-                </form>
+                </form>}
                 
-                <Button
+                {can(moduleFor(previewItem.type), "full") && <Button
                   type="button"
                   className="relative !mt-4 justify-center rounded-md text-danger hover:bg-danger/10 hover:border-danger/30 hover:z-10 w-full"
                   onClick={() => {
@@ -992,7 +1003,7 @@ export function LibraryClient({
                   }}
                 >
                   Archive
-                </Button>
+                </Button>}
               </div>
             </div>
 

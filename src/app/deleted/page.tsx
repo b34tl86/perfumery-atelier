@@ -1,14 +1,16 @@
-import { requireSession } from "@/lib/auth";
+import { isOwner, permissionsOf, requireAny } from "@/lib/auth";
 import { DeletedClient } from "@/components/DeletedClient";
 import { listDeleted, listMaterialUses } from "@/db/queries";
-import { materialUse, toDeletedRows } from "@/lib/deletedItems";
+import { hideNames, materialUse, toDeletedRows } from "@/lib/deletedItems";
+import { allows, moduleOf } from "@/lib/permissions";
 
 export const dynamic = "force-dynamic";
 export const metadata = { title: "Deleted items — Atelier" };
 
 export default async function DeletedPage() {
-  await requireSession();
+  const user = await requireAny(["materials", "view"], ["formulas", "view"], ["accords", "view"], ["oils", "view"]);
+  const p = permissionsOf(user);
   const [deleted, uses] = await Promise.all([listDeleted(), listMaterialUses()]);
-  const rows = toDeletedRows(deleted, materialUse(uses));
-  return <DeletedClient rows={rows} />;
+  const rows = toDeletedRows(deleted, materialUse(hideNames(uses, p))).filter((r) => allows(p, moduleOf(r.kind)!, "view"));
+  return <DeletedClient rows={rows} canEraseMaterials={isOwner(user)} />;
 }

@@ -3,6 +3,8 @@
 import { useEffect, useRef, useState } from "react";
 import { uploadAttachment, deleteAttachment, listAttachments, getAttachmentDownloadUrl } from "@/app/actions/attachments";
 import { ATTACHMENT_ACCEPT } from "@/lib/attachmentRules";
+import { moduleOf } from "@/lib/permissions";
+import { useCan } from "./bench-prefs";
 import { Button, Panel } from "./ui";
 
 interface AttachmentItem {
@@ -65,6 +67,8 @@ export function AttachmentPanel({
   compact?: boolean;
   asPanel?: boolean;
 }) {
+  const can = useCan();
+  const canUpload = can(moduleOf(parentType)!, "edit");
   const [items, setItems] = useState<AttachmentItem[]>([]);
   const [loading, setLoading] = useState(true);
   const [uploading, setUploading] = useState(false);
@@ -173,9 +177,11 @@ export function AttachmentPanel({
       ) : items.length === 0 ? (
         <div className="p-4 rounded border border-dashed border-ink-700 text-center space-y-1 bg-ink-950/40">
           <p className="text-xs text-dim">No documents uploaded yet</p>
-          <p className="text-[11px] text-mute max-w-sm mx-auto">
-            Upload SDS sheets, TDS certificates, quotes, GCMS lab analyses or batch testing notes.
-          </p>
+          {canUpload && (
+            <p className="text-[11px] text-mute max-w-sm mx-auto">
+              Upload SDS sheets, TDS certificates, quotes, GCMS lab analyses or batch testing notes.
+            </p>
+          )}
         </div>
       ) : (
         <div className="divide-y divide-ink-850 rounded border border-ink-700 bg-ink-900/60 overflow-hidden">
@@ -204,14 +210,16 @@ export function AttachmentPanel({
                 >
                   Download
                 </button>
-                <button
-                  type="button"
-                  onClick={() => void handleDelete(item)}
-                  className="px-2 py-1 text-[11px] rounded bg-ink-800 hover:bg-ink-700 text-mute hover:text-danger transition-colors"
-                  title="Delete file"
-                >
-                  ✕
-                </button>
+                {can(moduleOf(parentType)!, "full") && (
+                  <button
+                    type="button"
+                    onClick={() => void handleDelete(item)}
+                    className="px-2 py-1 text-[11px] rounded bg-ink-800 hover:bg-ink-700 text-mute hover:text-danger transition-colors"
+                    title="Delete file"
+                  >
+                    ✕
+                  </button>
+                )}
               </div>
             </div>
           ))}
@@ -232,15 +240,17 @@ export function AttachmentPanel({
           </span>
         }
         right={
-          <Button
-            type="button"
-            variant="default"
-            disabled={uploading}
-            onClick={() => fileInputRef.current?.click()}
-            className="!py-1 !text-[11px]"
-          >
-            {uploading ? "Uploading…" : "+ Upload"}
-          </Button>
+          canUpload && (
+            <Button
+              type="button"
+              variant="default"
+              disabled={uploading}
+              onClick={() => fileInputRef.current?.click()}
+              className="!py-1 !text-[11px]"
+            >
+              {uploading ? "Uploading…" : "+ Upload"}
+            </Button>
+          )
         }
       >
         {bodyContent}
@@ -257,17 +267,19 @@ export function AttachmentPanel({
             {items.length}
           </span>
         </div>
-        <div>
-          <Button
-            type="button"
-            variant="default"
-            disabled={uploading}
-            onClick={() => fileInputRef.current?.click()}
-            className="!py-1 !text-[11px]"
-          >
-            {uploading ? "Uploading…" : "+ Upload Document"}
-          </Button>
-        </div>
+        {canUpload && (
+          <div>
+            <Button
+              type="button"
+              variant="default"
+              disabled={uploading}
+              onClick={() => fileInputRef.current?.click()}
+              className="!py-1 !text-[11px]"
+            >
+              {uploading ? "Uploading…" : "+ Upload Document"}
+            </Button>
+          </div>
+        )}
       </div>
       {bodyContent}
     </div>

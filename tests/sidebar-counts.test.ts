@@ -16,7 +16,7 @@ test("every library in the sidebar shows how many items it holds", () => {
 
 test("Shopping shows the number to buy as a plain count, with no highlight", () => {
   const sidebar = read("components", "Sidebar.tsx");
-  assert.match(sidebar, /href: "\/shopping",[^}]*count: "toBuy" \}/);
+  assert.match(sidebar, /href: "\/shopping",[^}]*count: "toBuy"/);
   assert.doesNotMatch(sidebar, /m-glow-badge|outOfStock/);
 });
 

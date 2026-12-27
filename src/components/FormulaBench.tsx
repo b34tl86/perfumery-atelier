@@ -9,7 +9,7 @@ import { AutoFillReview } from "./AutoFillReview";
 import { FormulaVisuals, OdourProfile } from "./FormulaVisuals";
 import { calculateMaterialPurchase, calculateMaterialShortfall } from "@/lib/material-costing";
 import { WeighMode, type WeighLine } from "./WeighMode";
-import { useBenchPrefs } from "./bench-prefs";
+import { useBenchPrefs, useCan } from "./bench-prefs";
 import { BrandPrintHead } from "./BrandPrintHead";
 import { MaterialHover } from "./MaterialHover";
 import { FamilyTile } from "./icons";
@@ -74,6 +74,7 @@ function DilutionPicker({
   value: number;
   onChange: (next: number, previous: number) => void;
 }) {
+  const can = useCan();
   const [custom, setCustom] = useState(false);
   /** The strength before the box was emptied, so the neat amount is still held when a new one is typed. */
   const last = useRef(value);
@@ -99,8 +100,8 @@ function DilutionPicker({
           onBlur={() => {
             setCustom(false);
             if (!(value > 0)) return onChange(last.current, 0);
-            // Record the bottle this implies against the material itself.
-            if (!offered.includes(value)) void addMaterialDilution(material.id, value);
+            // Record the bottle this implies against the material itself. Without Materials it stays on this sheet.
+            if (can("materials", "edit") && !offered.includes(value)) void addMaterialDilution(material.id, value);
           }}
           aria-label={`Dilution percent for ${material.name}`}
           className="num w-16 sm:w-20 text-right px-1.5 py-0.5 text-xs rounded border border-ink-700 bg-ink-900 focus:border-jade outline-none"
@@ -157,6 +158,11 @@ export function FormulaBench({
   asideLead?: React.ReactNode;
   aside?: React.ReactNode;
 }) {
+  const can = useCan();
+  /** Without it the sheet is read: no boxes, and nothing on it can be changed or saved. */
+  const canEdit = can("formulas", "edit");
+  const canEditMaterials = can("materials", "edit");
+  const canRecord = can("production", "edit");
   const [components, setComponents] = useState<Component[]>(() => {
     return [...formula.components].sort((a, b) => {
       const nameA = a.kind === "accord"
@@ -264,7 +270,8 @@ export function FormulaBench({
 
   const mutate = (fn: (draft: Component[]) => Component[]) => {
     setComponents((c) => fn([...c]));
-    setDirty(true);
+    // Somebody reading can still sort the lines, which leaves nothing to save.
+    if (canEdit) setDirty(true);
   };
 
   const [selecting, setSelecting] = useState(false);
@@ -713,18 +720,20 @@ export function FormulaBench({
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
-          <select
-            aria-label="Status"
-            defaultValue={formula.status}
-            onChange={(e) => persist({ status: e.target.value })}
-            className="m-select"
-          >
-            {STATUSES.map((s) => (
-              <option key={s} value={s}>
-                {labelize(s)}
-              </option>
-            ))}
-          </select>
+          {canEdit && (
+            <select
+              aria-label="Status"
+              defaultValue={formula.status}
+              onChange={(e) => persist({ status: e.target.value })}
+              className="m-select"
+            >
+              {STATUSES.map((s) => (
+                <option key={s} value={s}>
+                  {labelize(s)}
+                </option>
+              ))}
+            </select>
+          )}
           {diffMode && (
             <div className="flex items-center gap-1">
               <Button type="button" onClick={() => setDiffMode(false)}>
@@ -745,15 +754,21 @@ export function FormulaBench({
               )}
             </div>
           )}
-          <Button type="button" ref={askButtonRef} aria-expanded={assistantOpen} onClick={() => setAssistantOpen(!assistantOpen)}>
-            Ask AI
-          </Button>
-          <LinkButton href={`/production?formula=${formula.id}`}>Record batch</LinkButton>
+          {canEdit && (
+            <Button type="button" ref={askButtonRef} aria-expanded={assistantOpen} onClick={() => setAssistantOpen(!assistantOpen)}>
+              Ask AI
+            </Button>
+          )}
+          {canRecord && (
+            <LinkButton href={`/production?formula=${formula.id}`}>Record batch</LinkButton>
+          )}
           <MoreMenu>
-            <form action={branchFormula}>
-              <input type="hidden" name="id" value={formula.id} />
-              <button type="submit" className={menuItem}>Branch to v{formula.version + 1}</button>
-            </form>
+            {canEdit && (
+              <form action={branchFormula}>
+                <input type="hidden" name="id" value={formula.id} />
+                <button type="submit" className={menuItem}>Branch to v{formula.version + 1}</button>
+              </form>
+            )}
             {diffCandidates.length > 0 && !diffMode && (
               <button
                 type="button"
@@ -776,22 +791,26 @@ export function FormulaBench({
             >
               Compare side by side
             </Link>
-            <form action={convertFormulaToAccord}>
-              <input type="hidden" name="id" value={formula.id} />
-              <button type="submit" disabled={dirty || saving} className={`${menuItem} disabled:opacity-50`}>
-                {dirty ? "Save first to move to accords" : "Move to accords"}
-              </button>
-            </form>
+            {can("formulas", "full") && can("accords", "edit") && (
+              <form action={convertFormulaToAccord}>
+                <input type="hidden" name="id" value={formula.id} />
+                <button type="submit" disabled={dirty || saving} className={`${menuItem} disabled:opacity-50`}>
+                  {dirty ? "Save first to move to accords" : "Move to accords"}
+                </button>
+              </form>
+            )}
           </MoreMenu>
           {/* The page's one main action; everything else on it is secondary. */}
-          <Button
-            variant="primary"
-            size="md"
-            disabled={(!dirty || saving) ? true : undefined}
-            onClick={() => persist()}
-          >
-            {saving ? "Saving…" : dirty ? "Save formula" : "Saved"}
-          </Button>
+          {canEdit && (
+            <Button
+              variant="primary"
+              size="md"
+              disabled={(!dirty || saving) ? true : undefined}
+              onClick={() => persist()}
+            >
+              {saving ? "Saving…" : dirty ? "Save formula" : "Saved"}
+            </Button>
+          )}
         </div>
         <div className="basis-full">
           <ScentStrip pyramid={analysis.pyramid} />
@@ -1089,13 +1108,15 @@ export function FormulaBench({
                   <span>{fullWidthSheet ? "Side panel" : "Full width"}</span>
                 </Button>
                 <Button onClick={() => window.print()}>Print</Button>
-                <Button
-                  size="md"
-                  onClick={() => setWeighing(true)}
-                  disabled={components.length === 0}
-                >
-                  Weigh batch
-                </Button>
+                {(canEdit || canRecord) && (
+                  <Button
+                    size="md"
+                    onClick={() => setWeighing(true)}
+                    disabled={components.length === 0}
+                  >
+                    Weigh batch
+                  </Button>
+                )}
               </div>
             }
           >
@@ -1137,23 +1158,27 @@ export function FormulaBench({
                 /* A property of the whole formula, so it sits with the batch, not with adding a line. */
                 <label className="flex items-center gap-1.5" title="Concentration % of the compound in the finished product">
                   <span className="whitespace-nowrap text-[11px] font-medium text-mute">Conc. %</span>
-                  <NumberInput
-                    step="0.5"
-                    min="0.1"
-                    max="100"
-                    value={concentration}
-                    onChange={(e) => {
-                      setConcentration(Number(e.target.value));
-                      setDirty(true);
-                    }}
-                    aria-label="Concentration %"
-                    className="num w-14 text-right text-xs"
-                  />
+                  {canEdit ? (
+                    <NumberInput
+                      step="0.5"
+                      min="0.1"
+                      max="100"
+                      value={concentration}
+                      onChange={(e) => {
+                        setConcentration(Number(e.target.value));
+                        setDirty(true);
+                      }}
+                      aria-label="Concentration %"
+                      className="num w-14 text-right text-xs"
+                    />
+                  ) : (
+                    <span className="num text-xs text-bright">{n1(concentration)}</span>
+                  )}
                 </label>
               }
             />
             {components.length === 0 ? (
-              <Empty>Nothing dosed yet. Add a material or an accord below.</Empty>
+              <Empty>Nothing dosed yet.{canEdit && " Add a material or an accord below."}</Empty>
             ) : (
               <TableWrap fit className="sheet-wrap" tableClassName="sheet">
                 <thead>
@@ -1170,23 +1195,25 @@ export function FormulaBench({
                     )}
                     <Th dense className="sheet-name min-w-[130px] sm:min-w-[180px]">
                       <div className="flex items-center gap-1.5">
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setSelecting((v) => !v);
-                            setSelected(new Set());
-                          }}
-                          disabled={components.length === 0}
-                          title={selecting ? "Done selecting" : "Select rows"}
-                          className={`tap flex h-5 w-5 items-center justify-center rounded transition-colors disabled:opacity-50 ${
-                            selecting ? "bg-jade text-ink-950" : "text-mute hover:bg-ink-800 hover:text-bright"
-                          }`}
-                        >
-                          <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                            <polyline points="9 11 12 14 22 4"></polyline>
-                            <path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"></path>
-                          </svg>
-                        </button>
+                        {canEdit && (
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setSelecting((v) => !v);
+                              setSelected(new Set());
+                            }}
+                            disabled={components.length === 0}
+                            title={selecting ? "Done selecting" : "Select rows"}
+                            className={`tap flex h-5 w-5 items-center justify-center rounded transition-colors disabled:opacity-50 ${
+                              selecting ? "bg-jade text-ink-950" : "text-mute hover:bg-ink-800 hover:text-bright"
+                            }`}
+                          >
+                            <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                              <polyline points="9 11 12 14 22 4"></polyline>
+                              <path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"></path>
+                            </svg>
+                          </button>
+                        )}
                         <button type="button" className="hover:text-bright flex items-center gap-1" onClick={() => handleSort("alpha")}>
                           Component <SortArrow on={sortOption === "alpha"} desc={sortDirection === "desc"} />
                         </button>
@@ -1370,7 +1397,7 @@ export function FormulaBench({
                                 <span className="whitespace-nowrap">{labelize(ing.family)} · {ing.impact} · {ing.tenacity}h</span>
                               </div>
                             )}
-                            {ing && ing.deletedAt && (() => {
+                            {ing && ing.deletedAt && canEdit && (() => {
                               const twin = liveCopyOf(ing, ingredients);
                               return twin ? (
                                 <button
@@ -1394,29 +1421,33 @@ export function FormulaBench({
                             </div>
                           </Td>
                           <Td align="right" dense className="sheet-parts w-16 sm:w-20 shrink-0">
-                            <NumberInput
-                              aria-label={`Parts for ${nameOf(c)}`}
-                              step="0.01"
-                              min="0"
-                              value={c.parts}
-                              onChange={(e) =>
-                                mutate((d) => {
-                                  d[idx] = { ...d[idx], parts: Number(e.target.value) };
-                                  return d;
-                                })
-                              }
-                              className={`num w-16 sm:w-20 text-right px-1.5 py-0.5 text-xs rounded border bg-ink-900 focus:border-jade outline-none ${
-                                diffMode && diff
-                                  ? diff.isNew
-                                    ? "border-ok/30 text-ok"
-                                    : diff.deltaParts > 0.001
-                                    ? "border-ok/40 text-ok"
-                                    : diff.deltaParts < -0.001
-                                    ? "border-danger/40 text-danger"
+                            {canEdit ? (
+                              <NumberInput
+                                aria-label={`Parts for ${nameOf(c)}`}
+                                step="0.01"
+                                min="0"
+                                value={c.parts}
+                                onChange={(e) =>
+                                  mutate((d) => {
+                                    d[idx] = { ...d[idx], parts: Number(e.target.value) };
+                                    return d;
+                                  })
+                                }
+                                className={`num w-16 sm:w-20 text-right px-1.5 py-0.5 text-xs rounded border bg-ink-900 focus:border-jade outline-none ${
+                                  diffMode && diff
+                                    ? diff.isNew
+                                      ? "border-ok/30 text-ok"
+                                      : diff.deltaParts > 0.001
+                                      ? "border-ok/40 text-ok"
+                                      : diff.deltaParts < -0.001
+                                      ? "border-danger/40 text-danger"
+                                      : "border-ink-700"
                                     : "border-ink-700"
-                                  : "border-ink-700"
-                              }`}
-                            />
+                                }`}
+                              />
+                            ) : (
+                              <span className="num text-bright">{n2(c.parts || 0)}</span>
+                            )}
                             {diffMode && diff && (
                               <div
                                 className={`num text-[11px] font-mono leading-none mt-1 text-right whitespace-nowrap ${
@@ -1438,7 +1469,9 @@ export function FormulaBench({
                             )}
                           </Td>
                           <Td align="right" dense className="sheet-dil w-16 sm:w-20 shrink-0">
-                            {c.kind === "ingredient" && ing ? (
+                            {c.kind === "ingredient" && ing && !canEdit ? (
+                              <span className="num text-dim">{(c.dilution ?? 100) === 100 ? "Neat" : `${c.dilution}%`}</span>
+                            ) : c.kind === "ingredient" && ing ? (
                               <DilutionPicker
                                 material={ing}
                                 value={c.dilution ?? 100}
@@ -1471,18 +1504,22 @@ export function FormulaBench({
                           <Td align="right" mono dense className="sheet-weigh font-medium text-bright whitespace-nowrap w-16 sm:w-20 shrink-0">{grams(g)}</Td>
                           <Td align="right" mono dense className="sheet-cost text-dim whitespace-nowrap w-16 sm:w-20 shrink-0">{costMoney(cost, unpricedCount(matched))}</Td>
                           <Td dense className="sheet-comment hidden sm:table-cell min-w-[70px] max-w-[130px]">
-                            <input
-                              aria-label={`Comment on ${nameOf(c)}`}
-                              value={c.comment ?? ""}
-                              onChange={(e) =>
-                                mutate((d) => {
-                                  d[idx] = { ...d[idx], comment: e.target.value };
-                                  return d;
-                                })
-                              }
-                              className="w-full px-1.5 py-0.5 text-xs truncate rounded border border-ink-700 bg-ink-900 focus:border-jade outline-none"
-                              placeholder="—"
-                            />
+                            {canEdit ? (
+                              <input
+                                aria-label={`Comment on ${nameOf(c)}`}
+                                value={c.comment ?? ""}
+                                onChange={(e) =>
+                                  mutate((d) => {
+                                    d[idx] = { ...d[idx], comment: e.target.value };
+                                    return d;
+                                  })
+                                }
+                                className="w-full px-1.5 py-0.5 text-xs truncate rounded border border-ink-700 bg-ink-900 focus:border-jade outline-none"
+                                placeholder="—"
+                              />
+                            ) : (
+                              <span className="whitespace-normal text-xs text-dim [overflow-wrap:anywhere]">{c.comment}</span>
+                            )}
                           </Td>
                           <Td align="right" dense className="sheet-actions w-12 sm:w-16 shrink-0">
                             <div className="flex items-center justify-end gap-1">
@@ -1496,22 +1533,26 @@ export function FormulaBench({
                                   {expandedAccords.has(c.refId) ? "Hide" : "Show"}
                                 </button>
                               )}
-                              <button
-                                type="button"
-                                onClick={() => setSwappingTarget({ idx, refId: c.refId })}
-                                className="tap h-6 w-6 flex items-center justify-center rounded text-mute hover:text-jade hover:bg-jade/10 transition-colors text-sm font-medium leading-none"
-                                title={`Replace ${nameOf(c)}`}
-                              >
-                                ⇄
-                              </button>
-                              <button
-                                type="button"
-                                onClick={() => setDeleteTargetIdx(idx)}
-                                className="tap ml-2 h-6 w-6 flex items-center justify-center rounded text-mute hover:text-danger hover:bg-danger/10 transition-colors text-sm font-medium leading-none"
-                                title={`Remove ${nameOf(c)} from formula`}
-                              >
-                                ×
-                              </button>
+                              {canEdit && (
+                                <button
+                                  type="button"
+                                  onClick={() => setSwappingTarget({ idx, refId: c.refId })}
+                                  className="tap h-6 w-6 flex items-center justify-center rounded text-mute hover:text-jade hover:bg-jade/10 transition-colors text-sm font-medium leading-none"
+                                  title={`Replace ${nameOf(c)}`}
+                                >
+                                  ⇄
+                                </button>
+                              )}
+                              {canEdit && (
+                                <button
+                                  type="button"
+                                  onClick={() => setDeleteTargetIdx(idx)}
+                                  className="tap ml-2 h-6 w-6 flex items-center justify-center rounded text-mute hover:text-danger hover:bg-danger/10 transition-colors text-sm font-medium leading-none"
+                                  title={`Remove ${nameOf(c)} from formula`}
+                                >
+                                  ×
+                                </button>
+                              )}
                             </div>
                           </Td>
                         </Tr>
@@ -1610,15 +1651,17 @@ export function FormulaBench({
                           </span>
                         </div>
 
-                        <Button
-                          type="button"
-                          onClick={() => {
-                            mutate((d) => [...d, { ...rc }]);
-                          }}
-                          className="text-[11px] text-jade hover:border-jade"
-                        >
-                          + Restore line
-                        </Button>
+                        {canEdit && (
+                          <Button
+                            type="button"
+                            onClick={() => {
+                              mutate((d) => [...d, { ...rc }]);
+                            }}
+                            className="text-[11px] text-jade hover:border-jade"
+                          >
+                            + Restore line
+                          </Button>
+                        )}
                       </div>
                     );
                   })}
@@ -1626,53 +1669,55 @@ export function FormulaBench({
               </div>
             )}
 
-            <div className="flex flex-wrap items-end gap-2 border-t border-ink-700 px-3 py-2">
-              <div className="min-w-[240px] flex-1">
-                <ComponentPicker
-                  ingredients={ingredients.filter((i) => !i.deletedAt)}
-                  accords={accords}
-                  onCreateWishlist={async (name) => {
-                    const id = await createQuickIngredient(name);
-                    return {
-                      id,
-                      name,
-                      deletedAt: null,
-                      synonym: null,
-                      cas: null,
-                      type: "aroma-chemical",
-                      family: "woody",
-                      note: "heart",
-                      impact: 5,
-                      tenacity: 24,
-                      dilution: 100,
-                      solvent: null,
-                      dilutions: [],
-                      description: null,
-                      supplier: null,
-                      owned: false,
-                      stockG: 0,
-                      reorderG: 0,
-                      pricePerG: 0,
-                      updatedAt: new Date(),
-                      createdAt: new Date(),
-                      tags: [],
-                      descriptors: [],
-                    } as unknown as Ingredient;
-                  }}
-                  onAdd={(line) => {
-                    mutate((d) => [
-                      ...d,
-                      {
-                        kind: line.kind,
-                        refId: line.refId,
-                        parts: line.parts,
-                        ...(line.dilution != null ? { dilution: line.dilution } : {}),
-                      },
-                    ]);
-                  }}
-                />
+            {canEdit && (
+              <div className="flex flex-wrap items-end gap-2 border-t border-ink-700 px-3 py-2">
+                <div className="min-w-[240px] flex-1">
+                  <ComponentPicker
+                    ingredients={ingredients.filter((i) => !i.deletedAt)}
+                    accords={accords}
+                    onCreateWishlist={!canEditMaterials ? undefined : async (name) => {
+                      const id = await createQuickIngredient(name);
+                      return {
+                        id,
+                        name,
+                        deletedAt: null,
+                        synonym: null,
+                        cas: null,
+                        type: "aroma-chemical",
+                        family: "woody",
+                        note: "heart",
+                        impact: 5,
+                        tenacity: 24,
+                        dilution: 100,
+                        solvent: null,
+                        dilutions: [],
+                        description: null,
+                        supplier: null,
+                        owned: false,
+                        stockG: 0,
+                        reorderG: 0,
+                        pricePerG: 0,
+                        updatedAt: new Date(),
+                        createdAt: new Date(),
+                        tags: [],
+                        descriptors: [],
+                      } as unknown as Ingredient;
+                    }}
+                    onAdd={(line) => {
+                      mutate((d) => [
+                        ...d,
+                        {
+                          kind: line.kind,
+                          refId: line.refId,
+                          parts: line.parts,
+                          ...(line.dilution != null ? { dilution: line.dilution } : {}),
+                        },
+                      ]);
+                    }}
+                  />
+                </div>
               </div>
-            </div>
+            )}
           </Panel>
 
           {/* ------------------------------------------- expanded materials */}
@@ -1733,26 +1778,28 @@ export function FormulaBench({
 
         {/* ------------------------------------------------------- inspector */}
         <div className={`bench-side min-w-0 space-y-3 ${fullWidthSheet ? "" : "xl:sticky xl:top-5 xl:max-h-[calc(100dvh-2.5rem)] xl:self-start xl:overflow-y-auto"}`}>
-          <div ref={assistantRef} className="scroll-mt-16 print:hidden" hidden={!assistantOpen}>
-            <FormulaAssistant
-              formulaId={formula.id}
-              components={components}
-              concentration={concentration}
-              alcoholPricePerG={alcoholPricePerG}
-              ingredients={ingredients}
-              accords={accords}
-              dirty={dirty}
-              onChange={(next) => {
-                setComponents(next);
-                setSelected(new Set());
-                setDirty(true);
-              }}
-              onClose={() => {
-                setAssistantOpen(false);
-                askButtonRef.current?.focus();
-              }}
-            />
-          </div>
+          {canEdit && (
+            <div ref={assistantRef} className="scroll-mt-16 print:hidden" hidden={!assistantOpen}>
+              <FormulaAssistant
+                formulaId={formula.id}
+                components={components}
+                concentration={concentration}
+                alcoholPricePerG={alcoholPricePerG}
+                ingredients={ingredients}
+                accords={accords}
+                dirty={dirty}
+                onChange={(next) => {
+                  setComponents(next);
+                  setSelected(new Set());
+                  setDirty(true);
+                }}
+                onClose={() => {
+                  setAssistantOpen(false);
+                  askButtonRef.current?.focus();
+                }}
+              />
+            </div>
+          )}
           <InspectorTabs
             label="Formula inspector"
             tabs={[
@@ -1808,7 +1855,7 @@ export function FormulaBench({
                             {n1(f.ratio * 100)}%
                             {/* Only a line dosed on this sheet can be capped
                                 here; through an accord it is the accord's. */}
-                            {cap && (
+                            {cap && canEdit && (
                               <Button
                                 onClick={() =>
                                   mutate((d) => {
@@ -1832,7 +1879,7 @@ export function FormulaBench({
           </Panel>
                 ),
               },
-              { id: "evals", label: "Evaluations", content: <>{aside}</> },
+              ...(aside ? [{ id: "evals", label: "Evaluations", content: <>{aside}</> }] : []),
               {
                 id: "brief",
                 label: "Brief",
@@ -1850,9 +1897,11 @@ export function FormulaBench({
             <Panel
               title={`Stock shortfall for a ${n1(batchSize)} g batch`}
               right={
-                <Button type="button" onClick={() => setCreateMaterialOpen(true)}>
-                  + New Material
-                </Button>
+                canEditMaterials && (
+                  <Button type="button" onClick={() => setCreateMaterialOpen(true)}>
+                    + New Material
+                  </Button>
+                )
               }
             >
               <TableWrap fit>
@@ -1926,7 +1975,7 @@ export function FormulaBench({
             <Panel title="Unresolved references">
               <div className="p-3 text-[11px] text-danger">
                 {analysis.unresolved.length} line(s) point at a material or accord that no
-                longer exists. Remove them from the sheet.
+                longer exists.{canEdit && " Remove them from the sheet."}
               </div>
             </Panel>
           )}
@@ -1936,7 +1985,7 @@ export function FormulaBench({
       {/* ------------------------------------------- bulk actions floating bar */}
       {selecting && selected.size > 0 && (
         <SelectionBar count={selected.size} onClear={() => setSelected(new Set())} onDelete={handleBulkDelete}>
-          {selectedIngredientIds.length > 0 && (
+          {canEditMaterials && selectedIngredientIds.length > 0 && (
             <>
               <Button onClick={() => setBulkEditOpen(true)}>Edit</Button>
               <Button onClick={handleBulkEnrich}>Auto-fill AI</Button>
@@ -2024,13 +2073,12 @@ export function FormulaBench({
         >
           <div className="p-4 sm:p-5 h-[300px]">
             <label className="text-[11px] font-medium text-mute block mb-3">
-              Search for a replacement. When no match exists, you can create one and it
-              will be automatically added to your wishlist.
+              Search for a replacement.{canEditMaterials && " When no match exists, you can create one and it will be automatically added to your wishlist."}
             </label>
             <ComponentPicker
               ingredients={ingredients.filter((i) => !i.deletedAt)}
               accords={accords}
-              onCreateWishlist={async (name) => {
+              onCreateWishlist={!canEditMaterials ? undefined : async (name) => {
                 const id = await createQuickIngredient(name);
                 // Return a dummy ingredient object so the picker can display it immediately
                 return {

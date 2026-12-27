@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
+import { useCan } from "@/components/bench-prefs";
 import { useMemo, useState } from "react";
 import type { Accord, Evaluation, Ingredient, FormulaSummary } from "@/db/schema";
 import { analyseFormula, diffFormulas, type DiffStatus } from "@/lib/calc";
@@ -97,6 +98,8 @@ export function CompareClient({
   alcoholPricePerG: number;
 }) {
   const router = useRouter();
+  const can = useCan();
+  const canSeeRatings = can("evaluations", "view");
   const params = useSearchParams();
   const noun = basePath === "/accords/compare" ? "accord" : "formula";
   const plural = noun === "accord" ? "accords" : "formulas";
@@ -202,7 +205,7 @@ export function CompareClient({
         <Panel title="Difference">
           <Empty>
             {formulas.length < 2
-              ? `Compare needs two ${plural}. Branch one from the bench to create a second version.`
+              ? `Compare needs two ${plural}.${can(plural, "edit") ? " Branch one from the bench to create a second version." : ""}`
               : `Pick ${noun === "accord" ? "an" : "a"} ${noun} on each side.`}
           </Empty>
         </Panel>
@@ -260,11 +263,13 @@ export function CompareClient({
               value={`${A.ifra.filter((f) => f.ratio > 1).length} → ${B.ifra.filter((f) => f.ratio > 1).length}`}
               tone={B.ifra.some((f) => f.ratio > 1) ? "danger" : "ok"}
             />
-            <Stat
-              label="Mean rating"
-              value={ra && rb ? <Delta v={rb.mean - ra.mean} places={1} /> : "—"}
-              sub={ra && rb ? `${n1(ra.mean)} → ${n1(rb.mean)}` : "not both assessed"}
-            />
+            {canSeeRatings && (
+              <Stat
+                label="Mean rating"
+                value={ra && rb ? <Delta v={rb.mean - ra.mean} places={1} /> : "—"}
+                sub={ra && rb ? `${n1(ra.mean)} → ${n1(rb.mean)}` : "not both assessed"}
+              />
+            )}
           </div>
 
           <div className="grid items-start gap-4 lg:grid-cols-2">

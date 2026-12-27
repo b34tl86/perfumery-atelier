@@ -40,6 +40,7 @@ import { InternalNameField } from "./InternalNameField";
 import Link from "next/link";
 import { Modal } from "./Modal";
 import { useCompactRows } from "./compact-rows-store";
+import { useCan } from "./bench-prefs";
 
 type IngredientLike = {
   id: string;
@@ -196,6 +197,10 @@ export function InspiredOilsClient({
   /** The batch that made an oil, by the oil's id. */
   oilBatches: Record<string, { code: string; date: string }>;
 }) {
+  const can = useCan();
+  const canEdit = can("oils", "edit");
+  const canDelete = can("oils", "full");
+  const canLabel = can("labels", "view");
   const [selectedOilId, setSelectedOilId] = useState<string | null>(null);
   // Read from the list each time, so an open window shows what a bottling run just left.
   const selectedOil = selectedOilId === null ? null : (oils.find((o) => o.id === selectedOilId) ?? null);
@@ -377,7 +382,7 @@ export function InspiredOilsClient({
     { key: "name", header: "Oil", value: (o) => o.name },
     { key: "internal", header: "Internal name", value: (o) => o.internalName },
     { key: "supplier", header: "Supplier", value: (o) => o.supplier },
-    { key: "formula", header: "Recreated by", value: (o) => recreationOf({ formulaId: o.formulaId ?? null }, formulas)?.name },
+    ...(can("formulas", "view") ? [{ key: "formula", header: "Recreated by", value: (o) => recreationOf({ formulaId: o.formulaId ?? null }, formulas)?.name }] satisfies Column<InspiredOil>[] : []),
     { key: "description", header: "Description", value: (o) => o.description },
     { key: "qty", header: "Batch ml", value: (o) => amount(o.quantity), align: "right" },
     { key: "price", header: `Total paid ${SYMBOL}`, value: (o) => amount(o.price), align: "right" },
@@ -396,14 +401,14 @@ export function InspiredOilsClient({
                 <span className="text-[12px] text-mute"><span className="num text-bright">{selected.size}</span> selected</span>
               )}
               <ExportMenu
-                onImport={() => setImporting(true)}
+                onImport={canEdit ? () => setImporting(true) : undefined}
                 importDocs={false}
                 rows={exportRowsList}
                 columns={exportColumns}
                 title="Inspired oils"
                 label={selected.size > 0 ? `Export ${selected.size} selected` : "Export"}
               />
-              <Button variant="primary" size="md" onClick={() => { setAddError(false); setCreating(crypto.randomUUID()); }}>+ New oil</Button>
+              {canEdit && <Button variant="primary" size="md" onClick={() => { setAddError(false); setCreating(crypto.randomUUID()); }}>+ New oil</Button>}
             </>
           }
         />
@@ -483,9 +488,11 @@ export function InspiredOilsClient({
                       {oil.supplier || "Unknown"}
                       {made && <> · <Link href={`/formulas/${made.id}`} onClick={(e) => e.stopPropagation()} className="hover:text-jade">{made.name}</Link></>}
                     </span>
-                    <span className="shrink-0" onClick={(e) => e.stopPropagation()}>
-                      <Button type="button" onClick={() => setLabelOil(oil)} aria-label={`Print a label for ${oil.name}`}>Label</Button>
-                    </span>
+                    {canLabel && (
+                      <span className="shrink-0" onClick={(e) => e.stopPropagation()}>
+                        <Button type="button" onClick={() => setLabelOil(oil)} aria-label={`Print a label for ${oil.name}`}>Label</Button>
+                      </span>
+                    )}
                   </div>
                 </article>
               );
@@ -529,7 +536,7 @@ export function InspiredOilsClient({
                 <SortTh k="supplier" sort={sort} desc={desc} onSort={toggleSort}>Supplier</SortTh>
                 <SortTh k="batch" sort={sort} desc={desc} onSort={toggleSort} align="right">Batch size</SortTh>
                 <SortTh k="cost" sort={sort} desc={desc} onSort={toggleSort} align="right">Cost / ml</SortTh>
-                <Th align="right"><span className="sr-only">Label</span></Th>
+                {canLabel && <Th align="right"><span className="sr-only">Label</span></Th>}
               </tr>
             </thead>
             <tbody>
@@ -609,11 +616,13 @@ export function InspiredOilsClient({
                   <Td align="right" mono className="text-bright">
                     {money(oil.quantity > 0 ? oil.price / oil.quantity : 0)}
                   </Td>
-                  <Td align="right" onClick={(event) => event.stopPropagation()}>
-                    <Button type="button" onClick={() => setLabelOil(oil)} title={`Print a label for ${oil.name}`} aria-label={`Print a label for ${oil.name}`}>
-                      Label
-                    </Button>
-                  </Td>
+                  {canLabel && (
+                    <Td align="right" onClick={(event) => event.stopPropagation()}>
+                      <Button type="button" onClick={() => setLabelOil(oil)} title={`Print a label for ${oil.name}`} aria-label={`Print a label for ${oil.name}`}>
+                        Label
+                      </Button>
+                    </Td>
+                  )}
                 </Tr>
               ))}
             </tbody>
@@ -634,7 +643,7 @@ export function InspiredOilsClient({
         </section>
 
         {selecting && selected.size > 0 && (
-          <SelectionBar count={selected.size} onClear={() => setSelected(new Set())} onDelete={() => setDeleteIds(Array.from(selected))} />
+          <SelectionBar count={selected.size} onClear={() => setSelected(new Set())} onDelete={canDelete ? () => setDeleteIds(Array.from(selected)) : undefined} />
         )}
       </div>
 
@@ -724,13 +733,15 @@ export function InspiredOilsClient({
                 <label className="text-[11px] font-medium text-mute mb-1 block">Internal name</label>
                 <input name="internalName" maxLength={120} className="w-full bg-ink-900 border border-ink-700 rounded p-2 text-bright" placeholder="Your own label for this oil" />
               </div>
-              <div>
-                <label htmlFor="new-oil-formula" className="text-[11px] font-medium text-mute mb-1 block">Recreated by formula</label>
-                <select id="new-oil-formula" name="formulaId" defaultValue="" className="w-full bg-ink-900 border border-ink-700 rounded p-2 text-bright">
-                  <option value="">None</option>
-                  {formulas.map((f) => <option key={f.id} value={f.id}>{f.name}</option>)}
-                </select>
-              </div>
+              {can("formulas", "view") && (
+                <div>
+                  <label htmlFor="new-oil-formula" className="text-[11px] font-medium text-mute mb-1 block">Recreated by formula</label>
+                  <select id="new-oil-formula" name="formulaId" defaultValue="" className="w-full bg-ink-900 border border-ink-700 rounded p-2 text-bright">
+                    <option value="">None</option>
+                    {formulas.map((f) => <option key={f.id} value={f.id}>{f.name}</option>)}
+                  </select>
+                </div>
+              )}
               <div>
                 <label className="text-[11px] font-medium text-mute mb-1 block">Supplier</label>
                 <input name="supplier" className="w-full bg-ink-900 border border-ink-700 rounded p-2 text-bright" placeholder="e.g. Luzi" />
@@ -821,6 +832,10 @@ function CostingDashboard({
   onClose: () => void;
   settings?: Omit<InspiredOilSettings, "tableRowsPerPage" | "alcoholPricePerG">;
 }) {
+  const can = useCan();
+  const canEdit = can("oils", "edit");
+  /** Without the formulas the link cannot be shown or chosen; a saved one is left as it is. */
+  const seesFormulas = can("formulas", "view");
   const [targetVolume, setTargetVolume] = useState(oil.targetVolume ?? settings?.defaultTargetVolume ?? 100);
   const [name, setName] = useState(oil.name);
   const [internalName, setInternalName] = useState(oil.internalName || "");
@@ -831,7 +846,7 @@ function CostingDashboard({
   const savedFormulaId = useRef(initialFormulaId);
   // Only for an oil never linked: a link to a deleted formula is kept for its restore.
   const suggested = formulaId || oil.formulaId ? null : suggestRecreation({ name, formulaId: null }, formulas);
-  const suggestion = suggested && (
+  const suggestion = canEdit && suggested && (
     <div className="mt-1 text-[11px] text-mute">
       Suggested: <span className="text-dim">{suggested.name}</span>{" "}
       <button type="button" onClick={() => setFormulaId(suggested.id)} className="font-medium text-jade hover:text-bright">
@@ -987,7 +1002,7 @@ function CostingDashboard({
 
   const materialRows: { key: string; name: string; category: string; pct: number; weight: number; costPerMl: string; lineCost: string; remove?: () => void }[] = [
     { key: "oil", name: `Concentrated Oil (${oil.name})`, category: "Oil (Core)", pct: concentratePercent, weight: oilWeight, costPerMl: costMoney(oilCostPerMl, oilUnpriced ? 1 : 0), lineCost: costMoney(oilLineCost, oilUnpriced ? 1 : 0) },
-    ...additiveRows.map((r) => ({ key: `additive-${r.index}`, name: r.ing?.name || "Unknown Material", category: r.ing?.family || "Additive", pct: r.percentage, weight: r.weight, costPerMl: costMoney(r.costPerG, r.unpriced ? 1 : 0), lineCost: costMoney(r.lineCost, r.unpriced ? 1 : 0), remove: () => handleRemoveAdditive(r.index) })),
+    ...additiveRows.map((r) => ({ key: `additive-${r.index}`, name: r.ing?.name || "Unknown Material", category: r.ing?.family || "Additive", pct: r.percentage, weight: r.weight, costPerMl: costMoney(r.costPerG, r.unpriced ? 1 : 0), lineCost: costMoney(r.lineCost, r.unpriced ? 1 : 0), remove: canEdit ? () => handleRemoveAdditive(r.index) : undefined })),
     { key: "alcohol", name: "Perfumers Alcohol", category: "Solvent", pct: alcoholPercent, weight: alcoholWeight, costPerMl: money(safeAlcoholPrice), lineCost: money(alcoholLineCost) },
   ];
 
@@ -1026,10 +1041,10 @@ function CostingDashboard({
       maxHeight="max-h-[max(320px,calc(100dvh-270px))] sm:max-h-[max(320px,calc(100dvh-196px))]"
       footer={
         <div className="flex w-full flex-wrap justify-between gap-2">
-          <Button variant="danger" onClick={() => {
+          {can("oils", "full") && <Button variant="danger" onClick={() => {
             onDelete(oil.id ?? "");
-          }}>Delete Oil</Button>
-          <div className="flex flex-wrap items-center gap-2">
+          }}>Delete Oil</Button>}
+          <div className="ml-auto flex flex-wrap items-center gap-2">
             {saveNote?.error ? (
               <span role="alert" className="max-w-sm text-[12px] text-danger">{saveNote.text}</span>
             ) : unsaved ? (
@@ -1038,9 +1053,9 @@ function CostingDashboard({
               saveNote && <span role="status" className="text-[12px] text-bright">{saveNote.text}</span>
             )}
             <ExportMenu rows={sheetRows} columns={sheetColumns} title={`${name} costing`} up />
-            <Button variant="default" onClick={() => leave(onPrintLabel)} title="Prints what is saved on this oil: save changes first">Print label</Button>
+            {can("labels", "view") && <Button variant="default" onClick={() => leave(onPrintLabel)} title={canEdit ? "Prints what is saved on this oil: save changes first" : undefined}>Print label</Button>}
             <Button variant="default" onClick={() => leave(onClose)}>Close</Button>
-            <Button variant="primary" size="md" onClick={saveConfiguration} disabled={saving}>{saving ? "Saving…" : "Save Configuration"}</Button>
+            {canEdit && <Button variant="primary" size="md" onClick={saveConfiguration} disabled={saving}>{saving ? "Saving…" : "Save Configuration"}</Button>}
           </div>
         </div>
       }
@@ -1135,69 +1150,73 @@ function CostingDashboard({
               <div className="border-t border-ink-700 pt-2 font-medium"><dt className="!text-bright">Total bottle</dt><dd>{costMoney(totalBottleCost, unpriced)}</dd></div>
             </dl>
 
-            <div className="mt-6 flex items-end gap-2">
-              <div className="relative min-w-0 flex-1">
-                <label htmlFor="additive-search">Search additive</label>
-                <SearchInput
-                  id="additive-search"
-                  value={selectedAdditiveId ? (ingredients.find((i) => i.id === selectedAdditiveId)?.name || "") : additiveSearch}
-                  onChange={e => {
-                    setSelectedAdditiveId("");
-                    setAdditiveSearch(e.target.value);
-                  }}
-                  onClear={() => {
-                    setSelectedAdditiveId("");
-                    setAdditiveSearch("");
-                  }}
-                  placeholder="Type material name…"
-                  showIcon={false}
-                />
-                {!selectedAdditiveId && additiveSearch && (
-                  <div className="absolute bottom-full left-0 right-0 z-20 mb-1 max-h-48 overflow-y-auto rounded-[10px] border border-ink-700 bg-ink-900 shadow-xl">
-                    {additiveMatches.slice(0, 10).map((i) => (
-                      <button
-                        type="button"
-                        key={i.id}
-                        onClick={() => { setSelectedAdditiveId(i.id); setAdditiveSearch(""); }}
-                        className="flex w-full justify-between gap-3 p-2 text-left text-sm hover:bg-ink-800"
-                      >
-                        <span className="text-bright">{i.name}</span>
-                        <span className="shrink-0 text-mute">{isPriced(i) ? `${money(i.pricePerG ?? 0)}/g` : "unpriced"}</span>
-                      </button>
-                    ))}
-                    {additiveMatches.length === 0 && (
-                      <div className="p-2 text-sm text-dim">No materials found. Add to Library first.</div>
-                    )}
-                  </div>
-                )}
-              </div>
-              <div className="w-20">
-                <label htmlFor="additive-dose">Dose (%)</label>
-                <input id="additive-dose" type="number" step="0.01" value={additiveDose} onChange={e => setAdditiveDose(e.target.value)} placeholder="1.50" />
-              </div>
-              <Button onClick={handleAddAdditive}>Add</Button>
-            </div>
-            <div className="mt-2.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-[12px]">
-              <span className="text-mute">Quick select fixatives</span>
-              {(settings?.customFixatives || "Iso E Super, Ambroxan, Ambrocenide, Javanol, Galaxolide, Ethylene Brassylate, Fixateur 505").split(",").map((f: string) => f.trim()).filter(Boolean).map((f: string) => {
-                // Check if it exists in their library
-                const ing = ingredients.find((i) => i.name.toLowerCase() === f.toLowerCase() || i.name.toLowerCase().includes(f.toLowerCase()));
-                if (!ing) return null;
-                return (
-                  <button
-                    type="button"
-                    key={f}
-                    onClick={() => {
-                      setSelectedAdditiveId(ing.id);
+            {canEdit && (
+              <div className="mt-6 flex items-end gap-2">
+                <div className="relative min-w-0 flex-1">
+                  <label htmlFor="additive-search">Search additive</label>
+                  <SearchInput
+                    id="additive-search"
+                    value={selectedAdditiveId ? (ingredients.find((i) => i.id === selectedAdditiveId)?.name || "") : additiveSearch}
+                    onChange={e => {
+                      setSelectedAdditiveId("");
+                      setAdditiveSearch(e.target.value);
+                    }}
+                    onClear={() => {
+                      setSelectedAdditiveId("");
                       setAdditiveSearch("");
                     }}
-                    className="tap relative py-1 text-dim underline decoration-ink-600 underline-offset-4 hover:text-bright"
-                  >
-                    {ing.name}
-                  </button>
-                );
-              })}
-            </div>
+                    placeholder="Type material name…"
+                    showIcon={false}
+                  />
+                  {!selectedAdditiveId && additiveSearch && (
+                    <div className="absolute bottom-full left-0 right-0 z-20 mb-1 max-h-48 overflow-y-auto rounded-[10px] border border-ink-700 bg-ink-900 shadow-xl">
+                      {additiveMatches.slice(0, 10).map((i) => (
+                        <button
+                          type="button"
+                          key={i.id}
+                          onClick={() => { setSelectedAdditiveId(i.id); setAdditiveSearch(""); }}
+                          className="flex w-full justify-between gap-3 p-2 text-left text-sm hover:bg-ink-800"
+                        >
+                          <span className="text-bright">{i.name}</span>
+                          <span className="shrink-0 text-mute">{isPriced(i) ? `${money(i.pricePerG ?? 0)}/g` : "unpriced"}</span>
+                        </button>
+                      ))}
+                      {additiveMatches.length === 0 && (
+                        <div className="p-2 text-sm text-dim">No materials found. Add to Library first.</div>
+                      )}
+                    </div>
+                  )}
+                </div>
+                <div className="w-20">
+                  <label htmlFor="additive-dose">Dose (%)</label>
+                  <input id="additive-dose" type="number" step="0.01" value={additiveDose} onChange={e => setAdditiveDose(e.target.value)} placeholder="1.50" />
+                </div>
+                <Button onClick={handleAddAdditive}>Add</Button>
+              </div>
+            )}
+            {canEdit && (
+              <div className="mt-2.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-[12px]">
+                <span className="text-mute">Quick select fixatives</span>
+                {(settings?.customFixatives || "Iso E Super, Ambroxan, Ambrocenide, Javanol, Galaxolide, Ethylene Brassylate, Fixateur 505").split(",").map((f: string) => f.trim()).filter(Boolean).map((f: string) => {
+                  // Check if it exists in their library
+                  const ing = ingredients.find((i) => i.name.toLowerCase() === f.toLowerCase() || i.name.toLowerCase().includes(f.toLowerCase()));
+                  if (!ing) return null;
+                  return (
+                    <button
+                      type="button"
+                      key={f}
+                      onClick={() => {
+                        setSelectedAdditiveId(ing.id);
+                        setAdditiveSearch("");
+                      }}
+                      className="tap relative py-1 text-dim underline decoration-ink-600 underline-offset-4 hover:text-bright"
+                    >
+                      {ing.name}
+                    </button>
+                  );
+                })}
+              </div>
+            )}
           </section>
         </div>
 
@@ -1220,13 +1239,15 @@ function CostingDashboard({
             <span className="m-fold-note">{[internalName, supplier].filter(Boolean).join(", ") || "Name, supplier, description, batch"}</span>
           </summary>
           <div className="pb-4">
-              <div className="mb-3">
-                {isEditingBase ? (
-                  <Button type="button" onClick={saveConfiguration} disabled={saving}>{saving ? "Saving…" : "Save changes"}</Button>
-                ) : (
-                  <Button type="button" onClick={() => setIsEditingBase(true)}>Edit details</Button>
-                )}
-              </div>
+              {canEdit && (
+                <div className="mb-3">
+                  {isEditingBase ? (
+                    <Button type="button" onClick={saveConfiguration} disabled={saving}>{saving ? "Saving…" : "Save changes"}</Button>
+                  ) : (
+                    <Button type="button" onClick={() => setIsEditingBase(true)}>Edit details</Button>
+                  )}
+                </div>
+              )}
               {!isEditingBase ? (
                 <div className="m-ledger">
                   <div>
@@ -1237,11 +1258,13 @@ function CostingDashboard({
                     <span className="text-mute">Internal name</span>
                     <div className="text-bright">{internalName || <span className="text-dim">—</span>}</div>
                   </div>
-                  <div>
-                    <span className="text-mute">Recreated by</span>
-                    <div className="text-bright">{formulas.find((f) => f.id === formulaId)?.name || <span className="text-dim">—</span>}</div>
-                    {suggestion}
-                  </div>
+                  {seesFormulas && (
+                    <div>
+                      <span className="text-mute">Recreated by</span>
+                      <div className="text-bright">{formulas.find((f) => f.id === formulaId)?.name || <span className="text-dim">—</span>}</div>
+                      {suggestion}
+                    </div>
+                  )}
                   <div>
                     <span className="text-mute">Supplier</span>
                     <div className="text-bright">{supplier || <span className="text-dim">—</span>}</div>
@@ -1309,14 +1332,16 @@ function CostingDashboard({
                     <label htmlFor="oil-internal">Internal name</label>
                     <input id="oil-internal" value={internalName} onChange={e => setInternalName(e.target.value)} maxLength={120} placeholder="Your own label for this oil" />
                   </div>
-                  <div>
-                    <label htmlFor="oil-formula">Recreated by formula</label>
-                    <select id="oil-formula" name="formulaId" value={formulaId} onChange={e => setFormulaId(e.target.value)}>
-                      <option value="">None</option>
-                      {formulas.filter((f) => !f.deletedAt).map((f) => <option key={f.id} value={f.id}>{f.name}</option>)}
-                    </select>
-                    {suggestion}
-                  </div>
+                  {seesFormulas && (
+                    <div>
+                      <label htmlFor="oil-formula">Recreated by formula</label>
+                      <select id="oil-formula" name="formulaId" value={formulaId} onChange={e => setFormulaId(e.target.value)}>
+                        <option value="">None</option>
+                        {formulas.filter((f) => !f.deletedAt).map((f) => <option key={f.id} value={f.id}>{f.name}</option>)}
+                      </select>
+                      {suggestion}
+                    </div>
+                  )}
                   <div>
                     <label htmlFor="oil-supplier">Supplier</label>
                     <input id="oil-supplier" value={supplier} onChange={e => setSupplier(e.target.value)} />
@@ -1359,6 +1384,14 @@ function OilThumb({ oil, photos }: { oil: InspiredOil; photos: Record<string, nu
 /** One number the costing is worked from. */
 function CostField({ label, value, onValue, ...rest }: { label: string; value: number; onValue: (n: number) => void } & Omit<React.InputHTMLAttributes<HTMLInputElement>, "value" | "onChange" | "type">) {
   const id = useId();
+  const canEdit = useCan()("oils", "edit");
+  if (!canEdit)
+    return (
+      <div className="min-w-0">
+        <div className="text-[11px] text-mute">{label}</div>
+        <div className="num mt-1 text-[14px] text-bright">{n2(value)}</div>
+      </div>
+    );
   return (
     <div className="min-w-0">
       <label htmlFor={id}>{label}</label>
@@ -1388,6 +1421,7 @@ function OilLabelDialog({
   assets: AssetInfo[];
   onClose: () => void;
 }) {
+  const can = useCan();
   const [internalName, setInternalName] = useState(oil.internalName ?? "");
   const [today] = useState(() => new Date());
   const recreation = recreationOf({ formulaId: oil.formulaId ?? null }, formulas);
@@ -1415,7 +1449,7 @@ function OilLabelDialog({
       title={`Labels for ${oil.name}`}
       subtitle={internalName || undefined}
       nameField={
-        oil.id && (
+        oil.id && can("oils", "edit") && (
           <InternalNameField
             saved={internalName}
             save={(name) => saveOilInternalName(oil.id!, name)}

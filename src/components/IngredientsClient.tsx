@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState, useTransition } from "react";
 import { useCompactRows } from "./compact-rows-store";
-import { useBenchPrefs } from "./bench-prefs";
+import { useBenchPrefs, useCan } from "./bench-prefs";
 import type { Ingredient } from "@/db/schema";
 import { MaterialModal } from "./MaterialModal";
 import { clickRow } from "@/lib/deletedItems";
@@ -84,40 +84,46 @@ function StockCell({ material, onMoved }: { material: Ingredient; onMoved: (m: S
     });
 
   const { lowStockFloorG } = useBenchPrefs();
+  const can = useCan();
+  const canMove = can("materials", "edit") || can("shopping", "edit");
   const low = isBelowLevel(material, lowStockFloorG);
 
   return (
     <>
     <div className="flex items-center gap-1">
-      <button
-        type="button"
-        disabled={pending || material.stockG <= 0}
-        onClick={(e) => {
-          e.stopPropagation();
-          move(-step);
-        }}
-        aria-label={`Take ${step} g of ${material.name} off the shelf`}
-        title={`Take ${step} g off the shelf`}
-        className="tap rounded border border-ink-600 bg-ink-800 num px-1.5 leading-4 text-dim transition-colors hover:border-ink-500 hover:text-bright disabled:opacity-30"
-      >
-        −{step}
-      </button>
-      <span title={grams(material.stockG)} className={`num min-w-14 text-center text-[11.5px] ${pending ? "opacity-50" : ""} ${material.stockG <= 0 ? "text-danger" : low ? "text-warn" : ""}`}>
+      {canMove && (
+        <button
+          type="button"
+          disabled={pending || material.stockG <= 0}
+          onClick={(e) => {
+            e.stopPropagation();
+            move(-step);
+          }}
+          aria-label={`Take ${step} g of ${material.name} off the shelf`}
+          title={`Take ${step} g off the shelf`}
+          className="tap rounded border border-ink-600 bg-ink-800 num px-1.5 leading-4 text-dim transition-colors hover:border-ink-500 hover:text-bright disabled:opacity-30"
+        >
+          −{step}
+        </button>
+      )}
+      <span title={grams(material.stockG)} className={`num ${canMove ? "min-w-14 text-center" : ""} text-[11.5px] ${pending ? "opacity-50" : ""} ${material.stockG <= 0 ? "text-danger" : low ? "text-warn" : ""}`}>
         {grams(material.stockG, 1)}
       </span>
-      <button
-        type="button"
-        disabled={pending}
-        onClick={(e) => {
-          e.stopPropagation();
-          move(step);
-        }}
-        aria-label={`Put ${step} g of ${material.name} on the shelf`}
-        title={`Put ${step} g on the shelf`}
-        className="tap rounded border border-ink-600 bg-ink-800 num px-1.5 leading-4 text-dim transition-colors hover:border-ink-500 hover:text-bright disabled:opacity-30"
-      >
-        +{step}
-      </button>
+      {canMove && (
+        <button
+          type="button"
+          disabled={pending}
+          onClick={(e) => {
+            e.stopPropagation();
+            move(step);
+          }}
+          aria-label={`Put ${step} g of ${material.name} on the shelf`}
+          title={`Put ${step} g on the shelf`}
+          className="tap rounded border border-ink-600 bg-ink-800 num px-1.5 leading-4 text-dim transition-colors hover:border-ink-500 hover:text-bright disabled:opacity-30"
+        >
+          +{step}
+        </button>
+      )}
     </div>
     {failed && <div role="alert" className="mt-1 text-[11px] text-danger">Not saved. Try again.</div>}
     </>
@@ -179,6 +185,8 @@ export function IngredientsClient({
   defaultView?: MaterialView;
   rates?: Record<string, number>;
 }) {
+  const can = useCan();
+  const canEdit = can("materials", "edit");
   const [q, setQ] = useState("");
   const [family, setFamily] = useState("");
   const [note, setNote] = useState("");
@@ -296,7 +304,7 @@ export function IngredientsClient({
   const [editing, setEditing] = useState<Ingredient | null>(
     () => ingredients.find((i) => i.id === openId) ?? null,
   );
-  const [creating, setCreating] = useState(startNew);
+  const [creating, setCreating] = useState(startNew && canEdit);
 
   const handleSearchChange = (value: string) => {
     setQ(value);
@@ -463,28 +471,30 @@ export function IngredientsClient({
               </span>
             )}
             <ExportMenu
-              onImport={() => setImporting(true)}
+              onImport={canEdit ? () => setImporting(true) : undefined}
               rows={picked.length > 0 ? picked : rows}
               columns={columns}
               title={picked.length > 0 ? "Materials (selection)" : "Materials"}
               label={picked.length > 0 ? `Export ${picked.length} selected` : "Export"}
             />
-            <Button size="md" onClick={() => setDiluting(true)}>Dilute</Button>
-            {linked.length > 0 && (
+            {canEdit && <Button size="md" onClick={() => setDiluting(true)}>Dilute</Button>}
+            {canEdit && linked.length > 0 && (
               <Button size="md" title="Reads the supplier links saved on your materials, without AI. You choose what is saved." onClick={() => { setFromLinks(true); setAutoFillIds(linked.map((i) => i.id)); }}>
                 Fill from links ({linked.length})
               </Button>
             )}
-            <Button
-              variant="primary"
-              size="md"
-              onClick={() => {
-                setCreating(true);
-                setEditing(null);
-              }}
-            >
-              + New material
-            </Button>
+            {canEdit && (
+              <Button
+                variant="primary"
+                size="md"
+                onClick={() => {
+                  setCreating(true);
+                  setEditing(null);
+                }}
+              >
+                + New material
+              </Button>
+            )}
           </>
         }
       />
@@ -546,7 +556,7 @@ export function IngredientsClient({
         </div>
 
         {rows.length === 0 ? (
-          <Empty>No materials match. Adjust the filters, or add one.</Empty>
+          <Empty>No materials match. Adjust the filters{canEdit && ", or add one"}.</Empty>
         ) : view === "cards" ? (
           <div className="m-cards">
             {paginatedRows.map((i) => {
@@ -814,10 +824,14 @@ export function IngredientsClient({
       />
 
       {selecting && selected.size > 0 && (
-        <SelectionBar count={selected.size} onClear={() => setSelected(new Set())} onDelete={handleBulkDelete}>
-          <Button onClick={() => setBulkEditOpen(true)}>Edit</Button>
-          <Button onClick={() => setPhotoIds(Array.from(selected))}>Get photos</Button>
-          <Button onClick={handleBulkEnrich}>Auto-fill</Button>
+        <SelectionBar count={selected.size} onClear={() => setSelected(new Set())} onDelete={can("materials", "full") ? handleBulkDelete : undefined}>
+          {canEdit && (
+            <>
+              <Button onClick={() => setBulkEditOpen(true)}>Edit</Button>
+              <Button onClick={() => setPhotoIds(Array.from(selected))}>Get photos</Button>
+              <Button onClick={handleBulkEnrich}>Auto-fill</Button>
+            </>
+          )}
         </SelectionBar>
       )}
 

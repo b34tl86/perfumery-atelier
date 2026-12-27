@@ -13,7 +13,7 @@ const read = (...p: string[]) => fs.readFileSync(path.join(__dirname, "..", "src
 test("the command palette reads nothing for a signed-out visitor", () => {
   const src = read("components", "PaletteProvider.tsx");
   const body = src.slice(src.indexOf("export async function PaletteProvider"));
-  const gate = body.indexOf("hasSession()");
+  const gate = body.indexOf("if (!user) return null;");
   const load = body.indexOf("getBenchData()");
   assert.ok(gate > -1, "PaletteProvider checks for a session");
   assert.ok(load > -1 && gate < load, "and does so before it loads formula, accord and material names");
@@ -22,7 +22,7 @@ test("the command palette reads nothing for a signed-out visitor", () => {
 test("everything the root layout loads is behind the session check", () => {
   const layout = read("app", "layout.tsx");
   const body = layout.slice(layout.indexOf("export default async function RootLayout"));
-  const gate = body.indexOf("hasSession()");
+  const gate = body.indexOf("if (user) {");
   for (const call of [...body.matchAll(/await (get[A-Z]\w*|list[A-Z]\w*)\(/g)]) {
     assert.ok(gate > -1 && call.index! > gate, `${call[1]} runs only after the session check`);
   }

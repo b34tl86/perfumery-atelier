@@ -10,7 +10,7 @@ import {
   subscribe,
   toggleCollapsed,
 } from "./nav-store";
-import { useBenchPrefs } from "./bench-prefs";
+import { useBenchPrefs, useCan, type Can } from "./bench-prefs";
 import { THEME_COOKIE } from "@/lib/theme";
 
 export interface NavCounts {
@@ -29,49 +29,63 @@ interface Item {
   /** Matches child routes; the bench matches only itself. */
   exact?: boolean;
   count?: keyof NavCounts;
+  /** Who can open it: anybody signed in when it says nothing. */
+  needs?: (can: Can) => boolean;
 }
+
+const LIBRARY = ["materials", "oils", "formulas", "accords"] as const;
 
 const GROUPS: { title: string | null; items: Item[] }[] = [
   { title: null, items: [{ href: "/", label: "Bench", icon: "bench", exact: true }] },
   {
     title: "Library",
     items: [
-      { href: "/ingredients", label: "Materials", icon: "materials", count: "materials" },
-      { href: "/shopping", label: "Shopping", icon: "shopping", count: "toBuy" },
-      { href: "/inspired-oils", label: "Inspired Oils", icon: "oils", count: "inspiredOils" },
+      { href: "/ingredients", label: "Materials", icon: "materials", count: "materials", needs: (can) => can("materials", "view") },
+      { href: "/shopping", label: "Shopping", icon: "shopping", count: "toBuy", needs: (can) => can("shopping", "view") },
+      { href: "/inspired-oils", label: "Inspired Oils", icon: "oils", count: "inspiredOils", needs: (can) => can("oils", "view") },
     ],
   },
   {
     title: "Formulation",
     items: [
-      { href: "/formulas", label: "Formulas", icon: "formulas", count: "formulas" },
-      { href: "/accords", label: "Accords", icon: "accords", count: "accords" },
-      { href: "/formulas/compare", label: "Compare", icon: "compare" },
-      { href: "/evaluations", label: "Evaluations", icon: "evaluations" },
+      { href: "/formulas", label: "Formulas", icon: "formulas", count: "formulas", needs: (can) => can("formulas", "view") },
+      { href: "/accords", label: "Accords", icon: "accords", count: "accords", needs: (can) => can("accords", "view") },
+      { href: "/formulas/compare", label: "Compare", icon: "compare", needs: (can) => can("formulas", "view") || can("accords", "view") },
+      { href: "/evaluations", label: "Evaluations", icon: "evaluations", needs: (can) => can("evaluations", "view") },
     ],
   },
   {
     title: "Make",
     items: [
-      { href: "/production", label: "Production", icon: "production" },
-      { href: "/labels", label: "Labels", icon: "labels" },
+      { href: "/production", label: "Production", icon: "production", needs: (can) => can("production", "view") },
+      { href: "/labels", label: "Labels", icon: "labels", needs: (can) => can("labels", "view") },
     ],
   },
   {
     title: "System",
     items: [
-      { href: "/import", label: "Import", icon: "import" },
-      { href: "/feeds", label: "Feeds", icon: "feeds" },
-      { href: "/deleted", label: "Deleted", icon: "deleted" },
+      { href: "/import", label: "Import", icon: "import", needs: (can) => LIBRARY.some((m) => can(m, "edit")) },
+      { href: "/feeds", label: "Feeds", icon: "feeds", needs: (can) => can("feeds", "view") },
+      { href: "/deleted", label: "Deleted", icon: "deleted", needs: (can) => LIBRARY.some((m) => can(m, "view")) },
       { href: "/settings", label: "Settings", icon: "settings" },
     ],
   },
 ];
 
+/** The menu this person has. A group with nothing left in it is gone, heading and all. */
+const menuFor = (can: Can) =>
+  GROUPS.map((g) => ({
+    ...g,
+    items: g.items
+      .filter((it) => it.needs?.(can) ?? true)
+      // Compare opens on formulas, or on accords for somebody who has only those.
+      .map((it) => (it.href === "/formulas/compare" && !can("formulas", "view") ? { ...it, href: "/accords/compare" } : it)),
+  })).filter((g) => g.items.length > 0);
+
 function isActive(pathname: string, item: Item) {
   if (item.exact) return pathname === item.href;
   // One Compare item serves formulas and accords.
-  if (item.href === "/formulas/compare") return pathname.startsWith("/formulas/compare") || pathname.startsWith("/accords/compare");
+  if (item.icon === "compare") return pathname.startsWith("/formulas/compare") || pathname.startsWith("/accords/compare");
   // /formulas/compare and /accords/compare must not also light up their lists.
   if (item.href === "/formulas" || item.href === "/accords")
     return pathname === item.href || (pathname.startsWith(item.href + "/") && !pathname.startsWith(item.href + "/compare"));
@@ -128,6 +142,7 @@ const initials = (name: string) => {
 
 export function Sidebar({ counts, user }: { counts: NavCounts; /** The signed-in name; null when signed out. */ user: string | null }) {
   const { houseName } = useBenchPrefs();
+  const groups = menuFor(useCan());
   const pathname = usePathname();
   const collapsed = useSyncExternalStore(subscribe, getSnapshot, getServerSnapshot);
   const [drawer, setDrawer] = useState(false);
@@ -152,7 +167,7 @@ export function Sidebar({ counts, user }: { counts: NavCounts; /** The signed-in
 
   const renderNav = () => (
     <nav className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto [@media(min-height:1000px)]:gap-[18px]" aria-label="Main navigation">
-      {GROUPS.map((g, gi) => (
+      {groups.map((g, gi) => (
         <div key={g.title ?? `g${gi}`} className="flex flex-col gap-0.5">
           {g.title && (
             <div className="m-cap px-3 pb-1 text-[11px] font-medium tracking-[0.02em] text-mute">
@@ -279,7 +294,7 @@ export function Sidebar({ counts, user }: { counts: NavCounts; /** The signed-in
               <span className="absolute inset-x-2 -bottom-1 h-px bg-white/15" aria-hidden />
             </button>
 
-            {GROUPS.map((g, gi) => (
+            {groups.map((g, gi) => (
               <div key={g.title ?? `rg${gi}`} className="flex flex-col items-center gap-0.5">
                 {gi > 0 && <span className="my-1 [@media(max-height:740px)]:my-0.5 block h-px w-6 bg-white/10" aria-hidden />}
                 {g.items.map((it) => {

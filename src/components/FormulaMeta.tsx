@@ -9,6 +9,7 @@ import { Button, DeleteConfirmModal, Info, InfoGrid, Panel, DataSection, Unset }
 import { Modal } from "./Modal";
 import { downscale, pastedImage } from "./downscale";
 import { PerfumeLookup } from "./PerfumeLookup";
+import { useCan } from "./bench-prefs";
 import { CLASSIFICATIONS } from "@/lib/format";
 
 /** Says that it is saving, and takes one press: more would only queue behind the first. */
@@ -26,6 +27,8 @@ export function FormulaMeta({
   formulas: FormulaSummary[];
   className?: string;
 }) {
+  const can = useCan();
+  const canEdit = can("formulas", "edit");
   /** A brief is read far more often than it is rewritten. */
   const [editing, setEditing] = useState(false);
   const [deleteModalOpen, setDeleteModalOpen] = useState(false);
@@ -93,22 +96,24 @@ export function FormulaMeta({
         title="Brief & lineage"
         className={`flex flex-col h-full ${className}`}
         right={
-          <div className="flex items-center gap-2">
-            <form action={branchFormula} className="inline-block">
-              <input type="hidden" name="id" value={formula.id} />
-              <Button type="submit" variant="default" className="text-xs">
-                + Fork Mod v{formula.version + 1}
+          canEdit && (
+            <div className="flex items-center gap-2">
+              <form action={branchFormula} className="inline-block">
+                <input type="hidden" name="id" value={formula.id} />
+                <Button type="submit" variant="default" className="text-xs">
+                  + Fork Mod v{formula.version + 1}
+                </Button>
+              </form>
+              <Button
+                onClick={(e) => {
+                  e.preventDefault();
+                  setEditing(true);
+                }}
+              >
+                Edit brief
               </Button>
-            </form>
-            <Button
-              onClick={(e) => {
-                e.preventDefault();
-                setEditing(true);
-              }}
-            >
-              Edit brief
-            </Button>
-          </div>
+            </div>
+          )
         }
       >
         <div className="p-3.5 flex-1 min-h-0 flex flex-col justify-between overflow-hidden">
@@ -178,15 +183,17 @@ export function FormulaMeta({
                 ({family.length} version{family.length === 1 ? "" : "s"})
               </span>
             </span>
-            <form action={branchFormula} className="inline-block">
-              <input type="hidden" name="id" value={formula.id} />
-              <button
-                type="submit"
-                className="tap text-[11px] font-medium text-jade hover:underline flex items-center gap-1"
-              >
-                <span>+ Fork Mod v{formula.version + 1}</span>
-              </button>
-            </form>
+            {canEdit && (
+              <form action={branchFormula} className="inline-block">
+                <input type="hidden" name="id" value={formula.id} />
+                <button
+                  type="submit"
+                  className="tap text-[11px] font-medium text-jade hover:underline flex items-center gap-1"
+                >
+                  <span>+ Fork Mod v{formula.version + 1}</span>
+                </button>
+              </form>
+            )}
           </div>
 
           <div className="flex flex-wrap items-center gap-2 pt-0.5 max-h-16 overflow-y-auto custom-scrollbar">
@@ -355,9 +362,11 @@ export function FormulaMeta({
           </div>
 
           <div className="flex flex-wrap items-center gap-2 pt-2">
-            <Button type="button" variant="danger" onClick={() => setDeleteModalOpen(true)}>
-              Delete formula
-            </Button>
+            {can("formulas", "full") && (
+              <Button type="button" variant="danger" onClick={() => setDeleteModalOpen(true)}>
+                Delete formula
+              </Button>
+            )}
             <Button type="button" className="ml-auto" onClick={cancel}>
               Cancel
             </Button>

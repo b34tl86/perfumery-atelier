@@ -10,7 +10,7 @@ import { FormulaVisuals } from "./FormulaVisuals";
 import { Substitutes } from "./Substitutes";
 import { WeighMode, type WeighLine } from "./WeighMode";
 import { costNote, ifraStatus, unpricedCount } from "@/lib/formulaHealth";
-import { useBenchPrefs } from "./bench-prefs";
+import { useBenchPrefs, useCan } from "./bench-prefs";
 import { BrandPrintHead } from "./BrandPrintHead";
 import { MaterialHover } from "./MaterialHover";
 import { FamilyTile } from "./icons";
@@ -65,6 +65,7 @@ function DilutionPicker({
   value: number;
   onChange: (next: number, previous: number) => void;
 }) {
+  const can = useCan();
   const [custom, setCustom] = useState(false);
   /** The strength before the box was emptied, so the neat amount is still held when a new one is typed. */
   const last = useRef(value);
@@ -90,8 +91,8 @@ function DilutionPicker({
           onBlur={() => {
             setCustom(false);
             if (!(value > 0)) return onChange(last.current, 0);
-            // Record the bottle this implies against the material itself.
-            if (!offered.includes(value)) void addMaterialDilution(material.id, value);
+            // Record the bottle this implies against the material itself. Without Materials it stays on this sheet.
+            if (can("materials", "edit") && !offered.includes(value)) void addMaterialDilution(material.id, value);
           }}
           aria-label={`Dilution percent for ${material.name}`}
           className="num w-16 text-right"
@@ -146,6 +147,11 @@ export function AccordBench({
   asideLead?: React.ReactNode;
   aside?: React.ReactNode;
 }) {
+  const can = useCan();
+  /** Without it the sheet is read: no boxes, and nothing on it can be changed or saved. */
+  const canEdit = can("accords", "edit");
+  const canEditMaterials = can("materials", "edit");
+  const canRecord = can("production", "edit");
   const [components, setComponents] = useState<Component[]>(() => {
     return [...accord.components].sort((a, b) => {
       const nameA = a.kind === "accord"
@@ -322,7 +328,8 @@ export function AccordBench({
 
   const mutate = (fn: (draft: Component[]) => Component[]) => {
     setComponents((c) => fn([...c]));
-    setDirty(true);
+    // Somebody reading can still sort the lines, which leaves nothing to save.
+    if (canEdit) setDirty(true);
   };
 
   /** Scales every line so the parts add up to `target`, keeping all ratios. */
@@ -562,26 +569,32 @@ export function AccordBench({
           <StatusTag status={status} />
         </div>
         <div className="ml-auto flex min-w-0 flex-wrap items-center gap-2">
-          <select
-            value={status}
-            onChange={(e) => {
-              setStatus(e.target.value);
-              persist({ status: e.target.value });
-            }}
-            className="w-28"
-          >
-            {STATUSES.map((s) => (
-              <option key={s} value={s}>
-                {labelize(s)}
-              </option>
-            ))}
-          </select>
-          <LinkButton href={`/production?accord=${accord.id}`}>Record batch</LinkButton>
+          {canEdit && (
+            <select
+              value={status}
+              onChange={(e) => {
+                setStatus(e.target.value);
+                persist({ status: e.target.value });
+              }}
+              className="w-28"
+            >
+              {STATUSES.map((s) => (
+                <option key={s} value={s}>
+                  {labelize(s)}
+                </option>
+              ))}
+            </select>
+          )}
+          {canRecord && (
+            <LinkButton href={`/production?accord=${accord.id}`}>Record batch</LinkButton>
+          )}
           <MoreMenu>
-            <form action={branchAccord}>
-              <input type="hidden" name="id" value={accord.id} />
-              <button type="submit" className={menuItem}>Branch to v{accord.version + 1}</button>
-            </form>
+            {canEdit && (
+              <form action={branchAccord}>
+                <input type="hidden" name="id" value={accord.id} />
+                <button type="submit" className={menuItem}>Branch to v{accord.version + 1}</button>
+              </form>
+            )}
             <a
               className={menuItem}
               href={
@@ -592,16 +605,20 @@ export function AccordBench({
             >
               Compare side by side
             </a>
-            <form action={convertAccordToFormula}>
-              <input type="hidden" name="id" value={accord.id} />
-              <button type="submit" disabled={dirty || saving} className={`${menuItem} disabled:opacity-50`}>
-                {dirty ? "Save first to move to formulas" : "Move to formulas"}
-              </button>
-            </form>
+            {can("accords", "full") && can("formulas", "edit") && (
+              <form action={convertAccordToFormula}>
+                <input type="hidden" name="id" value={accord.id} />
+                <button type="submit" disabled={dirty || saving} className={`${menuItem} disabled:opacity-50`}>
+                  {dirty ? "Save first to move to formulas" : "Move to formulas"}
+                </button>
+              </form>
+            )}
           </MoreMenu>
-          <Button variant="primary" size="md" disabled={(!dirty || saving) ? true : undefined} onClick={() => persist()}>
-            {saving ? "Saving…" : dirty ? "Save accord" : "Saved"}
-          </Button>
+          {canEdit && (
+            <Button variant="primary" size="md" disabled={(!dirty || saving) ? true : undefined} onClick={() => persist()}>
+              {saving ? "Saving…" : dirty ? "Save accord" : "Saved"}
+            </Button>
+          )}
         </div>
         <div className="basis-full">
           <ScentStrip pyramid={analysis.pyramid} />
@@ -822,13 +839,15 @@ export function AccordBench({
                   <span>{fullWidthSheet ? "Side panel" : "Full width"}</span>
                 </Button>
                 <Button onClick={() => window.print()}>Print</Button>
-                <Button
-                  size="md"
-                  onClick={() => setWeighing(true)}
-                  disabled={components.length === 0}
-                >
-                  Weigh batch
-                </Button>
+                {(canEdit || canRecord) && (
+                  <Button
+                    size="md"
+                    onClick={() => setWeighing(true)}
+                    disabled={components.length === 0}
+                  >
+                    Weigh batch
+                  </Button>
+                )}
               </div>
             }
           >
@@ -868,7 +887,7 @@ export function AccordBench({
               onBatchSize={setBatchSize}
             />
             {components.length === 0 ? (
-              <Empty>Nothing dosed yet. Add a material or an accord below.</Empty>
+              <Empty>Nothing dosed yet.{canEdit && " Add a material or an accord below."}</Empty>
             ) : (
               <TableWrap fit className="sheet-wrap" tableClassName="sheet">
                 <thead>
@@ -885,23 +904,25 @@ export function AccordBench({
                     )}
                     <Th dense className="sheet-name">
                       <div className="flex items-center gap-1.5">
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setSelecting((v) => !v);
-                            setSelected(new Set());
-                          }}
-                          disabled={components.length === 0}
-                          title={selecting ? "Done selecting" : "Select rows"}
-                          className={`tap flex h-5 w-5 items-center justify-center rounded transition-colors disabled:opacity-50 ${
-                            selecting ? "bg-jade text-ink-950" : "text-mute hover:bg-ink-800 hover:text-bright"
-                          }`}
-                        >
-                          <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                            <polyline points="9 11 12 14 22 4"></polyline>
-                            <path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"></path>
-                          </svg>
-                        </button>
+                        {canEdit && (
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setSelecting((v) => !v);
+                              setSelected(new Set());
+                            }}
+                            disabled={components.length === 0}
+                            title={selecting ? "Done selecting" : "Select rows"}
+                            className={`tap flex h-5 w-5 items-center justify-center rounded transition-colors disabled:opacity-50 ${
+                              selecting ? "bg-jade text-ink-950" : "text-mute hover:bg-ink-800 hover:text-bright"
+                            }`}
+                          >
+                            <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                              <polyline points="9 11 12 14 22 4"></polyline>
+                              <path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"></path>
+                            </svg>
+                          </button>
+                        )}
                         <button type="button" className=" hover:text-bright flex items-center gap-1" onClick={() => handleSort("alpha")}>
                           Component <SortArrow on={sortOption === "alpha"} desc={sortDirection === "desc"} />
                         </button>
@@ -1039,22 +1060,28 @@ export function AccordBench({
                             </div>
                           </Td>
                           <Td dense className="sheet-parts" align="right">
-                            <NumberInput
-                              aria-label={`Parts for ${nameOf(c)}`}
-                              step="0.01"
-                              min="0"
-                              value={c.parts}
-                              onChange={(e) =>
-                                mutate((d) => {
-                                  d[idx] = { ...d[idx], parts: Number(e.target.value) };
-                                  return d;
-                                })
-                              }
-                              className="num w-20 text-right"
-                            />
+                            {canEdit ? (
+                              <NumberInput
+                                aria-label={`Parts for ${nameOf(c)}`}
+                                step="0.01"
+                                min="0"
+                                value={c.parts}
+                                onChange={(e) =>
+                                  mutate((d) => {
+                                    d[idx] = { ...d[idx], parts: Number(e.target.value) };
+                                    return d;
+                                  })
+                                }
+                                className="num w-20 text-right"
+                              />
+                            ) : (
+                              <span className="num text-bright">{n2(c.parts || 0)}</span>
+                            )}
                           </Td>
                           <Td dense className="sheet-dil" align="right">
-                            {c.kind === "ingredient" && ing ? (
+                            {c.kind === "ingredient" && ing && !canEdit ? (
+                              <span className="num text-dim">{(c.dilution ?? 100) === 100 ? "Neat" : `${c.dilution}%`}</span>
+                            ) : c.kind === "ingredient" && ing ? (
                               <DilutionPicker
                                 material={ing}
                                 value={c.dilution ?? 100}
@@ -1080,18 +1107,22 @@ export function AccordBench({
                           <Td dense align="right" mono className="sheet-weigh whitespace-nowrap font-medium text-bright">{grams(g)}</Td>
                           <Td dense align="right" mono className="sheet-cost whitespace-nowrap text-dim">{costMoney(cost, unpricedCount(matched))}</Td>
                           <Td dense className="sheet-comment min-w-[70px] max-w-[130px]">
-                            <input
-                              aria-label={`Comment on ${nameOf(c)}`}
-                              value={c.comment ?? ""}
-                              onChange={(e) =>
-                                mutate((d) => {
-                                  d[idx] = { ...d[idx], comment: e.target.value };
-                                  return d;
-                                })
-                              }
-                              className="w-full px-1.5 py-0.5 text-xs truncate rounded border border-ink-700 bg-ink-900 focus:border-jade outline-none"
-                              placeholder="—"
-                            />
+                            {canEdit ? (
+                              <input
+                                aria-label={`Comment on ${nameOf(c)}`}
+                                value={c.comment ?? ""}
+                                onChange={(e) =>
+                                  mutate((d) => {
+                                    d[idx] = { ...d[idx], comment: e.target.value };
+                                    return d;
+                                  })
+                                }
+                                className="w-full px-1.5 py-0.5 text-xs truncate rounded border border-ink-700 bg-ink-900 focus:border-jade outline-none"
+                                placeholder="—"
+                              />
+                            ) : (
+                              <span className="whitespace-normal text-xs text-dim [overflow-wrap:anywhere]">{c.comment}</span>
+                            )}
                           </Td>
                           <Td dense className="sheet-actions" align="right">
                             <div className="flex items-center justify-end gap-1">
@@ -1105,14 +1136,16 @@ export function AccordBench({
                                   {expandedAccords.has(c.refId) ? "Hide" : "Show"}
                                 </button>
                               )}
-                              <button
-                                type="button"
-                                onClick={() => setDeleteTargetIdx(idx)}
-                                className="tap ml-2 h-6 w-6 flex items-center justify-center rounded text-mute hover:text-danger hover:bg-danger/10 transition-colors text-sm font-medium leading-none"
-                                title={`Remove ${nameOf(c)} from accord`}
-                              >
-                                ×
-                              </button>
+                              {canEdit && (
+                                <button
+                                  type="button"
+                                  onClick={() => setDeleteTargetIdx(idx)}
+                                  className="tap ml-2 h-6 w-6 flex items-center justify-center rounded text-mute hover:text-danger hover:bg-danger/10 transition-colors text-sm font-medium leading-none"
+                                  title={`Remove ${nameOf(c)} from accord`}
+                                >
+                                  ×
+                                </button>
+                              )}
                             </div>
                           </Td>
                         </Tr>
@@ -1174,26 +1207,27 @@ export function AccordBench({
               </TableWrap>
             )}
 
-            <div className="flex flex-wrap items-end gap-2 border-t border-ink-700 px-3 py-2">
-              <div className="min-w-[240px] flex-1">
-                <ComponentPicker
-                  ingredients={ingredients}
-                  accords={accords}
-                  onAdd={(line) => {
-                    mutate((d) => [
-                      ...d,
-                      {
-                        kind: line.kind,
-                        refId: line.refId,
-                        parts: line.parts,
-                        ...(line.dilution != null ? { dilution: line.dilution } : {}),
-                      },
-                    ]);
-                  }}
-                />
+            {canEdit && (
+              <div className="flex flex-wrap items-end gap-2 border-t border-ink-700 px-3 py-2">
+                <div className="min-w-[240px] flex-1">
+                  <ComponentPicker
+                    ingredients={ingredients}
+                    accords={accords}
+                    onAdd={(line) => {
+                      mutate((d) => [
+                        ...d,
+                        {
+                          kind: line.kind,
+                          refId: line.refId,
+                          parts: line.parts,
+                          ...(line.dilution != null ? { dilution: line.dilution } : {}),
+                        },
+                      ]);
+                    }}
+                  />
+                </div>
               </div>
-              
-            </div>
+            )}
           </Panel>
 
           {/* ------------------------------------------- expanded materials */}
@@ -1305,7 +1339,7 @@ export function AccordBench({
                             {n1(f.ratio * 100)}%
                             {/* Only a line dosed on this sheet can be capped
                                 here; through an accord it is the accord's. */}
-                            {cap && (
+                            {cap && canEdit && (
                               <Button
                                 onClick={() =>
                                   mutate((d) => {
@@ -1329,7 +1363,7 @@ export function AccordBench({
           </Panel>
                 ),
               },
-              { id: "evals", label: "Evaluations", content: <>{aside}</> },
+              ...(aside ? [{ id: "evals", label: "Evaluations", content: <>{aside}</> }] : []),
               {
                 id: "brief",
                 label: "Brief",
@@ -1347,9 +1381,11 @@ export function AccordBench({
             <Panel
               title={`Stock shortfall for a ${n1(batchSize)} g batch`}
               right={
-                <Button type="button" onClick={() => setCreateMaterialOpen(true)}>
-                  + New Material
-                </Button>
+                canEditMaterials && (
+                  <Button type="button" onClick={() => setCreateMaterialOpen(true)}>
+                    + New Material
+                  </Button>
+                )
               }
             >
               <TableWrap fit>
@@ -1394,7 +1430,7 @@ export function AccordBench({
                               library={ingredients}
                               neededG={s.needed}
                               onSwap={
-                                isDirect
+                                isDirect && canEdit
                                   ? (replacementId) =>
                                       swapMaterial(s.ingredient.id, replacementId)
                                   : undefined
@@ -1442,7 +1478,7 @@ export function AccordBench({
             <Panel title="Unresolved references">
               <div className="p-3 text-[11px] text-danger">
                 {analysis.unresolved.length} line(s) point at a material or accord that no
-                longer exists. Remove them from the sheet.
+                longer exists.{canEdit && " Remove them from the sheet."}
               </div>
             </Panel>
           )}
@@ -1452,7 +1488,7 @@ export function AccordBench({
       {/* ------------------------------------------- bulk actions floating bar */}
       {selecting && selected.size > 0 && (
         <SelectionBar count={selected.size} onClear={() => setSelected(new Set())} onDelete={handleBulkDelete}>
-          {selectedIngredientIds.length > 0 && (
+          {canEditMaterials && selectedIngredientIds.length > 0 && (
             <>
               <Button onClick={() => setBulkEditOpen(true)}>Edit</Button>
               <Button onClick={handleBulkEnrich}>Auto-fill AI</Button>

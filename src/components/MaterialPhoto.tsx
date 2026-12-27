@@ -80,7 +80,7 @@ const Credit = ({ shop, page }: { shop: string; page: string }) => (
 );
 
 /** The square photo at the top of an opened material, or the way to get one. */
-export function PhotoView({ photo, name, hasLink, onFind, onAddLink }: { photo: MaterialPhotoState; name: string; hasLink: boolean; onFind: () => void; onAddLink: () => void }) {
+export function PhotoView({ photo, name, hasLink, onFind, onAddLink }: { photo: MaterialPhotoState; name: string; hasLink: boolean; /** Left out for somebody who may not change the material. */ onFind?: () => void; onAddLink?: () => void }) {
   const { current, loading, materialId } = photo;
   return (
     <figure className="m-box relative aspect-square w-full max-w-[248px] self-start overflow-hidden">
@@ -97,7 +97,7 @@ export function PhotoView({ photo, name, hasLink, onFind, onAddLink }: { photo: 
         !loading && (
           <div className="flex h-full flex-col items-center justify-center gap-2.5 p-4 text-center text-[12px] text-mute">
             No photo yet
-            <Button type="button" onClick={hasLink ? onFind : onAddLink}>{hasLink ? "Find photo" : "Add a shop link"}</Button>
+            {onFind && <Button type="button" onClick={hasLink ? onFind : onAddLink}>{hasLink ? "Find photo" : "Add a shop link"}</Button>}
           </div>
         )
       )}

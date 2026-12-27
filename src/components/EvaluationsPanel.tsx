@@ -5,6 +5,7 @@ import type { Evaluation, AccordEvaluation } from "@/db/schema";
 import { deleteEvaluationDirect, deleteAccordEvaluationDirect, restoreEvaluation, restoreAccordEvaluation, saveEvaluation, saveAccordEvaluation } from "@/app/actions";
 import { Button, DeleteConfirmModal, Empty, Panel, TableWrap, Td, Th, Tr, UndoToastBottom } from "./ui";
 import { SUBSTRATES, labelize } from "@/lib/format";
+import { useCan } from "./bench-prefs";
 
 /** Rating shown as a 10-cell bar — scannable down a column of assessments. */
 function RatingBar({ value }: { value: number }) {
@@ -31,6 +32,8 @@ export function EvaluationsPanel({
   accordId?: string;
   evaluations: Evaluation[] | AccordEvaluation[];
 }) {
+  const can = useCan();
+  const canDelete = can("evaluations", "full");
   const [open, setOpen] = useState(false);
   const [deleteTarget, setDeleteTarget] = useState<Evaluation | AccordEvaluation | null>(null);
   const [isDeleting, setIsDeleting] = useState(false);
@@ -80,9 +83,11 @@ export function EvaluationsPanel({
     <Panel
       title={`Evaluations — ${evaluations.length}`}
       right={
-        <Button size="md" onClick={() => setOpen((o) => !o)}>
-          {open ? "Close" : "+ Log assessment"}
-        </Button>
+        can("evaluations", "edit") && (
+          <Button size="md" onClick={() => setOpen((o) => !o)}>
+            {open ? "Close" : "+ Log assessment"}
+          </Button>
+        )
       }
     >
       {open && (
@@ -146,7 +151,7 @@ export function EvaluationsPanel({
               <Th>Rating</Th>
               <Th>Impression</Th>
               <Th>Action</Th>
-              <Th />
+              {canDelete && <Th />}
             </tr>
           </thead>
           <tbody>
@@ -161,17 +166,19 @@ export function EvaluationsPanel({
                 </Td>
                 <Td className="max-w-[320px] whitespace-normal">{e.impression}</Td>
                 <Td className="max-w-[220px] whitespace-normal text-jade">{e.action ?? "—"}</Td>
-                <Td align="right">
-                  <Button
-                    variant="danger"
-                    type="button"
-                    onClick={() => setDeleteTarget(e)}
-                    title={`Delete evaluation on ${e.date}`}
-                    aria-label={`Delete evaluation on ${e.date}`}
-                  >
-                    ×
-                  </Button>
-                </Td>
+                {canDelete && (
+                  <Td align="right">
+                    <Button
+                      variant="danger"
+                      type="button"
+                      onClick={() => setDeleteTarget(e)}
+                      title={`Delete evaluation on ${e.date}`}
+                      aria-label={`Delete evaluation on ${e.date}`}
+                    >
+                      ×
+                    </Button>
+                  </Td>
+                )}
               </Tr>
             ))}
           </tbody>

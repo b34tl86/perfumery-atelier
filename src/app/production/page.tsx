@@ -1,6 +1,8 @@
-import { requireSession } from "@/lib/auth";
+import { permissionsOf, requireAccess } from "@/lib/auth";
 import { ProductionClient } from "@/components/ProductionClient";
 import { getBenchData, listBatches, listBrandAssets, listDilutionBottles, listInspiredOils, listLabelTemplates } from "@/db/queries";
+import { allows } from "@/lib/permissions";
+import { pageSettings, visibleData } from "@/lib/visibleData";
 
 export const dynamic = "force-dynamic";
 export const metadata = { title: "Production — Atelier" };
@@ -10,25 +12,25 @@ export default async function ProductionPage({
 }: {
   searchParams: Promise<{ new?: string; formula?: string }>;
 }) {
-  await requireSession();
+  const p = permissionsOf(await requireAccess("production", "view"));
   const [{ formulas, ingredients, accords, settings }, batches, templates, assets, oils, bottles, params] = await Promise.all([
-    getBenchData(),
+    getBenchData().then((d) => visibleData(d, p, "production")),
     listBatches(),
-    listLabelTemplates(),
-    listBrandAssets(),
+    allows(p, "labels", "view") ? listLabelTemplates() : [],
+    allows(p, "labels", "view") ? listBrandAssets() : [],
     listInspiredOils(true), // deleted too: the title rule skips them itself
     listDilutionBottles(),
     searchParams,
   ]);
   return (
     <ProductionClient
-      startOpen={params.new === "1" || !!params.formula}
+      startOpen={allows(p, "production", "edit") && (params.new === "1" || !!params.formula)}
       startFormulaId={params.formula}
       batches={batches}
       formulas={formulas}
       ingredients={ingredients}
       accords={accords}
-      settings={settings}
+      settings={pageSettings(settings)}
       bottles={bottles}
       templates={templates}
       assets={assets.map(({ id, kind, name }) => ({ id, kind, name }))}

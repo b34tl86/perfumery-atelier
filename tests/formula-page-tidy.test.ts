@@ -54,7 +54,7 @@ for (const page of ["formulas", "accords"]) {
     const src = read("app", page, "[id]", "page.tsx");
     assert.match(src, /export async function generateMetadata/);
     const meta = src.slice(src.indexOf("export async function generateMetadata"), src.indexOf("export default"));
-    assert.ok(meta.includes("hasSession()"), "a signed-out request never learns a name from the title");
+    assert.ok(meta.includes(`allows(permissionsOf(user), "${page}", "view")`), "whoever may not open it never learns a name from the title");
     assert.ok(meta.includes("— Atelier"));
   });
 }

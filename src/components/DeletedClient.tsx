@@ -2,10 +2,12 @@
 
 import { useMemo, useRef, useState, useTransition } from "react";
 import { eraseMaterials, restoreItems } from "@/app/actions";
+import { useCan } from "./bench-prefs";
+import { moduleOf } from "@/lib/permissions";
 import { KIND_LABEL, clickRow, type DeletedKind, type DeletedRow } from "@/lib/deletedItems";
 import { Button, DeleteConfirmModal, Empty, PageHeader, Panel, SearchInput, SelectionBar, TableWrap, Td, Th, Tr } from "./ui";
 
-const KINDS: DeletedKind[] = ["ingredients", "formulas", "accords", "inspiredOils"];
+const ALL_KINDS: DeletedKind[] = ["ingredients", "formulas", "accords", "inspiredOils"];
 const PLURAL: Record<DeletedKind, string> = {
   ingredients: "Materials",
   formulas: "Formulas",
@@ -28,7 +30,10 @@ const day = (at: Date | null) =>
  * record so formulas that used it keep working; this is where it can be seen
  * again and restored, long after the ten-second undo has gone.
  */
-export function DeletedClient({ rows }: { rows: DeletedRow[] }) {
+export function DeletedClient({ rows, canEraseMaterials }: { rows: DeletedRow[]; canEraseMaterials: boolean }) {
+  const can = useCan();
+  const KINDS = ALL_KINDS.filter((k) => can(moduleOf(k)!, "view"));
+  const canRestore = (r: DeletedRow) => can(moduleOf(r.kind)!, "full");
   const [kind, setKind] = useState<DeletedKind | "">("");
   const [q, setQ] = useState("");
   const [busy, setBusy] = useState<string | null>(null);
@@ -53,9 +58,10 @@ export function DeletedClient({ rows }: { rows: DeletedRow[] }) {
     return rows.filter((r) => (!kind || r.kind === kind) && (!needle || r.name.toLowerCase().includes(needle)));
   }, [rows, kind, q]);
 
-  const canErase = (r: DeletedRow) => r.kind === "ingredients" && !r.neededBy?.length;
+  const selectable = shown.filter(canRestore);
+  const canErase = (r: DeletedRow) => canEraseMaterials && r.kind === "ingredients" && !r.neededBy?.length;
   // Only what the list shows counts, so a search never hides something about to be erased.
-  const chosen = shown.filter((r) => picked.has(keyOf(r)));
+  const chosen = selectable.filter((r) => picked.has(keyOf(r)));
   const erasable = chosen.filter(canErase);
 
   const erase = async () => {
@@ -109,9 +115,9 @@ export function DeletedClient({ rows }: { rows: DeletedRow[] }) {
       <PageHeader title="Deleted items" meta={rows.length === shown.length ? rows.length : `${shown.length} of ${rows.length}`} />
 
       <p className="max-w-[72ch] text-xs leading-relaxed text-dim">
-        Deleting hides an item; it is not erased. Formulas that used a deleted material still show it. Restore puts an
-        item back in its list exactly as it was. A material that nothing uses can also be deleted permanently.
-        Click rows to select them, or hold Shift and click to select everything in between.
+        Deleting hides an item; it is not erased. Formulas that used a deleted material still show it. {selectable.length > 0 && <>Restore puts an
+        item back in its list exactly as it was. </>}{canEraseMaterials && "A material that nothing uses can also be deleted permanently. "}
+        {selectable.length > 0 && "Click rows to select them, or hold Shift and click to select everything in between."}
       </p>
 
       <Panel>
@@ -131,9 +137,9 @@ export function DeletedClient({ rows }: { rows: DeletedRow[] }) {
               ))}
             </select>
           </div>
-          {shown.length > 0 && (
-            <Button size="md" onClick={() => setPicked(new Set(chosen.length === shown.length ? [] : shown.map(keyOf)))}>
-              {chosen.length === shown.length ? "Clear selection" : `Select all ${shown.length}`}
+          {selectable.length > 0 && (
+            <Button size="md" onClick={() => setPicked(new Set(chosen.length === selectable.length ? [] : selectable.map(keyOf)))}>
+              {chosen.length === selectable.length ? "Clear selection" : `Select all ${selectable.length}`}
             </Button>
           )}
         </div>
@@ -158,15 +164,17 @@ export function DeletedClient({ rows }: { rows: DeletedRow[] }) {
           <TableWrap tableClassName="!min-w-0">
             <thead>
               <tr>
-                <Th>
-                  <input
-                    type="checkbox"
-                    className={BOX}
-                    aria-label="Select every item in the list"
-                    checked={chosen.length === shown.length}
-                    onChange={(e) => setPicked(new Set(e.target.checked ? shown.map(keyOf) : []))}
-                  />
-                </Th>
+                {selectable.length > 0 && (
+                  <Th>
+                    <input
+                      type="checkbox"
+                      className={BOX}
+                      aria-label="Select every item in the list"
+                      checked={chosen.length === selectable.length}
+                      onChange={(e) => setPicked(new Set(e.target.checked ? selectable.map(keyOf) : []))}
+                    />
+                  </Th>
+                )}
                 <Th>Name</Th>
                 <Th className="max-sm:hidden">Kind</Th>
                 <Th className="max-sm:hidden">Details</Th>
@@ -180,23 +188,27 @@ export function DeletedClient({ rows }: { rows: DeletedRow[] }) {
                 return (
                   <Tr
                     key={key}
-                    className={`cursor-pointer select-none ${picked.has(key) ? "bg-ink-850" : ""}`}
+                    className={canRestore(r) ? `cursor-pointer select-none ${picked.has(key) ? "bg-ink-850" : ""}` : ""}
                     // The box, the row, Ctrl and Shift all come through here, so they cannot disagree.
                     onClick={(e) => {
-                      if ((e.target as HTMLElement).closest("button")) return;
-                      setPicked(clickRow(shown.map(keyOf), picked, key, lastRow.current, e.shiftKey));
+                      if (!canRestore(r) || (e.target as HTMLElement).closest("button")) return;
+                      setPicked(clickRow(selectable.map(keyOf), picked, key, lastRow.current, e.shiftKey));
                       if (!e.shiftKey || !lastRow.current) lastRow.current = key;
                     }}
                   >
-                    <Td>
-                      <input
-                        type="checkbox"
-                        className={BOX}
-                        aria-label={`Select ${r.name}`}
-                        checked={picked.has(key)}
-                        readOnly
-                      />
-                    </Td>
+                    {selectable.length > 0 && (
+                      <Td>
+                        {canRestore(r) && (
+                          <input
+                            type="checkbox"
+                            className={BOX}
+                            aria-label={`Select ${r.name}`}
+                            checked={picked.has(key)}
+                            readOnly
+                          />
+                        )}
+                      </Td>
+                    )}
                     <Td className="w-full max-w-0">
                       <span className="block truncate font-medium text-bright" title={r.name}>
                         {r.name}
@@ -217,9 +229,11 @@ export function DeletedClient({ rows }: { rows: DeletedRow[] }) {
                     <Td mono className="text-dim max-sm:hidden">{day(r.deletedAt)}</Td>
                     <Td align="right">
                       <span className="flex justify-end gap-2 max-sm:flex-col max-sm:items-end">
-                      <Button size="md" disabled={busy !== null} onClick={() => restore([r])} aria-label={`Restore ${r.name}`}>
-                        {busy === key ? "Restoring…" : "Restore"}
-                      </Button>
+                      {canRestore(r) && (
+                        <Button size="md" disabled={busy !== null} onClick={() => restore([r])} aria-label={`Restore ${r.name}`}>
+                          {busy === key ? "Restoring…" : "Restore"}
+                        </Button>
+                      )}
                       {canErase(r) && (
                         <Button size="md" variant="danger" disabled={busy !== null} onClick={() => setErasing([r])} aria-label={`Delete ${r.name} permanently`}>
                           Delete permanently

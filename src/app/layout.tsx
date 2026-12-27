@@ -8,7 +8,9 @@ import { getNavCounts, getSettings, loadListNames } from "@/db/queries";
 import type { Lists } from "@/lib/materialLists";
 import { DEFAULT_BENCH_PREFS, toBenchPrefs } from "@/lib/benchPrefs";
 import { BenchPrefsProvider } from "@/components/bench-prefs";
-import { currentUser, hasSession } from "@/lib/auth";
+import { currentUser, permissionsOf } from "@/lib/auth";
+import { mayName, parsePermissions } from "@/lib/permissions";
+import { visibleCounts } from "@/lib/visibleData";
 import { PaletteProvider } from "@/components/PaletteProvider";
 import { SupplierList } from "@/components/SupplierList";
 import { ShownCurrency } from "@/components/ShownCurrency";
@@ -71,15 +73,22 @@ export default async function RootLayout({ children }: { children: React.ReactNo
   let names: Lists | null = null;
   let currency = { code: BASE, aedPerUnit: 1 };
   let userName: string | null = null;
+  let p = parsePermissions(null);
   try {
-    if (await hasSession()) {
-      const user = await currentUser();
-      userName = user && (user.name || user.email);
+    const user = await currentUser();
+    if (user) {
+      userName = user.name || user.email;
+      p = permissionsOf(user);
       const settings = await getSettings();
       prefs = toBenchPrefs(settings);
-      suppliers = settings.supplierShops;
       currency = await loadShownCurrency();
-      [counts, names] = await Promise.all([getNavCounts(prefs.lowStockFloorG), loadListNames()]);
+      // Shops, makers and families come from the materials, so they go where those do.
+      const materials = mayName(p, "materials");
+      if (materials) suppliers = settings.supplierShops;
+      [counts, names] = await Promise.all([
+        getNavCounts(prefs.lowStockFloorG).then((all) => visibleCounts(all, p)),
+        materials ? loadListNames(mayName(p, "accords")) : null,
+      ]);
     }
   } catch {
     /* fall back to zeroes and the default preferences */
@@ -99,7 +108,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
         >
           Skip to content
         </a>
-        <BenchPrefsProvider value={prefs}>
+        <BenchPrefsProvider value={prefs} permissions={p}>
           <ShownCurrency {...currency} />
           <SupplierList saved={suppliers} names={names} />
           <Sidebar counts={counts} user={userName} />

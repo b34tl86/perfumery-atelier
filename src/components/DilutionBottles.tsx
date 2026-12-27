@@ -5,10 +5,12 @@ import { lookupBottles, saveBottleLeft } from "@/app/actions";
 import type { Ingredient } from "@/db/schema";
 import type { BottleSummary } from "@/lib/dilutions";
 import { grams } from "@/lib/format";
+import { useCan } from "./bench-prefs";
 import { Button } from "./ui";
 
 /** Each diluted bottle of a material: made, used by batches, and what is left. */
 export function DilutionBottles({ material }: { material: Ingredient }) {
+  const canEdit = useCan()("materials", "edit");
   const [bottles, setBottles] = useState<BottleSummary[] | null>(null);
   const [editing, setEditing] = useState<{ percent: number | null; strength: string; value: string } | null>(null);
   const [busy, setBusy] = useState(false);
@@ -88,6 +90,9 @@ export function DilutionBottles({ material }: { material: Ingredient }) {
     </form>
   );
 
+  // With nothing to add, a list of no strengths would be an empty card.
+  if (!canEdit && strengths.length === 0) return null;
+
   return (
     <section className="m-box p-3.5" aria-label="Diluted bottles">
       <div className="mb-1 flex flex-wrap items-baseline justify-between gap-x-3">
@@ -107,23 +112,27 @@ export function DilutionBottles({ material }: { material: Ingredient }) {
                   <span className="num text-mute">{b ? `made ${grams(b.madeG)} · used ${grams(b.usedG)}` : bottles ? "not counted" : ""}</span>
                   <span className="ml-auto flex items-center gap-3">
                     {b && <span className={`num ${b.stockG > 0 ? "text-bright" : "text-warn"}`}>{grams(b.stockG)} left</span>}
-                    <Button type="button" disabled={!bottles} onClick={() => edit(p, String(p), b ? String(Number(b.stockG.toFixed(3))) : "")} aria-label={`${b ? "Correct" : "Enter"} the grams in the ${p}% bottle`}>
-                      {b ? "Correct" : "Enter grams"}
-                    </Button>
+                    {canEdit && (
+                      <Button type="button" disabled={!bottles} onClick={() => edit(p, String(p), b ? String(Number(b.stockG.toFixed(3))) : "")} aria-label={`${b ? "Correct" : "Enter"} the grams in the ${p}% bottle`}>
+                        {b ? "Correct" : "Enter grams"}
+                      </Button>
+                    )}
                   </span>
                 </>
               )}
             </li>
           );
         })}
-        <li className="flex min-h-[44px] flex-wrap items-center gap-2 py-1.5 text-[12px]">
-          {editing && editing.percent === null ? form(null) : (
-            <>
-              <span className="text-mute">{strengths.length ? "Another strength on your shelf?" : "Already have one made up?"}</span>
-              <Button type="button" className="ml-auto" disabled={!bottles} onClick={() => edit(null, "", "")}>Add a bottle</Button>
-            </>
-          )}
-        </li>
+        {canEdit && (
+          <li className="flex min-h-[44px] flex-wrap items-center gap-2 py-1.5 text-[12px]">
+            {editing && editing.percent === null ? form(null) : (
+              <>
+                <span className="text-mute">{strengths.length ? "Another strength on your shelf?" : "Already have one made up?"}</span>
+                <Button type="button" className="ml-auto" disabled={!bottles} onClick={() => edit(null, "", "")}>Add a bottle</Button>
+              </>
+            )}
+          </li>
+        )}
       </ul>
       {error && <p role="alert" className="mt-1.5 text-[11px] text-danger">{error}</p>}
     </section>

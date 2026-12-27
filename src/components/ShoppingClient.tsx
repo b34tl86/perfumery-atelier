@@ -30,7 +30,7 @@ import { ExportMenu } from "./ExportMenu";
 import { amount, costMoney, money } from "@/lib/currency";
 import { calculateMaterialPurchase, calculatePlannedShortfall, preferredOffer } from "@/lib/material-costing";
 import { levelOf, live, needsBuying, toBuyList } from "@/lib/benchCounts";
-import { useBenchPrefs } from "./bench-prefs";
+import { useBenchPrefs, useCan } from "./bench-prefs";
 import { useCompactRows } from "./compact-rows-store";
 import { TONE_COLOUR, shoppingTone } from "@/lib/tone";
 import { toCsv, type Column } from "@/lib/export";
@@ -248,6 +248,13 @@ export function ShoppingClient({
   focusId?: string;
 }) {
   const { lowStockFloorG } = useBenchPrefs();
+  const can = useCan();
+  const canOpen = can("materials", "view");
+  const canReceive = can("materials", "edit") || can("shopping", "edit");
+  const canScan = (["materials", "oils", "formulas", "accords"] as const).some((m) => can(m, "edit"));
+  /** What can be put in the plan: only what this person was sent. */
+  const planKinds = [can("formulas", "view") && "formula", (can("formulas", "view") || can("accords", "view")) && "accord", "material"].filter(Boolean);
+  const listed = (word: string, s = "") => planKinds.map((k) => `${k}${s}`).join(", ").replace(/, (?=[^,]*$)/, ` ${word} `);
   const focus = focusId ? live(ingredients).find((i) => i.id === focusId) : undefined;
   // Batch plan state — maps id → {mass, type}. A material's mass is grams to buy.
   const [plan, setPlan] = useState<Record<string, { mass: number; type: "formula" | "accord" | "material" }>>(() =>
@@ -977,7 +984,9 @@ export function ShoppingClient({
           {state}
         </span>
       ),
-      supplier: m.suppliers.length === 0 ? (
+      supplier: m.suppliers.length === 0 && !can("materials", "edit") ? (
+        <span className="text-[12px] text-mute">No supplier</span>
+      ) : m.suppliers.length === 0 ? (
         <button
           type="button"
           onClick={() => setEditingMaterial(m)}
@@ -1014,15 +1023,17 @@ export function ShoppingClient({
           >
             {isOrdered ? "Unmark ordered" : "Mark ordered"}
           </button>
-          <button
-            type="button"
-            disabled={isReceiving}
-            onClick={() => handleReceiveOrder(m.id, m.name, buyG)}
-            className="tap relative m-btn m-bevel-raised m-btn-sec rounded-full font-medium text-bright disabled:opacity-50"
-            title={`Mark ${grams(buyG)} received and add it to stock`}
-          >
-            {isReceiving ? "…" : "Received"}
-          </button>
+          {canReceive && (
+            <button
+              type="button"
+              disabled={isReceiving}
+              onClick={() => handleReceiveOrder(m.id, m.name, buyG)}
+              className="tap relative m-btn m-bevel-raised m-btn-sec rounded-full font-medium text-bright disabled:opacity-50"
+              title={`Mark ${grams(buyG)} received and add it to stock`}
+            >
+              {isReceiving ? "…" : "Received"}
+            </button>
+          )}
         </>
       ),
       skip: !isSkipped && (
@@ -1071,6 +1082,7 @@ export function ShoppingClient({
           <>
           <ExportMenu
             onImport={() => setImporting(true)}
+            importDocs={canScan}
             onPreview={() => setShowOrderModal(true)}
             rows={selected.size > 0 ? orderRows.filter((l) => selected.has(l.ingredient.id)) : orderRows}
             columns={orderColumns}
@@ -1117,7 +1129,7 @@ export function ShoppingClient({
               <svg width="10" height="10" viewBox="0 0 12 12" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round">
                 <path d="M6 2v8M2 6h8" />
               </svg>
-              Add formula, accord or material
+              Add {listed("or")}
             </Button>
           </div>
         </div>
@@ -1209,8 +1221,8 @@ export function ShoppingClient({
                 value={batchSearch}
                 onChange={(e) => setBatchSearch(e.target.value)}
                 onClear={() => setBatchSearch("")}
-                placeholder="Search formulas, accords and materials…"
-                aria-label="Search formulas, accords and materials"
+                placeholder={`Search ${listed("and", "s")}…`}
+                aria-label={`Search ${listed("and", "s")}`}
               />
             </div>
 
@@ -1494,7 +1506,8 @@ export function ShoppingClient({
                             if (selecting) toggleOne(m.id);
                             else setEditingMaterial(m);
                           }}
-                          className={`min-w-0 [overflow-wrap:anywhere] text-left text-[15px] font-medium leading-snug ${isSkipped ? "text-mute line-through" : "text-bright hover:text-jade"}`}
+                          disabled={!selecting && !canOpen}
+                          className={`min-w-0 [overflow-wrap:anywhere] text-left text-[15px] font-medium leading-snug ${isSkipped ? "text-mute line-through" : `text-bright ${canOpen ? "hover:text-jade" : ""}`}`}
                         >
                           {m.name}
                         </button>
@@ -1572,8 +1585,8 @@ export function ShoppingClient({
                   <Tr
                     key={m.id}
                     id={m.id === focusId ? "shopping-focus" : undefined}
-                    title={selecting ? undefined : `Open ${m.name}`}
-                    onClick={() => (selecting ? toggleOne(m.id) : setEditingMaterial(m))}
+                    title={selecting || !canOpen ? undefined : `Open ${m.name}`}
+                    onClick={selecting ? () => toggleOne(m.id) : canOpen ? () => setEditingMaterial(m) : undefined}
                     className={`${m.id === focusId ? "outline outline-2 -outline-offset-2 outline-jade" : ""} ${selecting ? "select-none" : ""} ${isSkipped ? "opacity-50" : ""}`}
                   >
                     {selecting && (
@@ -1678,7 +1691,7 @@ export function ShoppingClient({
       {selecting && selected.size > 0 && (
         <SelectionBar count={selected.size} onClear={() => setSelected(new Set())} onDelete={() => setDeleteModalOpen(true)}>
           <Button onClick={handleBulkMarkOrdered}>Mark Ordered</Button>
-          <Button onClick={handleBulkReceive} disabled={isBulkActing}>{isBulkActing ? "Receiving…" : "Receive"}</Button>
+          {canReceive && <Button onClick={handleBulkReceive} disabled={isBulkActing}>{isBulkActing ? "Receiving…" : "Receive"}</Button>}
           <Button onClick={handleConfirmBulkSkip}>Skip</Button>
         </SelectionBar>
       )}

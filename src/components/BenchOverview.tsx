@@ -6,6 +6,7 @@ import { FamilyTile, Icon } from "@/components/icons";
 import { IfraChip, LinkButton, NoteTag, PageHeader, SearchInput, Segmented, SortTh, TableWrap, Td, Tr } from "@/components/ui";
 import { bucketActivity, PERIODS, type ActivityEvent, type Period } from "@/lib/activity";
 import { shownAmount, shownCode } from "@/lib/currency";
+import { useCan, type Can } from "@/components/bench-prefs";
 import { n1, n2 } from "@/lib/format";
 
 export type BenchAlert = {
@@ -33,6 +34,14 @@ export type BenchMaterial = {
 
 const ACTION = { order: "Order", review: "Review", fix: "Fix" } as const;
 
+/** The shelf goes with Materials and with Shopping. */
+const seesShelf = (can: Can) => can("materials", "view") || can("shopping", "view");
+/** What it means that nothing needs this person, as far as they can see. */
+const allWell = (can: Can) =>
+  !seesShelf(can) ? "Every live formula is within its IFRA limits." : can("formulas", "view") ? "Everything in live use is in stock and within IFRA limits." : "Everything on the shelf is above its reorder level.";
+/** Without Shopping, a low material opens as a material. */
+const actionOf = (can: Can, a: BenchAlert) => (a.kind === "order" && !can("shopping", "view") ? "Open" : ACTION[a.kind]);
+
 /** The viewer's own clock, to the minute. Null on the server, which cannot know it. */
 const tick = (notify: () => void) => {
   const id = setInterval(notify, 15_000);
@@ -51,6 +60,10 @@ export function BenchOverview({ onHand, lowCount, outCount, ledger, near, over, 
   events: ActivityEvent[]; alerts: BenchAlert[]; formulas: BenchFormula[]; materials: BenchMaterial[]; aside: ReactNode;
 }) {
   const now = useNow();
+  const can = useCan();
+  const seesFormulas = can("formulas", "view");
+  const shelf = seesShelf(can);
+  const needs = seesFormulas || shelf;
   const [picked, setPeriod] = useState<Period | null>(null);
   // Opens on the shortest period with something in it, so the chart is not blank first thing.
   const period = picked ?? ((now && (Object.keys(PERIODS) as Period[]).find((p) => bucketActivity(events, p, now).total > 0)) || "today");
@@ -62,17 +75,17 @@ export function BenchOverview({ onHand, lowCount, outCount, ledger, near, over, 
     <div className="space-y-4">
       <PageHeader
         title="Overview"
-        meta={`${clock ? `${clock.toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long" })} · ${clock.toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" })} · ` : ""}${formulas.length} live ${formulas.length === 1 ? "formula" : "formulas"}`}
+        meta={`${clock ? `${clock.toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long" })} · ${clock.toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" })}` : ""}${clock && seesFormulas ? " · " : ""}${seesFormulas ? `${formulas.length} live ${formulas.length === 1 ? "formula" : "formulas"}` : ""}`}
         actions={
           <>
             <Segmented label="Activity period" options={PERIODS} value={period} onChange={setPeriod} />
-            <a href="#needs-you" aria-label={`${alerts.length} things need you`} className="m-bevel-raised relative inline-grid h-9 w-9 place-items-center rounded-full text-bright">
+            {needs && <a href="#needs-you" aria-label={`${alerts.length} things need you`} className="m-bevel-raised relative inline-grid h-9 w-9 place-items-center rounded-full text-bright">
               <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.7} strokeLinecap="round" strokeLinejoin="round" aria-hidden>
                 <path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9M13.73 21a2 2 0 0 1-3.46 0" />
               </svg>
               {alerts.length > 0 && <span className="m-ember-dot absolute right-2 top-1.5 h-1.5 w-1.5 rounded-full" />}
-            </a>
-            <LinkButton href="/formulas?new=1" variant="primary">+ New formula</LinkButton>
+            </a>}
+            {can("formulas", "edit") && <LinkButton href="/formulas?new=1" variant="primary">+ New formula</LinkButton>}
           </>
         }
       />
@@ -80,55 +93,63 @@ export function BenchOverview({ onHand, lowCount, outCount, ledger, near, over, 
       <section className="ov-card space-y-3.5 px-5 py-4" aria-labelledby="activity">
         <Activity
           events={events} period={period} now={now}
-          figures={
+          figures={shelf && (
             <div>
               <p className="text-[76px] font-extralight leading-[0.88] tracking-[-0.055em] text-bright">{onHand}</p>
               <p className="mt-3 text-[13px] leading-snug text-dim">
                 materials in stock, {lowCount} below reorder{outCount ? `, ${outCount} of them out` : ""}
               </p>
             </div>
-          }
+          )}
           ledger={ledger}
           side={
             <>
-              <div className="grid grid-cols-2 gap-2">
-                <Tile href="/shopping" label="Out of stock" value={outCount} tone={outCount ? "text-danger" : ""} />
-                {over > 0
+              <div className="grid grid-cols-2 gap-2 empty:hidden [&>:only-child]:col-span-2">
+                {shelf && <Tile href={can("shopping", "view") ? "/shopping" : "/ingredients"} label="Out of stock" value={outCount} tone={outCount ? "text-danger" : ""} />}
+                {seesFormulas && (over > 0
                   ? <Tile href="#needs-you" label="Over IFRA" value={over} tone="text-danger" />
-                  : <Tile href="#needs-you" label="Near IFRA" value={near} tone={near ? "text-warn" : ""} />}
-                <Tile href="/ingredients" label="Retest due" value={retests} />
-                <Tile href="/production" label="Ready lots" value={readyLots} />
+                  : <Tile href="#needs-you" label="Near IFRA" value={near} tone={near ? "text-warn" : ""} />)}
+                {can("materials", "view") && <Tile href="/ingredients" label="Retest due" value={retests} />}
+                {can("production", "view") && <Tile href="/production" label="Ready lots" value={readyLots} />}
               </div>
               <QuickDilution />
             </>
           }
         />
-        <div className="m-insight flex flex-wrap items-center gap-3.5 px-3.5 py-3">
+        {needs && <div className="m-insight flex flex-wrap items-center gap-3.5 px-3.5 py-3">
           <span className="m-rail-capsule grid h-9 w-9 shrink-0 place-items-center !rounded-[12px] text-white" aria-hidden>
             <svg width="15" height="15" viewBox="0 0 24 24" fill="currentColor"><path d="M12 2c.5 5.2 4.8 9.5 10 10-5.2.5-9.5 4.8-10 10-.5-5.2-4.8-9.5-10-10 5.2-.5 9.5-4.8 10-10z" /></svg>
           </span>
           <p className="min-w-60 flex-1 text-[14px] leading-snug text-bright">
             {review && <><strong className="font-medium">{review.name}</strong> is at {review.figure}{review.tag === "IFRA" ? " of its IFRA limit" : " from its retest date"}: {review.sub}. </>}
             {order && <><strong className="font-medium">{order.name}</strong>: {order.figure} left, {order.sub}.</>}
-            {!review && !order && (alerts.length ? "A formula has a line to fix." : "Everything in live use is in stock and within IFRA limits.")}
+            {!review && !order && (alerts.length ? "A formula has a line to fix." : allWell(can))}
           </p>
           <div className="flex gap-2">
             {review && <LinkButton href={review.href}>Review</LinkButton>}
-            {order && <LinkButton href={order.href}>Order →</LinkButton>}
+            {order && <LinkButton href={order.href}>{actionOf(can, order)} →</LinkButton>}
           </div>
-        </div>
+        </div>}
       </section>
 
-      <div className="bench-split">
-        <div className="grid min-w-0 gap-4">
-          <Formulas rows={formulas} />
-          <Materials rows={materials} />
+      {needs && (seesFormulas || can("materials", "view") ? (
+        <div className="bench-split">
+          <div className="grid min-w-0 gap-4">
+            {seesFormulas && <Formulas rows={formulas} />}
+            {can("materials", "view") && <Materials rows={materials} />}
+          </div>
+          <div className="grid min-w-0 gap-4">
+            <NeedsYou alerts={alerts} />
+            {aside}
+          </div>
         </div>
-        <div className="grid min-w-0 gap-4">
+      ) : (
+        // Shopping alone: two cards, side by side.
+        <div className="bench-split">
           <NeedsYou alerts={alerts} />
           {aside}
         </div>
-      </div>
+      ))}
     </div>
   );
 }
@@ -191,6 +212,9 @@ function Activity({ events, period, now, figures, ledger, side }: {
   events: ActivityEvent[]; period: Period; now: number | null; figures: ReactNode; ledger: [string, string][]; side: ReactNode;
 }) {
   const [view, setView] = useState<keyof typeof VIEWS>("dots");
+  const can = useCan();
+  const work = [can("production", "view") && "batches", can("evaluations", "view") && "evaluations"].filter(Boolean).join(" and ");
+  const kinds = { stock: seesShelf(can) && KINDS.stock, formula: can("formulas", "view") && KINDS.formula, work: work && work[0].toUpperCase() + work.slice(1) };
   const data = useMemo(() => (now ? bucketActivity(events, period, now) : null), [events, period, now]);
   const name = (t: number) => {
     const d = new Date(t);
@@ -202,14 +226,14 @@ function Activity({ events, period, now, figures, ledger, side }: {
     <>
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5">
-          <h2 id="activity" className="text-[18px] font-medium tracking-[-0.01em] text-bright">Shelf and activity</h2>
+          <h2 id="activity" className="text-[18px] font-medium tracking-[-0.01em] text-bright">{seesShelf(can) ? "Shelf and activity" : "Activity"}</h2>
           <ul className="m-cap flex flex-wrap gap-x-3 gap-y-1 !tracking-[0.05em] text-[11px] text-mute">
-            {(Object.keys(KINDS) as (keyof typeof KINDS)[]).map((k) => <li key={k} className="flex items-center gap-1.5"><i className="bench-key" data-k={k} />{KINDS[k]}</li>)}
+            {(Object.keys(KINDS) as (keyof typeof KINDS)[]).filter((k) => kinds[k]).map((k) => <li key={k} className="flex items-center gap-1.5"><i className="bench-key" data-k={k} />{kinds[k]}</li>)}
           </ul>
         </div>
         <div className="flex items-center gap-2.5">
           <Segmented label="Chart style" options={VIEWS} value={view} onChange={setView} />
-          <LinkButton href="/ingredients">Open shelf →</LinkButton>
+          {can("materials", "view") && <LinkButton href="/ingredients">Open shelf →</LinkButton>}
         </div>
       </div>
       <div className="bench-hero">
@@ -434,21 +458,22 @@ function Materials({ rows }: { rows: BenchMaterial[] }) {
 /* ── Needs you ─────────────────────────────────────────────────────── */
 
 const QUEUE_SHOWN = 3;
-const keyOf = (a: BenchAlert) => `${a.kind}-${a.name}-${a.sub}`;
+const keyOf = (a: BenchAlert) => `${a.kind}-${a.name}-${a.sub}-${a.href}`;
 
 function NeedsYou({ alerts }: { alerts: BenchAlert[] }) {
   // Put off for this visit only: the item goes to the back and is still counted.
   const [later, setLater] = useState<string[]>([]);
   const [all, setAll] = useState(false);
+  const can = useCan();
   const queue = [...alerts.filter((a) => !later.includes(keyOf(a))), ...later.flatMap((k) => alerts.filter((a) => keyOf(a) === k))];
   return (
     <section className={`${CARD} scroll-mt-20`} aria-labelledby="needs-you">
       <CardHead
         id="needs-you"
         title={<span className="inline-flex items-center gap-2.5">Needs you <span className="m-glow-badge num inline-flex h-[22px] min-w-[22px] items-center justify-center rounded-full px-1.5 text-[11px]">{alerts.length}</span></span>}
-        right={<LinkButton href="/shopping">Open shopping →</LinkButton>}
+        right={can("shopping", "view") && <LinkButton href="/shopping">Open shopping →</LinkButton>}
       />
-      {alerts.length === 0 && <p className="py-8 text-center text-dim">Everything in live use is in stock and within IFRA limits.</p>}
+      {alerts.length === 0 && <p className="py-8 text-center text-dim">{allWell(can)}</p>}
       <ol className={`space-y-3 ${all ? "max-h-[640px] overflow-y-auto pr-1" : ""}`}>
         {(all ? queue : queue.slice(0, QUEUE_SHOWN)).map((a, i) => (
           <li key={keyOf(a)} className={i === 0 ? "m-bevel-raised rounded-[20px]" : "m-queued m-hatch"}>
@@ -463,7 +488,7 @@ function NeedsYou({ alerts }: { alerts: BenchAlert[] }) {
               <p className="mt-1 text-[13px] text-dim">{a.sub}</p>
               {i === 0 && (
                 <div className="mt-3 flex gap-2">
-                  <LinkButton href={a.href}>{ACTION[a.kind]}</LinkButton>
+                  <LinkButton href={a.href}>{actionOf(can, a)}</LinkButton>
                   {queue.length > 1 && (
                     <button type="button" onClick={() => setLater((l) => [...l.filter((k) => k !== keyOf(a)), keyOf(a)])} className="m-btn-sec m-bevel-raised rounded-full px-3.5 py-1.5 text-[12px] font-medium text-bright">Later</button>
                   )}

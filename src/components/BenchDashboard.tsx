@@ -8,6 +8,7 @@ import { isOnHand, isRetestDue, levelOf, restockCost } from "@/lib/benchCounts";
 import { costMoney, money } from "@/lib/currency";
 import { n1 } from "@/lib/format";
 import { isPriced } from "@/lib/material-costing";
+import { allows, type Permissions } from "@/lib/permissions";
 import type { Accord, FormulaSummary, Ingredient } from "@/db/schema";
 
 /**
@@ -18,7 +19,8 @@ import type { Accord, FormulaSummary, Ingredient } from "@/db/schema";
  * resolve; `low` is the shared reorder list, so "low" means the same here as
  * on Shopping.
  */
-export function BenchDashboard({ ingredients, accords, formulas, alcoholPricePerG, low, lowStockFloorG, retestWindowDays, events, readyLots }: {
+export function BenchDashboard({ permissions: p, ingredients, accords, formulas, alcoholPricePerG, low, lowStockFloorG, retestWindowDays, events, readyLots }: {
+  permissions: Permissions;
   ingredients: Ingredient[]; accords: Accord[]; formulas: FormulaSummary[]; alcoholPricePerG: number; low: Ingredient[];
   /** From Settings: the level for a material with none of its own. */
   lowStockFloorG: number;
@@ -28,7 +30,12 @@ export function BenchDashboard({ ingredients, accords, formulas, alcoholPricePer
   /** Batches past the day they are ready. */
   readyLots: number;
 }) {
-  const shelf = ingredients.filter((i) => !i.deletedAt && !i.archived && i.owned);
+  const seesFormulas = allows(p, "formulas", "view");
+  const seesMaterials = allows(p, "materials", "view");
+  const seesShopping = allows(p, "shopping", "view");
+  /** The shelf itself. Somebody with formulas alone has its materials here only for the maths. */
+  const seesShelf = seesMaterials || seesShopping;
+  const shelf = ingredients.filter((i) => seesShelf && !i.deletedAt && !i.archived && i.owned);
   const live = formulas.filter((f) => !f.deletedAt && f.status !== "archived");
   const analysed = live.map((f) => ({
     f,
@@ -79,25 +86,26 @@ export function BenchDashboard({ ingredients, accords, formulas, alcoholPricePer
       if (!users.includes(f.name)) inLiveUse.set(l.ingredient.id, [...users, f.name]);
     }
   }
-  for (const i of low) {
+  for (const i of seesShelf ? low : []) {
+    // Without formulas there is no telling what is in live use, so everything low is listed.
     const users = inLiveUse.get(i.id);
-    if (!users) continue;
+    if (!users && seesFormulas) continue;
     const out = i.stockG <= 0;
     alerts.push({
       kind: "order",
       rank: out ? 3 : 4,
       name: i.name,
-      sub: `${cap(i.family)} · used in ${users.length === 1 ? users[0] : `${users.length} live formulas`}`,
+      sub: users ? `${cap(i.family)} · used in ${users.length === 1 ? users[0] : `${users.length} live formulas`}` : `${cap(i.family)} · reorder at ${n1(levelOf(i, lowStockFloorG))} g`,
       tag: out ? "Out of stock" : "Low stock",
       figure: `${out ? "0" : n1(i.stockG)} g`,
       tone: out ? "danger" : "warn",
-      href: `/shopping?material=${i.id}`,
+      href: seesShopping ? `/shopping?material=${i.id}` : `/ingredients?open=${i.id}`,
     });
   }
   // A bottle past or near its retest date: smell it before trusting it in a batch.
   const now = Date.now();
   let retests = 0;
-  for (const i of shelf) {
+  for (const i of seesMaterials ? shelf : []) {
     if (!isRetestDue(i, retestWindowDays, now)) continue;
     retests++;
     const days = Math.ceil((new Date(i.expiryDate!).getTime() - now) / 86_400_000);
@@ -144,8 +152,8 @@ export function BenchDashboard({ ingredients, accords, formulas, alcoholPricePer
   return (
     <BenchOverview
       onHand={shelf.filter(isOnHand).length}
-      lowCount={low.length}
-      outCount={outCount}
+      lowCount={seesShelf ? low.length : 0}
+      outCount={seesShelf ? outCount : 0}
       over={flagged}
       near={nearLimit}
       retests={retests}
@@ -153,10 +161,10 @@ export function BenchDashboard({ ingredients, accords, formulas, alcoholPricePer
       events={events}
       alerts={alerts}
       ledger={[
-        ["Within IFRA", `${analysed.filter(({ a }) => a.ifra.length > 0 && a.ifra.every((x) => x.ratio <= 1)).length} / ${live.length}`],
-        ["Median cost", median ? `${money(median)}/g` : "—"],
-        ["Shelf value", costMoney(shelfValue, shelfUnpriced, { decimals: 0 })],
-        ["Restock", costMoney(restock.cost, restock.unpriced, { decimals: 0 })],
+        ...(!seesFormulas ? [] : [["Within IFRA", `${analysed.filter(({ a }) => a.ifra.length > 0 && a.ifra.every((x) => x.ratio <= 1)).length} / ${live.length}`],
+        ["Median cost", median ? `${money(median)}/g` : "—"]] satisfies [string, string][]),
+        ...(!seesShelf ? [] : [["Shelf value", costMoney(shelfValue, shelfUnpriced, { decimals: 0 })],
+        ["Restock", costMoney(restock.cost, restock.unpriced, { decimals: 0 })]] satisfies [string, string][]),
       ]}
       formulas={analysed.map(({ f, a }) => {
         const used = [...new Map(a.lines.map((l) => [l.ingredient.id, l.ingredient])).values()];
@@ -167,13 +175,13 @@ export function BenchDashboard({ ingredients, accords, formulas, alcoholPricePer
           ifra: a.ifra.length ? Math.max(...a.ifra.map((x) => x.ratio)) : null,
         };
       })}
-      materials={shelf.map((i) => ({
+      materials={(seesMaterials ? shelf : []).map((i) => ({
         id: i.id, name: i.name, cas: i.cas, maker: i.maker, family: i.family, note: i.note, dilution: i.dilution,
         stockG: i.stockG, levelG: levelOf(i, lowStockFloorG), low: lowIds.has(i.id), pricePerG: i.pricePerG,
       }))}
       aside={
         <>
-          <section className="ov-card min-w-0 p-5 sm:p-6" aria-labelledby="shelf-map">
+          {seesShelf && <section className="ov-card min-w-0 p-5 sm:p-6" aria-labelledby="shelf-map">
             <CardHead id="shelf-map" title="The shelf, by family" sub={shelfLine} right={<span className="num rounded-[8px] border border-ink-700 bg-ink-850 px-2 py-0.5 text-[11px] text-dim">{shelf.length} materials</span>} />
             <ul className="space-y-[3px]">
               {rows.map((r, k) => (
@@ -198,9 +206,9 @@ export function BenchDashboard({ ingredients, accords, formulas, alcoholPricePer
               <span className="flex items-center gap-1.5"><span className="atlas-swatch !h-2.5 !w-2.5" data-s="low" /> below reorder</span>
               <span className="flex items-center gap-1.5"><span className="atlas-swatch !h-2.5 !w-2.5" data-s="out" /> out of stock</span>
             </div>
-          </section>
+          </section>}
 
-          <section className="ov-card min-w-0 p-5 sm:p-6" aria-labelledby="jump-back">
+          {seesFormulas && <section className="ov-card min-w-0 p-5 sm:p-6" aria-labelledby="jump-back">
             <CardHead
               id="jump-back"
               title="Jump back in"
@@ -218,7 +226,7 @@ export function BenchDashboard({ ingredients, accords, formulas, alcoholPricePer
                 </li>
               ))}
             </ul>
-          </section>
+          </section>}
         </>
       }
     />
