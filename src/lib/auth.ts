@@ -3,7 +3,19 @@ import "server-only";
 import { cache } from "react";
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
-import { DEV_USER_ID, SESSION_COOKIE, devLoginEnabled, readSession } from "./session";
+import {
+  DEV_USER_ID,
+  PENDING_COOKIE,
+  PENDING_MAX_AGE_S,
+  SESSION_COOKIE,
+  SESSION_MAX_AGE_S,
+  devLoginEnabled,
+  issuePending,
+  issueSession,
+  readPending,
+  readSession,
+} from "./session";
+import { nextStep } from "./signInStep";
 import { findUserById } from "./users";
 
 export interface SignedInUser {
@@ -11,25 +23,36 @@ export interface SignedInUser {
   email: string;
   name: string;
   sessionVersion: number;
+  role: string;
+  /** JSON, module to level, as stored. */
+  permissions: string;
 }
+
+/** The browser sends the pending cookie to the sign-in pages only. */
+const PENDING_PATH = "/login";
 
 /**
  * Who is signed in, or null. Looked up once per request.
  *
  * A valid signature is not enough: the account must still exist and the
- * session must have been issued since its last password change.
+ * session must have been issued since its last password change. A switched-off
+ * account has no session, nor has one that must use two-step and has not set it up.
  */
 export const currentUser = cache(async (): Promise<SignedInUser | null> => {
   const claims = readSession((await cookies()).get(SESSION_COOKIE)?.value);
   if (!claims) return null;
   if (claims.userId === DEV_USER_ID) {
-    return devLoginEnabled() ? { id: DEV_USER_ID, email: "dev@localhost", name: "Local dev", sessionVersion: 0 } : null;
+    return devLoginEnabled()
+      ? { id: DEV_USER_ID, email: "dev@localhost", name: "Local dev", sessionVersion: 0, role: "owner", permissions: "{}" }
+      : null;
   }
   try {
     const user = await findUserById(claims.userId);
     if (!user || user.sessionVersion !== claims.sessionVersion) return null;
-    // The password hash stays in this module's scope and goes no further.
-    return { id: user.id, email: user.email, name: user.name, sessionVersion: user.sessionVersion };
+    if (user.disabledAt || nextStep(user) === "setup") return null;
+    // The password hash and the authenticator secret stay in this module's scope and go no further.
+    const { id, email, name, sessionVersion, role, permissions } = user;
+    return { id, email, name, sessionVersion, role, permissions };
   } catch {
     return null;
   }
@@ -49,5 +72,50 @@ export async function hasSession(): Promise<boolean> {
 export async function requireSession(): Promise<SignedInUser> {
   const user = await currentUser();
   if (!user) redirect("/login");
+  return user;
+}
+
+/** The superadmin, whose stored role is "owner". */
+export const isOwner = (user: { role: string }): boolean => user.role === "owner";
+
+/** For what only the superadmin may do; everybody else goes to the first page. */
+export async function requireOwner(): Promise<SignedInUser> {
+  const user = await requireSession();
+  if (!isOwner(user)) redirect("/");
+  return user;
+}
+
+const cookieOptions = (path: string, maxAge: number) => ({
+  httpOnly: true,
+  secure: process.env.NODE_ENV === "production",
+  sameSite: "lax" as const,
+  path,
+  maxAge,
+});
+
+/** Only for somebody who has done every step they need: see lib/continueSignIn. */
+export async function startSession(user: { id: string; sessionVersion: number }): Promise<void> {
+  const token = issueSession({ userId: user.id, sessionVersion: user.sessionVersion });
+  if (!token) throw new Error("Sign-in is not configured.");
+  const jar = await cookies();
+  jar.set(SESSION_COOKIE, token, cookieOptions("/", SESSION_MAX_AGE_S));
+  jar.delete({ name: PENDING_COOKIE, path: PENDING_PATH });
+}
+
+/** Remembers, for 15 minutes, that the password was right and a code is still due. */
+export async function startPending(user: { id: string; sessionVersion: number }): Promise<void> {
+  const token = issuePending({ userId: user.id, sessionVersion: user.sessionVersion });
+  if (!token) throw new Error("Sign-in is not configured.");
+  (await cookies()).set(PENDING_COOKIE, token, cookieOptions(PENDING_PATH, PENDING_MAX_AGE_S));
+}
+
+/**
+ * Who has given the right password and not yet a code, or null once that is
+ * too long ago, the account was switched off, or its session version moved on.
+ */
+export async function pendingUser() {
+  const claims = readPending((await cookies()).get(PENDING_COOKIE)?.value);
+  const user = claims && (await findUserById(claims.userId));
+  if (!user || user.sessionVersion !== claims.sessionVersion || user.disabledAt) return null;
   return user;
 }

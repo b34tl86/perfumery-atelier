@@ -3,27 +3,32 @@
 import { cookies, headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { z } from "zod";
-import { currentUser } from "@/lib/auth";
-import type { SignInState } from "./state";
+import { currentUser, pendingUser, startSession } from "@/lib/auth";
+import { continueSignIn } from "@/lib/continueSignIn";
+import type { CodeState, SignInState } from "./state";
 import { hashPassword, passwordProblem, verifyAgainstNothing, verifyPassword } from "@/lib/password";
 import {
   SESSION_COOKIE,
-  SESSION_MAX_AGE_S,
   authConfigured,
-  issueSession,
   setupCodeConfigured,
   setupCodeMatches,
   DEV_USER_ID,
   devLoginEnabled,
 } from "@/lib/session";
+import { nextStep, safeNext } from "@/lib/signInStep";
+import { matchRecovery, matchTotp, openSecret } from "@/lib/totp";
 import {
+  clearTotp,
   countUsers,
   createOwner,
+  enableTotp,
   findUserByEmail,
   findUserById,
   recordFailedSignIn,
   recordSignIn,
   setPassword,
+  spendRecovery,
+  spendTotpStep,
 } from "@/lib/users";
 
 /*
@@ -65,37 +70,12 @@ const field = (formData: FormData, name: string) => {
 const Email = z.email().max(254);
 const normalEmail = (raw: string) => raw.trim().toLowerCase();
 
-/** Only a path on this site: a sign-in link must not be a way to send someone elsewhere. */
-function safeNext(raw: string): string {
-  if (!raw.startsWith("/") || raw.startsWith("//") || raw.startsWith("/\\")) return "/";
-  try {
-    const url = new URL(raw, "http://atelier.invalid");
-    if (url.origin !== "http://atelier.invalid") return "/";
-    if (["/login", "/register", "/reset"].includes(url.pathname)) return "/";
-    return `${url.pathname}${url.search}`;
-  } catch {
-    return "/";
-  }
-}
-
-async function startSession(user: { id: string; sessionVersion: number }) {
-  const token = issueSession({ userId: user.id, sessionVersion: user.sessionVersion });
-  if (!token) throw new Error("Sign-in is not configured.");
-  (await cookies()).set(SESSION_COOKIE, token, {
-    httpOnly: true,
-    secure: process.env.NODE_ENV === "production",
-    sameSite: "lax",
-    path: "/",
-    maxAge: SESSION_MAX_AGE_S,
-  });
-}
-
 /**
  * Signs in. A failure goes back to the form as state, with the email still in
- * it; it is never put in a URL. A success redirects and does not return.
+ * it; it is never put in a URL. A success redirects and does not return: to the
+ * second step if this person has one.
  */
 export async function signIn(_previous: SignInState, formData: FormData): Promise<SignInState> {
-  const next = safeNext(field(formData, "next"));
   const fail = (error: NonNullable<SignInState["error"]>): SignInState => ({
     error,
     email: field(formData, "email").trim().slice(0, 254),
@@ -122,18 +102,72 @@ export async function signIn(_previous: SignInState, formData: FormData): Promis
     await recordFailure(ip, now);
     return fail("wrong");
   }
-  if (user.lockedUntil && user.lockedUntil.getTime() > now) return fail("wait");
+  if (isPaused(user.lockedUntil)) return fail("wait");
 
-  if (!(await verifyPassword(password, user.passwordHash))) {
+  // A switched-off account answers, and counts, exactly like a wrong password.
+  if (!(await verifyPassword(password, user.passwordHash)) || user.disabledAt) {
     await recordFailedSignIn(user.id);
     await recordFailure(ip, now);
     return fail("wrong");
   }
 
-  failures.delete(ip);
+  // While a code is due, a right password clears no count: only a right code does.
+  if (nextStep(user) === "done") failures.delete(ip);
+  return continueSignIn(user, field(formData, "next"));
+}
+
+const isPaused = (lockedUntil: Date | null) => lockedUntil !== null && lockedUntil.getTime() > Date.now();
+
+/**
+ * The second step: an authenticator code or a recovery code, each good once.
+ * Wrong ones count towards the same pause as wrong passwords.
+ */
+export async function verifyCode(_previous: CodeState, formData: FormData): Promise<CodeState> {
+  const user = await pendingUser();
+  if (!user) return { error: "expired" };
+  // Until setup is finished the codes prove nothing: they are on the setup page.
+  if (!user.totpEnabledAt) redirect("/login/setup");
+  if (isPaused(user.lockedUntil)) return { error: "wait" };
+
+  const typed = field(formData, "code");
+  const secret = user.totpSecret && openSecret(user.totpSecret);
+  const step = secret ? matchTotp(secret, typed) : null;
+  const recovery = secret && step === null ? matchRecovery(secret, typed) : null;
+  // Stored as used before anything opens. False means somebody used it already.
+  const spent =
+    step !== null
+      ? await spendTotpStep(user.id, step)
+      : recovery !== null && (await spendRecovery(user.id, recovery));
+  if (!spent) {
+    await recordFailedSignIn(user.id);
+    return { error: "wrong" };
+  }
+
+  failures.delete(await clientIp());
   await recordSignIn(user.id);
   await startSession(user);
-  redirect(next);
+  redirect(safeNext(field(formData, "next")));
+}
+
+/** Turns two-step on with the first code from the new authenticator, then signs in. */
+export async function finishSetup(_previous: CodeState, formData: FormData): Promise<CodeState> {
+  const user = await pendingUser();
+  if (!user) return { error: "expired" };
+  if (user.totpEnabledAt) redirect("/login/verify");
+  if (isPaused(user.lockedUntil)) return { error: "wait" };
+
+  const secret = user.totpSecret && openSecret(user.totpSecret);
+  const step = secret ? matchTotp(secret, field(formData, "code")) : null;
+  const sessionVersion = step === null ? null : await enableTotp(user.id, step);
+  if (sessionVersion === null) {
+    await recordFailedSignIn(user.id);
+    return { error: "wrong" };
+  }
+
+  failures.delete(await clientIp());
+  await recordSignIn(user.id);
+  await startSession({ id: user.id, sessionVersion });
+  redirect(safeNext(field(formData, "next")));
 }
 
 /**
@@ -166,13 +200,13 @@ export async function register(formData: FormData) {
   const user = await createOwner({ email, name, passwordHash: await hashPassword(password) });
   if (!user) redirect("/login");
 
-  await startSession(user);
-  redirect("/");
+  return continueSignIn(user, "/");
 }
 
 /**
- * Forgotten password: the setup code proves the bench is yours, the same proof
- * that created the account. Sets the new password and signs every other device out.
+ * The superadmin's forgotten password: the setup code proves the bench is
+ * theirs, the same proof that created the account. Sets the new password, signs
+ * every device out, and turns two-step off if the authenticator is lost too.
  */
 export async function resetPassword(formData: FormData) {
   if (!authConfigured() || !setupCodeConfigured()) redirect("/reset");
@@ -186,19 +220,25 @@ export async function resetPassword(formData: FormData) {
     redirect("/reset?error=code");
   }
 
-  // Past the code check the visitor is the owner, so naming a wrong email leaks nothing.
+  // The same answer as a wrong setup code, so the page never says whose email is the superadmin's.
   const email = normalEmail(field(formData, "email"));
   const user = Email.safeParse(email).success ? await findUserByEmail(email) : null;
-  if (!user) redirect("/reset?error=email");
+  if (user?.role !== "owner") {
+    await recordFailure(ip, now);
+    redirect("/reset?error=code");
+  }
   const password = field(formData, "password");
   const problem = passwordProblem(password, email);
   if (problem) redirect(`/reset?error=${problem}`);
   if (password !== field(formData, "confirm")) redirect("/reset?error=mismatch");
 
   failures.delete(ip);
-  const sessionVersion = await setPassword(user.id, await hashPassword(password));
-  await startSession({ id: user.id, sessionVersion });
-  redirect("/");
+  await setPassword(user.id, await hashPassword(password));
+  if (formData.has("lostAuthenticator")) await clearTotp(user.id);
+  // Read again: both changes move the session version on.
+  const changed = await findUserById(user.id);
+  if (!changed) redirect("/login");
+  return continueSignIn(changed, "/");
 }
 
 export async function signOut() {

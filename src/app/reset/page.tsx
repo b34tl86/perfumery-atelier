@@ -1,15 +1,14 @@
 import { redirect } from "next/navigation";
 import { hasSession } from "@/lib/auth";
 import { authConfigured, setupCodeConfigured } from "@/lib/session";
-import { AuthError, AuthField, AuthLink, AuthNotice, AuthShell, AuthSubmit } from "@/components/AuthShell";
+import { AuthCheck, AuthError, AuthField, AuthLink, AuthNotice, AuthShell, AuthSubmit } from "@/components/AuthShell";
 import { resetPassword } from "@/app/login/actions";
 
 export const dynamic = "force-dynamic";
 export const metadata = { title: "Reset password — Atelier" };
 
 const MESSAGES: Record<string, string> = {
-  code: "That setup code is not right.",
-  email: "No account uses that email.",
+  code: "That email and setup code do not match.",
   short: "Use a password of at least 12 characters.",
   long: "Use a password of 128 characters or fewer.",
   same: "The password cannot be your email address.",
@@ -54,6 +53,7 @@ export default async function ResetPage({ searchParams }: { searchParams: Promis
           hint="At least 12 characters."
         />
         <AuthField label="Repeat new password" type="password" name="confirm" required autoComplete="new-password" />
+        <AuthCheck name="lostAuthenticator">I also lost my authenticator</AuthCheck>
         {error && MESSAGES[error] && <AuthError>{MESSAGES[error]}</AuthError>}
         <AuthSubmit>Set new password</AuthSubmit>
         <AuthLink href="/login">Back to sign in</AuthLink>

@@ -147,6 +147,16 @@ export function AuthField({
   );
 }
 
+/** A tick with its sentence; the whole line is the 44px target. */
+export function AuthCheck({ children, ...input }: React.InputHTMLAttributes<HTMLInputElement>) {
+  return (
+    <label className="-my-2 flex min-h-11 cursor-pointer items-center gap-2.5 text-[13px] text-bright">
+      <input type="checkbox" {...input} className="size-[18px] shrink-0" />
+      {children}
+    </label>
+  );
+}
+
 export function AuthNotice({ children }: { children: React.ReactNode }) {
   return <p className="text-[13px] leading-relaxed text-dim">{children}</p>;
 }

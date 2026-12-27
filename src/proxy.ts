@@ -19,9 +19,9 @@ export function proxy(request: NextRequest) {
 }
 
 export const config = {
-  // Everything except the sign-in, sign-up and password-reset pages, the offline shell the service worker
+  // Everything except the sign-in, invitation, sign-up and password-reset pages, the offline shell the service worker
   // precaches, and the static files a signed-out browser needs to draw them.
   matcher: [
-    "/((?!login$|register$|reset$|offline$|_next/static|_next/image|favicon\\.ico$|manifest\\.webmanifest$|sw\\.js$|icon\\.svg$|icon-192\\.png$|icon-512\\.png$|icon-maskable-512\\.png$|apple-touch-icon\\.png$).*)",
+    "/((?!login$|login/verify$|login/setup$|invite$|register$|reset$|offline$|_next/static|_next/image|favicon\\.ico$|manifest\\.webmanifest$|sw\\.js$|icon\\.svg$|icon-192\\.png$|icon-512\\.png$|icon-maskable-512\\.png$|apple-touch-icon\\.png$).*)",
   ],
 };

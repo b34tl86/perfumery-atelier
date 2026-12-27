@@ -4,3 +4,8 @@ export interface SignInState {
   /** What was typed, so one wrong password does not mean retyping the email too. */
   email?: string;
 }
+
+/** What a refused code hands back. "expired" means signing in has to start again. */
+export interface CodeState {
+  error?: "wrong" | "wait" | "expired";
+}
