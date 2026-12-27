@@ -50,6 +50,7 @@ test("ten recovery codes come from the secret, so none are stored", () => {
   assert.equal(matchRecovery(RFC, codes[3].toLowerCase().replace("-", " ")), 3);
   assert.equal(matchRecovery(RFC, "AAAAA-AAAAA"), null);
   assert.equal(matchRecovery(RFC, ""), null);
+  assert.equal(matchRecovery(RFC, "ÄAAAAAAAAA"), null, "ten characters, eleven bytes");
 });
 
 test("a sealed secret opens only unchanged and under the same AUTH_SECRET", () => {
