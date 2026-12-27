@@ -435,7 +435,14 @@ test("only the superadmin changes the AI model and keys", async () => {
   as({}, "owner");
   rows = [kept];
   await saveSettings(typed);
-  assert.deepEqual(ai(), { aiModel: "m", googleApiKey: "g", openaiApiKey: "o", anthropicApiKey: "" });
+  const { openSecret } = require("../src/lib/totp") as typeof import("../src/lib/totp");
+  const saved = ai();
+  assert.equal(saved.aiModel, "m");
+  assert.equal(saved.anthropicApiKey, "", "the cleared key is emptied");
+  // Keys are stored sealed, not in the clear, and unseal back to what was typed.
+  assert.notEqual(saved.googleApiKey, "g", "the key is not stored in plaintext");
+  assert.equal(openSecret(saved.googleApiKey as string, "atelier-apikey"), "g");
+  assert.equal(openSecret(saved.openaiApiKey as string, "atelier-apikey"), "o");
 });
 
 test("stock history names batches and oils only to those who may see them", async () => {

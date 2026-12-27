@@ -4,6 +4,7 @@ import { planImport } from "@/lib/formulaImport";
 import { formulaMetaPatch } from "@/lib/formulaMeta";
 import { spellMaterial } from "@/lib/materialLists";
 import { isOwner, permissionsOf, requireAccess, requireAny, requireOwner } from "@/lib/auth";
+import { openSecret, sealSecret } from "@/lib/totp";
 import { allows, mayName, moduleOf, visibleUse } from "@/lib/permissions";
 import { materialUse } from "@/lib/deletedItems";
 
@@ -1333,7 +1334,10 @@ export async function saveSettings(formData: FormData) {
     if (!isOwner(user)) return current[field];
     if (str(formData.get(clearField)) === "1") return "";
     const typed = str(formData.get(field));
-    return typed === "" ? current[field] : typed;
+    const value = typed === "" ? (current[field] ?? "") : typed;
+    // Store sealed (AES-GCM). A value that is already sealed is kept as-is; a newly
+    // typed one, or a kept legacy plaintext one, is sealed now.
+    return value && openSecret(value, "atelier-apikey") === null ? sealSecret(value, "atelier-apikey") : value;
   };
   
   const row = {
