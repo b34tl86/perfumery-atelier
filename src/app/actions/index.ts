@@ -144,6 +144,7 @@ import {
 import { accordColumns, formulaListColumns, getSettings, loadListNames, listMaterialUses, listStockTransactions, materialColumns, whereUsed as whereUsedQuery } from "@/db/queries";
 import type { ImportRow } from "@/lib/importMaterials";
 import {
+  BAD_LINE,
   batchDraw,
   stockMoves,
   drawFor,
@@ -906,7 +907,8 @@ export async function restoreAccordEvaluation(input: unknown) {
 
 /* ------------------------------------------------------------------ batches */
 
-export async function saveBatch(formData: FormData) {
+/** A refusal comes back as words for the form. Thrown, production would hide them and the form would be lost. */
+export async function saveBatch(formData: FormData): Promise<{ ok: true } | { ok: false; error: string }> {
   await requireAccess("production", "edit");
   const db = getDb();
   const existingId = str(formData.get("id"));
@@ -918,20 +920,26 @@ export async function saveBatch(formData: FormData) {
   const density = num(formData.get("density"), 0.87);
   const units = num(formData.get("units"), 1);
   if (!realAmounts(volumeMl, concentration, density, units) || !Number.isInteger(units)) {
-    throw new Error("Volume, concentration, density and units cannot be below 0, and units must be a whole number.");
+    return { ok: false, error: "Volume, concentration, density and units cannot be below 0, and units must be a whole number." };
   }
   const [formula] = await db.select().from(formulas).where(eq(formulas.id, formulaId));
-  if (!formula) throw new Error("Formula not found");
+  if (!formula) return { ok: false, error: "Formula not found. Choose another one." };
   const compoundG = batchCompoundMass({ volumeMl, density, concentration, units });
 
   // Editing a batch reverses its previous draw before taking the new one, so
   // stock never double-counts.
   const [prior] = existingId ? await db.select().from(batches).where(eq(batches.id, existingId)) : [];
   const appSettings = await getSettings();
-  const deductions =
-    str(formData.get("skipStock")) === "1"
-      ? []
-      : await computeBatchDraw(formulaId, compoundG, appSettings.alcoholPricePerG, Math.max(0, volumeMl * density * units - compoundG), prior?.deductions);
+  let deductions: Movement[];
+  try {
+    deductions =
+      str(formData.get("skipStock")) === "1"
+        ? []
+        : await computeBatchDraw(formulaId, compoundG, appSettings.alcoholPricePerG, Math.max(0, volumeMl * density * units - compoundG), prior?.deductions);
+  } catch (err) {
+    if (err instanceof Error && err.message === BAD_LINE) return { ok: false, error: BAD_LINE };
+    throw err;
+  }
 
   const row = {
     id,
@@ -969,6 +977,7 @@ export async function saveBatch(formData: FormData) {
   ] as const;
   await db.batch(prior ? [...returnBatch(prior, `Reversal for updated batch ${prior.code}`), ...save] : save);
   revalidateAll();
+  return { ok: true };
 }
 
 /** An oil's internal name alone, from its label dialog. Blank clears it. */

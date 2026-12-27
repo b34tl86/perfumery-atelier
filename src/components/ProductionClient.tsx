@@ -4,6 +4,7 @@ import { useBenchPrefs, useCan } from "./bench-prefs";
 import { useCompactRows } from "./compact-rows-store";
 import { printBrand } from "@/lib/brandAssets";
 import { useEffect, useMemo, useState, type ReactNode } from "react";
+import { unstable_rethrow } from "next/navigation";
 import type { Accord, Batch, Ingredient, FormulaSummary } from "@/db/schema";
 import type { PageSettings } from "@/lib/visibleData";
 import { analyseFormula, costBatch, stockDraw } from "@/lib/calc";
@@ -460,6 +461,7 @@ function BatchForm({
   const [density, setDensity] = useState(0.87);
   const [units, setUnits] = useState(1);
   const [skipStock, setSkipStock] = useState(false);
+  const [refused, setRefused] = useState("");
 
   const formula = formulas.find((f) => f.id === formulaId);
   const totalBatchG = volumeMl * density * units;
@@ -483,9 +485,18 @@ function BatchForm({
     <form
       action={async (fd) => {
         fd.set("skipStock", skipStock ? "1" : "0");
-        await saveBatch(fd);
-        onDone();
+        setRefused("");
+        try {
+          const res = await saveBatch(fd);
+          if (res.ok) onDone();
+          else setRefused(res.error);
+        } catch (err) {
+          unstable_rethrow(err);
+          setRefused("No answer from the app. Reload and look whether the batch is in the list before you record it again.");
+        }
       }}
+      // After an action React puts a form back as it was. A refused batch keeps what was typed.
+      onReset={(e) => e.preventDefault()}
       className="border-b border-ink-700"
     >
       <div className="grid grid-cols-2 gap-2.5 p-3 sm:grid-cols-4 lg:grid-cols-8">
@@ -654,6 +665,7 @@ function BatchForm({
         </label>
       )}
 
+      {refused && <p role="alert" className="border-t border-danger/40 bg-danger/10 px-3 py-2 text-[12px] text-danger">{refused}</p>}
       <div className="flex items-center gap-2 border-t border-ink-700 px-3 py-2">
         <Button type="submit" variant={short > 0 ? "default" : "primary"}>
           {short > 0 ? `Record and set ${short} to zero` : "Record batch"}

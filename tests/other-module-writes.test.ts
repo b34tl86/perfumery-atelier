@@ -156,17 +156,18 @@ const batch = (over: Record<string, string> = {}) => {
 test("a batch cannot add stock, and a refused change to one gives nothing back", async () => {
   for (const id of ["", "b"]) {
     for (const over of <Record<string, string>[]>[{ volumeMl: "-50" }, { concentration: "-20" }, { density: "-1" }, { units: "-1" }, { volumeMl: "-50", units: "-1" }, { units: "1.5" }, { formulaId: "gone" }]) {
-      await assert.rejects(actions.saveBatch(batch({ id, ...over })), JSON.stringify(over));
+      assert.equal((await actions.saveBatch(batch({ id, ...over }))).ok, false, JSON.stringify(over));
     }
   }
   assert.deepEqual([writes, stock], [[], 100]);
-  await actions.saveBatch(batch());
+  assert.deepEqual(await actions.saveBatch(batch()), { ok: true });
   assert.equal(stock, 90);
 });
 
 test("a formula's own lines cannot add stock", async () => {
   line = { parts: 10, dilution: -100 };
-  for (const id of ["", "b"]) await assert.rejects(actions.saveBatch(batch({ id })), /below 0/);
+  // Said in the form: thrown, the words would be lost and the form with them.
+  for (const id of ["", "b"]) assert.match(((await actions.saveBatch(batch({ id }))) as { error: string }).error, /below 0/);
   await assert.rejects(actions.recordWeighBatch({ formulaId: "f", targetG: 2, actualG: 2 }), /below 0/);
   assert.deepEqual([writes, stock], [[], 100]);
   // A line of no parts, or fewer, is left out of every calculation, here too.

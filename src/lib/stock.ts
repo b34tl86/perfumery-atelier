@@ -33,9 +33,12 @@ export function withAlcohol(moves: Movement[], alcoholG: number, library: readon
 /** Whether these can be drawn or weighed. An amount below 0 would put stock up instead. */
 export const realAmounts = (...amounts: unknown[]): boolean => amounts.every((n) => typeof n === "number" && Number.isFinite(n) && n >= 0);
 
+/** The one refusal of `drawFor`, in the words the person reads. */
+export const BAD_LINE = "A line has an amount or a strength below 0. Correct the formula first.";
+
 /** What a batch's doses take, from diluted bottles first, with its cost. `returned` is what goes back to stock just before. */
 export async function drawFor(doses: Dose[], library: readonly { id: string; pricePerG: number }[], returned: Movement[] = []): Promise<Movement[]> {
-  if (!doses.every((d) => realAmounts(d.grams, d.dilution))) throw new Error("A line has an amount or a strength below 0. Correct the formula first.");
+  if (!doses.every((d) => realAmounts(d.grams, d.dilution))) throw new Error(BAD_LINE);
   const bottles = (await getDb().select().from(dilutionBottles)).map((b) => {
     const back = returned.find((m) => m.dilution && bottleId(m.ingredientId, m.dilution) === b.id);
     return back ? { ...b, stockG: b.stockG + ((back.takenG ?? back.grams) * 100) / back.dilution! } : b;

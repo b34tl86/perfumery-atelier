@@ -116,7 +116,7 @@ test("a new record is added without a version", async () => {
 });
 
 test("a form that was refused is not emptied", () => {
-  for (const file of ["FormulaMeta.tsx", "AccordMeta.tsx", "LibraryClient.tsx"]) {
+  for (const file of ["FormulaMeta.tsx", "AccordMeta.tsx", "LibraryClient.tsx", "ProductionClient.tsx"]) {
     assert.match(fs.readFileSync(path.join(__dirname, "..", "src", "components", file), "utf8"), /onReset=\{\(e\) => e\.preventDefault\(\)\}/, file);
   }
 });
