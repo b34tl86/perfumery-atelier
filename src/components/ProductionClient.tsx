@@ -516,7 +516,7 @@ function BatchForm({
             <option value="" disabled>
               Select…
             </option>
-            {formulas.map((f) => (
+            {formulas.filter((f) => !f.deletedAt || f.id === formulaId).map((f) => (
               <option key={f.id} value={f.id}>
                 {f.name} v{f.version}
               </option>

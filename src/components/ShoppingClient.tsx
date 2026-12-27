@@ -30,6 +30,7 @@ import { ExportMenu } from "./ExportMenu";
 import { amount, costMoney, money } from "@/lib/currency";
 import { calculateMaterialPurchase, calculatePlannedShortfall, preferredOffer } from "@/lib/material-costing";
 import { levelOf, live, needsBuying, toBuyList } from "@/lib/benchCounts";
+import { liveCopyOf } from "@/lib/formulaHealth";
 import { useBenchPrefs, useCan } from "./bench-prefs";
 import { useCompactRows } from "./compact-rows-store";
 import { TONE_COLOUR, shoppingTone, toneUrgency } from "@/lib/tone";
@@ -608,9 +609,12 @@ export function ShoppingClient({
         alcoholPricePerG,
       });
       for (const { line, grams: g } of scaleToMass(analysis, mass)) {
-        const n = touch(line.ingredient);
+        // A line can still point at a deleted material: buy its live copy, or say there is none.
+        const material = liveCopyOf(line.ingredient, ingredients) ?? line.ingredient;
+        const n = touch(material);
         n.required += (g * line.dilution) / 100;
         if (!n.reasons.includes(label)) n.reasons.push(label);
+        if (material.deletedAt && !n.reasons.includes("Deleted material")) n.reasons.push("Deleted material");
       }
     }
 
@@ -929,12 +933,12 @@ export function ShoppingClient({
 
   // Batch plan helpers
   const plannedIds = new Set(Object.keys(plan));
-  const formulaOptions = formulas.filter(
+  const formulaOptions = live(formulas).filter(
     (f) =>
       !plannedIds.has(f.id) &&
       (!batchSearch || f.name.toLowerCase().includes(batchSearch.toLowerCase()))
   );
-  const accordOptions = accords.filter(
+  const accordOptions = live(accords).filter(
     (a) =>
       !plannedIds.has(a.id) &&
       (!batchSearch || a.name.toLowerCase().includes(batchSearch.toLowerCase()))

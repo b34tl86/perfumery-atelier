@@ -18,7 +18,7 @@ export default async function ComparePage() {
     // useSearchParams needs a boundary even on a dynamic page.
     <Suspense fallback={null}>
       <CompareClient
-        items={formulas}
+        items={formulas.filter((f) => !f.deletedAt)}
         basePath="/formulas/compare"
         ingredients={ingredients}
         accords={accords}
