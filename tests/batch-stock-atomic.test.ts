@@ -1,0 +1,265 @@
+import assert from "node:assert/strict";
+import test, { beforeEach } from "node:test";
+import { neonConfig } from "@neondatabase/serverless";
+import { getTableColumns } from "drizzle-orm";
+import type { PgTable } from "drizzle-orm/pg-core";
+import * as schema from "../src/db/schema";
+
+/*
+ * A stored batch never claims stock that was not taken, and a request that
+ * failed can be sent again without stock going up.
+ */
+
+process.env.DATABASE_URL = "postgresql://u:p@db.test/x";
+const stub = (name: string, exports: object) => {
+  const id = require.resolve(name);
+  require.cache[id] = { id, filename: id, loaded: true, exports } as NodeJS.Module;
+};
+const allowed = async () => ({ role: "member", permissions: "{}" });
+stub("server-only", {});
+stub("next/cache", { revalidatePath: () => {}, unstable_cache: (fn: unknown) => fn });
+stub("../src/lib/auth", { requireAccess: allowed, requireAny: allowed, requireOwner: allowed, requireSession: allowed, permissionsOf: () => ({}), isOwner: () => false });
+
+type Row = Record<string, unknown>;
+type Move = { ingredientId: string; grams: number; takenG?: number; cost?: number; dilution?: number };
+type Statement = { query: string; params: string[] };
+/** Stands in for the database. Stock is by material, and by material:strength for a diluted bottle. */
+let db: { stock: Record<string, number>; batches: Map<string, Row>; inspired_oils: Map<string, Row>; history: { key: string; type: string; ref: string; note: string; moved: number; request: number }[] };
+/** The statement that fails, by its text and values. */
+let failAt: RegExp | null;
+let request = 0;
+const start = { m: 100, s: 3, eth: 500, "m:10": 8 };
+beforeEach(() => {
+  db = { stock: { ...start }, batches: new Map(), inspired_oils: new Map(), history: [] };
+  failAt = null;
+});
+
+const row = (table: PgTable, values: Row) =>
+  Object.keys(getTableColumns(table)).map((k) => {
+    const v = values[k];
+    return v == null ? null : typeof v === "object" ? JSON.stringify(v) : typeof v === "boolean" ? (v ? "t" : "f") : String(v);
+  });
+const material = (id: string, name: string, type: string) => row(schema.ingredients, { id, name, type, owned: true, stockG: db.stock[id], pricePerG: 2, dilution: 100 });
+const keyOf = (m: Move) => (m.dilution ? `${m.ingredientId}:${m.dilution}` : m.ingredientId);
+const propOf = (table: PgTable, column: string) => Object.entries(getTableColumns(table)).find(([, c]) => c.name === column)![0];
+
+function answer({ query, params }: Statement): { rows: unknown[][]; names?: string[] } {
+  if (failAt?.test(`${query} ${params.join(" ")}`)) throw new Error("connection lost");
+  if (params.some((p) => typeof p === "string" && p.includes("\0"))) throw new Error('invalid byte sequence for encoding "UTF8": 0x00');
+  const from = /^select [\s\S]* from "(\w+)"/.exec(query)?.[1];
+  if (from === "ingredients") return { rows: [material("m", "M", "aroma-chemical"), material("s", "S", "aroma-chemical"), material("eth", "Ethanol 96", "solvent")] };
+  if (from === "dilution_bottles") return { rows: [row(schema.dilutionBottles, { id: "m:10", ingredientId: "m", percent: 10, stockG: db.stock["m:10"] })] };
+  const line = (refId: string, dilution: number) => ({ kind: "ingredient", refId, parts: 10, dilution });
+  if (from === "formulas") return { rows: [row(schema.formulas, { id: "f", name: "F", version: 1, concentration: 20, components: [line("m", 10), line("s", 100)] })] };
+  if (from === "batches") {
+    const b = db.batches.get(params[0]);
+    return { rows: b ? [/for update$/.test(query) ? [String(b.id)] : row(schema.batches, b)] : [] };
+  }
+  if (from) return { rows: [] };
+
+  const into = /^insert into "(batches|inspired_oils)" \(([^)]*)\) values \((.*?)\)(?: on conflict .* do update set (.*))?$/.exec(query);
+  if (into) {
+    const [table, book] = into[1] === "batches" ? [schema.batches, db.batches] : [schema.inspiredOils, db.inspired_oils];
+    const value = (column: string, n: string) => {
+      const v = params[Number(n) - 1];
+      return column === "deductions" ? JSON.parse(v) : v;
+    };
+    const columns = [...into[2].matchAll(/"(\w+)"/g)].map((c) => c[1]);
+    const values = into[3].split(", ");
+    const fresh = Object.fromEntries(columns.flatMap((c, i) => (values[i].startsWith("$") ? [[propOf(table, c), value(c, values[i].slice(1))]] : [])));
+    const there = book.get(String(fresh.id));
+    if (there && !into[4]) throw new Error("duplicate key value");
+    if (there) for (const [, c, n] of into[4].matchAll(/"(\w+)" = \$(\d+)/g)) there[propOf(table, c)] = value(c, n);
+    else book.set(String(fresh.id), fresh);
+    return { rows: [] };
+  }
+  if (/^delete from "batches"/.test(query)) return { rows: db.batches.delete(params[0]) ? [[params[0]]] : [] };
+  if (/^update "batches"/.test(query)) {
+    db.batches.get(params[1])!.deductions = JSON.parse(params[0]);
+    return { rows: [] };
+  }
+  if (/jsonb_array_elements/.test(query)) {
+    // What was planned, with what this same request's draw moved.
+    const batch = [...db.batches.values()].find((b) => params.includes(String(b.id)))!;
+    const planned = JSON.parse(params.find((p) => p.startsWith("["))!) as Move[];
+    batch.deductions = planned.map((m) => {
+      const h = db.history.find((x) => x.request === request && x.type === "batch_draw" && x.ref === batch.id && x.key === keyOf(m));
+      return { ...m, takenG: h ? (Math.abs(h.moved) * (m.dilution ?? 100)) / 100 : 0 };
+    });
+    return { rows: [] };
+  }
+  assert.match(query, /UPDATE "(ingredients|dilution_bottles)"/, "a statement this stand-in does not know");
+  // A move that depends on the batch does nothing once the batch is gone.
+  if (/EXISTS/.test(query) && !params.some((p) => db.batches.has(p))) return { rows: [] };
+  const [type, , ref, note] = params.slice(-4);
+  const rows: unknown[][] = [];
+  for (let i = 0; i < query.match(/::double precision\)/g)!.length * 2; i += 2) {
+    const [key, delta] = [params[i], Number(params[i + 1])];
+    const had = db.stock[key];
+    if (had === undefined) continue;
+    db.stock[key] = Math.max(0, had + delta);
+    rows.push([key, db.stock[key], db.stock[key] - had]);
+    db.history.push({ key, type, ref, note, moved: db.stock[key] - had, request });
+  }
+  return { rows, names: ["id", "stock_g", "moved"] };
+}
+
+/** One request. Several statements sent together are one transaction: a refusal puts everything back. */
+neonConfig.fetchFunction = async (_url: string, init: { body: string }) => {
+  const body = JSON.parse(init.body) as Statement & { queries?: Statement[] };
+  const before = structuredClone(db);
+  request++;
+  const run = (s: Statement) => {
+    const { rows, names } = answer(s);
+    const fields = (rows[0] ?? []).map((v, i) => ({ name: names?.[i] ?? `c${i}`, dataTypeID: names && i ? 701 : v === "t" || v === "f" ? 16 : 25 }));
+    return { fields, rows, command: "SELECT", rowCount: rows.length };
+  };
+  try {
+    return new Response(JSON.stringify(body.queries ? { results: body.queries.map(run) } : run(body)));
+  } catch (e) {
+    db = before;
+    return new Response(JSON.stringify({ message: (e as Error).message }), { status: 400 });
+  }
+};
+
+// eslint-disable-next-line @typescript-eslint/no-require-imports
+const actions = require("../src/app/actions/index") as typeof import("../src/app/actions/index");
+
+const form = (over: Record<string, string> = {}) => {
+  const fd = new FormData();
+  for (const [k, v] of Object.entries({ formulaId: "f", code: "B", volumeMl: "50", concentration: "20", density: "1", units: "1", ...over })) fd.set(k, v);
+  return fd;
+};
+const weigh = () => actions.recordWeighBatch({ formulaId: "f", batchCode: "W", targetG: 4, actualG: 4 });
+const restored = { id: "r", formulaId: "f", code: "R", date: "2026-01-01", volumeMl: 50, concentration: 20, notes: null, deductions: [{ ingredientId: "s", grams: 5, takenG: 5 }, { ingredientId: "m", grams: 0.5, takenG: 0.5, dilution: 10 }, { ingredientId: "gone", grams: 1, takenG: 1 }] };
+/** One recorded batch, by its id. */
+const recorded = async (over = {}) => {
+  await actions.saveBatch(form(over));
+  return String([...db.batches.keys()].at(-1));
+};
+const round = (n: number) => Number(n.toFixed(9));
+const taken = (id: string) => (db.batches.get(id)!.deductions as Move[]).map((d) => [keyOf(d), round(d.grams), round(d.takenG!)]);
+const stock = () => Object.fromEntries(Object.entries(db.stock).map(([k, v]) => [k, round(v)]));
+/** What is in stock plus what the stored batches say they took is what there was at the start. */
+const agrees = (what: string) => {
+  const total: Record<string, number> = { ...db.stock };
+  for (const b of db.batches.values()) for (const d of b.deductions as Move[]) if (keyOf(d) in total) total[keyOf(d)] += ((d.takenG ?? d.grams) * 100) / (d.dilution ?? 100);
+  assert.deepEqual(Object.fromEntries(Object.entries(total).map(([k, v]) => [k, round(v)])), start, what);
+};
+/** Sends it three times while it fails: nothing may have changed. Then lets it through. */
+async function failsThenWorks(what: string, at: RegExp, send: () => Promise<unknown>) {
+  const before = structuredClone(db);
+  failAt = at;
+  for (let i = 0; i < 3; i++) {
+    await assert.rejects(send(), what);
+    agrees(`${what}, try ${i + 1}`);
+    assert.deepEqual(db, before, `${what}: nothing is left half done`);
+  }
+  failAt = null;
+  await send();
+  agrees(`${what}, once it works`);
+}
+
+const steps = {
+  "the batch row": /^insert into "batches"/,
+  "the oil row": /^insert into "inspired_oils"/,
+  "the draw from bottles": /UPDATE "dilution_bottles"[\s\S]* batch_draw /,
+  "the draw from stock": /UPDATE "ingredients"[\s\S]* batch_draw /,
+  "keeping what was taken": /jsonb_array_elements|^update "batches"[^[]*\[\{/,
+};
+const giving = { "the return to bottles": /UPDATE "dilution_bottles"[\s\S]* reversal /, "the return to stock": /UPDATE "ingredients"[\s\S]* reversal / };
+
+for (const [step, at] of Object.entries(steps)) {
+  test(`a new batch that fails at ${step}`, () => failsThenWorks("create", at, () => actions.saveBatch(form())));
+  test(`a weighed batch that fails at ${step}`, () => failsThenWorks("weigh", at, weigh));
+  if (step !== "the oil row") test(`putting a batch back that fails at ${step}`, () => failsThenWorks("put back", at, () => actions.restoreBatch(restored)));
+}
+for (const [step, at] of Object.entries({ ...steps, ...giving })) {
+  test(`a change to a batch that fails at ${step}`, async () => {
+    const id = await recorded();
+    await failsThenWorks("edit", at, () => actions.saveBatch(form({ id, volumeMl: "30" })));
+  });
+}
+for (const [step, at] of Object.entries({ ...giving, "the delete": /^delete from "batches"/ })) {
+  test(`deleting a batch that fails at ${step}`, async () => {
+    for (const remove of [actions.deleteBatchDirect, (id: string) => actions.deleteBatch(form({ id }))]) {
+      const id = await recorded();
+      await failsThenWorks("delete", at, () => remove(id));
+      assert.deepEqual(stock(), start);
+    }
+  });
+}
+
+test("a name the database refuses leaves the batch and stock as they were, however often it is sent", async () => {
+  const id = await recorded();
+  const before = structuredClone(db);
+  for (let i = 0; i < 4; i++) await assert.rejects(actions.saveBatch(form({ id, volumeMl: "30", internalName: "a\0b" })));
+  assert.deepEqual(db, before);
+  await assert.rejects(actions.saveBatch(form({ internalName: "a\0b" })));
+  assert.deepEqual(db, before);
+});
+
+test("two deletes of one batch at once give its stock back once", async () => {
+  const id = await recorded();
+  await Promise.all([actions.deleteBatchDirect(id), actions.deleteBatchDirect(id)]);
+  assert.deepEqual(stock(), start);
+});
+
+test("create, edit, delete, weigh and put back move what they always did", async () => {
+  const notes = () => db.history.map((h) => [h.key, h.type, round(h.moved), h.note]);
+  const id = await recorded({ internalName: "Mine" });
+  assert.deepEqual(stock(), { m: 100, s: 0, eth: 460, "m:10": 3 });
+  assert.deepEqual(taken(id), [["s", 5, 3], ["eth", 40, 40], ["m:10", 0.5, 0.5]], "used, beside what stock gave");
+  assert.deepEqual((db.batches.get(id)!.deductions as Move[]).map((d) => d.cost), [10, undefined, 1]);
+
+  // The bottle holds 3 g now and 8 g once the first draw is back, so 10 g needs only 2 g made from neat.
+  await actions.saveBatch(form({ id, volumeMl: "100" }));
+  assert.deepEqual(stock(), { m: 99.8, s: 0, eth: 420, "m:10": 0 });
+  assert.deepEqual(taken(id), [["m", 0.2, 0.2], ["s", 10, 3], ["eth", 80, 80], ["m:10", 0.8, 0.8]]);
+  assert.equal(db.inspired_oils.get(`batch-${id}`)!.internalName, "Mine", "a blank name keeps the one there");
+
+  await actions.saveBatch(form({ id, skipStock: "1" }));
+  assert.deepEqual([stock(), taken(id)], [start, []]);
+  await actions.saveBatch(form({ id }));
+  assert.deepEqual(await actions.deleteBatchDirect(id), { ok: true });
+  assert.deepEqual([stock(), db.batches.size], [start, 0]);
+  assert.deepEqual(notes(), [
+    ["m:10", "batch_draw", -5, "Production draw for batch B"],
+    ["s", "batch_draw", -3, "Production draw for batch B"],
+    ["eth", "batch_draw", -40, "Production draw for batch B"],
+    ["m:10", "reversal", 5, "Reversal for updated batch B"],
+    ["s", "reversal", 3, "Reversal for updated batch B"],
+    ["eth", "reversal", 40, "Reversal for updated batch B"],
+    ["m:10", "batch_draw", -8, "Production draw for batch B"],
+    ["m", "batch_draw", -0.2, "Production draw for batch B"],
+    ["s", "batch_draw", -3, "Production draw for batch B"],
+    ["eth", "batch_draw", -80, "Production draw for batch B"],
+    ["m:10", "reversal", 8, "Reversal for updated batch B"],
+    ["m", "reversal", 0.2, "Reversal for updated batch B"],
+    ["s", "reversal", 3, "Reversal for updated batch B"],
+    ["eth", "reversal", 80, "Reversal for updated batch B"],
+    ["m:10", "batch_draw", -5, "Production draw for batch B"],
+    ["s", "batch_draw", -3, "Production draw for batch B"],
+    ["eth", "batch_draw", -40, "Production draw for batch B"],
+    ["m:10", "reversal", 5, "Reversal on deleted batch B"],
+    ["s", "reversal", 3, "Reversal on deleted batch B"],
+    ["eth", "reversal", 40, "Reversal on deleted batch B"],
+  ]);
+
+  db.history = [];
+  const w = await weigh();
+  assert.ok(w.ok);
+  assert.deepEqual([w.batchCode, w.deductionsCount], ["W", 2]);
+  assert.deepEqual([stock(), taken(w.batchId!)], [{ m: 100, s: 1, eth: 500, "m:10": 6 }, [["s", 2, 2], ["m:10", 0.2, 0.2]]]);
+  assert.ok(db.inspired_oils.get(`batch-${w.batchId}`)!.concentrateOnly);
+  assert.deepEqual(await actions.restoreBatch(restored), { ok: true });
+  assert.deepEqual([stock(), taken("r")], [{ m: 100, s: 0, eth: 500, "m:10": 1 }, [["s", 5, 1], ["gone", 1, 0], ["m:10", 0.5, 0.5]]]);
+  assert.deepEqual(notes().map((n) => n[3]), [...Array(2).fill("Weigh bench batch W"), ...Array(2).fill("Production draw for restored batch R")]);
+});
+
+test("a batch from before takenG and bottles gives back its grams", async () => {
+  await actions.restoreBatch({ ...restored, deductions: [] });
+  db.batches.get("r")!.deductions = [{ ingredientId: "m", grams: 4 }];
+  await actions.deleteBatchDirect("r");
+  assert.equal(db.stock.m, 104);
+});

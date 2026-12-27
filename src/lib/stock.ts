@@ -33,10 +33,13 @@ export function withAlcohol(moves: Movement[], alcoholG: number, library: readon
 /** Whether these can be drawn or weighed. An amount below 0 would put stock up instead. */
 export const realAmounts = (...amounts: unknown[]): boolean => amounts.every((n) => typeof n === "number" && Number.isFinite(n) && n >= 0);
 
-/** What a batch's doses take, from diluted bottles first, with its cost. */
-export async function drawFor(doses: Dose[], library: readonly { id: string; pricePerG: number }[]): Promise<Movement[]> {
+/** What a batch's doses take, from diluted bottles first, with its cost. `returned` is what goes back to stock just before. */
+export async function drawFor(doses: Dose[], library: readonly { id: string; pricePerG: number }[], returned: Movement[] = []): Promise<Movement[]> {
   if (!doses.every((d) => realAmounts(d.grams, d.dilution))) throw new Error("A line has an amount or a strength below 0. Correct the formula first.");
-  const bottles = await getDb().select().from(dilutionBottles);
+  const bottles = (await getDb().select().from(dilutionBottles)).map((b) => {
+    const back = returned.find((m) => m.dilution && bottleId(m.ingredientId, m.dilution) === b.id);
+    return back ? { ...b, stockG: b.stockG + ((back.takenG ?? back.grams) * 100) / back.dilution! } : b;
+  });
   const price = new Map(library.map((i) => [i.id, i.pricePerG]));
   return splitDraw(doses, bottles).map((m) => ({ ...m, cost: m.grams * (price.get(m.ingredientId) ?? 0) }));
 }
@@ -47,6 +50,7 @@ export async function computeBatchDraw(
   compoundG: number,
   alcoholPricePerG: number,
   alcoholG = 0,
+  returned: Movement[] = [],
 ): Promise<Movement[]> {
   const db = getDb();
   const [[formula], allIngredients, allAccords] = await Promise.all([
@@ -62,7 +66,7 @@ export async function computeBatchDraw(
   });
 
   const doses = scaleToMass(analysis, compoundG).map(({ line, grams }) => ({ ingredientId: line.ingredient.id, dilution: line.dilution, grams }));
-  const moves = await drawFor(doses, allIngredients);
+  const moves = await drawFor(doses, allIngredients, returned);
   return withAlcohol(moves, alcoholG, allIngredients);
 }
 
@@ -76,6 +80,8 @@ type MovedRow = { id: string; stock_g: number; moved: number };
  *
  * Done as one statement: a formula of 18 materials would otherwise be 36
  * sequential round-trips, which took four seconds against a remote database.
+ * The history gets the clock's time, not the transaction's, so a return and a new
+ * draw sent together still list in the order they happened.
  */
 export function moveStockSql(moves: Movement[], sign: 1 | -1, meta?: MoveMeta, when: SQL = sql`true`): SQL<MovedRow> {
   const values = sql.join(
@@ -97,9 +103,9 @@ export function moveStockSql(moves: Movement[], sign: 1 | -1, meta?: MoveMeta, w
        WHERE i.id = b.id
       RETURNING i.id, i.stock_g, i.stock_g - b.stock_g AS moved
     ), logged AS (
-      INSERT INTO ${stockTransactions} (id, ingredient_id, type, delta_g, balance_after_g, ref_type, ref_id, note)
+      INSERT INTO ${stockTransactions} (id, ingredient_id, type, delta_g, balance_after_g, ref_type, ref_id, note, created_at)
       SELECT gen_random_uuid()::text, id, ${meta?.type ?? (sign === -1 ? "batch_draw" : "reversal")}::text, moved, stock_g,
-             ${meta?.refType ?? "batch"}::text, ${meta?.refId ?? null}::text, ${meta?.note ?? null}::text
+             ${meta?.refType ?? "batch"}::text, ${meta?.refId ?? null}::text, ${meta?.note ?? null}::text, clock_timestamp()
         FROM moved
     )
     SELECT id, stock_g, moved FROM moved
@@ -107,7 +113,7 @@ export function moveStockSql(moves: Movement[], sign: 1 | -1, meta?: MoveMeta, w
 }
 
 /** The same for diluted bottles. Moves are neat grams; the bottle and its history are grams of solution. */
-function moveBottleSql(moves: Movement[], sign: 1 | -1, meta?: MoveMeta): SQL<MovedRow> {
+function moveBottleSql(moves: Movement[], sign: 1 | -1, meta?: MoveMeta, when: SQL = sql`true`): SQL<MovedRow> {
   const values = sql.join(
     moves.map((m) => sql`(${bottleId(m.ingredientId, m.dilution!)}, ${(sign * (sign === 1 ? (m.takenG ?? m.grams) : m.grams) * 100) / m.dilution!}::double precision)`),
     sql`, `,
@@ -119,13 +125,14 @@ function moveBottleSql(moves: Movement[], sign: 1 | -1, meta?: MoveMeta): SQL<Mo
         FROM (SELECT o.id, o.stock_g, v.delta
                 FROM ${dilutionBottles} AS o
                 JOIN (VALUES ${values}) AS v(id, delta) ON o.id = v.id
+               WHERE ${when}
                  FOR UPDATE OF o) AS b
        WHERE i.id = b.id
       RETURNING i.id, i.ingredient_id, i.percent, i.stock_g, i.stock_g - b.stock_g AS moved
     ), logged AS (
-      INSERT INTO ${stockTransactions} (id, ingredient_id, dilution, type, delta_g, balance_after_g, ref_type, ref_id, note)
+      INSERT INTO ${stockTransactions} (id, ingredient_id, dilution, type, delta_g, balance_after_g, ref_type, ref_id, note, created_at)
       SELECT gen_random_uuid()::text, ingredient_id, percent, ${meta?.type ?? (sign === -1 ? "batch_draw" : "reversal")}::text, moved, stock_g,
-             ${meta?.refType ?? "batch"}::text, ${meta?.refId ?? null}::text, ${meta?.note ?? null}::text
+             ${meta?.refType ?? "batch"}::text, ${meta?.refId ?? null}::text, ${meta?.note ?? null}::text, clock_timestamp()
         FROM moved
     )
     SELECT id, stock_g, moved FROM moved
@@ -138,30 +145,40 @@ export function withTaken(moves: Movement[], rows: MovedRow[]): Movement[] {
   return moves.map((m) => ({ ...m, takenG: moved.get(m.ingredientId) ?? 0 }));
 }
 
-/** Applies movements to stock and returns what each really moved. */
-export async function applyStockMovements(moves: Movement[], sign: 1 | -1, meta?: MoveMeta): Promise<Movement[]> {
-  if (moves.length === 0) return [];
-  const db = getDb();
+/**
+ * The statements that move stock, bottles first. They do nothing until sent:
+ * put them in one `db.batch` with the write they belong to, so both happen or neither.
+ */
+export function stockMoves(moves: Movement[], sign: 1 | -1, meta?: MoveMeta, when?: SQL) {
   const neat = moves.filter((m) => !m.dilution);
   const diluted = moves.filter((m) => m.dilution);
-  if (diluted.length === 0) return withTaken(neat, (await db.execute<MovedRow>(moveStockSql(neat, sign, meta))).rows);
-
-  const fromBottles = db.execute<MovedRow>(moveBottleSql(diluted, sign, meta));
-  const [bottleRes, neatRes] = neat.length
-    ? await db.batch([fromBottles, db.execute<MovedRow>(moveStockSql(neat, sign, meta))])
-    : [await fromBottles, null];
-  const moved = new Map(bottleRes.rows.map((r) => [r.id, Math.abs(Number(r.moved))]));
   return [
-    ...withTaken(neat, neatRes?.rows ?? []),
-    ...diluted.map((m) => ({ ...m, takenG: ((moved.get(bottleId(m.ingredientId, m.dilution!)) ?? 0) * m.dilution!) / 100 })),
-  ];
+    ...(diluted.length ? [moveBottleSql(diluted, sign, meta, when)] : []),
+    ...(neat.length ? [moveStockSql(neat, sign, meta, when)] : []),
+  ].map((statement) => getDb().execute(statement));
 }
 
-/** Takes a recorded batch's materials from stock and keeps on the batch what each really gave. */
-export async function drawBatch(batchId: string, deductions: Movement[], note: string) {
-  if (deductions.length === 0) return;
-  const taken = await applyStockMovements(deductions, -1, { type: "batch_draw", refType: "batch", refId: batchId, note });
-  await getDb().update(batches).set({ deductions: taken }).where(eq(batches.id, batchId));
+/**
+ * The statements that take a batch's materials from stock and keep on the batch
+ * what each really gave, for the same `db.batch` that writes the batch before them.
+ */
+export function batchDraw(batchId: string, deductions: Movement[], note: string) {
+  if (deductions.length === 0) return [];
+  const planned = [...deductions.filter((m) => !m.dilution), ...deductions.filter((m) => m.dilution)];
+  // Read back from the history this same transaction wrote (xmin), not that of an earlier draw for the batch.
+  const keepTaken = getDb().execute(sql`
+    UPDATE ${batches} AS b
+       SET deductions = (
+         SELECT jsonb_agg(p || jsonb_build_object('takenG', COALESCE(
+                  (SELECT COALESCE(abs(t.delta_g) * t.dilution / 100, abs(t.delta_g))
+                     FROM ${stockTransactions} AS t
+                    WHERE t.ref_id = b.id AND t.type = 'batch_draw' AND t.xmin = pg_current_xact_id()::xid
+                      AND t.ingredient_id = p->>'ingredientId'
+                      AND t.dilution IS NOT DISTINCT FROM round(NULLIF((p->>'dilution')::numeric, 0), 2)::double precision), 0)))
+           FROM jsonb_array_elements(${JSON.stringify(planned)}::jsonb) AS p)
+     WHERE b.id = ${batchId}
+  `);
+  return [...stockMoves(deductions, -1, { type: "batch_draw", refType: "batch", refId: batchId, note }), keepTaken];
 }
 
 /** Compound mass a batch of finished product requires, grams. */

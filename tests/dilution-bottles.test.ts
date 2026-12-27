@@ -66,11 +66,16 @@ neonConfig.fetchFunction = async (_url: string, init: { body: string }) => {
 
 test("a draw moves the bottle in its own grams, and giving it back restores both exactly", async () => {
   process.env.DATABASE_URL = "postgresql://u:p@db.test/x";
-  const { applyStockMovements } = await import("../src/lib/stock");
-  const taken = await applyStockMovements([{ ingredientId: "iso", grams: 0.2 }, { ingredientId: "iso", grams: 0.5, dilution: 10, cost: 3 }], -1);
+  const { getDb } = await import("../src/db");
+  const { stockMoves } = await import("../src/lib/stock");
+  const moves = [{ ingredientId: "iso", grams: 0.2 }, { ingredientId: "iso", grams: 0.5, dilution: 10, cost: 3 }];
+  const send = (sign: 1 | -1) => {
+    const [first, ...rest] = stockMoves(moves, sign);
+    return getDb().batch([first, ...rest]);
+  };
+  await send(-1);
   assert.equal(requests, 1, "both in one transaction");
   assert.deepEqual([neat.iso, bottles["iso:10"]], [9.8, 0]);
-  assert.deepEqual(taken.map((t) => [t.dilution, Number(t.takenG!.toFixed(9)), t.cost]), [[undefined, 0.2, undefined], [10, 0.5, 3]]);
-  await applyStockMovements(taken, 1);
+  await send(1);
   assert.deepEqual([neat.iso, bottles["iso:10"]], [10, 5]);
 });

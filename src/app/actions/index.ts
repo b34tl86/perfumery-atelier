@@ -120,7 +120,7 @@ export async function saveOilLeft(oilId: string, leftMl: number) {
 
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
-import { and, eq, inArray, isNotNull, isNull, notInArray } from "drizzle-orm";
+import { and, eq, inArray, isNotNull, isNull, notInArray, sql } from "drizzle-orm";
 import { getDb, uid } from "@/db";
 import {
   accords,
@@ -137,8 +137,8 @@ import {
 import { getSettings, loadListNames, listMaterialUses, listStockTransactions, whereUsed as whereUsedQuery } from "@/db/queries";
 import type { ImportRow } from "@/lib/importMaterials";
 import {
-  applyStockMovements,
-  drawBatch,
+  batchDraw,
+  stockMoves,
   drawFor,
   type Movement,
   batchCompoundMass,
@@ -860,29 +860,14 @@ export async function saveBatch(formData: FormData) {
   if (!formula) throw new Error("Formula not found");
   const compoundG = batchCompoundMass({ volumeMl, density, concentration, units });
 
-  const appSettings = await getSettings();
-  const draw = async () =>
-    str(formData.get("skipStock")) === "1"
-      ? []
-      : computeBatchDraw(formulaId, compoundG, appSettings.alcoholPricePerG, Math.max(0, volumeMl * density * units - compoundG));
-
   // Editing a batch reverses its previous draw before taking the new one, so
   // stock never double-counts.
-  if (existingId) {
-    const prior = await db.select().from(batches).where(eq(batches.id, existingId));
-    if (prior[0]) {
-      await draw(); // refuses a formula that cannot be drawn while nothing has changed yet
-      await applyStockMovements(prior[0].deductions, 1, {
-        type: "reversal",
-        refType: "batch",
-        refId: existingId,
-        note: `Reversal for updated batch ${prior[0].code}`,
-      });
-      // Given back, so a save that fails below cannot give it back again next time.
-      await db.update(batches).set({ deductions: [] }).where(eq(batches.id, existingId));
-    }
-  }
-  const deductions = await draw();
+  const [prior] = existingId ? await db.select().from(batches).where(eq(batches.id, existingId)) : [];
+  const appSettings = await getSettings();
+  const deductions =
+    str(formData.get("skipStock")) === "1"
+      ? []
+      : await computeBatchDraw(formulaId, compoundG, appSettings.alcoholPricePerG, Math.max(0, volumeMl * density * units - compoundG), prior?.deductions);
 
   const row = {
     id,
@@ -897,7 +882,6 @@ export async function saveBatch(formData: FormData) {
     deductions,
     notes: nullable(formData.get("notes")),
   };
-  await db.insert(batches).values(row).onConflictDoUpdate({ target: batches.id, set: row });
   const price = deductions.reduce((sum, d) => sum + (d.cost ?? 0), 0);
   // The batch also appears under Inspired oils, with its own details, so it
   // can be costed and labelled like a bought oil.
@@ -910,12 +894,16 @@ export async function saveBatch(formData: FormData) {
   // A name typed with the batch is what its labels print; left blank, an existing one stays.
   const internalName = str(formData.get("internalName")).slice(0, 120);
   const named = internalName ? { internalName } : {};
-  await db
-    .insert(inspiredOils)
-    .values({ ...oil.insert, ...named })
-    .onConflictDoUpdate({ target: inspiredOils.id, set: { ...oil.update, ...named } });
-
-  await drawBatch(id, deductions, `Production draw for batch ${row.code}`);
+  // One transaction: the batch, its oil and the stock it takes are all written, or nothing is.
+  const save = [
+    db.insert(batches).values(row).onConflictDoUpdate({ target: batches.id, set: row }),
+    db
+      .insert(inspiredOils)
+      .values({ ...oil.insert, ...named })
+      .onConflictDoUpdate({ target: inspiredOils.id, set: { ...oil.update, ...named } }),
+    ...batchDraw(id, deductions, `Production draw for batch ${row.code}`),
+  ] as const;
+  await db.batch(prior ? [...returnBatch(prior, `Reversal for updated batch ${prior.code}`), ...save] : save);
   revalidateAll();
 }
 
@@ -965,38 +953,34 @@ export async function saveBatchInternalName(batchId: string, internalName: strin
   return { ok: true };
 }
 
+/**
+ * Gives back what a stored batch took. It locks the batch first and needs it to
+ * be there still, so sent with the write that follows it returns stock once.
+ */
+function returnBatch(batch: { id: string; code: string; deductions: Movement[] }, note: string) {
+  const db = getDb();
+  return [
+    db.select({ id: batches.id }).from(batches).where(eq(batches.id, batch.id)).for("update"),
+    ...stockMoves(batch.deductions, 1, { type: "reversal", refType: "batch", refId: batch.id, note }, sql`EXISTS (SELECT 1 FROM ${batches} AS r WHERE r.id = ${batch.id})`),
+  ] as const;
+}
+
+/** Deleting a batch returns what it consumed. */
+async function removeBatch(id: string) {
+  const db = getDb();
+  const [batch] = await db.select().from(batches).where(eq(batches.id, id));
+  if (batch) await db.batch([...returnBatch(batch, `Reversal on deleted batch ${batch.code}`), db.delete(batches).where(eq(batches.id, id))]);
+  revalidateAll();
+}
+
 export async function deleteBatch(formData: FormData) {
   await requireAccess("production", "full");
-  const db = getDb();
-  const id = str(formData.get("id"));
-  const rows = await db.select().from(batches).where(eq(batches.id, id));
-  // Deleting a batch returns what it consumed.
-  if (rows[0]) {
-    await applyStockMovements(rows[0].deductions, 1, {
-      type: "reversal",
-      refType: "batch",
-      refId: id,
-      note: `Reversal on deleted batch ${rows[0].code}`,
-    });
-  }
-  await db.delete(batches).where(eq(batches.id, id));
-  revalidateAll();
+  await removeBatch(str(formData.get("id")));
 }
 
 export async function deleteBatchDirect(id: string) {
   await requireAccess("production", "full");
-  const db = getDb();
-  const rows = await db.select().from(batches).where(eq(batches.id, id));
-  if (rows[0]) {
-    await applyStockMovements(rows[0].deductions, 1, {
-      type: "reversal",
-      refType: "batch",
-      refId: id,
-      note: `Reversal on deleted batch ${rows[0].code}`,
-    });
-  }
-  await db.delete(batches).where(eq(batches.id, id));
-  revalidateAll();
+  await removeBatch(id);
   return { ok: true };
 }
 
@@ -1004,7 +988,7 @@ export async function restoreBatch(input: unknown) {
   await requireAccess("production", "full");
   const batchData = RestoredBatch.parse(input);
   const db = getDb();
-  await db.insert(batches).values({
+  const insert = db.insert(batches).values({
     id: batchData.id,
     formulaId: batchData.formulaId,
     code: batchData.code,
@@ -1017,7 +1001,7 @@ export async function restoreBatch(input: unknown) {
     deductions: batchData.deductions ?? [],
     notes: batchData.notes,
   });
-  await drawBatch(batchData.id, batchData.deductions ?? [], `Production draw for restored batch ${batchData.code}`);
+  await db.batch([insert, ...batchDraw(batchData.id, batchData.deductions ?? [], `Production draw for restored batch ${batchData.code}`)]);
   revalidateAll();
   return { ok: true };
 }
@@ -1195,8 +1179,6 @@ export async function recordWeighBatch(data: WeighRecordInput) {
       `Weighed on bench scale. Target: ${data.targetG.toFixed(3)}g, Actual: ${data.actualG.toFixed(3)}g`,
   };
 
-  await db.insert(batches).values(batchRow);
-
   const price = deductions.reduce((sum, d) => sum + (d.cost ?? 0), 0);
   const oil = batchOilRecord({
     batch: { id, code, date: todayStr, volumeMl: batchRow.volumeMl, concentration: batchRow.concentration, units: batchRow.units },
@@ -1205,12 +1187,14 @@ export async function recordWeighBatch(data: WeighRecordInput) {
     materialCost: price,
   });
   // Only the concentrate was weighed: its bottling, and the alcohol for it, is recorded on the oil.
-  await db
-    .insert(inspiredOils)
-    .values({ ...oil.insert, concentrateOnly: true })
-    .onConflictDoUpdate({ target: inspiredOils.id, set: { ...oil.update, concentrateOnly: true } });
-
-  await drawBatch(id, deductions, `Weigh bench batch ${code}`);
+  await db.batch([
+    db.insert(batches).values(batchRow),
+    db
+      .insert(inspiredOils)
+      .values({ ...oil.insert, concentrateOnly: true })
+      .onConflictDoUpdate({ target: inspiredOils.id, set: { ...oil.update, concentrateOnly: true } }),
+    ...batchDraw(id, deductions, `Weigh bench batch ${code}`),
+  ]);
 
   revalidateAll();
   return { ok: true, batchId: id, batchCode: code, deductionsCount: deductions.length };

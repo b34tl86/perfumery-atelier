@@ -27,7 +27,7 @@ test("no alcohol in the library, or none needed, changes nothing", () => {
 test("a Production batch draws alcohol, and only a weighed batch's oil is left to bottle", () => {
   const actions = fs.readFileSync(path.join(__dirname, "..", "src", "app", "actions", "index.ts"), "utf8");
   const body = (name: string) => actions.split(`export async function ${name}(`)[1].split("export async function")[0];
-  assert.match(body("saveBatch"), /computeBatchDraw\(formulaId, compoundG, appSettings\.alcoholPricePerG, Math\.max\(0, volumeMl \* density \* units - compoundG\)\)/);
+  assert.match(body("saveBatch"), /computeBatchDraw\(formulaId, compoundG, appSettings\.alcoholPricePerG, Math\.max\(0, volumeMl \* density \* units - compoundG\)/);
   assert.ok(!body("saveBatch").includes("concentrateOnly"));
   assert.match(body("recordWeighBatch"), /computeBatchDraw\(data\.formulaId, data\.actualG, appSettings\.alcoholPricePerG\)/);
   assert.equal(body("recordWeighBatch").match(/concentrateOnly: true/g)?.length, 2, "on insert and on update");
