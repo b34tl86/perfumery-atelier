@@ -7,6 +7,7 @@ import type { ActivityEvent } from "@/lib/activity";
 import { isOnHand, isRetestDue, levelOf, restockCost } from "@/lib/benchCounts";
 import { costMoney, money } from "@/lib/currency";
 import { n1 } from "@/lib/format";
+import { leftOf, lookalike } from "@/lib/lookalike";
 import { isPriced } from "@/lib/material-costing";
 import type { Accord, FormulaSummary, Ingredient } from "@/db/schema";
 
@@ -83,13 +84,17 @@ export function BenchDashboard({ ingredients, accords, formulas, alcoholPricePer
     const users = inLiveUse.get(i.id);
     if (!users) continue;
     const out = i.stockG <= 0;
+    const level = levelOf(i, lowStockFloorG);
+    const twin = lookalike(i, ingredients);
     alerts.push({
       kind: "order",
       rank: out ? 3 : 4,
       name: i.name,
       sub: `${cap(i.family)} · used in ${users.length === 1 ? users[0] : `${users.length} live formulas`}`,
       tag: out ? "Out of stock" : "Low stock",
-      figure: `${out ? "0" : n1(i.stockG)} g`,
+      figure: `${out ? "0" : leftOf(i.stockG, level)} g`,
+      need: level > 0 ? `${level} g` : undefined,
+      twin: twin && { name: twin.match.name, stock: `${n1(twin.match.stockG)} g`, by: twin.by, href: `/ingredients?open=${twin.match.id}` },
       tone: out ? "danger" : "warn",
       href: `/shopping?material=${i.id}`,
     });

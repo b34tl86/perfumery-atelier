@@ -19,6 +19,10 @@ export type BenchAlert = {
   figure: string;
   tone: "danger" | "warn";
   href: string;
+  /** For stock: the level it is held against. */
+  need?: string;
+  /** For stock: another entry on the shelf that may be the same material. */
+  twin?: { name: string; stock: string; by: "name" | "cas"; href: string };
 };
 export type BenchFormula = {
   id: string; name: string; version: number; concentration: number; status: string;
@@ -455,12 +459,17 @@ function NeedsYou({ alerts }: { alerts: BenchAlert[] }) {
             <div className="px-4 py-3.5">
               <div className="flex items-center justify-between gap-2">
                 <span className="num rounded-[8px] border border-ink-700 bg-ink-850 px-2 py-0.5 text-[11px] text-dim">{a.tag}</span>
-                <span className={`num text-[11.5px] ${a.tone === "danger" ? "text-danger" : "text-warn"}`}>{a.figure}</span>
+                <span className={`num text-[11.5px] ${a.tone === "danger" ? "text-danger" : "text-warn"}`}>{a.figure}{a.need && ` left, needs ${a.need}`}</span>
               </div>
               <h3 className="mt-2 text-[15px] font-medium leading-snug text-bright">
                 {i === 0 ? a.name : <Link href={a.href} className="hover:text-jade-dim">{a.name}</Link>}
               </h3>
               <p className="mt-1 text-[13px] text-dim">{a.sub}</p>
+              {a.twin && (
+                <p className="mt-1 text-[13px] text-dim">
+                  You have {a.twin.stock} of <Link href={a.twin.href} className="font-medium text-bright underline underline-offset-2">{a.twin.name}</Link>{a.twin.by === "cas" && ", with the same CAS number"}. Is it the same material?
+                </p>
+              )}
               {i === 0 && (
                 <div className="mt-3 flex gap-2">
                   <LinkButton href={a.href}>{ACTION[a.kind]}</LinkButton>
