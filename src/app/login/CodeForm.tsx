@@ -6,8 +6,8 @@ import { Button } from "@/components/ui";
 import { finishSetup, verifyCode } from "./actions";
 import type { CodeState } from "./state";
 
-/** The code box, for signing in or, with `setup`, for finishing the setup of two-step. */
-export function CodeForm({ next, setup = false }: { next: string; setup?: boolean }) {
+/** The code box, for signing in or, with `setup`, for finishing the setup of two-step, which `signedIn` started in My account. */
+export function CodeForm({ next, setup = false, signedIn = false }: { next: string; setup?: boolean; signedIn?: boolean }) {
   const [state, action, pending] = useActionState(setup ? finishSetup : verifyCode, {} as CodeState);
   const retry = Boolean(state.error);
 
@@ -41,15 +41,15 @@ export function CodeForm({ next, setup = false }: { next: string; setup?: boolea
       {state.error === "expired" && (
         <AuthError>
           This took too long.{" "}
-          <a href="/login" className="underline underline-offset-2">
-            Sign in again.
+          <a href={signedIn ? "/settings" : "/login"} className="underline underline-offset-2">
+            {signedIn ? "Start again in Settings." : "Sign in again."}
           </a>
         </AuthError>
       )}
       <AuthSubmit pending={pending} pendingLabel="Checking…">
         {setup ? "Finish" : "Sign in"}
       </AuthSubmit>
-      <AuthLink href="/login">Back to sign in</AuthLink>
+      {signedIn ? <AuthLink href="/settings">Stop and go back</AuthLink> : <AuthLink href="/login">Back to sign in</AuthLink>}
     </form>
   );
 }

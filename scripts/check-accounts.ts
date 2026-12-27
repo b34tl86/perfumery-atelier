@@ -236,6 +236,27 @@ async function main() {
         cleared.recoveryUsed === 0,
     );
 
+    // ---- A new phone
+    const phone = (await join("phone")).id;
+    await users.ensureTotpSecret(phone);
+    const v = (await users.enableTotp(phone, 100))!;
+    await users.spendRecovery(phone, 2);
+    await users.claimCodeAttempt(phone);
+    const old = await reload(phone);
+    check("a new phone is refused once the account has changed", (await users.replaceTotp(phone, v - 1, "NEW", 200)) === null);
+    check("and nothing changes", JSON.stringify(await reload(phone)) === JSON.stringify(old));
+    const moves = await Promise.all([users.replaceTotp(phone, v, "NEWA", 200), users.replaceTotp(phone, v, "NEWB", 200)]);
+    check("of two new phones finished at the same moment, one is kept", moves.filter((n) => n === v + 1).length === 1 && moves.includes(null));
+    const now = await reload(phone);
+    check(
+      "with its own secret, its code used up and fresh recovery codes",
+      openSecret(now.totpSecret ?? "") === (moves[0] ? "NEWA" : "NEWB") && now.totpLastStep === 200 && now.recoveryUsed === 0 && now.sessionVersion === v + 1 && now.failedAttempts === 0,
+    );
+    await users.setTwoStepRequired(phone, true);
+    check("requiring two-step from somebody who has it signs nobody out", (await reload(phone)).sessionVersion === v + 1);
+    await users.setDisabled(phone, true);
+    check("a switched-off account gets no new phone", (await users.replaceTotp(phone, v + 2, "NEW", 300)) === null);
+
     // ---- Guessing codes
     const guessed = (await join("guess")).id;
     const claims = await Promise.all(Array.from({ length: 25 }, () => users.claimCodeAttempt(guessed)));
@@ -260,19 +281,27 @@ async function main() {
     const person = await join("person");
     await users.setPermissions(person.id, '{"oils":"full"}');
     await users.setTwoStepRequired(person.id, false);
+    const optional = await reload(person.id);
+    await users.setTwoStepRequired(person.id, true);
+    await users.setTwoStepRequired(person.id, false);
+    check("requiring two-step from somebody without it ends their sessions for good", (await reload(person.id)).sessionVersion === optional.sessionVersion + 1);
+    await users.claimCodeAttempt(person.id);
+    await users.clearFailedAttempts(person.id);
+    const calm = await reload(person.id);
+    check("clearing the count is not a sign-in", calm.failedAttempts === 0 && calm.lastLoginAt?.getTime() === optional.lastLoginAt?.getTime());
     await users.setDisabled(person.id, true);
     const row = (await users.listUsers()).find((u) => u.id === person.id);
     check(
       "permissions, two-step rule and switching off are kept",
       row?.permissions === '{"oils":"full"}' && !row.twoStepRequired && row.disabled && !row.twoStep,
     );
-    check("switching off ends sessions", (await reload(person.id)).sessionVersion === person.sessionVersion + 1);
+    check("switching off ends sessions", (await reload(person.id)).sessionVersion === calm.sessionVersion + 1);
     await users.setDisabled(person.id, false);
     await users.endSessions(person.id);
     const back = await reload(person.id);
     check(
       "switching on again works, and so does signing out everywhere",
-      back.disabledAt === null && back.sessionVersion === person.sessionVersion + 2,
+      back.disabledAt === null && back.sessionVersion === calm.sessionVersion + 2,
     );
 
     const open = await invites.createLink({ kind: "reset", email: person.email, createdBy: run });

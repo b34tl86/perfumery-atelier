@@ -7,8 +7,9 @@ import { Button, Panel } from "./ui";
 const box = "w-full rounded border border-ink-700 bg-ink-950 px-3 py-2 text-[13px] text-bright outline-none focus:border-jade pointer-coarse:min-h-11 pointer-coarse:text-[16px]";
 
 const CHANGES = {
-  move: { button: "Move to a new phone", action: moveAuthenticator, text: "You are signed out everywhere, and set up the new phone right away. Your recovery codes are replaced too." },
-  stop: { button: "Turn off", action: stopTwoStep, text: "After this your password is enough. Your other devices are signed out." },
+  start: { button: "Turn on two-step sign-in", action: startTwoStep, submit: "Continue", text: "Next you set up an app on your phone. It is on once you finish that, and your other devices are signed out." },
+  move: { button: "Move to a new phone", action: moveAuthenticator, submit: "Continue", text: "Your old phone and its recovery codes work until the new phone is set up. Then you get new recovery codes, and your other devices are signed out." },
+  stop: { button: "Turn off", action: stopTwoStep, submit: "Turn off two-step", text: "After this your password is enough. Your other devices are signed out." },
 } as const;
 
 /** My account: everybody's own two-step sign-in. */
@@ -16,17 +17,17 @@ export function TwoStepPanel({ on, required }: { on: boolean; required: boolean 
   const [change, setChange] = useState<keyof typeof CHANGES | null>(null);
   const [result, setResult] = useState<{ ok: boolean; message: string } | null>(null);
   const [busy, start] = useTransition();
-  const chosen = on && change ? CHANGES[change] : null;
+  const choices = !on ? (["start"] as const) : required ? (["move"] as const) : (["move", "stop"] as const);
+  const chosen = choices.some((k) => k === change) && change ? CHANGES[change] : null;
 
   const choose = (next: keyof typeof CHANGES | null) => {
     setChange(next);
     setResult(null);
   };
-  const send = (work: () => Promise<{ ok: boolean; message: string } | void>) => {
+  const send = (work: () => Promise<{ ok: boolean; message: string }>) => {
     setResult(null);
     start(async () => {
       const answer = await work().catch(() => ({ ok: false, message: "The app could not be reached. Try again." }));
-      if (!answer) return;
       setResult(answer);
       if (answer.ok) setChange(null);
     });
@@ -41,13 +42,9 @@ export function TwoStepPanel({ on, required }: { on: boolean; required: boolean 
             : "Off. With it on, you sign in with your password and a code from your phone, so a stolen password is not enough."}
         </p>
         <div className="flex flex-wrap gap-2">
-          {on ? (
-            (["move", "stop"] as const).filter((k) => k === "move" || !required).map((k) => (
-              <Button key={k} type="button" aria-expanded={change === k} disabled={busy} onClick={() => choose(change === k ? null : k)}>{CHANGES[k].button}</Button>
-            ))
-          ) : (
-            <Button type="button" disabled={busy} onClick={() => send(startTwoStep)}>Turn on two-step sign-in</Button>
-          )}
+          {choices.map((k) => (
+            <Button key={k} type="button" aria-expanded={change === k} disabled={busy} onClick={() => choose(change === k ? null : k)}>{CHANGES[k].button}</Button>
+          ))}
         </div>
         {chosen && (
           <form
@@ -65,14 +62,16 @@ export function TwoStepPanel({ on, required }: { on: boolean; required: boolean 
                 Your password
                 <input type="password" name="currentPassword" required autoComplete="current-password" className={box} />
               </label>
-              <label className="mb-0 flex flex-col gap-1.5 text-[12px] font-medium text-dim">
-                Code from your app, or a recovery code
-                <input name="code" required autoComplete="one-time-code" autoCapitalize="characters" spellCheck={false} className={box} />
-              </label>
+              {on && (
+                <label className="mb-0 flex flex-col gap-1.5 text-[12px] font-medium text-dim">
+                  Code from your app, or a recovery code
+                  <input name="code" required autoComplete="one-time-code" autoCapitalize="characters" spellCheck={false} className={box} />
+                </label>
+              )}
             </div>
             <div className="flex flex-wrap justify-end gap-2">
               <Button type="button" disabled={busy} onClick={() => choose(null)}>Cancel</Button>
-              <Button type="submit" variant={change === "stop" ? "danger" : "primary"} disabled={busy}>{busy ? "Checking…" : change === "stop" ? "Turn off two-step" : "Continue"}</Button>
+              <Button type="submit" variant={change === "stop" ? "danger" : "primary"} disabled={busy}>{busy ? "Checking…" : chosen.submit}</Button>
             </div>
           </form>
         )}

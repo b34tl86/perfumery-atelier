@@ -1,5 +1,5 @@
 import { redirect } from "next/navigation";
-import { pendingUser } from "@/lib/auth";
+import { newPhoneUser, pendingUser } from "@/lib/auth";
 import { qrSvg } from "@/lib/qr";
 import { otpauthUri, recoveryCodes } from "@/lib/totp";
 import { ensureTotpSecret } from "@/lib/users";
@@ -20,18 +20,25 @@ function Part({ title, children }: { title: string; children: React.ReactNode })
 
 export default async function SetupPage({ searchParams }: { searchParams: Promise<{ next?: string }> }) {
   const { next } = await searchParams;
-  const user = await pendingUser();
+  // Somebody signed in who asked for this in My account; otherwise a sign-in that still needs its codes.
+  const phone = await newPhoneUser();
+  const pending = phone ? null : await pendingUser();
+  const user = phone?.user ?? pending;
   if (!user) redirect("/login");
-  if (user.totpEnabledAt) redirect("/login/verify");
+  if (pending?.totpEnabledAt) redirect("/login/verify");
 
-  const secret = await ensureTotpSecret(user.id);
+  const secret = phone?.secret ?? (await ensureTotpSecret(user.id));
   const codes = recoveryCodes(secret);
 
   return (
     <AuthShell
       title="Set up your code"
-      step={2}
-      lede="From now on you sign in with your password and a code from an authenticator app, such as Google Authenticator, Microsoft Authenticator or 1Password."
+      step={phone ? undefined : 2}
+      lede={
+        phone?.user.twoStep
+          ? "Your old phone and its recovery codes work until you finish here. If you stop, nothing changes."
+          : `${phone ? "Once you finish here," : "From now on"} you sign in with your password and a code from an authenticator app, such as Google Authenticator, Microsoft Authenticator or 1Password.${phone ? " If you stop, nothing changes." : ""}`
+      }
     >
       <div className="flex flex-col gap-7">
         <Part title="1. Scan this with the app">
@@ -57,7 +64,7 @@ export default async function SetupPage({ searchParams }: { searchParams: Promis
           <CopyCodes codes={codes} />
         </Part>
         <Part title="3. Finish">
-          <CodeForm setup next={typeof next === "string" ? next : ""} />
+          <CodeForm setup signedIn={phone !== null} next={typeof next === "string" ? next : ""} />
         </Part>
       </div>
     </AuthShell>

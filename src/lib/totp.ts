@@ -1,5 +1,5 @@
 import { createCipheriv, createDecipheriv, createHmac, hkdfSync, randomBytes, timingSafeEqual } from "node:crypto";
-import { authSecret } from "./session";
+import { authSecret, type SessionClaims } from "./session";
 
 /**
  * The second step of signing in: authenticator codes (RFC 6238, six digits
@@ -84,14 +84,17 @@ export function matchRecovery(secret: string, typed: string): number | null {
 const IV_BYTES = 12;
 const TAG_BYTES = 16;
 
-function sealKey(): Buffer | null {
+/** Each use has a key of its own, so what was sealed for one never opens as another. */
+type SealedFor = "atelier-totp" | "atelier-new-phone";
+
+function sealKey(use: SealedFor): Buffer | null {
   const value = authSecret();
-  return value ? Buffer.from(hkdfSync("sha256", value, "", "atelier-totp", 32)) : null;
+  return value ? Buffer.from(hkdfSync("sha256", value, "", use, 32)) : null;
 }
 
 /** AES-256-GCM, as iv, ciphertext and tag together. */
-export function sealSecret(secret: string): string {
-  const key = sealKey();
+export function sealSecret(secret: string, use: SealedFor = "atelier-totp"): string {
+  const key = sealKey(use);
   if (!key) throw new Error("AUTH_SECRET is not set");
   const iv = randomBytes(IV_BYTES);
   const cipher = createCipheriv("aes-256-gcm", key, iv);
@@ -100,8 +103,8 @@ export function sealSecret(secret: string): string {
 }
 
 /** Null if it was changed, or was sealed under another AUTH_SECRET. */
-export function openSecret(sealed: string): string | null {
-  const key = sealKey();
+export function openSecret(sealed: string, use: SealedFor = "atelier-totp"): string | null {
+  const key = sealKey(use);
   const data = Buffer.from(sealed, "base64url");
   // Decoding ignores stray characters and spare bits, so insist on the exact text.
   if (!key || data.length <= IV_BYTES + TAG_BYTES || data.toString("base64url") !== sealed) return null;
@@ -112,4 +115,22 @@ export function openSecret(sealed: string): string | null {
   } catch {
     return null;
   }
+}
+
+export const NEW_PHONE_MAX_AGE_S = 900;
+
+/**
+ * A secret shown to somebody signed in who is setting up a phone. It waits in
+ * their own browser, sealed, and the account keeps what it has until a code
+ * from the new phone is right. It counts only for this account as it is now.
+ */
+export const issueNewPhone = (claims: SessionClaims, secret: string, now = Date.now()): string =>
+  sealSecret(JSON.stringify([claims.userId, claims.sessionVersion, now + NEW_PHONE_MAX_AGE_S * 1000, secret]), "atelier-new-phone");
+
+/** The new secret, or null when it is too late or was made for another account, or for this one before it changed. */
+export function readNewPhone(token: string | undefined, claims: SessionClaims, now = Date.now()): string | null {
+  const text = token ? openSecret(token, "atelier-new-phone") : null;
+  if (!text) return null;
+  const [userId, sessionVersion, expires, secret] = JSON.parse(text) as [string, number, number, string];
+  return userId === claims.userId && sessionVersion === claims.sessionVersion && now < expires ? secret : null;
 }

@@ -20,6 +20,7 @@ export const SESSION_COOKIE = "atelier_session";
 export const SESSION_MAX_AGE_S = 60 * 60 * 24 * 30;
 export const PENDING_COOKIE = "atelier_signin";
 export const PENDING_MAX_AGE_S = 900;
+export const NEW_PHONE_COOKIE = "atelier_new_phone";
 
 const MIN_SECRET_LENGTH = 32;
 const MIN_SETUP_CODE_LENGTH = 12;

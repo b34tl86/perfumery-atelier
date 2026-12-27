@@ -5,6 +5,7 @@ import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import {
   DEV_USER_ID,
+  NEW_PHONE_COOKIE,
   PENDING_COOKIE,
   PENDING_MAX_AGE_S,
   SESSION_COOKIE,
@@ -17,6 +18,7 @@ import {
 } from "./session";
 import { ALL_FULL, allows, parsePermissions, type ModuleKey, type Need, type Permissions } from "./permissions";
 import { nextStep } from "./signInStep";
+import { NEW_PHONE_MAX_AGE_S, issueNewPhone, newTotpSecret, readNewPhone } from "./totp";
 import { findUserById } from "./users";
 
 export interface SignedInUser {
@@ -123,13 +125,32 @@ export async function startSession(user: { id: string; sessionVersion: number })
   const jar = await cookies();
   jar.set(SESSION_COOKIE, token, cookieOptions("/", SESSION_MAX_AGE_S));
   jar.delete({ name: PENDING_COOKIE, path: PENDING_PATH });
+  jar.delete({ name: NEW_PHONE_COOKIE, path: PENDING_PATH });
 }
 
 /** Remembers, for 15 minutes, that the password was right and a code is still due. */
 export async function startPending(user: { id: string; sessionVersion: number }): Promise<void> {
   const token = issuePending({ userId: user.id, sessionVersion: user.sessionVersion });
   if (!token) throw new Error("Sign-in is not configured.");
-  (await cookies()).set(PENDING_COOKIE, token, cookieOptions(PENDING_PATH, PENDING_MAX_AGE_S));
+  const jar = await cookies();
+  jar.set(PENDING_COOKIE, token, cookieOptions(PENDING_PATH, PENDING_MAX_AGE_S));
+  // The setup page serves one of the two at a time.
+  jar.delete({ name: NEW_PHONE_COOKIE, path: PENDING_PATH });
+}
+
+/** For somebody signed in: a new secret for the setup page, kept in this browser for 15 minutes and nowhere else. */
+export async function startNewPhone(user: { id: string; sessionVersion: number }): Promise<void> {
+  const token = issueNewPhone({ userId: user.id, sessionVersion: user.sessionVersion }, newTotpSecret());
+  const jar = await cookies();
+  jar.set(NEW_PHONE_COOKIE, token, cookieOptions(PENDING_PATH, NEW_PHONE_MAX_AGE_S));
+  jar.delete({ name: PENDING_COOKIE, path: PENDING_PATH });
+}
+
+/** Who is setting up a phone while signed in, and its secret. A password alone never gets here: it needs the session too. */
+export async function newPhoneUser() {
+  const user = await currentUser();
+  const secret = user && readNewPhone((await cookies()).get(NEW_PHONE_COOKIE)?.value, { userId: user.id, sessionVersion: user.sessionVersion });
+  return secret ? { user, secret } : null;
 }
 
 /**

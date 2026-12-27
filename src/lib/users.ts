@@ -89,6 +89,11 @@ export async function recordSignIn(id: string) {
     .where(eq(users.id, id));
 }
 
+/** After a right password or code from somebody already signed in, which is not a sign-in. */
+export async function clearFailedAttempts(id: string) {
+  await getDb().update(users).set({ failedAttempts: 0, lockedUntil: null }).where(eq(users.id, id));
+}
+
 /** Stores a new password and ends every session issued under the old one. */
 export async function setPassword(id: string, passwordHash: string): Promise<number> {
   const rows = await getDb()
@@ -143,6 +148,29 @@ export async function enableTotp(id: string, step: number): Promise<number | nul
     .update(users)
     .set({ totpEnabledAt: new Date(), totpLastStep: step, sessionVersion: sql`${users.sessionVersion} + 1` })
     .where(and(eq(users.id, id), isNull(users.totpEnabledAt), isNotNull(users.totpSecret)))
+    .returning({ sessionVersion: users.sessionVersion });
+  return rows[0]?.sessionVersion ?? null;
+}
+
+/**
+ * Puts a new phone in place of the old one, or of none, using up the code that
+ * proved it, and signs out every device. One statement, and only while the
+ * account is as it was when the new secret was shown. Returns the new session
+ * version, or null when the account has changed since.
+ */
+export async function replaceTotp(id: string, sessionVersion: number, secret: string, step: number): Promise<number | null> {
+  const rows = await getDb()
+    .update(users)
+    .set({
+      totpSecret: sealSecret(secret),
+      totpEnabledAt: new Date(),
+      totpLastStep: step,
+      recoveryUsed: 0,
+      sessionVersion: sql`${users.sessionVersion} + 1`,
+      failedAttempts: 0,
+      lockedUntil: null,
+    })
+    .where(and(eq(users.id, id), eq(users.sessionVersion, sessionVersion), isNull(users.disabledAt)))
     .returning({ sessionVersion: users.sessionVersion });
   return rows[0]?.sessionVersion ?? null;
 }
@@ -241,8 +269,16 @@ export async function setPermissions(id: string, permissions: string): Promise<v
   await getDb().update(users).set({ permissions }).where(managed(id));
 }
 
+/** Requiring it from somebody without it ends their sessions, so making it optional again revives none. */
 export async function setTwoStepRequired(id: string, required: boolean): Promise<void> {
-  await getDb().update(users).set({ twoStepRequired: required }).where(managed(id));
+  await getDb()
+    .update(users)
+    .set(
+      required
+        ? { twoStepRequired: true, sessionVersion: sql`case when ${users.totpEnabledAt} is null then ${users.sessionVersion} + 1 else ${users.sessionVersion} end` }
+        : { twoStepRequired: false },
+    )
+    .where(managed(id));
 }
 
 export async function endSessions(id: string): Promise<void> {

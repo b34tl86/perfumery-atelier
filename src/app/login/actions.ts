@@ -2,7 +2,7 @@
 
 import { cookies, headers } from "next/headers";
 import { redirect } from "next/navigation";
-import { currentUser, pendingUser, startPending, startSession } from "@/lib/auth";
+import { currentUser, newPhoneUser, pendingUser, startNewPhone, startSession } from "@/lib/auth";
 import { continueSignIn } from "@/lib/continueSignIn";
 import type { CodeState, SignInState } from "./state";
 import { hashPassword, passwordProblem, verifyAgainstNothing, verifyPassword } from "@/lib/password";
@@ -19,16 +19,17 @@ import { matchRecovery, matchTotp, openSecret } from "@/lib/totp";
 import {
   Email,
   claimCodeAttempt,
+  clearFailedAttempts,
   clearTotp,
   countUsers,
   createOwner,
   enableTotp,
-  ensureTotpSecret,
   findUserByEmail,
   findUserById,
   normalEmail,
   recordFailedSignIn,
   recordSignIn,
+  replaceTotp,
   setPassword,
   spendRecovery,
   spendTotpStep,
@@ -150,8 +151,25 @@ export async function verifyCode(_previous: CodeState, formData: FormData): Prom
   redirect(safeNext(field(formData, "next")));
 }
 
+/**
+ * For somebody signed in: the first right code from the new phone puts it in
+ * place of the old one. Until then the account keeps what it had. Counted
+ * first, like every code.
+ */
+async function finishNewPhone({ user, secret }: NonNullable<Awaited<ReturnType<typeof newPhoneUser>>>, typed: string): Promise<CodeState> {
+  if (!(await claimCodeAttempt(user.id))) return { error: "wait" };
+  const step = matchTotp(secret, typed);
+  if (step === null) return { error: "wrong" };
+  const sessionVersion = await replaceTotp(user.id, user.sessionVersion, secret, step);
+  if (sessionVersion === null) return { error: "expired" };
+  await startSession({ id: user.id, sessionVersion });
+  redirect("/settings");
+}
+
 /** Turns two-step on with the first code from the new authenticator, then signs in. */
 export async function finishSetup(_previous: CodeState, formData: FormData): Promise<CodeState> {
+  const phone = await newPhoneUser();
+  if (phone) return finishNewPhone(phone, field(formData, "code"));
   const user = await pendingUser();
   if (!user) return { error: "expired" };
   if (user.totpEnabledAt) redirect("/login/verify");
@@ -297,10 +315,10 @@ async function signedInUser() {
 }
 
 /**
- * What is wrong with the password and code sent to change two-step, or null
- * when both are right and the code is used up. A try counts towards the
- * account's pause before anything is looked at, and only two right answers
- * clear the count.
+ * What is wrong with what was sent to change two-step, or null when it is
+ * right: the password and, for somebody who has two-step, a code, which is used
+ * up. A try counts towards the account's pause before anything is looked at,
+ * and only right answers clear the count.
  */
 async function twoStepRefusal(user: Awaited<ReturnType<typeof signedInUser>>, formData: FormData): Promise<string | null> {
   const ip = await clientIp();
@@ -312,20 +330,22 @@ async function twoStepRefusal(user: Awaited<ReturnType<typeof signedInUser>>, fo
     await recordFailure(ip, now);
     return "The password is not right.";
   }
-  if (!(await spendCode(user, field(formData, "code")))) return "That code is not right, or it was already used. Try the next one the app shows.";
+  if (user.totpEnabledAt && !(await spendCode(user, field(formData, "code")))) return "That code is not right, or it was already used. Try the next one the app shows.";
 
-  await recordSignIn(user.id);
+  await clearFailedAttempts(user.id);
   return null;
 }
 
 const ALREADY_OFF = { ok: false, message: "Two-step sign-in is already off." };
 
 /** For somebody whose two-step is optional and off. It is on only once the setup page is finished. */
-export async function startTwoStep(): Promise<void> {
+export async function startTwoStep(formData: FormData): Promise<{ ok: boolean; message: string }> {
   const user = await signedInUser();
   if (user.totpEnabledAt) redirect("/settings");
-  await ensureTotpSecret(user.id);
-  await startPending(user);
+  const refusal = await twoStepRefusal(user, formData);
+  if (refusal) return { ok: false, message: refusal };
+
+  await startNewPhone(user);
   redirect("/login/setup");
 }
 
@@ -343,8 +363,9 @@ export async function stopTwoStep(formData: FormData): Promise<{ ok: boolean; me
 }
 
 /**
- * For a new phone: ends every session, this one too, and goes to setup with a
- * new secret. Nobody is signed in again until a code from the new phone is right.
+ * For a new phone: goes to setup with a new secret, still signed in. The old
+ * phone and its recovery codes work until a code from the new one is right, so
+ * giving up changes nothing.
  */
 export async function moveAuthenticator(formData: FormData): Promise<{ ok: boolean; message: string }> {
   const user = await signedInUser();
@@ -352,10 +373,7 @@ export async function moveAuthenticator(formData: FormData): Promise<{ ok: boole
   const refusal = await twoStepRefusal(user, formData);
   if (refusal) return { ok: false, message: refusal };
 
-  const sessionVersion = await clearTotp(user.id);
-  await ensureTotpSecret(user.id);
-  await startPending({ id: user.id, sessionVersion });
-  (await cookies()).delete(SESSION_COOKIE);
+  await startNewPhone(user);
   redirect("/login/setup");
 }
 
