@@ -36,7 +36,7 @@ export default async function SetupPage({ searchParams }: { searchParams: Promis
       step={phone ? undefined : 2}
       lede={
         phone?.user.twoStep
-          ? "Your old phone and its recovery codes work until you finish here. If you stop, nothing changes."
+          ? "Your old phone and its recovery codes work until you finish here. If you stop, nothing changes, except that a recovery code you used to start is spent."
           : `${phone ? "Once you finish here," : "From now on"} you sign in with your password and a code from an authenticator app, such as Google Authenticator, Microsoft Authenticator or 1Password.${phone ? " If you stop, nothing changes." : ""}`
       }
     >
