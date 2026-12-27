@@ -546,6 +546,11 @@
   color: transparent;
   text-shadow: 0 0 10px var(--color-mute);
 }
+/* Selected text keeps the colour under it, so a hidden amount stays hidden. */
+body.privacy-mode ::selection {
+  color: currentColor;
+  background: var(--color-ink-600);
+}
 /* For browsers without highlights. */
 body.privacy-mode [data-amount] {
   filter: blur(5px);

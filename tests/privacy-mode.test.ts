@@ -19,3 +19,7 @@ test("both ways of hiding an amount are drawn, and neither stops a click", () =>
   assert.match(rule, /filter: blur/);
   assert.doesNotMatch(rule, /pointer-events/, "the mark may be on a button or a link");
 });
+
+test("selecting an amount does not show it", () => {
+  assert.match(read("app", "globals.css"), /body\.privacy-mode ::selection \{\s*color: currentColor;/, "the page's own selection colour would");
+});
