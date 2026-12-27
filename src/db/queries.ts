@@ -104,10 +104,11 @@ export async function loadListNames(withAccords = true): Promise<Lists> {
 
 /**
  * Settings as they may be sent to the browser. Provider keys stay on the
- * server: a prop passed to a Client Component is serialised into the page.
+ * server: a prop passed to a Client Component is serialised into the page. So
+ * do the old profile details, which no screen shows.
  */
 export function toClientSettings(row: Settings): Settings {
-  return { ...row, googleApiKey: "", openaiApiKey: "", anthropicApiKey: "" };
+  return { ...row, googleApiKey: "", openaiApiKey: "", anthropicApiKey: "", profileName: "", profileEmail: "", profilePhone: "" };
 }
 
 /** The brand library without the file contents, which are served by /api/brand/[id]. */
