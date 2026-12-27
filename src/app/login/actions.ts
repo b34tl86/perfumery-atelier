@@ -70,7 +70,8 @@ function safeNext(raw: string): string {
   if (!raw.startsWith("/") || raw.startsWith("//") || raw.startsWith("/\\")) return "/";
   try {
     const url = new URL(raw, "http://atelier.invalid");
-    if (url.origin !== "http://atelier.invalid") return "/";
+    // Checked again once tidied: "/x/..//other.site" becomes "//other.site", which is another site.
+    if (url.origin !== "http://atelier.invalid" || url.pathname.startsWith("//")) return "/";
     if (["/login", "/register", "/reset"].includes(url.pathname)) return "/";
     return `${url.pathname}${url.search}`;
   } catch {
