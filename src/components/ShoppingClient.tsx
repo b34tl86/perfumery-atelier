@@ -32,7 +32,7 @@ import { calculateMaterialPurchase, calculatePlannedShortfall, preferredOffer } 
 import { levelOf, live, needsBuying, toBuyList } from "@/lib/benchCounts";
 import { useBenchPrefs } from "./bench-prefs";
 import { useCompactRows } from "./compact-rows-store";
-import { TONE_COLOUR, shoppingTone } from "@/lib/tone";
+import { TONE_COLOUR, shoppingTone, toneUrgency } from "@/lib/tone";
 import { toCsv, type Column } from "@/lib/export";
 import { MaterialModal } from "./MaterialModal";
 import { PhotoTile } from "./MaterialPhoto";
@@ -291,7 +291,7 @@ export function ShoppingClient({
   const [supplierFilter, setSupplierFilter] = useState<string>("all");
   const [reasonFilter, setReasonFilter] = useState<string>("all");
   const [familyFilter, setFamilyFilter] = useState<string>("all");
-  const [sortField, setSortField] = useState<"name" | "shortfall" | "order" | "supplier">("shortfall");
+  const [sortField, setSortField] = useState<"name" | "status" | "shortfall" | "order" | "supplier">("shortfall");
   const [sortDir, setSortDir] = useState<"asc" | "desc">("desc");
   const [showOrderModal, setShowOrderModal] = useState(false);
   const [importing, setImporting] = useState(false);
@@ -714,6 +714,12 @@ export function ShoppingClient({
       let cmp = 0;
       if (sortField === "name") {
         cmp = a.ingredient.name.localeCompare(b.ingredient.name);
+      } else if (sortField === "status") {
+        const urgency = ({ ingredient: { id, owned, stockG } }: Need) =>
+          toneUrgency(shoppingTone({ owned, stockG, skipped: skippedIds.has(id), ordered: orderedIds.has(id) }));
+        cmp = urgency(a) - urgency(b);
+        // Within one status, A to Z whichever way the statuses run.
+        if (cmp === 0) return a.ingredient.name.localeCompare(b.ingredient.name);
       } else if (sortField === "shortfall") {
         cmp = a.shortfall - b.shortfall;
       } else if (sortField === "order") {
@@ -1420,7 +1426,7 @@ export function ShoppingClient({
           {cards && (
             <>
               <SortField
-                options={{ shortfall: "Shortfall", name: "Name", order: "Order", supplier: "Supplier" }}
+                options={{ shortfall: "Shortfall", name: "Name", status: "Status", order: "Order", supplier: "Supplier" }}
                 sort={sortField}
                 desc={sortDir === "desc"}
                 onSort={handleSort}
@@ -1559,7 +1565,7 @@ export function ShoppingClient({
                 }>
                   Material
                 </SortTh>
-                <Th>Status</Th>
+                <SortTh k="status" sort={sortField} desc={sortDir === "desc"} onSort={handleSort}>Status</SortTh>
                 <SortTh k="shortfall" sort={sortField} desc={sortDir === "desc"} onSort={handleSort} align="right">Short</SortTh>
                 <SortTh k="order" sort={sortField} desc={sortDir === "desc"} onSort={handleSort} align="right">Buy</SortTh>
                 <Th align="right">Cost</Th>

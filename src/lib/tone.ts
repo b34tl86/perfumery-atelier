@@ -18,6 +18,9 @@ export const TONE_COLOUR: Record<Tone, string> = {
   off: "var(--color-ink-700)",
 };
 
+/** For sorting by status: higher needs doing sooner. */
+export const toneUrgency = (tone: Tone) => ["off", "done", "neutral", "warn", "danger"].indexOf(tone);
+
 /** The one colour signal a Shopping row carries. */
 export function shoppingTone(row: { owned: boolean; stockG: number; skipped: boolean; ordered: boolean }): Tone {
   if (row.skipped) return "off";
