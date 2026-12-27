@@ -147,7 +147,7 @@ test("the actions are for someone signed in, and a restore needs the word typed"
   const actions = read("app", "actions", "backup.ts");
   for (const fn of ["createBackup", "listPhotoFiles", "createPhotoBackup", "previewRestore", "applyRestore"]) {
     const from = actions.indexOf(`export async function ${fn}(`);
-    assert.ok(from >= 0 && actions.slice(from, from + 300).includes("await requireSession();"), `${fn} checks the session first`);
+    assert.ok(from >= 0 && actions.slice(from, from + 300).includes("await requireOwner();"), `${fn} is for the superadmin`);
   }
   assert.ok(/confirm !== RESTORE_WORD/.test(actions), "applyRestore refuses without the typed word");
   const store = read("lib", "backupStore.ts");

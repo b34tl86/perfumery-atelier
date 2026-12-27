@@ -2,9 +2,10 @@
 
 import { eq, and, like, not } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
-import { requireSession } from "@/lib/auth";
+import { requireAccess, requireSession } from "@/lib/auth";
 import { getDb } from "@/db";
-import { attachments } from "@/db/schema";
+import { accords, attachments, formulas, ingredients } from "@/db/schema";
+import { moduleOf, type Need } from "@/lib/permissions";
 import { storageKey } from "@/lib/storage";
 import { attachmentMime, checkAttachment, safeFileName } from "@/lib/attachmentRules";
 
@@ -12,9 +13,21 @@ function uid() {
   return crypto.randomUUID().replace(/-/g, "").slice(0, 20);
 }
 
+/**
+ * The guard for a file known only by its id. What it belongs to decides, and
+ * the database says what that is. Null when there is no such file.
+ */
+async function requireAttachment(id: string, need: Need) {
+  await requireSession();
+  const [row] = await getDb().select({ parentType: attachments.parentType }).from(attachments).where(eq(attachments.id, String(id)));
+  if (!row) return null;
+  await requireAccess(moduleOf(row.parentType), need);
+  return row;
+}
+
 /** Upload a file (PDF, image, doc) and save attachment record. */
 export async function uploadAttachment(formData: FormData) {
-  await requireSession();
+  await requireAccess(moduleOf(formData.get("parentType")), "edit");
   const file = formData.get("file");
   const parentType = String(formData.get("parentType") ?? "formula");
   const parentId = String(formData.get("parentId") ?? "");
@@ -25,6 +38,10 @@ export async function uploadAttachment(formData: FormData) {
   }
   const check = checkAttachment({ name: file.name, size: file.size, parentType, parentId });
   if (!check.ok) return check;
+  // The type decided who may do this, so the record must really be of that type.
+  const table = parentType === "accord" ? accords : parentType === "ingredient" ? ingredients : formulas;
+  const [parent] = await getDb().select({ id: table.id }).from(table).where(eq(table.id, parentId));
+  if (!parent) return { ok: false, error: "The record this file is for no longer exists." };
   const fileName = safeFileName(file.name);
 
   const id = uid();
@@ -61,9 +78,8 @@ export async function uploadAttachment(formData: FormData) {
 
 /** Delete an attachment. */
 export async function deleteAttachment(id: string) {
-  await requireSession();
-  const db = getDb();
-  await db.delete(attachments).where(eq(attachments.id, id));
+  const file = await requireAttachment(id, "full");
+  if (file) await getDb().delete(attachments).where(and(eq(attachments.id, id), eq(attachments.parentType, file.parentType)));
   revalidatePath("/formulas");
   revalidatePath("/ingredients");
   return { ok: true };
@@ -74,7 +90,7 @@ export async function listAttachments(
   parentType: string,
   parentId: string,
 ) {
-  await requireSession();
+  await requireAccess(moduleOf(parentType), "view");
   const db = getDb();
   return db
     .select({
@@ -102,7 +118,7 @@ export async function listAttachments(
 
 /** Retrieve data download URL or data URI for an attachment. */
 export async function getAttachmentDownloadUrl(id: string) {
-  await requireSession();
+  await requireAttachment(id, "view");
   const db = getDb();
   const rows = await db.select().from(attachments).where(eq(attachments.id, id));
   const row = rows[0];

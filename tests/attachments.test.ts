@@ -56,7 +56,7 @@ test("the upload action and the panel both use the rules", () => {
   assert.ok(!action.includes("15 * 1024 * 1024"), "the 15 MB limit that no request could reach is gone");
   for (const fn of ["uploadAttachment", "deleteAttachment", "listAttachments", "getAttachmentDownloadUrl"]) {
     const from = action.indexOf(`export async function ${fn}(`);
-    assert.ok(from >= 0 && action.slice(from, from + 400).includes("await requireSession();"), `${fn} is for someone signed in`);
+    assert.ok(from >= 0 && /await require(Access|Attachment)\(/.test(action.slice(from, from + 400)), `${fn} checks what the person may do`);
   }
   const panel = read("src", "components", "AttachmentPanel.tsx");
   assert.ok(panel.includes("accept={ATTACHMENT_ACCEPT}"), "the file chooser offers only what will be accepted");

@@ -1,10 +1,10 @@
 "use client";
 
 import Link from "next/link";
-import type { WhereUsed } from "@/db/queries";
 import { findSubstitutes } from "@/lib/calc";
 import type { Ingredient } from "@/db/schema";
 import { grams } from "@/lib/format";
+import type { VisibleUse } from "@/lib/permissions";
 
 function Count({ n, one, many }: { n: number; one: string; many: string }) {
   return (
@@ -25,7 +25,7 @@ export function UsedIn({
   library,
   loading,
 }: {
-  used: WhereUsed | null;
+  used: VisibleUse | null;
   material: Ingredient;
   library: Ingredient[];
   loading: boolean;
@@ -39,19 +39,24 @@ export function UsedIn({
     return <p className="px-4 py-3 text-[11px] text-mute">References unavailable.</p>;
   }
 
-  const nothing =
-    used.formulas.length === 0 && used.accords.length === 0 && used.batches.length === 0;
+  // What this person may not see is counted, not named.
+  const formulas = used.formulas.length + used.hidden.formulas;
+  const accords = used.accords.length + used.hidden.accords;
+  const batches = used.batches.length + used.hidden.batches;
+  const nothing = formulas + accords + batches === 0;
 
   return (
     <div className="space-y-3 px-4 py-3">
       <div className="flex flex-wrap items-baseline gap-x-4 gap-y-1 text-[11px]">
-        <Count n={used.formulas.length} one="formula" many="formulas" />
-        <Count n={used.accords.length} one="accord" many="accords" />
-        <Count n={used.batches.length} one="batch" many="batches" />
-        <span className="text-[11px] text-mute">
-          last used{" "}
-          <span className="num text-dim">{used.lastUsed ?? "never"}</span>
-        </span>
+        <Count n={formulas} one="formula" many="formulas" />
+        <Count n={accords} one="accord" many="accords" />
+        <Count n={batches} one="batch" many="batches" />
+        {used.hidden.batches === 0 && (
+          <span className="text-[11px] text-mute">
+            last used{" "}
+            <span className="num text-dim">{used.lastUsed ?? "never"}</span>
+          </span>
+        )}
       </div>
 
       {nothing && (

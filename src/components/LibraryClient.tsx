@@ -171,7 +171,7 @@ export function LibraryClient({
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [deleteIds, setDeleteIds] = useState<string[] | null>(null);
   const [isDeleting, setIsDeleting] = useState(false);
-  const [undoToast, setUndoToast] = useState<{ ids: string[]; message: string; expiresAt: number; count: number; undo?: () => Promise<void> } | null>(null);
+  const [undoToast, setUndoToast] = useState<{ ids: string[]; message: string; expiresAt: number; count: number; undo: () => Promise<void> } | null>(null);
   const [undoNow, setUndoNow] = useState(0);
   const [cascadingSelection, setCascadingSelection] = useState(false);
   const cascadeTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -220,8 +220,8 @@ export function LibraryClient({
     const ids = [...deleteIds];
     setIsDeleting(true);
     try {
-      const formulaIds = [];
-      const accordIds = [];
+      const formulaIds: string[] = [];
+      const accordIds: string[] = [];
       for (const id of ids) {
         const item = allItems.find((i) => i.id === id);
         if (item?.type === "formula") formulaIds.push(id);
@@ -235,6 +235,11 @@ export function LibraryClient({
         count: ids.length,
         expiresAt: Date.now() + 10000,
         message: `Deleted ${ids.length} item${ids.length === 1 ? "" : "s"}`,
+        // Only the kinds that were deleted: asking for the other needs access to it.
+        undo: async () => {
+          if (formulaIds.length > 0) await restoreItems("formulas", formulaIds);
+          if (accordIds.length > 0) await restoreItems("accords", accordIds);
+        },
       });
       setUndoNow(Date.now());
       setSelected((prev) => {
@@ -253,11 +258,7 @@ export function LibraryClient({
 
   const handleUndo = async () => {
     if (!undoToast) return;
-    if (undoToast.undo) await undoToast.undo();
-    else {
-      await restoreItems("formulas", undoToast.ids);
-      await restoreItems("accords", undoToast.ids);
-    }
+    await undoToast.undo();
     setUndoToast(null);
   };
 

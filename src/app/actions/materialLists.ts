@@ -4,7 +4,7 @@ import { eq, inArray } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
 import { getDb } from "@/db";
 import { accords, ingredients, settings } from "@/db/schema";
-import { requireSession } from "@/lib/auth";
+import { requireAccess } from "@/lib/auth";
 import { cleanName, familyOf, idIn, keptAfter, LIST_KEYS, listRows, nameOf, nameProblem, parseLists, showName, type ListKey, type ListRow, type Lists } from "@/lib/materialLists";
 import { readSpec, writeTags } from "@/lib/materialSpec";
 
@@ -36,7 +36,6 @@ const saving = (lists: Lists) => {
 
 /** Runs one change to a list. A failure is told in words, and the list is read again by every page. */
 async function run(key: ListKey, work: (list: Awaited<ReturnType<typeof read>>) => Promise<ListResult>): Promise<ListResult> {
-  await requireSession();
   if (!LIST_KEYS.includes(key)) return refuse("That list does not exist.");
   try {
     const result = await work(await read(key));
@@ -50,6 +49,7 @@ async function run(key: ListKey, work: (list: Awaited<ReturnType<typeof read>>) 
 
 /** Adds a typed name. A sub-family needs the family it belongs to. */
 export async function addListName(key: ListKey, typed: string, family = ""): Promise<ListResult> {
+  await requireAccess("settings", "edit");
   return run(key, async ({ kept, rows }) => {
     const name = cleanName(key, String(typed));
     const id = key === "sub" ? `${cleanName("family", String(family))}|${name}` : name;
@@ -63,6 +63,7 @@ export async function addListName(key: ListKey, typed: string, family = ""): Pro
 
 /** Keeps names that came in with materials, so they are no longer marked as new. */
 export async function keepListNames(key: ListKey, ids: string[]): Promise<ListResult> {
+  await requireAccess("settings", "edit");
   return run(key, async ({ kept, rows }) => {
     const fresh = rows.filter((r) => r.isNew && ids.includes(r.id)).map((r) => r.id);
     await saving({ ...kept, [key]: [...kept[key], ...fresh] });
@@ -72,6 +73,7 @@ export async function keepListNames(key: ListKey, ids: string[]): Promise<ListRe
 
 /** Renames a name, or merges it into another one in the list. Every material that uses it follows, deleted ones too, so restoring one does not bring the old name back. */
 export async function changeListName(key: ListKey, from: string, typed: string, merge: boolean): Promise<ListResult> {
+  await requireAccess("settings", "edit");
   return run(key, async ({ all, kept, rows }) => {
     const row = rows.find((r) => r.id === from);
     if (!row) return refuse("That name is no longer in the list.");
@@ -105,6 +107,7 @@ export async function changeListName(key: ListKey, from: string, typed: string, 
 
 /** Takes a name nothing uses off the list. */
 export async function removeListName(key: ListKey, id: string): Promise<ListResult> {
+  await requireAccess("settings", "full");
   return run(key, async ({ kept, rows }) => {
     const row: ListRow | undefined = rows.find((r) => r.id === id);
     if (row?.builtIn) return refuse(`${showName(key, id)} is part of the app and cannot be removed.`);

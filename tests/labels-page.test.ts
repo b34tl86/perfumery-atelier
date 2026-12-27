@@ -23,12 +23,12 @@ test("Labels sits in the sidebar under Make, after Production", () => {
   assert.ok(!s.slice(prod, labels).includes("title:"), "in the same group");
 });
 
-test("saving a template checks the session, the paper and the layout", () => {
+test("saving a template checks the access, the paper and the layout", () => {
   const save = body("src/app/actions/labels.ts", "saveLabelTemplate");
-  for (const call of ["requireSession()", "parsePaper(", "parseLayout(", 'revalidatePath("/labels")']) assert.ok(save.includes(call), call);
+  for (const call of ["requireAccess(", "parsePaper(", "parseLayout(", 'revalidatePath("/labels")']) assert.ok(save.includes(call), call);
   for (const fn of ["duplicateLabelTemplate", "renameLabelTemplate", "deleteLabelTemplate"]) {
     const b = body("src/app/actions/labels.ts", fn);
-    assert.ok(b.includes("requireSession()") && b.includes('revalidatePath("/labels")'), fn);
+    assert.ok(b.includes("requireAccess(") && b.includes('revalidatePath("/labels")'), fn);
   }
 });
 

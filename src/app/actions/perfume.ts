@@ -4,14 +4,14 @@ import { generateText, Output } from "ai";
 import { getSettings } from "@/db/queries";
 import { askEach, failureKind } from "@/lib/askAssistant";
 import { getAICandidates, savedKeys } from "@/lib/aiWrapper";
-import { requireSession } from "@/lib/auth";
+import { requireAny } from "@/lib/auth";
 import { PERFUME_RULES, Perfume, describePerfume, photoMatches, photoQueries, type OpenProduct } from "@/lib/perfumeLookup";
 import { MAX_PHOTO_BYTES, photoType } from "@/lib/shopPhoto";
 import { fetchSupplierImage } from "@/lib/supplierSource";
 
 /** Drafts a description of the perfume a title names, from what the AI remembers. Saves nothing. */
 export async function findPerfume(title: string): Promise<{ ok: true; text: string } | { ok: false; error: string }> {
-  await requireSession();
+  await requireAny(["formulas", "edit"], ["oils", "edit"]);
   const subject = String(title).trim().slice(0, 200);
   if (!subject) return { ok: false, error: "Enter the perfume's name first." };
   const settings = await getSettings();
@@ -43,7 +43,7 @@ export async function findPerfume(title: string): Promise<{ ok: true; text: stri
 
 /** Photos of the perfume from Open Beauty Facts, an open database apps may use. The owner picks; nothing is saved. */
 export async function findPerfumePhotos(title: string): Promise<{ ok: true; photos: { label: string; dataUrl: string }[] } | { ok: false; error: string }> {
-  await requireSession();
+  await requireAny(["formulas", "edit"], ["oils", "edit"]);
   const subject = String(title).trim().slice(0, 200);
   let matches: ReturnType<typeof photoMatches> = [];
   try {

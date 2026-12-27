@@ -3,7 +3,8 @@
 import { planImport } from "@/lib/formulaImport";
 import { formulaMetaPatch } from "@/lib/formulaMeta";
 import { spellMaterial } from "@/lib/materialLists";
-import { requireSession } from "@/lib/auth";
+import { isOwner, permissionsOf, requireAccess, requireAny, requireOwner } from "@/lib/auth";
+import { allows, mayName, moduleOf, visibleUse } from "@/lib/permissions";
 import { materialUse } from "@/lib/deletedItems";
 
 
@@ -13,7 +14,7 @@ import { randomUUID as uuid } from "node:crypto";
 import { z } from "zod";
 
 export async function saveInspiredOil(formData: FormData) {
-  await requireSession();
+  await requireAccess("oils", "edit");
   const db = getDb();
   const id = str(formData.get("id")) || uuid();
   
@@ -75,7 +76,7 @@ const ImportedOils = z
 
 /** Adds and updates oils from an imported table, all of them or none. An update writes only what the table changes. */
 export async function importOils(input: z.input<typeof ImportedOils>) {
-  await requireSession();
+  await requireAccess("oils", "edit");
   const db = getDb();
   const now = new Date();
   const [first, ...rest] = ImportedOils.parse(input).map(({ id, set }) =>
@@ -88,14 +89,14 @@ export async function importOils(input: z.input<typeof ImportedOils>) {
 }
 
 export async function deleteInspiredOil(id: string) {
-  await requireSession();
+  await requireAccess("oils", "full");
   await getDb().update(inspiredOils).set({ deletedAt: new Date() }).where(eq(inspiredOils.id, id));
   revalidateAll();
 }
 
 /** Records a bottling run and takes its oil, additives and alcohol from stock. */
 export async function recordOilBottlingRun(input: OilRunInput) {
-  await requireSession();
+  await requireAccess("oils", "edit");
   const res = await recordOilRun(input);
   revalidateAll();
   return res;
@@ -103,7 +104,7 @@ export async function recordOilBottlingRun(input: OilRunInput) {
 
 /** Undoes a bottling run and gives back what it took. */
 export async function deleteOilBottlingRun(runId: string) {
-  await requireSession();
+  await requireAccess("oils", "full");
   const res = await undoOilRun(runId);
   revalidateAll();
   return res;
@@ -111,7 +112,7 @@ export async function deleteOilBottlingRun(runId: string) {
 
 /** Corrects how many ml of an oil are left, without touching what was bought. */
 export async function saveOilLeft(oilId: string, leftMl: number) {
-  await requireSession();
+  await requireAccess("oils", "edit");
   const res = await setOilLeft(oilId, leftMl);
   revalidateAll();
   return res;
@@ -225,7 +226,7 @@ function revalidateAll() {
 /* ---------------------------------------------------------------- materials */
 
 export async function saveIngredient(formData: FormData) {
-  await requireSession();
+  await requireAccess("materials", "edit");
   const id = str(formData.get("id")) || uid();
   const list = (k: string) =>
     str(formData.get(k))
@@ -326,7 +327,7 @@ export async function saveIngredient(formData: FormData) {
  * which the editor only sends once it has shown what will break.
  */
 export async function deleteIngredient(formData: FormData) {
-  await requireSession();
+  const user = await requireAccess("materials", "full");
   const id = str(formData.get("id"));
   if (!id) return { ok: false as const, blockedBy: null };
 
@@ -337,11 +338,13 @@ export async function deleteIngredient(formData: FormData) {
   if (str(formData.get("confirm")) !== "1") {
     if (isUsed) {
       // Used in formulas/accords — surface the list so the user understands the impact.
+      const seen = visibleUse(permissionsOf(user), used);
       return {
         ok: false as const,
         blockedBy: {
-          formulas: used.formulas.map((f) => `${f.name} v${f.version}`),
-          accords: used.accords.map((a) => a.name),
+          formulas: seen.formulas.map((f) => `${f.name} v${f.version}`),
+          accords: seen.accords.map((a) => a.name),
+          hidden: seen.hidden,
         },
       };
     }
@@ -361,7 +364,7 @@ export async function deleteIngredient(formData: FormData) {
 
 /** Adjusts stock by a signed amount in grams — a delivery or a decant. */
 export async function adjustStock(formData: FormData) {
-  await requireSession();
+  await requireAny(["materials", "edit"], ["shopping", "edit"]);
   const id = str(formData.get("id"));
   const delta = num(formData.get("delta"));
   const note = nullable(formData.get("note")) ?? (delta >= 0 ? "Manual stock addition" : "Manual stock reduction");
@@ -401,7 +404,7 @@ export async function adjustStock(formData: FormData) {
 
 /** Receives an order delivery for a material, adding the ordered grams to stock. */
 export async function receiveOrder(id: string, gramsToAdd: number) {
-  await requireSession();
+  await requireAny(["materials", "edit"], ["shopping", "edit"]);
   if (!id || gramsToAdd <= 0) return { ok: false };
   const db = getDb();
   const rows = await db.select().from(ingredients).where(eq(ingredients.id, id));
@@ -440,7 +443,7 @@ export async function receiveOrder(id: string, gramsToAdd: number) {
  * file knew nothing about.
  */
 export async function importIngredients(rows: ImportRow[], fields: string[]) {
-  await requireSession();
+  await requireAccess("materials", "edit");
   if (rows.length === 0) return { created: 0, updated: 0 };
   const db = getDb();
   let created = 0;
@@ -500,19 +503,19 @@ export async function importIngredients(rows: ImportRow[], fields: string[]) {
 
 /** Makes up a working dilution: the neat material and the solvent leave the shelf, and its bottle is filled. */
 export async function compoundDilution(input: { ingredientId: string; percent: number; totalG: number; solventId: string }) {
-  await requireSession();
+  await requireAccess("materials", "edit");
   const res = await makeDilution(input);
   if (res.ok) revalidateAll();
   return res;
 }
 
 export async function lookupBottles(ingredientId: string) {
-  await requireSession();
+  await requireAny(["materials", "view"], ["production", "view"]);
   return bottlesOf(ingredientId);
 }
 
 export async function saveBottleLeft(ingredientId: string, percent: number, leftG: number) {
-  await requireSession();
+  await requireAccess("materials", "edit");
   const res = await setBottleLeft(ingredientId, percent, leftG);
   if (res.ok) revalidateAll();
   return res;
@@ -526,7 +529,7 @@ export async function saveBottleLeft(ingredientId: string, percent: number, left
  * there the next time anything doses it.
  */
 export async function addMaterialDilution(ingredientId: string, percent: number) {
-  await requireSession();
+  await requireAccess("materials", "edit");
   if (!ingredientId || !Number.isFinite(percent) || percent <= 0 || percent > 100) return;
   const db = getDb();
   const rows = await db.select().from(ingredients).where(eq(ingredients.id, ingredientId));
@@ -547,7 +550,7 @@ export async function addMaterialDilution(ingredientId: string, percent: number)
 /* ------------------------------------------------------------------ accords */
 
 export async function saveAccord(formData: FormData) {
-  await requireSession();
+  await requireAccess("accords", "edit");
   const id = str(formData.get("id")) || uid();
   const rawVersion = formData.get("version");
   const row = {
@@ -569,7 +572,7 @@ export async function saveAccord(formData: FormData) {
 }
 
 export async function branchAccord(formData: FormData) {
-  await requireSession();
+  await requireAccess("accords", "edit");
   const db = getDb();
   const parentId = str(formData.get("id"));
   const a = await db.query.accords.findFirst({ where: eq(accords.id, parentId) });
@@ -591,7 +594,7 @@ export async function branchAccord(formData: FormData) {
 }
 
 export async function deleteAccord(formData: FormData) {
-  await requireSession();
+  await requireAccess("accords", "full");
   await getDb().update(accords).set({ deletedAt: new Date() }).where(eq(accords.id, str(formData.get("id"))));
   revalidateAll();
 }
@@ -599,7 +602,7 @@ export async function deleteAccord(formData: FormData) {
 /* ----------------------------------------------------------------- formulas */
 
 export async function saveFormula(formData: FormData) {
-  await requireSession();
+  await requireAccess("formulas", "edit");
   const existingId = str(formData.get("id"));
   const id = existingId || uid();
   const row = {
@@ -634,7 +637,7 @@ export async function saveFormula(formData: FormData) {
  * unsaved change made at the bench. This writes the four fields it owns.
  */
 export async function saveFormulaMeta(formData: FormData) {
-  await requireSession();
+  await requireAccess("formulas", "edit");
   const id = str(formData.get("id"));
   if (!id) return;
   await getDb()
@@ -647,7 +650,7 @@ export async function saveFormulaMeta(formData: FormData) {
 
 /** Branches a formula into the next version, preserving lineage. */
 export async function branchFormula(formData: FormData) {
-  await requireSession();
+  await requireAccess("formulas", "edit");
   const sourceId = str(formData.get("id"));
   const db = getDb();
   const rows = await db.select().from(formulas).where(eq(formulas.id, sourceId));
@@ -668,7 +671,7 @@ export async function branchFormula(formData: FormData) {
 }
 
 export async function deleteFormula(formData: FormData) {
-  await requireSession();
+  await requireAccess("formulas", "full");
   const id = str(formData.get("id"));
   // Stock stays as it is: the batches keep their records and really used their
   // materials. Only deleting a batch gives its materials back.
@@ -711,14 +714,16 @@ async function moveItem(from: "formulas" | "accords", id: string): Promise<strin
 }
 
 export async function convertFormulaToAccord(formData: FormData) {
-  await requireSession();
+  await requireAccess("formulas", "full");
+  await requireAccess("accords", "edit");
   const newId = await moveItem("formulas", str(formData.get("id")));
   revalidateAll();
   redirect(newId ? `/accords/${newId}` : "/accords");
 }
 
 export async function convertAccordToFormula(formData: FormData) {
-  await requireSession();
+  await requireAccess("accords", "full");
+  await requireAccess("formulas", "edit");
   const newId = await moveItem("accords", str(formData.get("id")));
   revalidateAll();
   redirect(newId ? `/formulas/${newId}` : "/formulas");
@@ -726,9 +731,12 @@ export async function convertAccordToFormula(formData: FormData) {
 
 /** Makes a separate copy of a formula or accord and opens it. Its evaluations, batches and attachments stay with the original. */
 export async function duplicateItem(formData: FormData) {
-  await requireSession();
+  await requireAccess(moduleOf(formData.get("type")), "edit");
   const id = str(formData.get("id"));
-  const isAccord = str(formData.get("type")) === "accord";
+  const type = str(formData.get("type"));
+  const isAccord = type === "accord";
+  // The guard was for this type's module, so any other type must not end up copying a formula.
+  if (!isAccord && type !== "formula") throw new Error("Record not found");
   const table = isAccord ? accords : formulas;
   const db = getDb();
   const [[src], names] = await Promise.all([
@@ -746,7 +754,7 @@ export async function duplicateItem(formData: FormData) {
 /* -------------------------------------------------------------- evaluations */
 
 export async function saveEvaluation(formData: FormData) {
-  await requireSession();
+  await requireAccess("evaluations", "edit");
   const id = str(formData.get("id")) || uid();
   const row = {
     id,
@@ -767,7 +775,7 @@ export async function saveEvaluation(formData: FormData) {
 }
 
 export async function saveAccordEvaluation(formData: FormData) {
-  await requireSession();
+  await requireAccess("evaluations", "edit");
   const id = str(formData.get("id")) || uid();
   const row = {
     id,
@@ -788,33 +796,33 @@ export async function saveAccordEvaluation(formData: FormData) {
 }
 
 export async function deleteEvaluation(formData: FormData) {
-  await requireSession();
+  await requireAccess("evaluations", "full");
   await getDb().delete(evaluations).where(eq(evaluations.id, str(formData.get("id"))));
   revalidateAll();
 }
 
 export async function deleteEvaluationDirect(id: string) {
-  await requireSession();
+  await requireAccess("evaluations", "full");
   await getDb().delete(evaluations).where(eq(evaluations.id, id));
   revalidateAll();
   return { ok: true };
 }
 
 export async function deleteAccordEvaluation(formData: FormData) {
-  await requireSession();
+  await requireAccess("evaluations", "full");
   await getDb().delete(accordEvaluations).where(eq(accordEvaluations.id, str(formData.get("id"))));
   revalidateAll();
 }
 
 export async function deleteAccordEvaluationDirect(id: string) {
-  await requireSession();
+  await requireAccess("evaluations", "full");
   await getDb().delete(accordEvaluations).where(eq(accordEvaluations.id, id));
   revalidateAll();
   return { ok: true };
 }
 
 export async function restoreEvaluation(input: unknown) {
-  await requireSession();
+  await requireAccess("evaluations", "full");
   const item = RestoredEvaluation.parse(input);
   const db = getDb();
   await db.insert(evaluations).values(item).onConflictDoUpdate({ target: evaluations.id, set: item });
@@ -823,7 +831,7 @@ export async function restoreEvaluation(input: unknown) {
 }
 
 export async function restoreAccordEvaluation(input: unknown) {
-  await requireSession();
+  await requireAccess("evaluations", "full");
   const item = RestoredAccordEvaluation.parse(input);
   const db = getDb();
   await db.insert(accordEvaluations).values(item).onConflictDoUpdate({ target: accordEvaluations.id, set: item });
@@ -834,7 +842,7 @@ export async function restoreAccordEvaluation(input: unknown) {
 /* ------------------------------------------------------------------ batches */
 
 export async function saveBatch(formData: FormData) {
-  await requireSession();
+  await requireAccess("production", "edit");
   const db = getDb();
   const existingId = str(formData.get("id"));
   const id = existingId || uid();
@@ -904,7 +912,7 @@ export async function saveBatch(formData: FormData) {
 
 /** An oil's internal name alone, from its label dialog. Blank clears it. */
 export async function saveOilInternalName(oilId: string, internalName: string): Promise<{ ok: true } | { ok: false; error: string }> {
-  await requireSession();
+  await requireAccess("oils", "edit");
   const updated = await getDb()
     .update(inspiredOils)
     .set({ internalName: internalName.trim().slice(0, 120) || null, updatedAt: new Date() })
@@ -920,7 +928,7 @@ export async function saveOilInternalName(oilId: string, internalName: string): 
  * wrote, the first place its labels look. Blank clears it.
  */
 export async function saveBatchInternalName(batchId: string, internalName: string): Promise<{ ok: true } | { ok: false; error: string }> {
-  await requireSession();
+  await requireAccess("production", "edit");
   const db = getDb();
   const name = internalName.trim().slice(0, 120) || null;
   const oilId = `batch-${batchId}`;
@@ -949,7 +957,7 @@ export async function saveBatchInternalName(batchId: string, internalName: strin
 }
 
 export async function deleteBatch(formData: FormData) {
-  await requireSession();
+  await requireAccess("production", "full");
   const db = getDb();
   const id = str(formData.get("id"));
   const rows = await db.select().from(batches).where(eq(batches.id, id));
@@ -967,7 +975,7 @@ export async function deleteBatch(formData: FormData) {
 }
 
 export async function deleteBatchDirect(id: string) {
-  await requireSession();
+  await requireAccess("production", "full");
   const db = getDb();
   const rows = await db.select().from(batches).where(eq(batches.id, id));
   if (rows[0]) {
@@ -984,7 +992,7 @@ export async function deleteBatchDirect(id: string) {
 }
 
 export async function restoreBatch(input: unknown) {
-  await requireSession();
+  await requireAccess("production", "full");
   const batchData = RestoredBatch.parse(input);
   const db = getDb();
   await db.insert(batches).values({
@@ -1020,7 +1028,7 @@ export async function createQuickIngredient(
         comment?: string | null;
       },
 ): Promise<string> {
-  await requireSession();
+  await requireAccess("materials", "edit");
   const data = typeof input === "string" ? { name: input } : input;
   const id = uid();
   await getDb().insert(ingredients).values({
@@ -1054,7 +1062,8 @@ const ImportedLine = z.object({
 
 /** Saves an imported formula or accord with the materials it adds to the wishlist. All of it is written, or none. */
 export async function importComposition(input: { target: "formula" | "accord"; name: string; lines: unknown[] }): Promise<{ ok: true; path: string } | { ok: false; error: string }> {
-  await requireSession();
+  await requireAccess(moduleOf(input.target), "edit");
+  if (input.target !== "accord" && input.target !== "formula") return { ok: false, error: "Choose a formula or an accord to import into." };
   const parsed = z.array(ImportedLine).min(1).max(500).safeParse(input.lines);
   if (!parsed.success) return { ok: false, error: "A line is missing its amount or material. Check the lines and try again." };
   const { materials, components } = planImport(parsed.data, uid);
@@ -1092,8 +1101,8 @@ export async function importComposition(input: { target: "formula" | "accord"; n
 
 /** Looked up on demand by the material editor. */
 export async function lookupWhereUsed(ingredientId: string) {
-  await requireSession();
-  return whereUsedQuery(ingredientId);
+  const user = await requireAccess("materials", "view");
+  return visibleUse(permissionsOf(user), await whereUsedQuery(ingredientId));
 }
 
 export type WeighRecordInput = {
@@ -1113,7 +1122,7 @@ export type WeighRecordInput = {
 };
 
 export async function recordWeighBatch(data: WeighRecordInput) {
-  await requireSession();
+  await requireAccess("production", "edit");
   const db = getDb();
   const fRows = await db.select().from(formulas).where(eq(formulas.id, data.formulaId));
   const formula = fRows[0];
@@ -1196,8 +1205,12 @@ export async function recordWeighBatch(data: WeighRecordInput) {
 }
 
 export async function lookupStockTransactions(ingredientId: string, limit = 50) {
-  await requireSession();
-  return listStockTransactions(ingredientId, limit);
+  const user = await requireAccess("materials", "view");
+  const p = permissionsOf(user);
+  const rows = await listStockTransactions(ingredientId, limit);
+  // The note on a movement names the batch or the oil it was for.
+  const hidden = (refType: string | null) => (refType === "batch" && !allows(p, "production", "view")) || (refType === "oil_run" && !mayName(p, "oils"));
+  return rows.map((t) => (hidden(t.refType) ? { ...t, refId: null, note: null } : t));
 }
 
 /* -------------------------------------------------------------------- rates */
@@ -1208,7 +1221,7 @@ export async function lookupStockTransactions(ingredientId: string, limit = 50) 
  * actually charged, card fee and all, is the true cost of the material.
  */
 export async function saveManualRate(formData: FormData): Promise<boolean> {
-  await requireSession();
+  await requireAccess("settings", "edit");
   const code = str(formData.get("code")).toUpperCase();
   const rate = num(formData.get("aedPerUnit"));
   if (code === BASE || !(code in FALLBACK_RATES) || !(rate > 0) || !Number.isFinite(rate)) return false;
@@ -1220,7 +1233,7 @@ export async function saveManualRate(formData: FormData): Promise<boolean> {
 
 /** Drops the override and lets the feed set this rate again. */
 export async function clearRateOverride(formData: FormData) {
-  await requireSession();
+  await requireAccess("settings", "edit");
   const code = str(formData.get("code")).toUpperCase();
   if (!code) return;
   await clearManualRate(code);
@@ -1233,13 +1246,15 @@ export async function clearRateOverride(formData: FormData) {
 /* ----------------------------------------------------------------- settings */
 
 export async function saveSettings(formData: FormData) {
-  await requireSession();
+  const user = await requireAccess("settings", "edit");
   const db = getDb();
   const current = await db.select().from(settings).limit(1).then(r => r[0] || {});
 
   // The browser is never sent a saved provider key, so the field arrives blank
   // unless a new one was typed. Blank keeps what is stored; the checkbox clears.
+  // Keys and the model are the superadmin's: anybody else's save keeps them.
   const providerKey = (field: "googleApiKey" | "openaiApiKey" | "anthropicApiKey", clearField: string) => {
+    if (!isOwner(user)) return current[field];
     if (str(formData.get(clearField)) === "1") return "";
     const typed = str(formData.get(field));
     return typed === "" ? current[field] : typed;
@@ -1286,7 +1301,7 @@ export async function saveSettings(formData: FormData) {
     defaultTargetMargin: formData.has("defaultTargetMargin") ? num(formData.get("defaultTargetMargin"), 50) : current.defaultTargetMargin,
 
     // Integrations & Account
-    aiModel: formData.has("aiModel") ? formData.get("aiModel")?.toString() : current.aiModel,
+    aiModel: isOwner(user) && formData.has("aiModel") ? formData.get("aiModel")?.toString() : current.aiModel,
     googleApiKey: providerKey("googleApiKey", "clearGoogleApiKey"),
     openaiApiKey: providerKey("openaiApiKey", "clearOpenaiApiKey"),
     anthropicApiKey: providerKey("anthropicApiKey", "clearAnthropicApiKey"),
@@ -1304,18 +1319,17 @@ export async function saveSettings(formData: FormData) {
 }
 
 
-import { lookupMaterialInfo, readSupplierLinks } from "./enrich";
-import { fillsFor, IDENTITY_KEYS, mergeFills, stillFitting, type Fill } from "@/lib/materialFill";
-import { infoPage } from "@/lib/shopPrice";
+import { mergeFills, stillFitting, type Fill } from "@/lib/materialFill";
 
 export async function bulkEditIngredients(ids: string[], updates: Partial<typeof ingredients.$inferInsert>) {
-  await requireSession();
+  await requireAccess("materials", "edit");
   IdList.parse(ids);
   const db = getDb();
   // Filter out undefined values to only update what was provided. A row's
-  // identity and creation date are not something an edit may change.
+  // identity and creation date are not something an edit may change, and
+  // deleting or putting back needs more than edit.
   const given: Partial<typeof ingredients.$inferInsert> = Object.fromEntries(
-    Object.entries(updates).filter(([k, v]) => v !== undefined && k !== "id" && k !== "createdAt"),
+    Object.entries(updates).filter(([k, v]) => v !== undefined && k !== "id" && k !== "createdAt" && k !== "deletedAt"),
   );
   const named = given.maker || given.origin || given.type || given.family;
   const cleanUpdates = named ? spellMaterial(given, await loadListNames()) : given;
@@ -1327,37 +1341,9 @@ export async function bulkEditIngredients(ids: string[], updates: Partial<typeof
   revalidateAll();
 }
 
-/** Looks a material up and says what could change. Saves nothing: the owner ticks what to keep. */
-export async function suggestForIngredient(id: string, identityOnly = false, skipShops: string[] = []) {
-  await requireSession();
-  const [ing] = await getDb().select().from(ingredients).where(eq(ingredients.id, id));
-  if (!ing) return { ok: false as const, name: "One material", error: "It is no longer in the library.", refused: [] as string[] };
-  const mine = { name: ing.name, synonym: ing.synonym ?? "", cas: ing.cas ?? "" };
-  const links = [...ing.suppliers].sort((a, b) => Number(!!b.preferred) - Number(!!a.preferred)).flatMap((s) => (s.url && infoPage(s.url) ? [s.url] : []));
-  let res: Awaited<ReturnType<typeof lookupMaterialInfo>> & { refused?: string[] };
-  if (identityOnly) res = await readSupplierLinks({ ...mine, links }, skipShops);
-  else {
-    res = await lookupMaterialInfo({ ...mine, link: links[0] ?? "" });
-  }
-  const refused = res.refused ?? [];
-  if (!res.ok || !res.suggestion) return { ok: false as const, name: ing.name, error: res.error ?? "Lookup failed.", refused };
-  const fills = fillsFor(ing, spellMaterial(res.suggestion as { maker: string | null; origin: string | null; type?: string; family?: string }, await loadListNames()) as typeof res.suggestion);
-  return {
-    ok: true as const,
-    name: ing.name,
-    source: res.model ?? "the lookup",
-    confidence: res.suggestion.confidence,
-    warning: res.suggestion.notesForUser,
-    sources: res.sources ?? [],
-    fromMemory: !!res.fromMemory,
-    refused,
-    fills: identityOnly ? fills.filter((f) => IDENTITY_KEYS.includes(f.key) && (f.empty || f.key !== "synonym")) : fills,
-  };
-}
-
 /** Saves the ticked values of many materials at once. A box changed since the owner looked keeps what it holds now. */
 export async function saveFills(items: { id: string; fills: Fill[] }[]): Promise<{ saved: number; kept: number }> {
-  await requireSession();
+  await requireAccess("materials", "edit");
   if (items.length === 0) return { saved: 0, kept: 0 };
   const db = getDb();
   const [rows, names] = await Promise.all([db.select().from(ingredients).where(inArray(ingredients.id, IdList.parse(items.map((i) => i.id)))), loadListNames()]);
@@ -1377,7 +1363,7 @@ export async function saveFills(items: { id: string; fills: Fill[] }[]): Promise
 }
 
 export async function bulkDelete(type: "ingredients" | "formulas" | "accords" | "inspiredOils", ids: string[]) {
-  await requireSession();
+  await requireAccess(moduleOf(type), "full");
   IdList.parse(ids);
   const db = getDb();
   if (type === "ingredients") {
@@ -1399,7 +1385,7 @@ export async function bulkDelete(type: "ingredients" | "formulas" | "accords" | 
  * that has been restored since the page was opened.
  */
 export async function eraseMaterials(ids: string[]): Promise<{ erased: number }> {
-  await requireSession();
+  await requireOwner();
   IdList.parse(ids);
   const use = materialUse(await listMaterialUses());
   const free = ids.filter((id) => !use.get(id)?.neededBy.size);
@@ -1417,7 +1403,7 @@ export async function eraseMaterials(ids: string[]): Promise<{ erased: number }>
 }
 
 export async function restoreItems(type: "ingredients" | "formulas" | "accords" | "inspiredOils", ids: string[]) {
-  await requireSession();
+  await requireAccess(moduleOf(type), "full");
   IdList.parse(ids);
   const db = getDb();
   if (type === "ingredients") {
@@ -1445,11 +1431,13 @@ async function moveItems(from: "formulas" | "accords", ids: string[]) {
 
 /** Both return each original with what it became, so the move can be undone. */
 export async function bulkConvertFormulasToAccords(ids: string[]) {
-  await requireSession();
+  await requireAccess("formulas", "full");
+  await requireAccess("accords", "edit");
   return moveItems("formulas", ids);
 }
 
 export async function bulkConvertAccordsToFormulas(ids: string[]) {
-  await requireSession();
+  await requireAccess("accords", "full");
+  await requireAccess("formulas", "edit");
   return moveItems("accords", ids);
 }

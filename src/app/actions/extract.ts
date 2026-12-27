@@ -1,6 +1,6 @@
 "use server";
 
-import { requireSession } from "@/lib/auth";
+import { requireAny } from "@/lib/auth";
 
 import { generateText, Output } from "ai";
 import { z } from "zod";
@@ -72,7 +72,7 @@ export type ExtractResult = { ok: true; doc: ScannedDoc } | { ok: false; error: 
 
 /** Never throws for a failed scan: on the live site a thrown message reaches the owner blanked out. */
 export async function extractFromDocument(formData: FormData): Promise<ExtractResult> {
-  await requireSession();
+  await requireAny(["materials", "edit"], ["oils", "edit"], ["formulas", "edit"], ["accords", "edit"]);
   const file = formData.get("file");
   if (!(file instanceof File) || file.size === 0) return { ok: false, error: "Choose a photo or a PDF." };
   // The import screens only send images and PDFs; anything else is read locally.

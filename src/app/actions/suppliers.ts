@@ -4,7 +4,7 @@ import { eq } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
 import { getDb } from "@/db";
 import { settings } from "@/db/schema";
-import { requireSession } from "@/lib/auth";
+import { requireAccess } from "@/lib/auth";
 import { readSitemapIndex } from "@/lib/shopSearch";
 import { fetchSupplierHtml } from "@/lib/supplierSource";
 import { BUILT_IN, hostOf, parseSuppliers, siteOf, supplierProblem, type Supplier } from "@/lib/suppliers";
@@ -39,7 +39,7 @@ async function checkShop(site: string): Promise<{ site: string; reads: boolean }
 }
 
 export async function addSupplier(typedName: string, typedSite: string): Promise<SupplierResult> {
-  await requireSession();
+  await requireAccess("settings", "edit");
   const name = String(typedName).replace(/\s+/g, " ").trim();
   const site = String(typedSite).trim() ? siteOf(String(typedSite)) : "";
   try {
@@ -69,7 +69,7 @@ export async function addSupplier(typedName: string, typedSite: string): Promise
 
 /** Takes a supplier off the list. Materials keep their rows, links and prices. */
 export async function removeSupplier(name: string): Promise<SupplierResult> {
-  await requireSession();
+  await requireAccess("settings", "full");
   try {
     await save((await saved()).filter((s) => s.name !== name));
     return { ok: true, message: `${name} removed. Your materials keep its prices.` };

@@ -3,12 +3,12 @@
 import { revalidatePath } from "next/cache";
 import { getDb } from "@/db";
 import { settings } from "@/db/schema";
-import { requireSession } from "@/lib/auth";
+import { requireAccess } from "@/lib/auth";
 import { parseLookup, type LookupSettings } from "@/lib/lookupSettings";
 
 /** Saves which sources a lookup uses, and in what order. */
 export async function saveLookupOrder(next: LookupSettings): Promise<{ ok: boolean; message: string }> {
-  await requireSession();
+  await requireAccess("settings", "edit");
   if (!Array.isArray(next?.order) || !next.order.some((s) => s?.on)) return { ok: false, message: "Keep at least one source on." };
   try {
     const lookupOrder = JSON.stringify(parseLookup(JSON.stringify(next)));

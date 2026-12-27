@@ -47,7 +47,7 @@ test("a busy AI and an empty allowance are told apart", () => {
 test("an oil's photo is checked by its contents and needs a sign-in", () => {
   const src = read("app", "actions", "photo.ts");
   const body = src.slice(src.indexOf("export async function saveOilPhoto("));
-  assert.ok(body.indexOf("requireSession()") > 0 && body.includes("photoType(") && body.includes("MAX_PHOTO_BYTES"));
+  assert.ok(body.indexOf("requireAccess(") > 0 && body.includes("photoType(") && body.includes("MAX_PHOTO_BYTES"));
 });
 
 test("photos are matched by the perfume's own words, the right brand first", () => {

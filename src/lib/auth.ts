@@ -15,6 +15,7 @@ import {
   readPending,
   readSession,
 } from "./session";
+import { ALL_FULL, allows, parsePermissions, type ModuleKey, type Need, type Permissions } from "./permissions";
 import { nextStep } from "./signInStep";
 import { findUserById } from "./users";
 
@@ -63,7 +64,7 @@ export async function hasSession(): Promise<boolean> {
 }
 
 /**
- * The first line of every page and every server action.
+ * The first line of every page. An action asks for more: requireAccess below.
  *
  * The proxy turns signed-out visitors away too, but a server action is a POST
  * that can be aimed at any route, so the check that counts is the one made
@@ -84,6 +85,25 @@ export async function requireOwner(): Promise<SignedInUser> {
   if (!isOwner(user)) redirect("/");
   return user;
 }
+
+/** What this person may do now. The superadmin may do everything, whatever is stored. */
+export const permissionsOf = (user: Pick<SignedInUser, "role" | "permissions">): Permissions =>
+  isOwner(user) ? ALL_FULL : parsePermissions(user.permissions);
+
+/**
+ * The first line of every action that belongs to a module: at least this level
+ * in one of these. It refuses by throwing, so never call it inside a try.
+ */
+export async function requireAny(...rules: [ModuleKey, Need][]): Promise<SignedInUser> {
+  const user = await requireSession();
+  const p = permissionsOf(user);
+  if (!rules.some(([module, need]) => allows(p, module, need))) redirect("/no-access");
+  return user;
+}
+
+/** The same for one module. Null is a type the app does not know, refused to everybody. */
+export const requireAccess = (module: ModuleKey | null, need: Need): Promise<SignedInUser> =>
+  module ? requireAny([module, need]) : requireAny();
 
 const cookieOptions = (path: string, maxAge: number) => ({
   httpOnly: true,

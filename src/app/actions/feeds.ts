@@ -1,6 +1,6 @@
 "use server";
 
-import { requireSession } from "@/lib/auth";
+import { requireAccess } from "@/lib/auth";
 
 import { revalidatePath } from "next/cache";
 import { desc, eq, inArray } from "drizzle-orm";
@@ -15,7 +15,7 @@ const str = (v: FormDataEntryValue | null) => (v == null ? "" : String(v).trim()
 const KEEP_PER_FEED = 40;
 
 export async function addFeed(formData: FormData) {
-  await requireSession();
+  await requireAccess("feeds", "edit");
   const db = getDb();
   const raw = str(formData.get("url"));
   const category = str(formData.get("category")) || "general";
@@ -62,14 +62,14 @@ export async function addFeed(formData: FormData) {
 }
 
 export async function removeFeed(formData: FormData) {
-  await requireSession();
+  await requireAccess("feeds", "full");
   await getDb().delete(feeds).where(eq(feeds.id, str(formData.get("id"))));
   revalidatePath("/feeds");
   revalidatePath("/");
 }
 
 export async function removeFeedDirect(id: string) {
-  await requireSession();
+  await requireAccess("feeds", "full");
   await getDb().delete(feeds).where(eq(feeds.id, id));
   revalidatePath("/feeds");
   revalidatePath("/");
@@ -90,7 +90,7 @@ const RestoredFeed = z.object({
 });
 
 export async function restoreFeed(input: unknown) {
-  await requireSession();
+  await requireAccess("feeds", "full");
   const feed = RestoredFeed.parse(input);
   await getDb().insert(feeds).values(feed).onConflictDoUpdate({ target: feeds.id, set: feed });
   revalidatePath("/feeds");
@@ -99,7 +99,7 @@ export async function restoreFeed(input: unknown) {
 }
 
 export async function toggleFeed(formData: FormData) {
-  await requireSession();
+  await requireAccess("feeds", "edit");
   const db = getDb();
   const id = str(formData.get("id"));
   const rows = await db.select().from(feeds).where(eq(feeds.id, id));
@@ -172,7 +172,7 @@ async function refreshOne(id: string) {
 
 /** Refreshes every enabled feed. Safe to call from a cron or a button. */
 export async function refreshAllFeeds() {
-  await requireSession();
+  await requireAccess("feeds", "edit");
   const db = getDb();
   const enabled = await db.select().from(feeds).where(eq(feeds.enabled, true));
   // Sequential on purpose: a handful of feeds, and it keeps one slow host from

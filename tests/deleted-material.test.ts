@@ -27,7 +27,7 @@ test("putting a material back restores it and refreshes what the page knows", ()
   assert.ok(button.includes("router.refresh()"));
   const actions = read("app", "actions", "index.ts");
   const from = actions.indexOf("export async function restoreItems(");
-  assert.ok(actions.slice(from, from + 200).includes("await requireSession();"), "only for someone signed in");
+  assert.ok(actions.slice(from, from + 200).includes('await requireAccess(moduleOf(type), "full");'), "only for someone who may delete");
 });
 
 test("opening a material that is not in the library says so before anything is edited", () => {
@@ -43,7 +43,7 @@ test("only one action erases a material, and never one a formula needs", () => {
   assert.equal(erasers.length, 1, "everything else only hides them");
   const actions = read("app", "actions", "index.ts");
   const erase = actions.slice(actions.indexOf("export async function eraseMaterials("), actions.indexOf("export async function restoreItems("));
-  assert.ok(erase.includes("await requireSession();"), "only for someone signed in");
+  assert.ok(erase.includes("await requireOwner();"), "only for the superadmin");
   assert.ok(erase.indexOf("neededBy.size") > -1 && erase.indexOf("neededBy.size") < erase.indexOf(".delete(ingredients)"), "use is checked on the server first");
   assert.ok(erase.includes("isNotNull(ingredients.deletedAt)"), "and only an already deleted one goes");
 });

@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import type { Ingredient, StockTransaction, SupplierOffer } from "@/db/schema";
-import type { WhereUsed } from "@/db/queries";
+import type { VisibleUse } from "@/lib/permissions";
 import { deleteIngredient, lookupWhereUsed, saveIngredient, receiveOrder, adjustStock, lookupStockTransactions } from "@/app/actions";
 import { Modal } from "./Modal";
 import { FamilyTile } from "./icons";
@@ -63,7 +63,7 @@ function MaterialView({
   onFindPhoto: () => void;
   photo: MaterialPhotoState;
   library: Ingredient[];
-  used: WhereUsed | null;
+  used: VisibleUse | null;
   usedLoading: boolean;
   onEdit: (section?: SectionKey) => void;
   onEnrich: () => void;
@@ -145,7 +145,7 @@ function MaterialView({
   const allergens = EU_ALLERGENS.filter((a) => spec.allergens.includes(a.key));
   const ifraKnown = spec.ifraStatus != null || ifraLimit != null;
   const isMissingSafety = !i.cas || (spec.ifraStatus == null && i.ifraLimit == null);
-  const formulaCount = (used?.formulas?.length ?? 0) + (used?.accords?.length ?? 0);
+  const formulaCount = used ? used.formulas.length + used.hidden.formulas + used.accords.length + used.hidden.accords : 0;
   const audit = auditNote(i.priceOriginal, i.priceCurrency);
 
   return (
@@ -721,14 +721,14 @@ export function MaterialModal({
   const editRef = useRef<HTMLButtonElement>(null);
   /** True once this material has been edited, so focus knows where to return. */
   const cameFromEdit = useRef(false);
-  const [used, setUsed] = useState<WhereUsed | null>(null);
+  const [used, setUsed] = useState<VisibleUse | null>(null);
   const [usedLoading, setUsedLoading] = useState(false);
   const [saving, setSaving] = useState(false);
   const [saveError, setSaveError] = useState<string | null>(null);
   /** Where the user was heading when unsaved changes stopped them. */
   const [leaving, setLeaving] = useState<"close" | "view" | null>(null);
   /** What still doses this material, when a delete was refused. */
-  const [blocked, setBlocked] = useState<{ formulas: string[]; accords: string[] } | null>(null);
+  const [blocked, setBlocked] = useState<{ formulas: string[]; accords: string[]; hidden: VisibleUse["hidden"] } | null>(null);
   const [deleting, setDeleting] = useState(false);
   const [deleteConfirmOpen, setDeleteConfirmOpen] = useState(false);
 
@@ -1024,6 +1024,11 @@ export function MaterialModal({
               {blocked.accords.length > 0 && (
                 <p className="mt-0.5 text-[11px] text-dim">
                   <span className="text-mute">Accords:</span> {blocked.accords.join(", ")}
+                </p>
+              )}
+              {blocked.hidden.formulas + blocked.hidden.accords > 0 && (
+                <p className="mt-0.5 text-[11px] text-dim">
+                  <span className="text-mute">Not shown to you:</span> {[blocked.hidden.formulas && `${blocked.hidden.formulas} ${blocked.hidden.formulas === 1 ? "formula" : "formulas"}`, blocked.hidden.accords && `${blocked.hidden.accords} ${blocked.hidden.accords === 1 ? "accord" : "accords"}`].filter(Boolean).join(", ")}
                 </p>
               )}
               <div className="mt-2 flex flex-wrap gap-2">

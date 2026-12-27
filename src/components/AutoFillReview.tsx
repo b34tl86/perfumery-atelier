@@ -1,7 +1,8 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { saveFills, suggestForIngredient } from "@/app/actions";
+import { saveFills } from "@/app/actions";
+import { suggestForIngredient } from "@/app/actions/enrich";
 import { LookupSources } from "./LookupSources";
 import { Button } from "./ui";
 import { Modal } from "./Modal";

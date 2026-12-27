@@ -1,14 +1,19 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
+import { parsePermissions } from "../src/lib/permissions";
 
 // The real modules need a signed-in request and a database, so stand-ins take their place.
 const stub = (path: string, exports: object) => {
   const id = require.resolve(path);
   require.cache[id] = { id, filename: id, loaded: true, exports } as NodeJS.Module;
 };
-let session = async () => ({});
-stub("../src/lib/auth", { requireSession: () => session() });
+let session = async () => ({ role: "member", permissions: '{"formulas":"edit"}' });
+stub("../src/lib/auth", {
+  requireSession: () => session(),
+  requireAccess: () => session(),
+  permissionsOf: (user: { permissions: string }) => parsePermissions(user.permissions),
+});
 stub("../src/db/queries", {
   listIngredients: async () => [{ id: "eug", name: "Eugenol" }],
   listAccords: async () => [{ id: "amb", name: "Amber base" }],
@@ -30,10 +35,10 @@ const errorOf = async (input: Parameters<typeof askAboutFormula>[0]) => {
   return result.ok ? "" : result.error;
 };
 
-test("the question asks for a session first and never writes", () => {
+test("the question asks for access first and never writes", () => {
   const source = readFileSync(new URL("../src/lib/askAboutFormula.ts", import.meta.url), "utf8");
   assert.doesNotMatch(source, /"use server"/, "a server action would hold up Save while the AI thinks");
-  const session = source.indexOf("await requireSession()");
+  const session = source.indexOf('await requireAccess("formulas", "edit")');
   assert.ok(session >= 0 && session < source.indexOf("safeParse"));
   assert.doesNotMatch(source, /\.(insert|update|delete)\(|revalidate/);
 });
@@ -65,6 +70,17 @@ test("a signed-out request is turned away before its body is read", async (t) =>
   t.after(() => (session = signedIn));
   await assert.rejects(route.POST(new Request("http://x.test/api/assistant", { method: "POST" })), /redirect to \/login/);
   assert.equal(read.mock.callCount(), 0);
+});
+
+test("somebody who may only read formulas is refused before the body is read", async (t) => {
+  const read = t.mock.method(Request.prototype, "json", async () => null);
+  const editor = session;
+  session = async () => ({ role: "member", permissions: '{"formulas":"view","materials":"full"}' });
+  t.after(() => (session = editor));
+  const res = await route.POST(new Request("http://x.test/api/assistant", { method: "POST" }));
+  assert.equal(res.status, 403);
+  assert.equal(read.mock.callCount(), 0);
+  assert.equal(JSON.parse(await res.text()).ok, false);
 });
 
 test("any other refusal says to ask again", async () => {

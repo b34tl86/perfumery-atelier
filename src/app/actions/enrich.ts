@@ -1,9 +1,14 @@
 "use server";
 
+import { eq } from "drizzle-orm";
+import { getDb } from "@/db";
+import { ingredients } from "@/db/schema";
 import { getSettings, loadListNames, loadSuppliers } from "@/db/queries";
 import { getAICandidates, savedKeys } from "@/lib/aiWrapper";
 import { askEach } from "@/lib/askAssistant";
-import { requireSession } from "@/lib/auth";
+import { requireAccess, requireAny } from "@/lib/auth";
+import { fillsFor, IDENTITY_KEYS } from "@/lib/materialFill";
+import { spellMaterial } from "@/lib/materialLists";
 import { askAboutMaterial, Suggested, type Source, type SuggestedMaterial } from "@/lib/materialLookup";
 import { findOnGoodScents, GOOD_SCENTS } from "@/lib/goodScents";
 import { casByName, lookupOnline } from "@/lib/onlineLookup";
@@ -30,8 +35,7 @@ export interface EnrichResult {
 const LIST_KEPT_SECONDS = 7 * 24 * 60 * 60;
 
 /** Finds the material's page on The Good Scents Company and reads its values; no AI involved. */
-export async function lookupGoodScents(material: { name: string; synonym: string; cas: string }): Promise<EnrichResult> {
-  await requireSession();
+async function lookupGoodScents(material: { name: string; synonym: string; cas: string }): Promise<EnrichResult> {
   if (!material.name.trim()) return { ok: false, error: "Enter a material name first." };
   try {
     const found = await findOnGoodScents(
@@ -88,8 +92,7 @@ async function readDetails(at: NonNullable<ReturnType<typeof infoPage>>, materia
  * The first page that is surely this material is used. `skip` names shops that
  * have refused, which are not asked again.
  */
-export async function readSupplierLinks(material: { name: string; synonym: string; cas: string; links: string[] }, skip: string[]): Promise<EnrichResult & { refused: string[] }> {
-  await requireSession();
+async function readSupplierLinks(material: { name: string; synonym: string; cas: string; links: string[] }, skip: string[]): Promise<EnrichResult & { refused: string[] }> {
   const refused: string[] = [];
   let doubtful: EnrichResult | null = null;
   let error = "";
@@ -118,8 +121,7 @@ export async function readSupplierLinks(material: { name: string; synonym: strin
  * Looks a material up in the sources the owner chose in Settings, in their
  * order. AI is among them only when it was switched on there.
  */
-export async function lookupMaterialInfo(material: { name: string; synonym: string; cas: string; link: string }): Promise<EnrichResult> {
-  await requireSession();
+async function readSources(material: { name: string; synonym: string; cas: string; link: string }): Promise<EnrichResult> {
   if (!material.name.trim()) return { ok: false, error: "Enter a material name first." };
   await loadSuppliers();
   const settings = await getSettings();
@@ -146,6 +148,40 @@ export async function lookupMaterialInfo(material: { name: string; synonym: stri
   });
 }
 
+/** Looks up the material being typed in the editor. */
+export async function lookupMaterialInfo(material: { name: string; synonym: string; cas: string; link: string }): Promise<EnrichResult> {
+  await requireAccess("materials", "edit");
+  return readSources(material);
+}
+
+/** Looks a material up and says what could change. Saves nothing: the owner ticks what to keep. */
+export async function suggestForIngredient(id: string, identityOnly = false, skipShops: string[] = []) {
+  await requireAccess("materials", "edit");
+  const [ing] = await getDb().select().from(ingredients).where(eq(ingredients.id, id));
+  if (!ing) return { ok: false as const, name: "One material", error: "It is no longer in the library.", refused: [] as string[] };
+  const mine = { name: ing.name, synonym: ing.synonym ?? "", cas: ing.cas ?? "" };
+  const links = [...ing.suppliers].sort((a, b) => Number(!!b.preferred) - Number(!!a.preferred)).flatMap((s) => (s.url && infoPage(s.url) ? [s.url] : []));
+  let res: Awaited<ReturnType<typeof readSources>> & { refused?: string[] };
+  if (identityOnly) res = await readSupplierLinks({ ...mine, links }, skipShops);
+  else {
+    res = await readSources({ ...mine, link: links[0] ?? "" });
+  }
+  const refused = res.refused ?? [];
+  if (!res.ok || !res.suggestion) return { ok: false as const, name: ing.name, error: res.error ?? "Lookup failed.", refused };
+  const fills = fillsFor(ing, spellMaterial(res.suggestion as { maker: string | null; origin: string | null; type?: string; family?: string }, await loadListNames()) as typeof res.suggestion);
+  return {
+    ok: true as const,
+    name: ing.name,
+    source: res.model ?? "the lookup",
+    confidence: res.suggestion.confidence,
+    warning: res.suggestion.notesForUser,
+    sources: res.sources ?? [],
+    fromMemory: !!res.fromMemory,
+    refused,
+    fills: identityOnly ? fills.filter((f) => IDENTITY_KEYS.includes(f.key) && (f.empty || f.key !== "synonym")) : fills,
+  };
+}
+
 export interface ShopPriceResult {
   shop?: string;
   packs: ShopPack[];
@@ -166,7 +202,7 @@ async function shopTurn(shop: string) {
 
 /** The packs and prices on a supplier's product page. Reads only; nothing is saved. */
 export async function getShopPrice(link: string): Promise<ShopPriceResult> {
-  await requireSession();
+  await requireAny(["materials", "edit"], ["shopping", "edit"]);
   await loadSuppliers();
   const product = photoPage(String(link));
   const failed = (error: string): ShopPriceResult => ({ packs: [], currency: "", error });
@@ -197,7 +233,7 @@ export interface ShopSearchResult {
 
 /** What the chosen shops sell under a material's names. One shop failing does not hold up the rest. Reads only; nothing is saved. */
 export async function findAtShops(query: string, shops: string[]): Promise<ShopSearchResult[]> {
-  await requireSession();
+  await requireAny(["materials", "edit"], ["shopping", "edit"]);
   await loadSuppliers();
   const terms = searchTerms(String(query).slice(0, 400));
   if (terms.length === 0) return [];
@@ -215,7 +251,6 @@ export async function findAtShops(query: string, shops: string[]): Promise<ShopS
 
 /** Keyless lookup from PubChem and Wikipedia; no AI involved. */
 async function lookupMaterialOnline(name: string): Promise<EnrichResult> {
-  await requireSession();
   const subject = name.trim();
   if (!subject) return { ok: false, error: "Enter a material name first." };
   try {

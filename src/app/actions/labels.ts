@@ -2,11 +2,12 @@
 
 import { and, eq, isNull } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
-import { requireSession } from "@/lib/auth";
+import { permissionsOf, requireAccess, requireAny } from "@/lib/auth";
 import { getDb } from "@/db";
 import { brandAssets, labelTemplates } from "@/db/schema";
 import { getSettings } from "@/db/queries";
 import { assetUsage, checkBrandAsset } from "@/lib/brandAssets";
+import { allows } from "@/lib/permissions";
 import { parseLayout, parsePaper, type Layout } from "@/lib/labelTemplate";
 
 const refresh = () => {
@@ -16,7 +17,7 @@ const refresh = () => {
 
 /** Upload a font or image to the brand library. Fields: file, name. */
 export async function uploadBrandAsset(formData: FormData): Promise<{ ok: boolean; error?: string; id?: string }> {
-  await requireSession();
+  await requireAny(["labels", "edit"], ["settings", "edit"]);
   const file = formData.get("file");
   if (!(file instanceof File)) return { ok: false, error: "Choose a file to upload." };
   const check = checkBrandAsset({ name: file.name, size: file.size });
@@ -44,7 +45,7 @@ export async function uploadBrandAsset(formData: FormData): Promise<{ ok: boolea
 
 /** Delete an asset, unless a template or a print setting still uses it. */
 export async function deleteBrandAsset(id: string): Promise<{ ok: boolean; error?: string }> {
-  await requireSession();
+  const user = await requireAny(["labels", "full"], ["settings", "full"]);
   try {
     const db = getDb();
     const [rows, settings] = await Promise.all([
@@ -59,6 +60,7 @@ export async function deleteBrandAsset(id: string): Promise<{ ok: boolean; error
       }
     });
     const used = assetUsage(id, templates, settings);
+    if (used.length && !allows(permissionsOf(user), "labels", "view")) return { ok: false, error: "Still used by a label template or a print setting. It cannot be deleted yet." };
     if (used.length) return { ok: false, error: `Still used by: ${used.join(", ")}. Change those first.` };
     await db.delete(brandAssets).where(eq(brandAssets.id, id));
     refresh();
@@ -81,7 +83,7 @@ function cleanName(name: unknown): string | null {
 
 /** Create (no id) or update a template. Paper and layout are checked here, whatever the browser sent. */
 export async function saveLabelTemplate(input: { id?: string; name: string; paper: unknown; layout: unknown }): Promise<Result> {
-  await requireSession();
+  await requireAccess("labels", "edit");
   const name = cleanName(input.name);
   if (!name) return { ok: false, error: "A template name is 1 to 80 characters." };
   let paper, layout;
@@ -111,7 +113,7 @@ export async function saveLabelTemplate(input: { id?: string; name: string; pape
 
 /** A copy of the saved template, named "<name> copy". */
 export async function duplicateLabelTemplate(id: string): Promise<Result> {
-  await requireSession();
+  await requireAccess("labels", "edit");
   try {
     const db = getDb();
     const [row] = await db.select().from(labelTemplates).where(live(id));
@@ -127,7 +129,7 @@ export async function duplicateLabelTemplate(id: string): Promise<Result> {
 }
 
 export async function renameLabelTemplate(id: string, name: string): Promise<Result> {
-  await requireSession();
+  await requireAccess("labels", "edit");
   const clean = cleanName(name);
   if (!clean) return { ok: false, error: "A template name is 1 to 80 characters." };
   try {
@@ -143,7 +145,7 @@ export async function renameLabelTemplate(id: string, name: string): Promise<Res
 
 /** Soft delete: the row stays, so a template can still be recovered. */
 export async function deleteLabelTemplate(id: string): Promise<Result> {
-  await requireSession();
+  await requireAccess("labels", "full");
   try {
     await getDb().update(labelTemplates).set({ deletedAt: new Date() }).where(live(id));
     revalidatePath("/labels");

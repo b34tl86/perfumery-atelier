@@ -50,7 +50,7 @@ test("a scan asks every AI in turn and returns its error, and a save is all or n
   const save = read("app", "actions", "index.ts");
   const from = save.indexOf("export async function importComposition(");
   const body = save.slice(from, save.indexOf("\n}\n", from));
-  assert.ok(body.includes("await requireSession();") && body.includes("db.batch(["));
+  assert.ok(body.includes("await requireAccess(moduleOf(input.target)") && body.includes("db.batch(["));
 });
 
 test("a strength no bottle can have is set to neat or stops the line", () => {

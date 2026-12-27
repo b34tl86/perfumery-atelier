@@ -2,12 +2,13 @@ import { getFormula, getSettings, listAccords, listEvaluations, listIngredients 
 import type { Component } from "@/db/schema";
 import { getAICandidates, savedKeys } from "@/lib/aiWrapper";
 import { askAssistant } from "@/lib/askAssistant";
-import { requireSession } from "@/lib/auth";
+import { permissionsOf, requireAccess } from "@/lib/auth";
+import { allows } from "@/lib/permissions";
 import { AskInput, checkChanges, describeSheet, type AssistantReply, type Turn } from "@/lib/formulaAssistant";
 
 /** Asks the AI about the formula on screen. Reads only: the owner applies changes. */
 export async function askAboutFormula(input: { formulaId: string; components: Component[]; concentration: number; turns: Turn[] }): Promise<AssistantReply> {
-  await requireSession();
+  const user = await requireAccess("formulas", "edit");
 
   const request = AskInput.safeParse(input);
   if (!request.success) {
@@ -34,7 +35,7 @@ export async function askAboutFormula(input: { formulaId: string; components: Co
     if (!formula) return { ok: false, error: "This formula no longer exists." };
 
     // Deleted rows too: a line on the sheet may still point at one.
-    const [ingredients, accords, evaluations, settings] = await Promise.all([listIngredients(true), listAccords(true), listEvaluations(formulaId), getSettings()]);
+    const [ingredients, accords, evaluations, settings] = await Promise.all([listIngredients(true), listAccords(true), allows(permissionsOf(user), "evaluations", "view") ? listEvaluations(formulaId) : [], getSettings()]);
     const sheet = {
       name: formula.name,
       brief: formula.brief,

@@ -5,7 +5,7 @@ import { revalidatePath } from "next/cache";
 import { getDb } from "@/db";
 import { loadSuppliers } from "@/db/queries";
 import { attachments, ingredients, inspiredOils } from "@/db/schema";
-import { requireSession } from "@/lib/auth";
+import { requireAccess } from "@/lib/auth";
 import { MAX_PHOTO_BYTES, PHOTOS_AT_ONCE, namesAgree, photoPage, photoPages, photoType, readPhoto, readableShops, type ShopPhoto } from "@/lib/shopPhoto";
 import { catalogue } from "@/lib/shopCatalogue";
 import { bestByName, nameTerms, productKey, type ShopHit, type ShopProduct } from "@/lib/shopSearch";
@@ -16,7 +16,11 @@ const pause = (ms: number) => new Promise((done) => setTimeout(done, ms));
 
 /** The first photo on a material's own shop links, best shop first. Reads only; nothing is saved. */
 export async function findShopPhoto(links: string[], names: string): Promise<{ photo?: ShopPhoto; error?: string }> {
-  await requireSession();
+  await requireAccess("materials", "edit");
+  return readShopPhoto(links, names);
+}
+
+async function readShopPhoto(links: string[], names: string): Promise<{ photo?: ShopPhoto; error?: string }> {
   await loadSuppliers();
   const pages = photoPages(links.slice(0, 20).map(String));
   if (pages.length === 0) return { error: "Add a product link from Fraterworks, Aromology, Perfumer's Apprentice, PerfumersWorld or Bulkaroma first." };
@@ -60,11 +64,11 @@ export interface SavedPhoto {
 }
 
 export async function getMaterialPhoto(materialId: string): Promise<SavedPhoto | null> {
-  await requireSession();
+  await requireAccess("materials", "view");
   const [row] = await getDb()
     .select({ shop: attachments.label, page: attachments.storageKey, at: attachments.createdAt })
     .from(attachments)
-    .where(and(eq(attachments.id, photoId(materialId)), isNotNull(attachments.dataUrl)));
+    .where(and(eq(attachments.id, photoId(materialId)), eq(attachments.parentType, "ingredient"), isNotNull(attachments.dataUrl)));
   return row ? { shop: row.shop ?? "", page: row.page, version: row.at.getTime() } : null;
 }
 
@@ -90,11 +94,11 @@ function photoRow(materialId: string, photo: { dataUrl: string; page: string }) 
 
 /** Saves, replaces or (with null) removes a material's photo. */
 export async function saveMaterialPhoto(materialId: string, photo: { dataUrl: string; page: string } | null): Promise<SavedPhoto | null> {
-  await requireSession();
+  await requireAccess("materials", "edit");
   const db = getDb();
   const id = photoId(String(materialId));
   if (!photo) {
-    await db.delete(attachments).where(eq(attachments.id, id));
+    await db.delete(attachments).where(and(eq(attachments.id, id), eq(attachments.parentType, "ingredient")));
       revalidatePath("/ingredients");
     revalidatePath("/shopping");
     return null;
@@ -110,7 +114,7 @@ export async function saveMaterialPhoto(materialId: string, photo: { dataUrl: st
 
 /** Saves, replaces or (with null) removes the photo the owner added to an inspired oil. */
 export async function saveOilPhoto(oilId: string, dataUrl: string | null): Promise<{ ok: true; version: number | null } | { ok: false; error: string }> {
-  await requireSession();
+  await requireAccess("oils", "edit");
   const db = getDb();
   const id = photoId(String(oilId));
   if (!dataUrl) {
@@ -150,7 +154,7 @@ export interface FoundPhoto {
  * doubtful. Reads only; nothing is saved.
  */
 export async function findPhotosFor(ids: string[]): Promise<{ found: FoundPhoto[]; unread: string[] }> {
-  await requireSession();
+  await requireAccess("materials", "edit");
   await loadSuppliers();
   const wanted = ids.slice(0, PHOTOS_AT_ONCE).map(String);
   const rows = await getDb()
@@ -202,7 +206,7 @@ export async function findPhotosFor(ids: string[]): Promise<{ found: FoundPhoto[
       }
       // A linked product that is in no list may still have its page.
       if (unlisted) {
-        const { photo } = await inTurn(() => findShopPhoto(links.slice(0, 2).map((l) => l.page), names)).catch(() => ({ photo: undefined }));
+        const { photo } = await inTurn(() => readShopPhoto(links.slice(0, 2).map((l) => l.page), names)).catch(() => ({ photo: undefined }));
         if (photo) return { id, photo };
       }
       const best = bestByName(nameTerms(name, synonym ?? ""), shops);
@@ -214,7 +218,7 @@ export async function findPhotosFor(ids: string[]): Promise<{ found: FoundPhoto[
 
 /** Saves the photos chosen in the bulk window, a few at a time. A material that already has one keeps it. Returns how many were saved. */
 export async function saveFoundPhotos(photos: { id: string; dataUrl: string; page: string }[]): Promise<number> {
-  await requireSession();
+  await requireAccess("materials", "edit");
   const db = getDb();
   const few = photos.slice(0, PHOTOS_AT_ONCE);
   const owners = await db.select({ id: ingredients.id }).from(ingredients).where(inArray(ingredients.id, few.map((p) => String(p.id))));

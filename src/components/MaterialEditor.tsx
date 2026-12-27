@@ -2,7 +2,7 @@
 
 import { useCallback, useMemo, useRef, useState } from "react";
 import type { Ingredient, SupplierOffer } from "@/db/schema";
-import type { WhereUsed } from "@/db/queries";
+import type { VisibleUse } from "@/lib/permissions";
 import { lookupMaterialInfo, type EnrichResult } from "@/app/actions/enrich";
 import { CURRENCIES, auditNote, convertToAed, shownCode, toShown } from "@/lib/currency";
 import { NOTES, grams, labelize } from "@/lib/format";
@@ -297,7 +297,7 @@ export function MaterialEditor({
   onFindPhoto: () => void;
   material: Ingredient | null;
   library: Ingredient[];
-  used: WhereUsed | null;
+  used: VisibleUse | null;
   usedLoading: boolean;
   rates?: Record<string, number>;
   nameRef: React.Ref<HTMLInputElement>;
@@ -531,7 +531,7 @@ export function MaterialEditor({
             aside={
               used && (
                 <span className="num text-[11px] text-mute">
-                  {used.formulas.length} formulas, {used.accords.length} accords
+                  {used.formulas.length + used.hidden.formulas} formulas, {used.accords.length + used.hidden.accords} accords
                 </span>
               )
             }

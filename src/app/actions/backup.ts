@@ -2,7 +2,7 @@
 
 import { gunzipSync, gzipSync } from "node:zlib";
 import { revalidatePath } from "next/cache";
-import { requireSession } from "@/lib/auth";
+import { requireOwner } from "@/lib/auth";
 import { buildBackup, parseBackup, photosIn, planRestore, splitPhotos, type Backup } from "@/lib/backup";
 import { listPhotos, readBenchTables, readPhotos, writeRestore } from "@/lib/backupStore";
 
@@ -23,7 +23,7 @@ const fileStamp = (now: Date) => now.toISOString().slice(0, 16).replace("T", "-"
 
 /** The whole bench, except material photos, as one compressed file. Reads only. */
 export async function createBackup(includeFiles: boolean): Promise<BackupDownload> {
-  await requireSession();
+  await requireOwner();
   try {
     const now = new Date();
     const backup = buildBackup(await readBenchTables(), { now, includeFiles });
@@ -46,13 +46,13 @@ export async function createBackup(includeFiles: boolean): Promise<BackupDownloa
 
 /** Which photos go in which file: all of them, or only those named. Reads only. */
 export async function listPhotoFiles(ids?: string[]): Promise<string[][]> {
-  await requireSession();
+  await requireOwner();
   return splitPhotos(await listPhotos(ids?.map(String)));
 }
 
 /** One numbered file of photos, from the list above. Reads only. */
 export async function createPhotoBackup(ids: string[], part: number, of: number): Promise<BackupDownload> {
-  await requireSession();
+  await requireOwner();
   try {
     const now = new Date();
     const backup = buildBackup({ attachments: await readPhotos(ids.map(String)) }, { now, includeFiles: true });
@@ -99,7 +99,7 @@ export type RestorePreview =
 
 /** What restoring this file would do. Reads only; nothing is written. */
 export async function previewRestore(formData: FormData): Promise<RestorePreview> {
-  await requireSession();
+  await requireOwner();
   const read = await readBackupFile(formData);
   if (!read.ok) return read;
   try {
@@ -129,7 +129,7 @@ export type RestoreResult = { ok: true; written: number } | { ok: false; error: 
  * what is written is never something the browser said.
  */
 export async function applyRestore(formData: FormData): Promise<RestoreResult> {
-  await requireSession();
+  await requireOwner();
   const confirm = String(formData.get("confirm") ?? "");
   if (confirm !== RESTORE_WORD) return { ok: false, error: `Type ${RESTORE_WORD} to confirm.` };
   const read = await readBackupFile(formData);
