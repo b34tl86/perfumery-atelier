@@ -54,6 +54,8 @@ import { useBenchPrefs } from "./bench-prefs";
  */
 export function useMaterialEditor(material: Ingredient | null, startSection: SectionKey = "identity") {
   const [initial, setInitial] = useState(() => toDraft(material));
+  /** The version the draft started from. It stays when the library is refreshed behind the editor. */
+  const [rev, setRev] = useState(material?.rev ?? "");
   const [draft, setDraft] = useState(initial);
   const [section, setSection] = useState<SectionKey>(startSection);
   /** Set by a refused save: from then on every problem is shown, touched or not. */
@@ -98,6 +100,7 @@ export function useMaterialEditor(material: Ingredient | null, startSection: Sec
   const reset = useCallback((from: Ingredient | null, at?: SectionKey) => {
     const fresh = toDraft(from);
     setInitial(fresh);
+    setRev(from?.rev ?? "");
     setDraft(fresh);
     setAttempted(false);
     setSuggestion(null);
@@ -115,6 +118,7 @@ export function useMaterialEditor(material: Ingredient | null, startSection: Sec
     setSuggestion(null);
     setBefore({});
     setInitial(fresh);
+    setRev(record.rev ?? "");
     setDraft((now) => Object.fromEntries((Object.keys(fresh) as DraftField[]).map((k) => [k, same(now[k], sent[k]) ? fresh[k] : now[k]])) as unknown as MaterialDraft);
     setAttempted(false);
   }, []);
@@ -154,6 +158,7 @@ export function useMaterialEditor(material: Ingredient | null, startSection: Sec
 
   return {
     draft,
+    opened: { draft: initial, rev },
     set,
     patch,
     dirty,

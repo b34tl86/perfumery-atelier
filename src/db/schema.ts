@@ -460,7 +460,9 @@ export const settings = pgTable("settings", {
   profileTimezone: text("profile_timezone").notNull().default("Asia/Dubai"),
 });
 
-export type Ingredient = typeof ingredients.$inferSelect;
+/** What a page sends back with a save, so an older copy cannot replace a newer one: see lib/recordVersion. */
+type Versioned = { rev?: string };
+export type Ingredient = typeof ingredients.$inferSelect & Versioned;
 /**
  * People who can sign in. Everyone works on the same bench, so no formula,
  * batch or material refers to a user; what each person may see and do on it is
@@ -523,8 +525,8 @@ export const accountLinks = pgTable("account_links", {
 
 export type User = typeof users.$inferSelect;
 export type NewIngredient = typeof ingredients.$inferInsert;
-export type Accord = typeof accords.$inferSelect;
-export type Formula = typeof formulas.$inferSelect;
+export type Accord = typeof accords.$inferSelect & Versioned;
+export type Formula = typeof formulas.$inferSelect & Versioned;
 /** A formula as lists carry it: everything but its picture. */
 export type FormulaSummary = Omit<Formula, "imageUrl">;
 export type Evaluation = typeof evaluations.$inferSelect;

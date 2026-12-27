@@ -346,8 +346,12 @@ export function dirtyFields(initial: MaterialDraft, current: MaterialDraft): Dra
 /**
  * The form payload `saveIngredient` expects, field for field. The properties
  * with no column of their own are folded into `tags`.
+ *
+ * `opened` is the saved material the draft started from. Its stock and its
+ * strengths change without anybody editing it, so they are sent only when they
+ * were touched, together with what they were.
  */
-export function toFormData(d: MaterialDraft, id: string | null): FormData {
+export function toFormData(d: MaterialDraft, id: string | null, opened?: { draft: MaterialDraft; rev: string }): FormData {
   const fd = new FormData();
   const set = (k: string, v: string) => fd.set(k, v);
   const num = (raw: string) => {
@@ -378,10 +382,18 @@ export function toFormData(d: MaterialDraft, id: string | null): FormData {
   set("colour", d.colour);
   set("solubility", d.solubility);
   set("dilution", num(d.dilution));
-  set("dilutions", d.dilutions.join(", "));
+  const touched = new Set(opened && dirtyFields(opened.draft, d));
+  if (!opened || touched.has("dilutions")) set("dilutions", d.dilutions.join(", "));
   set("solvent", d.solvent);
-  set("owned", d.owned ? "1" : "0");
-  set("stockG", num(d.stockG));
+  if (!opened || touched.has("stockG") || touched.has("owned")) {
+    set("owned", d.owned ? "1" : "0");
+    set("stockG", num(d.stockG));
+    if (opened) set("stockWas", num(opened.draft.stockG));
+  }
+  if (opened) {
+    set("rev", opened.rev);
+    if (touched.has("dilutions")) set("dilutionsWas", JSON.stringify(opened.draft.dilutions));
+  }
   set("reorderG", num(d.reorderG));
   set("organLocation", d.organLocation);
   set("lotNumber", d.lotNumber);

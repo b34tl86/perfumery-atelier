@@ -1,6 +1,6 @@
 "use client";
 
-import { Fragment, useEffect, useMemo, useRef, useState } from "react";
+import { Fragment, useEffect, useMemo, useRef, useState, useTransition } from "react";
 import type { Accord, Component, Ingredient } from "@/db/schema";
 import { analyseFormula, scaleToMass } from "@/lib/calc";
 import { addMaterialDilution, saveAccord, branchAccord, convertAccordToFormula } from "@/app/actions";
@@ -18,6 +18,7 @@ import { MaterialModal } from "./MaterialModal";
 import { AttachmentPanel } from "./AttachmentPanel";
 import { calculateMaterialPurchase, calculateMaterialShortfall } from "@/lib/material-costing";
 import { ComponentPicker } from "./ComponentPicker";
+import { useOpenedVersion } from "./useOpenedVersion";
 import { SheetControls } from "./SheetControls";
 import { Modal } from "./Modal";
 import {
@@ -200,7 +201,10 @@ export function AccordBench({
    * overdose lands on a figure like 102.4 g, so the field has to open itself
    * when the size stops being one of the buttons.
    */
-  const [saving, setSaving] = useState(false);
+  /** Lasts until the page shows what was saved, so the next save starts from it. */
+  const [saving, startSaving] = useTransition();
+  const { rev, startFrom } = useOpenedVersion(accord, ["components"]);
+  const [refused, setRefused] = useState("");
   /** The full material dialog in create mode, opened from the shortfall panel. */
   const [createMaterialOpen, setCreateMaterialOpen] = useState(false);
   const [costQty, setCostQty] = useState<number>(() => {
@@ -539,19 +543,23 @@ export function AccordBench({
     };
   });
 
-  async function persist(extra?: Record<string, string>) {
-    setSaving(true);
+  const persist = (extra?: Record<string, string>) => startSaving(async () => {
     const fd = new FormData();
     fd.set("id", accord.id);
+    fd.set("rev", rev);
     fd.set("name", accord.name);
     fd.set("family", accord.family ?? "woody");
     fd.set("notes", accord.notes ?? "");
     fd.set("components", JSON.stringify(components));
     for (const [k, v] of Object.entries(extra ?? {})) fd.set(k, v);
-    await saveAccord(fd);
-    setDirty(false);
-    setSaving(false);
-  }
+    const res = await saveAccord(fd);
+    startSaving(() => {
+      setRefused(res.ok ? "" : res.error);
+      if (!res.ok) return;
+      startFrom(res.saved);
+      setDirty(false);
+    });
+  });
 
   return (
     <div className="space-y-3">
@@ -572,6 +580,7 @@ export function AccordBench({
           {canEdit && (
             <select
               value={status}
+              disabled={saving}
               onChange={(e) => {
                 setStatus(e.target.value);
                 persist({ status: e.target.value });
@@ -620,6 +629,7 @@ export function AccordBench({
             </Button>
           )}
         </div>
+        {refused && <p role="alert" className="basis-full text-[12px] text-danger">{refused}</p>}
         <div className="basis-full">
           <ScentStrip pyramid={analysis.pyramid} />
         </div>

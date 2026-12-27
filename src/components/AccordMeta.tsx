@@ -1,12 +1,13 @@
 "use client";
 
-import { useState } from "react";
+import { startTransition, useState } from "react";
 import type { Accord } from "@/db/schema";
 import { saveAccord, convertAccordToFormula } from "@/app/actions";
 import { Button, Panel } from "./ui";
 import { CLASSIFICATIONS, labelize } from "@/lib/format";
 import { familyNames } from "@/lib/materialLists";
 import { useCan } from "./bench-prefs";
+import { useOpenedVersion } from "./useOpenedVersion";
 
 export function AccordMeta({
   accord,
@@ -15,6 +16,8 @@ export function AccordMeta({
 }) {
   const canEdit = useCan()("accords", "edit");
   const [editing, setEditing] = useState(false);
+  const { rev, startFrom } = useOpenedVersion(accord, ["name", "classification", "family", "sourceName", "sourceUrl", "notes"]);
+  const [refused, setRefused] = useState("");
 
   return (
     <Panel
@@ -30,6 +33,8 @@ export function AccordMeta({
             <Button
               onClick={(e) => {
                 e.preventDefault();
+                startFrom(accord);
+                setRefused("");
                 setEditing(true);
               }}
             >
@@ -68,10 +73,14 @@ export function AccordMeta({
       {editing && (
         <form action={async (fd) => {
           fd.set("id", accord.id);
+          fd.set("rev", rev);
           fd.set("components", JSON.stringify(accord.components));
-          await saveAccord(fd);
-          setEditing(false);
-        }} className="custom-scrollbar min-h-0 flex-1 space-y-3 overflow-y-auto p-3">
+          const res = await saveAccord(fd);
+          // Closes when the page shows what was saved, so the next save starts from it.
+          if (res.ok) startTransition(() => setEditing(false));
+          else setRefused(res.error);
+        }} // After an action React puts a form back as it was. A refused save keeps what was typed.
+        onReset={(e) => e.preventDefault()} className="custom-scrollbar min-h-0 flex-1 space-y-3 overflow-y-auto p-3">
           <div className="grid grid-cols-2 gap-2">
             <div>
               <label>Name</label>
@@ -111,6 +120,7 @@ export function AccordMeta({
             <textarea name="notes" defaultValue={accord.notes ?? ""} rows={3} />
           </div>
 
+          {refused && <p role="alert" className="text-[12px] text-danger">{refused}</p>}
           <div className="flex flex-wrap items-center gap-2 pt-1">
             <Button type="button" className="ml-auto" onClick={() => setEditing(false)}>
               Cancel

@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useMemo, useRef, useState } from "react";
+import { startTransition, useMemo, useRef, useState } from "react";
 import { useFormStatus } from "react-dom";
 import type { Formula, FormulaSummary } from "@/db/schema";
 import { branchFormula, deleteFormula, saveFormulaMeta, convertFormulaToAccord } from "@/app/actions";
@@ -10,6 +10,7 @@ import { Modal } from "./Modal";
 import { downscale, pastedImage } from "./downscale";
 import { PerfumeLookup } from "./PerfumeLookup";
 import { useCan } from "./bench-prefs";
+import { useOpenedVersion } from "./useOpenedVersion";
 import { CLASSIFICATIONS } from "@/lib/format";
 
 /** Says that it is saving, and takes one press: more would only queue behind the first. */
@@ -31,6 +32,8 @@ export function FormulaMeta({
   const canEdit = can("formulas", "edit");
   /** A brief is read far more often than it is rewritten. */
   const [editing, setEditing] = useState(false);
+  const { rev, startFrom } = useOpenedVersion(formula, ["name", "code", "classification", "sourceName", "sourceUrl", "brief", "notes", "imageUrl"]);
+  const [refused, setRefused] = useState("");
   const [deleteModalOpen, setDeleteModalOpen] = useState(false);
   const [isDeleting, setIsDeleting] = useState(false);
   /** Bumped on cancel so the form remounts and every default comes back. */
@@ -48,6 +51,13 @@ export function FormulaMeta({
     } catch (err) {
       setImageError(err instanceof Error ? err.message : "Could not read that image.");
     }
+  }
+
+  function edit() {
+    setImage(formula.imageUrl ?? null);
+    startFrom(formula);
+    setRefused("");
+    setEditing(true);
   }
 
   function cancel() {
@@ -107,7 +117,7 @@ export function FormulaMeta({
               <Button
                 onClick={(e) => {
                   e.preventDefault();
-                  setEditing(true);
+                  edit();
                 }}
               >
                 Edit brief
@@ -255,15 +265,19 @@ export function FormulaMeta({
 
       <Modal open={editing} onClose={cancel} title="Edit brief & lineage" width="lg">
         <form key={session} action={async (fd) => {
-          await saveFormulaMeta(fd);
-          setEditing(false);
-        }} onPaste={(e) => {
+          const res = await saveFormulaMeta(fd);
+          // Closes when the page shows what was saved, so the next save starts from it.
+          if (res.ok) startTransition(() => setEditing(false));
+          else setRefused(res.error);
+        }} // After an action React puts a form back as it was. A refused save keeps what was typed.
+        onReset={(e) => e.preventDefault()} onPaste={(e) => {
           const picture = pastedImage(e);
           if (!picture) return;
           e.preventDefault();
           void chooseImage(picture);
         }} className="p-4 sm:p-5 space-y-5">
           <input type="hidden" name="id" value={formula.id} />
+          <input type="hidden" name="rev" value={rev} />
           
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-6 items-start">
             {/* Column 1: Reference image + Class + Source */}
@@ -361,6 +375,7 @@ export function FormulaMeta({
             <textarea name="notes" defaultValue={formula.notes ?? ""} rows={3} className="w-full bg-ink-900 border border-ink-700 rounded px-2 py-1" />
           </div>
 
+          {refused && <p role="alert" className="text-[12px] text-danger">{refused}</p>}
           <div className="flex flex-wrap items-center gap-2 pt-2">
             {can("formulas", "full") && (
               <Button type="button" variant="danger" onClick={() => setDeleteModalOpen(true)}>

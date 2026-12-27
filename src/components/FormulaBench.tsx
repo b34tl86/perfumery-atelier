@@ -1,6 +1,6 @@
 "use client";
 
-import { Fragment, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
+import { Fragment, useEffect, useMemo, useRef, useState, useSyncExternalStore, useTransition } from "react";
 import Link from "next/link";
 import type { Accord, Component, Formula, Ingredient, FormulaSummary } from "@/db/schema";
 import { analyseFormula, scaleToMass } from "@/lib/calc";
@@ -18,6 +18,7 @@ import { PutBackButton } from "./PutBackButton";
 import { AttachmentPanel } from "./AttachmentPanel";
 import { FormulaAssistant } from "./FormulaAssistant";
 import { ComponentPicker } from "./ComponentPicker";
+import { useOpenedVersion } from "./useOpenedVersion";
 import { SheetControls } from "./SheetControls";
 import { LINE_FLAG_LABEL, costNote, ifraStatus, unpricedCount, lineFlags, liveCopyOf } from "@/lib/formulaHealth";
 import {
@@ -229,7 +230,10 @@ export function FormulaBench({
    * overdose lands on a figure like 102.4 g, so the field has to open itself
    * when the size stops being one of the buttons.
    */
-  const [saving, setSaving] = useState(false);
+  /** Lasts until the page shows what was saved, so the next save starts from it. */
+  const [saving, startSaving] = useTransition();
+  const { rev, startFrom } = useOpenedVersion(formula, ["components", "concentration"]);
+  const [refused, setRefused] = useState("");
   const [assistantOpen, setAssistantOpen] = useState(false);
   const assistantRef = useRef<HTMLDivElement>(null);
   const askButtonRef = useRef<HTMLButtonElement>(null);
@@ -680,10 +684,10 @@ export function FormulaBench({
     };
   });
 
-  async function persist(extra?: Record<string, string>) {
-    setSaving(true);
+  const persist = (extra?: Record<string, string>) => startSaving(async () => {
     const fd = new FormData();
     fd.set("id", formula.id);
+    fd.set("rev", rev);
     fd.set("name", formula.name);
     fd.set("code", formula.code ?? "");
     fd.set("version", String(formula.version));
@@ -695,11 +699,15 @@ export function FormulaBench({
     fd.set("concentration", String(concentration));
     fd.set("components", JSON.stringify(components));
     for (const [k, v] of Object.entries(extra ?? {})) fd.set(k, v);
-    await saveFormula(fd);
-    // Edited while saving: those edits were not sent, so the sheet stays unsaved.
-    if (latest.current.components === components && latest.current.concentration === concentration) setDirty(false);
-    setSaving(false);
-  }
+    const res = await saveFormula(fd);
+    startSaving(() => {
+      setRefused(res.ok ? "" : res.error);
+      if (!res.ok) return;
+      startFrom(res.saved);
+      // Edited while saving: those edits were not sent, so the sheet stays unsaved.
+      if (latest.current.components === components && latest.current.concentration === concentration) setDirty(false);
+    });
+  });
 
   return (
     <div className="space-y-3.5">
@@ -724,6 +732,7 @@ export function FormulaBench({
             <select
               aria-label="Status"
               defaultValue={formula.status}
+              disabled={saving}
               onChange={(e) => persist({ status: e.target.value })}
               className="m-select"
             >
@@ -812,6 +821,7 @@ export function FormulaBench({
             </Button>
           )}
         </div>
+        {refused && <p role="alert" className="basis-full text-[12px] text-danger">{refused}</p>}
         <div className="basis-full">
           <ScentStrip pyramid={analysis.pyramid} />
         </div>

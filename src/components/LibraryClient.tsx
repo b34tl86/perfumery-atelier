@@ -176,6 +176,7 @@ export function LibraryClient({
   const [creating, setCreating] = useState<"formula" | "accord" | null>(startNew && canEdit ? (initialTab === "accords" ? "accord" : "formula") : null);
   const [previewItem, setPreviewItem] = useState<LibraryItem | null>(null);
   const [previewEditing, setPreviewEditing] = useState(false);
+  const [previewRefused, setPreviewRefused] = useState<{ item: LibraryItem; error: string } | null>(null);
   const [previewVisualMode, setPreviewVisualMode] = useState<"odour" | "temporal">("odour");
 
   const [selecting, setSelecting] = useState(false);
@@ -406,7 +407,7 @@ export function LibraryClient({
   const renderCreateForm = () => {
     if (creating === "formula") {
       return (
-        <form action={saveFormula} className="grid grid-cols-2 gap-2.5 bg-ink-950 border-b border-ink-800 p-4 sm:grid-cols-6">
+        <form action={async (fd) => { await saveFormula(fd); }} className="grid grid-cols-2 gap-2.5 bg-ink-950 border-b border-ink-800 p-4 sm:grid-cols-6">
           <input type="hidden" name="components" value="[]" />
           <input type="hidden" name="version" value="1" />
           <div className="col-span-2">
@@ -442,7 +443,7 @@ export function LibraryClient({
     }
         if (creating === "accord") {
       return (
-        <form action={saveAccord} className="grid grid-cols-2 gap-2.5 bg-ink-950 border-b border-ink-800 p-4 sm:grid-cols-6">
+        <form action={async (fd) => { await saveAccord(fd); }} className="grid grid-cols-2 gap-2.5 bg-ink-950 border-b border-ink-800 p-4 sm:grid-cols-6">
           <input type="hidden" name="components" value="[]" />
           <div className="col-span-2">
             <label className="text-[11px] font-medium text-mute block mb-1">New Accord Name</label>
@@ -839,14 +840,15 @@ export function LibraryClient({
             {/* Meta */}
             {previewEditing ? (
               <form action={async (formData: FormData) => {
-                if (previewItem.type === "formula") {
-                  await saveFormulaMeta(formData);
-                } else if (previewItem.type === "accord") {
-                  formData.append("components", JSON.stringify(previewItem.raw.components));
-                  await saveAccord(formData);
-                }
+                formData.set("rev", previewItem.raw.rev ?? "");
+                if (previewItem.type === "accord") formData.append("components", JSON.stringify(previewItem.raw.components));
+                const res = await (previewItem.type === "accord" ? saveAccord(formData) : saveFormulaMeta(formData));
+                if (!res.ok) return setPreviewRefused({ item: previewItem, error: res.error });
+                // The panel goes on from what was saved, so it can be edited again.
+                setPreviewItem((now) => (now === previewItem ? { ...now, ...res.saved, classification: res.saved.classification ?? undefined, raw: res.saved } : now));
                 setPreviewEditing(false);
-              }} className="space-y-4">
+              }} // After an action React puts a form back as it was. A refused save keeps what was typed.
+              onReset={(e) => e.preventDefault()} className="space-y-4">
                 <input type="hidden" name="id" value={previewItem.id} />
                 {previewItem.type === "formula" && <input type="hidden" name="concentration" value={previewItem.concentration || ""} />}
                 
@@ -877,6 +879,7 @@ export function LibraryClient({
                   <textarea name={previewItem.type === "formula" ? "brief" : "notes"} defaultValue={previewItem.type === "formula" ? (previewItem.brief || "") : (previewItem.notes || "")} rows={3} className="w-full bg-ink-900 border border-ink-700 rounded px-2 py-1.5 text-bright text-sm focus:outline-none focus:border-ink-500" />
                 </div>
 
+                {previewRefused?.item === previewItem && <p role="alert" className="text-[12px] text-danger">{previewRefused.error}</p>}
                 <div className="flex gap-2 pt-2">
                   <Button type="button" onClick={() => setPreviewEditing(false)} className="flex-1 justify-center">Cancel</Button>
                   <Button type="submit" variant="primary" size="md" className="flex-1 justify-center">Save Details</Button>

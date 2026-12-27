@@ -255,7 +255,7 @@ export function FormulasClient({
         }
       >
         {creating && (
-          <form action={saveFormula} className="grid grid-cols-2 gap-2.5 border-b border-ink-700 p-3 sm:grid-cols-6">
+          <form action={async (fd) => { await saveFormula(fd); }} className="grid grid-cols-2 gap-2.5 border-b border-ink-700 p-3 sm:grid-cols-6">
             <input type="hidden" name="components" value="[]" />
             <input type="hidden" name="version" value="1" />
             <div className="col-span-2">

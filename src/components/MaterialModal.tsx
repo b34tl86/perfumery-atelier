@@ -854,7 +854,9 @@ export function MaterialModal({
     setSaveError(null);
     try {
       // A new photo alone leaves the material itself as it is.
-      const record = i && editor.dirty.size === 0 ? i : await saveIngredient(toFormData(sent, i?.id ?? null));
+      const res = i && editor.dirty.size === 0 ? { ok: true as const, saved: i } : await saveIngredient(toFormData(sent, i?.id ?? null, i ? editor.opened : undefined));
+      if (!res.ok) return setSaveError(res.error);
+      const record = res.saved;
       setSaved(record);
       editor.saved(record, sent);
       await photo.commit(record.id).catch(() => setSaveError("The details are saved, but the photo is not. Save again to retry it."));

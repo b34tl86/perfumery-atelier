@@ -19,7 +19,7 @@ test("a list of formulas does not carry their pictures", () => {
 });
 
 test("the one formula being opened still has its picture, so saving its details keeps it", () => {
-  assert.ok(/\.select\(\)\.from\(formulas\)\.where\(eq\(formulas\.id, id\)\)/.test(fn("getFormula")), "a single formula is read whole");
+  assert.ok(/\.select\(\{ \.\.\.formulaListColumns, imageUrl: formulaPicture \}\)\.from\(formulas\)\.where\(eq\(formulas\.id, id\)\)/.test(fn("getFormula")), "a single formula is read whole");
   const meta = read("components", "FormulaMeta.tsx");
   assert.ok(/\bformula: Formula;/.test(meta), "the details panel is given the whole formula");
   assert.ok(/formulas: FormulaSummary\[\];/.test(meta), "and only summaries of the others");

@@ -5,6 +5,7 @@ import { cache } from "react";
 import { asc, desc, eq, gte, sql, isNull, isNotNull, and, like, getTableColumns } from "drizzle-orm";
 import { getDb } from "./index";
 import { needsBuying } from "@/lib/benchCounts";
+import { accordVersion, formulaVersion, materialVersion } from "@/lib/recordVersion";
 import { parseLayout, parsePaper, type LabelTemplate } from "@/lib/labelTemplate";
 import {
   accords,
@@ -117,9 +118,13 @@ export async function listBrandAssets() {
     .orderBy(asc(brandAssets.name));
 }
 
+/** The columns a page gets, with the version its save sends back. */
+export const materialColumns = { ...getTableColumns(ingredients), rev: materialVersion };
+export const accordColumns = { ...getTableColumns(accords), rev: accordVersion };
+
 export async function listIngredients(includeDeleted = false) {
-  if (includeDeleted) return getDb().select().from(ingredients).orderBy(asc(ingredients.name));
-  return getDb().select().from(ingredients).where(isNull(ingredients.deletedAt)).orderBy(asc(ingredients.name));
+  if (includeDeleted) return getDb().select(materialColumns).from(ingredients).orderBy(asc(ingredients.name));
+  return getDb().select(materialColumns).from(ingredients).where(isNull(ingredients.deletedAt)).orderBy(asc(ingredients.name));
 }
 
 /** Which materials have a photo, and its version. The photos themselves are loaded one by one, as they come into view. */
@@ -132,8 +137,8 @@ export async function listPhotoVersions(): Promise<Record<string, number>> {
 }
 
 export async function listAccords(includeDeleted = false) {
-  if (includeDeleted) return getDb().select().from(accords).orderBy(asc(accords.name));
-  return getDb().select().from(accords).where(isNull(accords.deletedAt)).orderBy(asc(accords.name));
+  if (includeDeleted) return getDb().select(accordColumns).from(accords).orderBy(asc(accords.name));
+  return getDb().select(accordColumns).from(accords).where(isNull(accords.deletedAt)).orderBy(asc(accords.name));
 }
 
 /**
@@ -141,8 +146,8 @@ export async function listAccords(includeDeleted = false) {
  * Lists are for finding, counting and comparing, and none of them shows it, so
  * they leave it in the database. getFormula reads the whole row.
  */
-const { imageUrl: formulaPicture, ...formulaListColumns } = getTableColumns(formulas);
-void formulaPicture;
+const { imageUrl: formulaPicture, ...formulaRest } = getTableColumns(formulas);
+export const formulaListColumns = { ...formulaRest, rev: formulaVersion };
 
 export async function listFormulas(includeDeleted = false) {
   if (includeDeleted) return getDb().select(formulaListColumns).from(formulas).orderBy(desc(formulas.updatedAt));
@@ -150,7 +155,7 @@ export async function listFormulas(includeDeleted = false) {
 }
 
 export async function getFormula(id: string) {
-  const rows = await getDb().select().from(formulas).where(eq(formulas.id, id));
+  const rows = await getDb().select({ ...formulaListColumns, imageUrl: formulaPicture }).from(formulas).where(eq(formulas.id, id));
   return rows[0] ?? null;
 }
 
@@ -345,7 +350,7 @@ export const getBenchData = cache(async () => {
   return { ingredients: ing, accords: acc, formulas: forms, settings: toClientSettings(settingsRow) };
 });
 export async function getAccord(id: string) {
-  const [accord] = await getDb().select().from(accords).where(eq(accords.id, id)).limit(1);
+  const [accord] = await getDb().select(accordColumns).from(accords).where(eq(accords.id, id)).limit(1);
   return accord || null;
 }
 

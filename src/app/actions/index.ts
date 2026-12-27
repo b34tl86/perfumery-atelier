@@ -126,7 +126,7 @@ export async function saveOilLeft(oilId: string, leftMl: number) {
 
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
-import { and, eq, inArray, isNotNull, isNull, notInArray, sql } from "drizzle-orm";
+import { and, eq, inArray, isNotNull, isNull, notInArray, sql, type SQL } from "drizzle-orm";
 import { getDb, uid } from "@/db";
 import {
   accords,
@@ -140,7 +140,7 @@ import {
   type Component,
   type SupplierOffer,
 } from "@/db/schema";
-import { getSettings, loadListNames, listMaterialUses, listStockTransactions, whereUsed as whereUsedQuery } from "@/db/queries";
+import { accordColumns, formulaListColumns, getSettings, loadListNames, listMaterialUses, listStockTransactions, materialColumns, whereUsed as whereUsedQuery } from "@/db/queries";
 import type { ImportRow } from "@/lib/importMaterials";
 import {
   batchDraw,
@@ -151,6 +151,7 @@ import {
   computeBatchDraw,
   realAmounts,
 } from "@/lib/stock";
+import { accordVersion, formulaVersion, materialVersion } from "@/lib/recordVersion";
 import { analyseFormula, scaleToMass } from "@/lib/calc";
 import type { Dose } from "@/lib/dilutionBottles";
 import { copyOf } from "@/lib/duplicate";
@@ -230,11 +231,38 @@ function revalidateAll() {
   revalidatePath("/", "layout");
 }
 
+/** The answer to a save made on an older copy of a record. Nothing was written, and the screen keeps what was typed. */
+const changedMeanwhile = (what: string) => ({
+  ok: false as const,
+  error: `Somebody changed this ${what} while you had it open. Copy what you need, then reload to see their version.`,
+});
+
 /* ---------------------------------------------------------------- materials */
+
+/**
+ * Changes stock from the material editor, and writes it in the stock history.
+ * What was typed is a change to the figure the person saw: when a batch took
+ * some meanwhile, that is still taken off. A wishlist material holds none.
+ */
+const correctStockSql = (unchanged: SQL | undefined, owned: boolean, was: number, typed: number) => sql`
+  WITH moved AS (
+    UPDATE ${ingredients}
+       SET owned = ${owned},
+           stock_g = CASE WHEN NOT ${owned} THEN 0
+                          WHEN b.stock_g = ${was}::double precision THEN ${typed}::double precision
+                          ELSE GREATEST(0, b.stock_g + ${typed}::double precision - ${was}::double precision) END
+      FROM (SELECT ${ingredients.id} AS id, ${ingredients.stockG} AS stock_g FROM ${ingredients} WHERE ${unchanged} FOR UPDATE) AS b
+     WHERE ${ingredients.id} = b.id
+    RETURNING ${ingredients.id} AS id, ${ingredients.stockG} AS stock_g, ${ingredients.stockG} - b.stock_g AS moved
+  )
+  INSERT INTO ${stockTransactions} (id, ingredient_id, type, delta_g, balance_after_g, ref_type, note)
+  SELECT gen_random_uuid()::text, id, 'correction', moved, stock_g, 'manual', 'Stock changed on the material' FROM moved WHERE moved <> 0
+`;
 
 export async function saveIngredient(formData: FormData) {
   await requireAccess("materials", "edit");
-  const id = str(formData.get("id")) || uid();
+  const existingId = str(formData.get("id"));
+  const id = existingId || uid();
   const list = (k: string) =>
     str(formData.get(k))
       .split(",")
@@ -264,17 +292,7 @@ export async function saveIngredient(formData: FormData) {
 
   
   const db = getDb();
-  let lotNum = nullable(formData.get("lotNumber"));
-  if (!lotNum) {
-    const s = await db.select().from(settings).limit(1).then((res) => res[0]);
-    if (s) {
-      lotNum = `${s.lotPrefix || ""}${s.lotNextNumber}`;
-      await db.update(settings).set({ lotNextNumber: s.lotNextNumber + 1 }).where(eq(settings.id, "settings"));
-    }
-  }
-
-  const row = spellMaterial({
-    id,
+  const text = spellMaterial({
     name: str(formData.get("name")),
     synonym: nullable(formData.get("synonym")),
     cas: nullable(formData.get("cas")),
@@ -285,10 +303,6 @@ export async function saveIngredient(formData: FormData) {
     impact: num(formData.get("impact"), 5),
     tenacity: num(formData.get("tenacity"), 24),
     dilution: num(formData.get("dilution"), 10),
-    dilutions: list("dilutions")
-      .map(Number)
-      .filter((d) => Number.isFinite(d) && d > 0 && d <= 100)
-      .sort((a, b) => b - a),
     solvent: nullable(formData.get("solvent")),
     description: nullable(formData.get("description")),
     supplier: preferred?.name ?? nullable(formData.get("supplier")),
@@ -296,14 +310,12 @@ export async function saveIngredient(formData: FormData) {
     pricePerG: preferred ? preferred.pricePerG : converted.aed,
     priceCurrency: preferred?.sourceCurrency ?? priceCurrency,
     priceOriginal: preferred?.sourceAmount ?? priceEntered,
-    stockG: owned ? num(formData.get("stockG")) : 0,
     reorderG: num(formData.get("reorderG")),
     descriptors: list("descriptors"),
     tags: list("tags"),
     ifraLimit: num(formData.get("ifraLimit")),
     origin: nullable(formData.get("origin")),
     organLocation: nullable(formData.get("organLocation")),
-    lotNumber: lotNum,
     expiryDate: nullable(formData.get("expiryDate")),
     maker: nullable(formData.get("maker")),
     colour: nullable(formData.get("colour")),
@@ -311,18 +323,51 @@ export async function saveIngredient(formData: FormData) {
     usageNotes: nullable(formData.get("usageNotes")),
     safetyNotes: nullable(formData.get("safetyNotes")),
     pyramidIcon: nullable(formData.get("pyramidIcon")),
-    owned,
     notes: nullable(formData.get("notes")),
     updatedAt: new Date(),
   }, await loadListNames());
+  const dilutions = list("dilutions")
+    .map(Number)
+    .filter((d) => Number.isFinite(d) && d > 0 && d <= 100)
+    .sort((a, b) => b - a);
 
-  const [saved] = await getDb()
-    .insert(ingredients)
-    .values(row)
-    .onConflictDoUpdate({ target: ingredients.id, set: row })
-    .returning();
+  // A blank lot number gets the next one from Settings, and uses it up only when this save wrote it.
+  const typedLot = nullable(formData.get("lotNumber"));
+  const nextLot = sql`${settings.lotPrefix} || ${settings.lotNextNumber}`;
+  const row = { ...text, lotNumber: typedLot ?? sql<string>`(SELECT ${nextLot} FROM ${settings} LIMIT 1)` };
+  const useLot = typedLot
+    ? []
+    : [
+        db.execute(sql`
+          UPDATE ${settings} SET lot_next_number = lot_next_number + 1
+           WHERE EXISTS (SELECT 1 FROM ${ingredients}
+                          WHERE ${ingredients.id} = ${id} AND ${ingredients.lotNumber} = ${nextLot} AND ${ingredients}.xmin = pg_current_xact_id()::xid)
+        `),
+      ];
+
+  if (!existingId) {
+    const stockG = owned ? num(formData.get("stockG")) : 0;
+    const [[saved]] = await db.batch([db.insert(ingredients).values({ ...row, id, dilutions, owned, stockG }).returning(materialColumns), ...useLot]);
+    revalidateAll();
+    return { ok: true as const, saved };
+  }
+
+  // The form says what stock and strengths were when they were touched. Otherwise they are left alone:
+  // a batch, a delivery or a dilution may have changed them since the page was opened.
+  const touchedDilutions = formData.has("dilutionsWas");
+  const unchanged = and(
+    eq(ingredients.id, id),
+    eq(materialVersion, str(formData.get("rev"))),
+    touchedDilutions ? eq(ingredients.dilutions, jsonList(formData.get("dilutionsWas"), z.array(z.number()))) : undefined,
+  );
+  const update = db.update(ingredients).set(touchedDilutions ? { ...row, dilutions } : row).where(unchanged).returning(materialColumns);
+  const [rows] = formData.has("stockWas")
+    ? // Stock first: it is not part of the version, so the update after it still finds the row.
+      (await db.batch([db.execute(correctStockSql(unchanged, owned, num(formData.get("stockWas")), num(formData.get("stockG")))), update, ...useLot])).slice(1) as [Awaited<typeof update>]
+    : await db.batch([update, ...useLot]);
+  if (!rows[0]) return changedMeanwhile("material");
   revalidateAll();
-  return saved;
+  return { ok: true as const, saved: rows[0] };
 }
 
 /**
@@ -558,10 +603,9 @@ export async function addMaterialDilution(ingredientId: string, percent: number)
 
 export async function saveAccord(formData: FormData) {
   await requireAccess("accords", "edit");
-  const id = str(formData.get("id")) || uid();
+  const id = str(formData.get("id"));
   const rawVersion = formData.get("version");
   const row = {
-    id,
     name: str(formData.get("name")),
     family: str(formData.get("family")) || "woody",
     classification: str(formData.get("classification")) || "Original",
@@ -574,8 +618,12 @@ export async function saveAccord(formData: FormData) {
     notes: nullable(formData.get("notes")),
     updatedAt: new Date(),
   };
-  await getDb().insert(accords).values(row).onConflictDoUpdate({ target: accords.id, set: row });
+  const [saved] = id
+    ? await getDb().update(accords).set(row).where(and(eq(accords.id, id), eq(accordVersion, str(formData.get("rev"))))).returning(accordColumns)
+    : await getDb().insert(accords).values({ ...row, id: uid() }).returning(accordColumns);
+  if (!saved) return changedMeanwhile("accord");
   revalidateAll();
+  return { ok: true as const, saved };
 }
 
 export async function branchAccord(formData: FormData) {
@@ -611,9 +659,7 @@ export async function deleteAccord(formData: FormData) {
 export async function saveFormula(formData: FormData) {
   await requireAccess("formulas", "edit");
   const existingId = str(formData.get("id"));
-  const id = existingId || uid();
   const row = {
-    id,
     name: str(formData.get("name")),
     code: nullable(formData.get("code")),
     version: num(formData.get("version"), 1),
@@ -628,11 +674,25 @@ export async function saveFormula(formData: FormData) {
     notes: nullable(formData.get("notes")),
     updatedAt: new Date(),
   };
-  await getDb().insert(formulas).values(row).onConflictDoUpdate({ target: formulas.id, set: row });
+  if (existingId) return updateFormula(existingId, formData, row);
+  const id = uid();
+  await getDb().insert(formulas).values({ ...row, id });
+  revalidateAll();
+  // A brand new formula goes straight to its bench.
+  redirect(`/formulas/${id}`);
+}
+
+/** Writes to a formula only while it is still the version the page was opened with. */
+async function updateFormula(id: string, formData: FormData, set: Partial<typeof formulas.$inferInsert>) {
+  const [saved] = await getDb()
+    .update(formulas)
+    .set(set)
+    .where(and(eq(formulas.id, id), eq(formulaVersion, str(formData.get("rev")))))
+    .returning(formulaListColumns);
+  if (!saved) return changedMeanwhile("formula");
   revalidateAll();
   revalidatePath(`/formulas/${id}`);
-  // A brand new formula goes straight to its bench.
-  if (!existingId) redirect(`/formulas/${id}`);
+  return { ok: true as const, saved };
 }
 
 /**
@@ -645,14 +705,7 @@ export async function saveFormula(formData: FormData) {
  */
 export async function saveFormulaMeta(formData: FormData) {
   await requireAccess("formulas", "edit");
-  const id = str(formData.get("id"));
-  if (!id) return;
-  await getDb()
-    .update(formulas)
-    .set({ ...formulaMetaPatch(formData), updatedAt: new Date() })
-    .where(eq(formulas.id, id));
-  revalidateAll();
-  revalidatePath(`/formulas/${id}`);
+  return updateFormula(str(formData.get("id")), formData, { ...formulaMetaPatch(formData), updatedAt: new Date() });
 }
 
 /** Branches a formula into the next version, preserving lineage. */
