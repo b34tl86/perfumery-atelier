@@ -1076,34 +1076,51 @@ export function DeleteConfirmModal({
   onConfirm,
   onCancel,
   loading = false,
+  confirmLabel,
+  danger = true,
 }: {
   open: boolean;
   title?: string;
   subtitle?: string;
+  /** The words on the button, when it is not "Delete" and a number. */
+  confirmLabel?: string;
+  /** False for something that can be put right again: no bin, no red. */
+  danger?: boolean;
   count: number;
   itemName?: string;
   onConfirm: () => void;
   onCancel: () => void;
   loading?: boolean;
 }) {
+  const id = React.useId();
   if (!open) return null;
   const label = `${count} ${itemName}${count === 1 ? "" : "s"}`;
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-scrim/40 p-4">
-      <div className="relative w-full max-w-sm rounded-xl border border-ink-700 bg-ink-900 p-5 shadow-2xl space-y-4 animate-in fade-in zoom-in-95 duration-150">
+    <div
+      className="fixed inset-0 z-50 flex items-center justify-center bg-scrim/40 p-4"
+      onKeyDown={(e) => {
+        // The keys stay with this question, not with a window it may be shown over.
+        if (e.key !== "Escape" && e.key !== "Tab") return;
+        e.preventDefault();
+        e.stopPropagation();
+        if (e.key === "Escape") onCancel();
+        else [...e.currentTarget.querySelectorAll("button")].find((b) => b !== document.activeElement)?.focus();
+      }}
+    >
+      <div role="alertdialog" aria-modal="true" aria-labelledby={id} aria-describedby={`${id}-text`} className="relative w-full max-w-sm rounded-xl border border-ink-700 bg-ink-900 p-5 shadow-2xl space-y-4 animate-in fade-in zoom-in-95 duration-150">
         <div className="flex items-start gap-3">
-          <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-danger/10 text-danger border border-danger/25">
+          {danger && <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-danger/10 text-danger border border-danger/25">
             <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
               <path d="M3 6h18"/>
               <path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"/>
               <path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"/>
             </svg>
-          </div>
-          <div>
-            <h3 className="text-sm font-semibold text-bright">
+          </div>}
+          <div className="min-w-0">
+            <h3 id={id} className="break-words text-sm font-semibold text-bright">
               {title || `Delete ${label}?`}
             </h3>
-            <p className="text-xs text-mute mt-1">
+            <p id={`${id}-text`} className="text-xs text-mute mt-1">
               {subtitle || "This moves the selected records to trash. You can undo for 10 seconds after deletion."}
             </p>
           </div>
@@ -1111,6 +1128,7 @@ export function DeleteConfirmModal({
         <div className="flex justify-end gap-2 pt-2 border-t border-ink-800">
           <button
             type="button"
+            autoFocus
             onClick={onCancel}
             disabled={loading}
             className="rounded border border-ink-700 bg-ink-800 px-3 py-1.5 text-xs font-medium text-dim hover:bg-ink-700 hover:text-bright transition-colors disabled:opacity-50"
@@ -1121,9 +1139,9 @@ export function DeleteConfirmModal({
             type="button"
             onClick={onConfirm}
             disabled={loading}
-            className="rounded border border-danger/40 bg-danger/15 px-3 py-1.5 text-xs font-semibold text-danger hover:bg-danger/25 transition-colors disabled:opacity-50"
+            className={`rounded border px-3 py-1.5 text-xs font-semibold transition-colors disabled:opacity-50 ${danger ? "border-danger/40 bg-danger/15 text-danger hover:bg-danger/25" : "border-ink-600 bg-ink-700 text-bright hover:bg-ink-600"}`}
           >
-            {loading ? "Deleting…" : `Delete ${count}`}
+            {loading ? (confirmLabel ? "Working…" : "Deleting…") : (confirmLabel ?? `Delete ${count}`)}
           </button>
         </div>
       </div>

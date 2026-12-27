@@ -2,8 +2,7 @@
 
 import { cookies, headers } from "next/headers";
 import { redirect } from "next/navigation";
-import { z } from "zod";
-import { currentUser, pendingUser, startSession } from "@/lib/auth";
+import { currentUser, pendingUser, startPending, startSession } from "@/lib/auth";
 import { continueSignIn } from "@/lib/continueSignIn";
 import type { CodeState, SignInState } from "./state";
 import { hashPassword, passwordProblem, verifyAgainstNothing, verifyPassword } from "@/lib/password";
@@ -18,13 +17,16 @@ import {
 import { nextStep, safeNext } from "@/lib/signInStep";
 import { matchRecovery, matchTotp, openSecret } from "@/lib/totp";
 import {
+  Email,
   claimCodeAttempt,
   clearTotp,
   countUsers,
   createOwner,
   enableTotp,
+  ensureTotpSecret,
   findUserByEmail,
   findUserById,
+  normalEmail,
   recordFailedSignIn,
   recordSignIn,
   setPassword,
@@ -67,9 +69,6 @@ const field = (formData: FormData, name: string) => {
   const value = formData.get(name);
   return typeof value === "string" ? value : "";
 };
-
-const Email = z.email().max(254);
-const normalEmail = (raw: string) => raw.trim().toLowerCase();
 
 /**
  * Signs in. A failure goes back to the form as state, with the email still in
@@ -117,6 +116,18 @@ export async function signIn(_previous: SignInState, formData: FormData): Promis
   return continueSignIn(user, field(formData, "next"));
 }
 
+/**
+ * Whether this is a right authenticator or recovery code, used up by asking.
+ * Stored as used before anything opens. False also means somebody used it already.
+ */
+async function spendCode(user: { id: string; totpSecret: string | null }, typed: string): Promise<boolean> {
+  const secret = user.totpSecret && openSecret(user.totpSecret);
+  const step = secret ? matchTotp(secret, typed) : null;
+  if (step !== null) return spendTotpStep(user.id, step);
+  const recovery = secret ? matchRecovery(secret, typed) : null;
+  return recovery !== null && spendRecovery(user.id, recovery);
+}
+
 const isPaused = (lockedUntil: Date | null) => lockedUntil !== null && lockedUntil.getTime() > Date.now();
 
 /**
@@ -131,16 +142,7 @@ export async function verifyCode(_previous: CodeState, formData: FormData): Prom
   // Counted first, so guesses sent at the same moment cannot outrun the pause. A right code clears it.
   if (!(await claimCodeAttempt(user.id))) return { error: "wait" };
 
-  const typed = field(formData, "code");
-  const secret = user.totpSecret && openSecret(user.totpSecret);
-  const step = secret ? matchTotp(secret, typed) : null;
-  const recovery = secret && step === null ? matchRecovery(secret, typed) : null;
-  // Stored as used before anything opens. False means somebody used it already.
-  const spent =
-    step !== null
-      ? await spendTotpStep(user.id, step)
-      : recovery !== null && (await spendRecovery(user.id, recovery));
-  if (!spent) return { error: "wrong" };
+  if (!(await spendCode(user, field(formData, "code")))) return { error: "wrong" };
 
   failures.delete(await clientIp());
   await recordSignIn(user.id);
@@ -253,6 +255,8 @@ const PASSWORD_ERRORS = {
   same: "The password cannot be your email address.",
 } as const;
 
+const TOO_MANY = "Too many attempts. Wait fifteen minutes and try again.";
+
 /** Changes the signed-in user's password and signs every other device out. */
 export async function changePassword(formData: FormData): Promise<{ ok: boolean; message: string }> {
   const session = await currentUser();
@@ -262,7 +266,7 @@ export async function changePassword(formData: FormData): Promise<{ ok: boolean;
 
   const ip = await clientIp();
   const now = Date.now();
-  if (blocked(ip, now)) return { ok: false, message: "Too many attempts. Wait fifteen minutes and try again." };
+  if (blocked(ip, now)) return { ok: false, message: TOO_MANY };
 
   const current = field(formData, "currentPassword");
   if (current.length > 1024 || !(await verifyPassword(current, user.passwordHash))) {
@@ -280,6 +284,79 @@ export async function changePassword(formData: FormData): Promise<{ ok: boolean;
   const sessionVersion = await setPassword(user.id, await hashPassword(next));
   await startSession({ id: user.id, sessionVersion });
   return { ok: true, message: "Password changed. Other devices have been signed out." };
+}
+
+/* ------------------------------------------------------- My own two-step -- */
+/* These work on whoever is signed in; nothing sent says whose account it is. */
+
+async function signedInUser() {
+  const session = await currentUser();
+  const user = session && (await findUserById(session.id));
+  if (!user) redirect("/login");
+  return user;
+}
+
+/**
+ * What is wrong with the password and code sent to change two-step, or null
+ * when both are right and the code is used up. A try counts towards the
+ * account's pause before anything is looked at, and only two right answers
+ * clear the count.
+ */
+async function twoStepRefusal(user: Awaited<ReturnType<typeof signedInUser>>, formData: FormData): Promise<string | null> {
+  const ip = await clientIp();
+  const now = Date.now();
+  if (blocked(ip, now) || !(await claimCodeAttempt(user.id))) return TOO_MANY;
+
+  const password = field(formData, "currentPassword");
+  if (password.length > 1024 || !(await verifyPassword(password, user.passwordHash))) {
+    await recordFailure(ip, now);
+    return "The password is not right.";
+  }
+  if (!(await spendCode(user, field(formData, "code")))) return "That code is not right, or it was already used. Try the next one the app shows.";
+
+  await recordSignIn(user.id);
+  return null;
+}
+
+const ALREADY_OFF = { ok: false, message: "Two-step sign-in is already off." };
+
+/** For somebody whose two-step is optional and off. It is on only once the setup page is finished. */
+export async function startTwoStep(): Promise<void> {
+  const user = await signedInUser();
+  if (user.totpEnabledAt) redirect("/settings");
+  await ensureTotpSecret(user.id);
+  await startPending(user);
+  redirect("/login/setup");
+}
+
+/** Turns two-step off, where the superadmin left it optional, and signs every other device out. */
+export async function stopTwoStep(formData: FormData): Promise<{ ok: boolean; message: string }> {
+  const user = await signedInUser();
+  if (user.role === "owner" || user.twoStepRequired) return { ok: false, message: "Two-step sign-in is required for your account." };
+  if (!user.totpEnabledAt) return ALREADY_OFF;
+  const refusal = await twoStepRefusal(user, formData);
+  if (refusal) return { ok: false, message: refusal };
+
+  const sessionVersion = await clearTotp(user.id);
+  await startSession({ id: user.id, sessionVersion });
+  return { ok: true, message: "Two-step sign-in is off. Other devices have been signed out." };
+}
+
+/**
+ * For a new phone: ends every session, this one too, and goes to setup with a
+ * new secret. Nobody is signed in again until a code from the new phone is right.
+ */
+export async function moveAuthenticator(formData: FormData): Promise<{ ok: boolean; message: string }> {
+  const user = await signedInUser();
+  if (!user.totpEnabledAt) return ALREADY_OFF;
+  const refusal = await twoStepRefusal(user, formData);
+  if (refusal) return { ok: false, message: refusal };
+
+  const sessionVersion = await clearTotp(user.id);
+  await ensureTotpSecret(user.id);
+  await startPending({ id: user.id, sessionVersion });
+  (await cookies()).delete(SESSION_COOKIE);
+  redirect("/login/setup");
 }
 
 /** Local development only: signs in without an account. Refused everywhere else. */

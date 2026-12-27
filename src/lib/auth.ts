@@ -27,6 +27,9 @@ export interface SignedInUser {
   role: string;
   /** JSON, module to level, as stored. */
   permissions: string;
+  /** Whether they are asked for a code, and whether they must be. */
+  twoStep: boolean;
+  twoStepRequired: boolean;
 }
 
 /** The browser sends the pending cookie to the sign-in pages only. */
@@ -44,7 +47,7 @@ export const currentUser = cache(async (): Promise<SignedInUser | null> => {
   if (!claims) return null;
   if (claims.userId === DEV_USER_ID) {
     return devLoginEnabled()
-      ? { id: DEV_USER_ID, email: "dev@localhost", name: "Local dev", sessionVersion: 0, role: "owner", permissions: "{}" }
+      ? { id: DEV_USER_ID, email: "dev@localhost", name: "Local dev", sessionVersion: 0, role: "owner", permissions: "{}", twoStep: false, twoStepRequired: true }
       : null;
   }
   try {
@@ -53,7 +56,7 @@ export const currentUser = cache(async (): Promise<SignedInUser | null> => {
     if (user.disabledAt || nextStep(user) === "setup") return null;
     // The password hash and the authenticator secret stay in this module's scope and go no further.
     const { id, email, name, sessionVersion, role, permissions } = user;
-    return { id, email, name, sessionVersion, role, permissions };
+    return { id, email, name, sessionVersion, role, permissions, twoStep: user.totpEnabledAt !== null, twoStepRequired: isOwner(user) || user.twoStepRequired };
   } catch {
     return null;
   }

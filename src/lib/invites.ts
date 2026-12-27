@@ -140,9 +140,22 @@ export async function listOpenInvites(): Promise<
     .orderBy(asc(accountLinks.createdAt));
 }
 
-export async function cancelInvite(id: string): Promise<void> {
-  await getDb()
+/** Whether a link of this kind, still usable, was made for this email. */
+export async function hasOpenLink(kind: LinkKind, email: string): Promise<boolean> {
+  const rows = await getDb()
+    .select({ id: accountLinks.id })
+    .from(accountLinks)
+    .where(and(eq(accountLinks.kind, kind), eq(accountLinks.email, email), open()))
+    .limit(1);
+  return rows.length > 0;
+}
+
+/** False when there was no open invitation to cancel. */
+export async function cancelInvite(id: string): Promise<boolean> {
+  const rows = await getDb()
     .update(accountLinks)
     .set({ cancelledAt: new Date() })
-    .where(and(eq(accountLinks.id, id), eq(accountLinks.kind, "invite"), open()));
+    .where(and(eq(accountLinks.id, id), eq(accountLinks.kind, "invite"), open()))
+    .returning({ id: accountLinks.id });
+  return rows.length > 0;
 }

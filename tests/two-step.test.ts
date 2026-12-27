@@ -80,7 +80,8 @@ test("a switched-off account is told the same as a wrong password", () => {
 
 test("a code is counted before it is matched, and is used up before the session starts", () => {
   const verify = body(actions, "verifyCode");
-  inOrder(verify, ["pendingUser()", "totpEnabledAt", "claimCodeAttempt(", '"wait"', "matchTotp(", "matchRecovery(", "spendTotpStep(", "spendRecovery(", '"wrong"', "recordSignIn(", "startSession(", "redirect(safeNext("]);
+  inOrder(verify, ["pendingUser()", "totpEnabledAt", "claimCodeAttempt(", '"wait"', "spendCode(", '"wrong"', "recordSignIn(", "startSession(", "redirect(safeNext("]);
+  inOrder(body(actions, "spendCode"), ["matchTotp(", "spendTotpStep(", "matchRecovery(", "spendRecovery("]);
   assert.ok(!verify.includes("recordFailedSignIn("), "a wrong code is not counted twice");
   const setup = body(actions, "finishSetup");
   inOrder(setup, ["pendingUser()", "totpEnabledAt", "lockedUntil", "matchTotp(", "enableTotp(", "recordFailedSignIn(", "recordSignIn(", "startSession(", "redirect(safeNext("]);

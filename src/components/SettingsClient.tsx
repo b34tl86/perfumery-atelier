@@ -25,6 +25,9 @@ import { useRouter } from "next/navigation";
 import { useCan } from "@/components/bench-prefs";
 import { getPrivacyServerSnapshot, getPrivacySnapshot, setPrivacy, subscribePrivacy } from "@/components/privacy-store";
 import { BackupPanel } from "@/components/BackupPanel";
+import { TwoStepPanel } from "@/components/TwoStepPanel";
+import { UsersPanel, type Invitation } from "@/components/UsersPanel";
+import type { UserRow } from "@/lib/users";
 import { marginFromProfit, profitFromMargin } from "@/lib/inspired-oil-costing";
 import { MATERIAL_VIEWS } from "@/lib/format";
 import { LABEL_FORMATS, labelFormat } from "@/lib/labels";
@@ -93,6 +96,8 @@ export function SettingsClient({
   hasAnthropicKey = false,
   account,
   isOwner = false,
+  users = [],
+  invites = [],
   ingredients = [],
   suppliers = [],
   lists,
@@ -109,9 +114,12 @@ export function SettingsClient({
   /** The signal accent in use, from its own cookie. */
   accent?: Accent;
   /** The signed-in account, for the Account panel. */
-  account?: { email: string; name: string };
+  account?: { email: string; name: string; twoStep: boolean; twoStepRequired: boolean };
   /** The superadmin, who alone sees the AI keys and the backups. */
   isOwner?: boolean;
+  /** Every account and open invitation, sent to the superadmin only. */
+  users?: UserRow[];
+  invites?: Invitation[];
   settings: SettingsRecord;
   entries: RateEntry[];
   aiGatewayConnected?: boolean;
@@ -218,6 +226,7 @@ export function SettingsClient({
       : []),
     ...(isOwner ? [{ id: "intelligence", label: "AI & System" }] : []),
     { id: "account", label: "My account" },
+    ...(isOwner ? [{ id: "users", label: "Users" }] : []),
   ];
 
   return (
@@ -991,10 +1000,15 @@ export function SettingsClient({
                   </div>
                 </form>
               </Panel>
+
+              {/* Local development signs in without an account: required, yet not on. */}
+              {account && (account.twoStep || !account.twoStepRequired) && <TwoStepPanel on={account.twoStep} required={account.twoStepRequired} />}
               </div>
             </div>
           )}
 
+          {/* TAB 7: USERS */}
+          {isOwner && activeTab === "users" && <UsersPanel users={users} invites={invites} />}
         </div>
       </div>
 

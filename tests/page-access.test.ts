@@ -106,6 +106,7 @@ test("every component that calls an action asks what the person may do", () => {
     FormulaAssistant: "Ask AI in FormulaBench",
     LabelElementFields: "LabelEditor",
     BackupPanel: "SettingsClient, for the superadmin",
+    UsersPanel: "SettingsClient, for the superadmin",
     // Imported by nothing.
     AccordsClient: "nothing",
     FormulasClient: "nothing",

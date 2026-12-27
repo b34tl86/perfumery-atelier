@@ -920,7 +920,7 @@ body.privacy-mode [data-amount] {
 .m-toolbar > .m-field.flex-1 { min-width: min(100%, 190px); }
 /* How the list looks (rows, cards or list) closes the filter row, on its right. */
 .m-view { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 8px; margin-left: auto; padding-left: 16px; }
-.m-view .m-btn, .m-seg button { white-space: nowrap; }
+.m-view .m-btn, .m-seg :is(button, label) { white-space: nowrap; }
 .m-view .m-seg { padding: 2px; border-radius: 12px; }
 .m-field > span { padding-left: 2px; color: var(--color-mute); font-weight: 400; }
 :root:not([data-scheme="atlas"]) .m-field > span { font-family: var(--font-mono); letter-spacing: 0.1em; text-transform: uppercase; }
@@ -1081,7 +1081,7 @@ a.m-tile:hover { background: var(--m-raised); }
   background-size: 20px 20px;
 }
 .m-seg { display: inline-flex; gap: 2px; padding: 4px; border-radius: 14px; background: var(--m-well); }
-.m-seg button {
+.m-seg :is(button, label) {
   display: inline-flex;
   align-items: center;
   min-height: 30px;
@@ -1091,7 +1091,7 @@ a.m-tile:hover { background: var(--m-raised); }
   font-size: 13px;
   color: var(--color-dim);
 }
-.m-seg button:hover { color: var(--color-bright); }
+.m-seg :is(button, label):hover { color: var(--color-bright); }
 /* Settings cards keep the preview's 24px inner margin, title and body alike. */
 .m-settings > div .ov-card > header { padding: 22px 24px 6px; }
 .m-settings > div .ov-card > header ~ * { padding-inline: 24px; }

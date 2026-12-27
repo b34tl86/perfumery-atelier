@@ -1,12 +1,16 @@
 import "server-only";
 
 import { and, asc, count, eq, isNotNull, isNull, lt, lte, ne, or, sql } from "drizzle-orm";
+import { z } from "zod";
 import { getDb, uid } from "@/db";
 import { accountLinks, users } from "@/db/schema";
 import { newTotpSecret, openSecret, sealSecret } from "./totp";
 
 const MAX_FAILURES = 10;
 const LOCK_MS = 15 * 60 * 1000;
+
+export const Email = z.email().max(254);
+export const normalEmail = (raw: string) => raw.trim().toLowerCase();
 
 /** null when the accounts table cannot be read — it has not been created yet. */
 export async function countUsers(): Promise<number | null> {

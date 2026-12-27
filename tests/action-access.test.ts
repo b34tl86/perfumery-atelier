@@ -115,6 +115,18 @@ const EXPECTED: Record<string, Record<string, string>> = {
     saveOilPhoto: "oils edit",
   },
   "suppliers.ts": { addSupplier: "settings edit", removeSupplier: "settings full" },
+  "users.ts": {
+    inviteUser: "owner",
+    makeResetLink: "owner",
+    cancelInvitation: "owner",
+    savePermissions: "owner",
+    switchUser: "owner",
+    resetTwoStep: "owner",
+    saveUser: "owner",
+    requireTwoStep: "owner",
+    signOutUser: "owner",
+    removeUser: "owner",
+  },
 };
 
 const parse = (text: string, name = "x.ts") => ts.createSourceFile(name, text, ts.ScriptTarget.Latest, true, name.endsWith("x") ? ts.ScriptKind.TSX : ts.ScriptKind.TS);
