@@ -4,7 +4,8 @@
 //   npx tsx --conditions=react-server scripts/check-accounts.ts
 //
 // It applies scripts/add-invited-users.sql, works on throwaway accounts at
-// example.invalid, and removes them at the end. It prints no address, token or
+// example.invalid, and removes them at the end. There can be only one owner, so
+// what changes an owner is checked on one made in a throwaway schema. It prints no address, token or
 // secret: an unexpected error is reported by its name and code only, because
 // database errors can carry the address and the values sent.
 import { randomBytes } from "node:crypto";
@@ -41,6 +42,27 @@ function safeAddress(): string {
   return url;
 }
 
+/**
+ * Sends every query to tables in this schema until the returned function is
+ * called. The app's functions name no schema, and each request is a session of
+ * its own, so the search path is set inside each request, in its transaction.
+ */
+function workInSchema(schema: string): () => void {
+  const real = globalThis.fetch;
+  globalThis.fetch = async (input, init) => {
+    const body = JSON.parse(String(init?.body));
+    const setPath = { query: "select set_config('search_path', $1, true)", params: [schema] };
+    const queries = [setPath, ...(body.queries ?? [body])];
+    const response = await real(input, { ...init, body: JSON.stringify({ queries }) });
+    if (!response.ok) return response;
+    const results = (await response.json()).results.slice(1);
+    return Response.json(body.queries ? { results } : results[0]);
+  };
+  return () => {
+    globalThis.fetch = real;
+  };
+}
+
 let step = "starting";
 
 function check(what: string, ok: boolean) {
@@ -56,9 +78,13 @@ async function main() {
 
   const db = neon(url);
   step = "applying add-invited-users.sql";
-  const statements = readFileSync("scripts/add-invited-users.sql", "utf8").replace(/--.*$/gm, "").split(";");
+  const apply = async (file: string) => {
+    const statements = readFileSync(`scripts/${file}`, "utf8").replace(/--.*$/gm, "").split(";");
+    for (const statement of statements) if (statement.trim()) await db.query(statement);
+  };
   // Twice, because it promises to be harmless the second time.
-  for (const statement of [...statements, ...statements]) if (statement.trim()) await db.query(statement);
+  await apply("add-invited-users.sql");
+  await apply("add-invited-users.sql");
 
   const users = await import("../src/lib/users");
   const invites = await import("../src/lib/invites");
@@ -118,7 +144,10 @@ async function main() {
     check("a used invitation is not listed", !(await invites.listOpenInvites()).some((i) => i.email === mail("race")));
 
     const taken = await invite("race");
-    check("an invitation for an existing account throws", await throws(accept(taken)));
+    check(
+      "an invitation for an existing account is refused as an email in use",
+      await accept(taken).then(() => false, users.isUniqueViolation),
+    );
     check("and stays unused", (await invites.findLink("invite", taken)) !== null);
 
     const older = await invite("again");
@@ -153,6 +182,25 @@ async function main() {
         changed[0].failedAttempts === 0 &&
         changed[0].lockedUntil === null,
     );
+
+    // createLink keeps one open link, but two calls at the same moment can leave more. Reopening makes that case.
+    const several: string[] = [];
+    for (let n = 0; n < 3; n++) {
+      several.push(await invites.createLink({ kind: "reset", email: member.email, createdBy: run }));
+    }
+    await db.query(
+      "update account_links set cancelled_at = null where created_by = $1 and email = $2 and kind = 'reset' and used_at is null",
+      [run, member.email],
+    );
+    const usable = await Promise.all(several.map((token) => invites.findLink("reset", token)));
+    check("three reset links are open for the next check", usable.every((link) => link !== null));
+    const used = await Promise.all(
+      several.slice(0, 2).map((token) => invites.acceptReset({ token, passwordHash: "fourth" })),
+    );
+    check("two reset links used at the same moment change the password once", used.filter(Boolean).length === 1);
+    const left = await Promise.all(several.map((token) => invites.findLink("reset", token)));
+    check("and none of the person's reset links stays open", left.every((link) => link === null));
+    check("but an invitation is left alone", (await invites.findLink("invite", taken)) !== null);
 
     // ---- Two-step
     const id = (await join("codes")).id;
@@ -233,7 +281,6 @@ async function main() {
     // ---- The owner. Made here only if this database has none; the cleanup removes that one.
     const made = await users.createOwner({ email: mail("owner"), name: "Check", passwordHash: "first" });
     const owner = made ?? (await reload((await users.listUsers()).find((u) => u.role === "owner")?.id ?? ""));
-    check("the owner always needs two-step", owner.twoStepRequired);
     check(
       "there can be no second owner",
       (await users.createOwner({ email: mail("owner2"), name: "", passwordHash: "x" })) === null,
@@ -253,7 +300,36 @@ async function main() {
       check(`${name} changes nothing on the owner`, JSON.stringify(await users.findUserById(owner.id)) === JSON.stringify(owner));
     }
     check("nor the owner's links", (await invites.findLink("reset", ownerReset)) !== null);
+
+    // ---- What does change an owner, on one of our own in a schema of our own
+    await db.query(`create schema "${run}"`);
+    const leaveSchema = workInSchema(run);
+    try {
+      step = "making the throwaway schema";
+      await apply("create-users-table.sql");
+      await apply("add-invited-users.sql");
+      const own = await users.createOwner({ email: mail("own"), name: "Check", passwordHash: "first" });
+      // Nothing below may run unless this owner is ours.
+      if (!own || (await users.countUsers()) !== 1) throw new CheckFailed("Failed: the throwaway schema is not in use");
+      check("a new owner needs two-step", own.twoStepRequired);
+      await db.query("update users set two_step_required = false where id = $1", [own.id]);
+      check(
+        "the owner needs two-step whatever the column says",
+        !(await reload(own.id)).twoStepRequired && (await users.listUsers())[0].twoStepRequired,
+      );
+      const secret = await users.ensureTotpSecret(own.id);
+      check("the owner can set up two-step", (await users.enableTotp(own.id, 100)) === own.sessionVersion + 1);
+      check("and keeps the same secret", (await users.ensureTotpSecret(own.id)) === secret);
+      check("the owner's codes work once", (await users.spendTotpStep(own.id, 101)) && !(await users.spendTotpStep(own.id, 101)));
+      check("the owner's recovery codes work once", (await users.spendRecovery(own.id, 3)) && !(await users.spendRecovery(own.id, 3)));
+      check("the owner's two-step can be reset", (await users.clearTotp(own.id)) === own.sessionVersion + 2);
+      const reset = await reload(own.id);
+      check("and is then empty", reset.totpSecret === null && reset.totpEnabledAt === null && reset.recoveryUsed === 0);
+    } finally {
+      leaveSchema();
+    }
   } finally {
+    await db.query(`drop schema if exists "${run}" cascade`);
     await db.query("delete from account_links where created_by = $1", [run]);
     await db.query("delete from users where starts_with(email, $1)", [run]);
   }

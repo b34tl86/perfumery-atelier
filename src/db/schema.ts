@@ -462,12 +462,14 @@ export const settings = pgTable("settings", {
 
 export type Ingredient = typeof ingredients.$inferSelect;
 /**
- * People who can sign in. Everyone works on the same bench, so nothing else
- * refers to a user: an account decides who gets in, not what they see.
+ * People who can sign in. Everyone works on the same bench, so no formula,
+ * batch or material refers to a user; what each person may see and do on it is
+ * in their permissions.
  *
- * Only the first account can be registered. The partial unique index below is
- * what makes that true under concurrency — two sign-ups racing for an empty
- * table cannot both become the owner.
+ * Only the first account, the owner's, can be registered; everybody else joins
+ * by invitation (accountLinks). The partial unique index below is what keeps
+ * it to one owner under concurrency — two sign-ups racing for an empty table
+ * cannot both succeed.
  */
 export const users = pgTable(
   "users",

@@ -93,14 +93,28 @@ export async function acceptInvite(input: {
  * Sets the new password, ends every session and lifts a pause. Two-step stays
  * as it is. Null when the link no longer works. The owner's account is never
  * reset this way.
+ *
+ * Any other open reset link for the email is cancelled with it. All of them are
+ * locked first, in one order, so that two used at the same moment queue up: the
+ * second finds its link cancelled instead of deadlocking with the first.
  */
 export async function acceptReset(input: { token: string; passwordHash: string }): Promise<User | null> {
+  const hash = hashToken(input.token);
   const { rows } = await getDb().execute<{ id: string }>(sql`
-    WITH claimed AS (
-      UPDATE ${accountLinks} SET used_at = now()
-      WHERE ${usable("reset", input.token)}
-        AND EXISTS (SELECT 1 FROM users u WHERE u.email = ${accountLinks.email} AND u.role <> 'owner')
-      RETURNING email
+    WITH locked AS (
+      SELECT id, token_hash FROM ${accountLinks}
+      WHERE ${accountLinks.kind} = 'reset' AND ${open()} AND ${accountLinks.email} = (
+        SELECT l.email FROM account_links l JOIN users u ON u.email = l.email
+        WHERE l.token_hash = ${hash} AND u.role <> 'owner'
+      )
+      ORDER BY id FOR UPDATE
+    ), claimed AS (
+      UPDATE ${accountLinks} SET used_at = now() FROM locked
+      WHERE ${accountLinks.id} = locked.id AND ${usable("reset", input.token)}
+      RETURNING ${accountLinks.email}
+    ), cancelled AS (
+      UPDATE ${accountLinks} SET cancelled_at = now() FROM locked, claimed
+      WHERE ${accountLinks.id} = locked.id AND locked.token_hash <> ${hash}
     )
     UPDATE ${users}
     SET password_hash = ${input.passwordHash}, session_version = ${users.sessionVersion} + 1,
