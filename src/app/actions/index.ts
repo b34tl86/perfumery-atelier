@@ -143,6 +143,7 @@ import {
   type Movement,
   batchCompoundMass,
   computeBatchDraw,
+  realAmounts,
 } from "@/lib/stock";
 import { analyseFormula, scaleToMass } from "@/lib/calc";
 import type { Dose } from "@/lib/dilutionBottles";
@@ -206,7 +207,7 @@ const RestoredBatch = z.object({
     .array(
       z.object({
         ingredientId: z.string().min(1),
-        grams: z.number(),
+        grams: z.number().nonnegative(),
         cost: z.number().nullish().transform((c) => c ?? undefined),
         dilution: z.number().positive().max(100).optional(),
       }),
@@ -405,7 +406,7 @@ export async function adjustStock(formData: FormData) {
 /** Receives an order delivery for a material, adding the ordered grams to stock. */
 export async function receiveOrder(id: string, gramsToAdd: number) {
   await requireAny(["materials", "edit"], ["shopping", "edit"]);
-  if (!id || gramsToAdd <= 0) return { ok: false };
+  if (!id || !Number.isFinite(gramsToAdd) || gramsToAdd <= 0) return { ok: false };
   const db = getDb();
   const rows = await db.select().from(ingredients).where(eq(ingredients.id, id));
   if (!rows[0]) return { ok: false };
@@ -847,32 +848,41 @@ export async function saveBatch(formData: FormData) {
   const existingId = str(formData.get("id"));
   const id = existingId || uid();
 
+  const formulaId = str(formData.get("formulaId"));
+  const volumeMl = num(formData.get("volumeMl"), 50);
+  const concentration = num(formData.get("concentration"), 20);
+  const density = num(formData.get("density"), 0.87);
+  const units = num(formData.get("units"), 1);
+  if (!realAmounts(volumeMl, concentration, density, units) || !Number.isInteger(units)) {
+    throw new Error("Volume, concentration, density and units cannot be below 0, and units must be a whole number.");
+  }
+  const [formula] = await db.select().from(formulas).where(eq(formulas.id, formulaId));
+  if (!formula) throw new Error("Formula not found");
+  const compoundG = batchCompoundMass({ volumeMl, density, concentration, units });
+
+  const appSettings = await getSettings();
+  const draw = async () =>
+    str(formData.get("skipStock")) === "1"
+      ? []
+      : computeBatchDraw(formulaId, compoundG, appSettings.alcoholPricePerG, Math.max(0, volumeMl * density * units - compoundG));
+
   // Editing a batch reverses its previous draw before taking the new one, so
   // stock never double-counts.
   if (existingId) {
     const prior = await db.select().from(batches).where(eq(batches.id, existingId));
     if (prior[0]) {
+      await draw(); // refuses a formula that cannot be drawn while nothing has changed yet
       await applyStockMovements(prior[0].deductions, 1, {
         type: "reversal",
         refType: "batch",
         refId: existingId,
         note: `Reversal for updated batch ${prior[0].code}`,
       });
+      // Given back, so a save that fails below cannot give it back again next time.
+      await db.update(batches).set({ deductions: [] }).where(eq(batches.id, existingId));
     }
   }
-
-  const formulaId = str(formData.get("formulaId"));
-  const volumeMl = num(formData.get("volumeMl"), 50);
-  const concentration = num(formData.get("concentration"), 20);
-  const density = num(formData.get("density"), 0.87);
-  const units = num(formData.get("units"), 1);
-  const compoundG = batchCompoundMass({ volumeMl, density, concentration, units });
-
-  const appSettings = await getSettings();
-  const deductions =
-    str(formData.get("skipStock")) === "1"
-      ? []
-      : await computeBatchDraw(formulaId, compoundG, appSettings.alcoholPricePerG, Math.max(0, volumeMl * density * units - compoundG));
+  const deductions = await draw();
 
   const row = {
     id,
@@ -888,13 +898,12 @@ export async function saveBatch(formData: FormData) {
     notes: nullable(formData.get("notes")),
   };
   await db.insert(batches).values(row).onConflictDoUpdate({ target: batches.id, set: row });
-  const fRows = await db.select().from(formulas).where(eq(formulas.id, formulaId));
   const price = deductions.reduce((sum, d) => sum + (d.cost ?? 0), 0);
   // The batch also appears under Inspired oils, with its own details, so it
   // can be costed and labelled like a bought oil.
   const oil = batchOilRecord({
     batch: { id, code: row.code, date: row.date, volumeMl, concentration, units },
-    formula: { name: fRows[0]?.name || "Formula", version: fRows[0]?.version },
+    formula: { name: formula.name || "Formula", version: formula.version },
     compoundG,
     materialCost: price,
   });
@@ -1123,6 +1132,9 @@ export type WeighRecordInput = {
 
 export async function recordWeighBatch(data: WeighRecordInput) {
   await requireAccess("production", "edit");
+  if (!realAmounts(data.targetG, data.actualG) || !(data.readings ?? []).every((r) => realAmounts(r.actualG, r.dilution ?? 100))) {
+    return { ok: false, error: "A weight or a strength is below 0 or is not a number. Correct it and record again." };
+  }
   const db = getDb();
   const fRows = await db.select().from(formulas).where(eq(formulas.id, data.formulaId));
   const formula = fRows[0];

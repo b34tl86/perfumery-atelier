@@ -30,8 +30,12 @@ export function withAlcohol(moves: Movement[], alcoholG: number, library: readon
   return moves.map((m) => (m.ingredientId === alcohol.id && !m.dilution ? { ...m, grams: m.grams + alcoholG } : m));
 }
 
+/** Whether these can be drawn or weighed. An amount below 0 would put stock up instead. */
+export const realAmounts = (...amounts: unknown[]): boolean => amounts.every((n) => typeof n === "number" && Number.isFinite(n) && n >= 0);
+
 /** What a batch's doses take, from diluted bottles first, with its cost. */
 export async function drawFor(doses: Dose[], library: readonly { id: string; pricePerG: number }[]): Promise<Movement[]> {
+  if (!doses.every((d) => realAmounts(d.grams, d.dilution))) throw new Error("A line has an amount or a strength below 0. Correct the formula first.");
   const bottles = await getDb().select().from(dilutionBottles);
   const price = new Map(library.map((i) => [i.id, i.pricePerG]));
   return splitDraw(doses, bottles).map((m) => ({ ...m, cost: m.grams * (price.get(m.ingredientId) ?? 0) }));

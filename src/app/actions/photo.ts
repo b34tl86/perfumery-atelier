@@ -72,6 +72,21 @@ export async function getMaterialPhoto(materialId: string): Promise<SavedPhoto |
   return row ? { shop: row.shop ?? "", page: row.page, version: row.at.getTime() } : null;
 }
 
+const TAKEN = "The photo could not be saved: another record already has a photo in its place.";
+
+/**
+ * Adds a photo or replaces the one there. Materials and oils share the way ids
+ * are made, so a row of the other type is left as it is. False when it was.
+ */
+async function storePhoto(id: string, row: Omit<typeof attachments.$inferInsert, "id"> & { parentType: string }): Promise<boolean> {
+  const stored = await getDb()
+    .insert(attachments)
+    .values({ id, ...row })
+    .onConflictDoUpdate({ target: attachments.id, set: row, setWhere: eq(attachments.parentType, row.parentType) })
+    .returning({ id: attachments.id });
+  return stored.length > 0;
+}
+
 /** The row for a photo, refused unless it is a real picture from a supported shop. */
 function photoRow(materialId: string, photo: { dataUrl: string; page: string }) {
   const from = photoPage(String(photo.page));
@@ -106,7 +121,7 @@ export async function saveMaterialPhoto(materialId: string, photo: { dataUrl: st
   const { from, row } = photoRow(materialId, photo);
   const [owner] = await db.select({ id: ingredients.id }).from(ingredients).where(eq(ingredients.id, materialId));
   if (!owner) throw new Error("That material no longer exists.");
-  await db.insert(attachments).values({ id, ...row }).onConflictDoUpdate({ target: attachments.id, set: row });
+  if (!(await storePhoto(id, row))) throw new Error(TAKEN);
   revalidatePath("/ingredients");
   revalidatePath("/shopping");
   return { ...from, version: row.createdAt.getTime() };
@@ -138,7 +153,7 @@ export async function saveOilPhoto(oilId: string, dataUrl: string | null): Promi
     label: "Photo",
     createdAt: new Date(),
   };
-  await db.insert(attachments).values({ id, ...row }).onConflictDoUpdate({ target: attachments.id, set: row });
+  if (!(await storePhoto(id, row))) return { ok: false, error: TAKEN };
   revalidatePath("/inspired-oils");
   return { ok: true, version: row.createdAt.getTime() };
 }
