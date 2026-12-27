@@ -448,7 +448,16 @@ export function InspiredOilsClient({
               return (
                 <article
                   key={oil.id}
-                  onClick={() => setSelectedOilId(oil.id ?? null)}
+                  onClick={(event) => {
+                    if (selecting || event.ctrlKey || event.metaKey || event.shiftKey) {
+                      if (!oil.id) return;
+                      if (event.shiftKey) window.getSelection()?.removeAllRanges();
+                      setSelecting(true);
+                      selectRow(oil.id, event.shiftKey);
+                    } else {
+                      setSelectedOilId(oil.id ?? null);
+                    }
+                  }}
                   className="ov-card m-section min-w-0 cursor-pointer !gap-4 transition-transform duration-150 hover:-translate-y-0.5"
                 >
                   <div className="flex items-center justify-between gap-3">
@@ -544,9 +553,12 @@ export function InspiredOilsClient({
                   className={`group cursor-pointer transition-colors motion-reduce:transition-none hover:bg-ink-900/40 ${selecting ? "select-none" : ""}`}
                   onClick={(event) => {
                     if ((event.target as HTMLElement).tagName.toLowerCase() === "input") return;
-                    if (selecting && oil.id) {
+                    if (selecting || event.ctrlKey || event.metaKey || event.shiftKey) {
+                      if (!oil.id) return;
+                      if (event.shiftKey) window.getSelection()?.removeAllRanges();
+                      setSelecting(true);
                       selectRow(oil.id, event.shiftKey);
-                    } else if (!selecting) {
+                    } else {
                       setSelectedOilId(oil.id ?? null);
                     }
                   }}

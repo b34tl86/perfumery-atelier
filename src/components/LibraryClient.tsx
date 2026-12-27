@@ -2,6 +2,7 @@
 
 import { FamilyTile, Icon } from "@/components/icons";
 import { useState, useMemo, useEffect, useRef } from "react";
+import { clickRow } from "@/lib/deletedItems";
 import Link from "next/link";
 import { OdourProfile, TemporalArcCard } from "./FormulaVisuals";
 import { ImportClient } from "./ImportClient";
@@ -313,6 +314,30 @@ export function LibraryClient({
     if (next.has(id)) next.delete(id);
     else next.add(id);
     setSelected(next);
+  };
+
+  // Ctrl/Shift multi-select, the same as Materials: Ctrl toggles one, Shift takes
+  // the range from the last pick, in the order shown.
+  const lastPicked = useRef<string | null>(null);
+  const pickRow = (id: string, shift = false) => {
+    const last = lastPicked.current && selected.has(lastPicked.current) ? lastPicked.current : null;
+    setSelected(clickRow(sortedFiltered.map((r) => r.id), selected, id, last, shift));
+    if (!shift || !last) lastPicked.current = id;
+  };
+  /** True when the click was a selection (selecting mode, or a modifier held); the row then does not open. */
+  const selectClick = (id: string, e: React.MouseEvent): boolean => {
+    if (!(selecting || e.ctrlKey || e.metaKey || e.shiftKey)) return false;
+    if (e.shiftKey) window.getSelection()?.removeAllRanges();
+    setSelecting(true);
+    pickRow(id, e.shiftKey);
+    return true;
+  };
+  /** The tick box: a modifier click ranges/toggles here; a plain click falls to its own onChange. */
+  const pickBox = (id: string) => (e: React.MouseEvent) => {
+    e.stopPropagation();
+    if (!(e.ctrlKey || e.metaKey || e.shiftKey)) return;
+    e.preventDefault();
+    pickRow(id, e.shiftKey);
   };
 
 
@@ -699,13 +724,13 @@ export function LibraryClient({
             <tbody>
               {paginatedRows.map((r, index) => {
                 return (
-                  <Tr 
+                  <Tr
                     key={r.id}
-                    onClick={() => setPreviewItem(r)}
+                    onClick={(e) => { if (!selectClick(r.id, e)) setPreviewItem(r); }}
                     className={`group cursor-pointer hover:bg-ink-900/40 transition-colors ${selecting ? "select-none" : ""}`}
                   >
                     {selecting && (
-                      <Td align="center" className="w-8 shrink-0" onClick={(e) => e.stopPropagation()}>
+                      <Td align="center" className="w-8 shrink-0" onClick={pickBox(r.id)}>
                         <SelectionCheck
                           checked={selected.has(r.id)}
                           delayMs={cascadingSelection ? Math.min(index * 24, 480) : 0}
