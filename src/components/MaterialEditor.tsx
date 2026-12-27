@@ -1,9 +1,9 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useMemo, useRef, useState } from "react";
 import type { Ingredient, SupplierOffer } from "@/db/schema";
 import type { WhereUsed } from "@/db/queries";
-import { enrichMaterial, lookupMaterialInfo, lookupMaterialOnline, type EnrichResult } from "@/app/actions/enrich";
+import { lookupMaterialInfo, type EnrichResult } from "@/app/actions/enrich";
 import { CURRENCIES, auditNote, convertToAed, shownCode, toShown } from "@/lib/currency";
 import { NOTES, grams, labelize } from "@/lib/format";
 import { familyNames, listNames, subFamilyNames, typeNames } from "@/lib/materialLists";
@@ -31,23 +31,21 @@ import {
 import { allergenNames, withAllergens } from "@/lib/materialFill";
 import type { SuggestedMaterial } from "@/lib/materialLookup";
 import { isValidCas } from "@/lib/onlineLookup";
-import { infoPage } from "@/lib/shopPrice";
+import { lookupLink } from "@/lib/shopPrice";
 import { addedSuppliers } from "@/lib/suppliers";
 import { FindAtShops } from "./FindAtShops";
-import { LookupSources } from "./LookupSources";
 import { AllergenChecklist, Field, IssueText, NumberInput, ScaleInput, TagInput } from "./MaterialFields";
 import { type MaterialPhotoState, PhotoEdit } from "./MaterialPhoto";
+import { MaterialReview } from "./MaterialReview";
 import { PyramidPicker } from "./PyramidPicker";
 import { ShopPrice } from "./ShopPrice";
 import { Tooltip } from "./Tooltip";
 import { Icon, type IconName } from "./icons";
 import { UsedIn } from "./UsedIn";
 import { Button, NumberInput as NumberBox } from "./ui";
-import { useAIChoices, useBenchPrefs } from "./bench-prefs";
+import { useBenchPrefs } from "./bench-prefs";
 
 /* ------------------------------------------------------------------ state */
-
-export type EnrichSource = "find" | "ai" | "online";
 
 /**
  * Everything the editor knows: the draft, what it started as, what is wrong
@@ -66,21 +64,10 @@ export function useMaterialEditor(material: Ingredient | null, startSection: Sec
   const [enrichError, setEnrichError] = useState<string | null>(null);
   const [enrichSource, setEnrichSource] = useState<string | null>(null);
   const [enrichFrom, setEnrichFrom] = useState<Pick<EnrichResult, "sources" | "fromMemory">>({});
-  /** The boxes the last "Find and fill in" put a value in. Null when it was not used. */
-  const [filled, setFilled] = useState<string[] | null>(null);
+  /** What each accepted value replaced, so it can be undone by itself. */
+  const [before, setBefore] = useState<Record<string, { old: Partial<MaterialDraft>; was: string }>>({});
   /** Counts lookups, so an answer that comes back after the editor moved on is dropped. */
   const lookup = useRef(0);
-  /** The draft as it is now, since boxes can be typed in while a lookup runs. */
-  const latest = useRef(draft);
-  useEffect(() => {
-    latest.current = draft;
-  }, [draft]);
-  /** The AI picked for the next lookup. Blank tries each in turn. */
-  const [ai, setAi] = useState("");
-  const [sourceUrl, setSourceUrl] = useState(
-    () => material?.suppliers?.find((offer) => offer.preferred && offer.url)?.url ?? material?.suppliers?.find((offer) => offer.url)?.url ?? "",
-  );
-
   const set = useCallback(
     <K extends DraftField>(field: K, value: MaterialDraft[K]) => setDraft((d) => ({ ...d, [field]: value })),
     [],
@@ -116,16 +103,17 @@ export function useMaterialEditor(material: Ingredient | null, startSection: Sec
     setSuggestion(null);
     setEnrichError(null);
     setEnrichFrom({});
-    setFilled(null);
+    setBefore({});
     setEnriching(false);
     lookup.current++;
-    setSourceUrl(fresh.suppliers.find((offer) => offer.preferred && offer.url)?.url ?? fresh.suppliers.find((offer) => offer.url)?.url ?? "");
     if (at) setSection(at);
   }, []);
 
   /** Carry on from what was just saved. A box typed in while the save ran keeps what was typed. */
   const saved = useCallback((record: Ingredient, sent: MaterialDraft) => {
     const fresh = toDraft(record);
+    setSuggestion(null);
+    setBefore({});
     setInitial(fresh);
     setDraft((now) => Object.fromEntries((Object.keys(fresh) as DraftField[]).map((k) => [k, same(now[k], sent[k]) ? fresh[k] : now[k]])) as unknown as MaterialDraft);
     setAttempted(false);
@@ -144,43 +132,24 @@ export function useMaterialEditor(material: Ingredient | null, startSection: Sec
   }, [allIssues]);
 
   const runEnrich = useCallback(
-    async (source: EnrichSource, name = draft.name, hint = draft.synonym, productUrl = sourceUrl) => {
+    async (name = draft.name, hint = draft.synonym, suppliers = draft.suppliers) => {
       const turn = ++lookup.current;
       setEnriching(true);
       setEnrichError(null);
       setSuggestion(null);
-      setFilled(null);
-      const supplierUrl = productUrl || draft.suppliers.find((offer) => offer.preferred && offer.url)?.url || draft.suppliers.find((offer) => offer.url)?.url;
-      let res: EnrichResult;
-      if (source === "find") {
-        // AI is never asked from here, only from its own button: its daily limit is soon used up.
-        const otherPage = productUrl.trim() && !infoPage(productUrl);
-        res = await lookupMaterialInfo({ name, synonym: hint, cas: draft.cas, link: productUrl });
-        if (!res.ok && turn === lookup.current) {
-          const missed = res.error;
-          res = await lookupMaterialOnline(name);
-          if (res.suggestion) res.suggestion.notesForUser = [missed, res.suggestion.notesForUser].filter(Boolean).join(" ");
-          else res.error = [missed, res.error, "“Ask AI” under Other ways may still find it."].filter(Boolean).join(" ");
-        } else if (otherPage && res.suggestion) {
-          res.suggestion.notesForUser = ["Your link was not read: use “Ask AI” under Other ways for that page.", res.suggestion.notesForUser].filter(Boolean).join(" ");
-        }
-      } else res = source === "online" ? await lookupMaterialOnline(name) : await enrichMaterial(name, hint || undefined, supplierUrl || undefined, ai || undefined);
+      setBefore({});
+      // The sources and their order are the owner's, from Settings.
+      const res = await lookupMaterialInfo({ name, synonym: hint, cas: draft.cas, link: lookupLink(suppliers) });
       if (turn !== lookup.current) return;
       if (!res.ok) setEnrichError(res.error ?? "Lookup failed.");
       else {
         setSuggestion(res.suggestion ?? null);
         setEnrichSource(res.model ?? null);
         setEnrichFrom({ sources: res.sources, fromMemory: res.fromMemory });
-        // A doubtful match or an AI's memory is shown, but left for the person to accept.
-        if (source === "find" && res.suggestion && res.suggestion.confidence !== "low" && !res.fromMemory) {
-          const blanks = blanksIn(res.suggestion, latest.current, initial, !material);
-          setFilled(blanks.map((o) => o.label));
-          patch(Object.assign({}, ...blanks.map((o) => o.change)) as Partial<MaterialDraft>);
-        }
       }
       setEnriching(false);
     },
-    [ai, draft.name, draft.synonym, draft.cas, draft.suppliers, sourceUrl, initial, material, patch],
+    [draft.name, draft.synonym, draft.cas, draft.suppliers],
   );
 
   return {
@@ -196,7 +165,7 @@ export function useMaterialEditor(material: Ingredient | null, startSection: Sec
     reset,
     saved,
     checkForSave,
-    enrich: { suggestion, enriching, error: enrichError, source: enrichSource, from: enrichFrom, filled, ai, setAi, sourceUrl, setSourceUrl, run: runEnrich },
+    enrich: { suggestion, enriching, error: enrichError, source: enrichSource, from: enrichFrom, before, setBefore, run: runEnrich },
   };
 }
 
@@ -204,7 +173,7 @@ export type MaterialEditorState = ReturnType<typeof useMaterialEditor>;
 
 /* ------------------------------------------------------------ suggestions */
 
-const shown = (key: string, value: unknown) =>
+export const shown = (key: string, value: unknown) =>
   key === "allergens" ? allergenNames(value as string[]) : key === "form" && value ? labelize(String(value)) : Array.isArray(value) ? value.join(", ") : String(value ?? "");
 
 /** What accepting one suggested value changes in the draft. */
@@ -250,27 +219,21 @@ const SUGGESTABLE: {
   { key: "allergens", label: "Allergens", patch: (s, d) => (s.allergens.length ? { allergens: withAllergens(d.allergens, s.allergens) } : null) },
 ];
 
-type Offer = (typeof SUGGESTABLE)[number] & { change: Partial<MaterialDraft>; value: unknown };
+export type Offer = (typeof SUGGESTABLE)[number] & { change: Partial<MaterialDraft>; value: unknown };
 
-const offersIn = (s: SuggestedMaterial, d: MaterialDraft): Offer[] =>
+export const offersIn = (s: SuggestedMaterial, d: MaterialDraft): Offer[] =>
   SUGGESTABLE.flatMap((o) => {
     const change = o.patch(s, d);
     return change ? [{ ...o, change, value: s[o.key] }] : [];
   });
 
 /** What the material holds now, so a suggestion never replaces it unseen. A new material's defaults count as blank. */
-function currentValue({ key, change }: Offer, d: MaterialDraft, dirty: Set<DraftField>, isNew: boolean): string {
+export function currentValue({ key, change }: Offer, d: MaterialDraft, dirty: Set<DraftField>, isNew: boolean): string {
   const k = (key in change ? key : Object.keys(change)[0]) as DraftField;
   return isNew && !dirty.has(k) ? "" : shown(k, d[k]);
 }
 
-/** The suggestions whose box is empty. An IFRA limit is never among them: it is always accepted by hand. */
-const blanksIn = (s: SuggestedMaterial, d: MaterialDraft, initial: MaterialDraft, isNew: boolean) => {
-  const dirty = new Set(dirtyFields(initial, d));
-  return offersIn(s, d).filter((o) => o.key !== "ifraLimit" && !currentValue(o, d, dirty, isNew).trim());
-};
-
-const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
+export const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
 
 /* ----------------------------------------------------------------- layout */
 
@@ -329,7 +292,7 @@ export function MaterialEditor({
 }: {
   editor: MaterialEditorState;
   photo: MaterialPhotoState;
-  /** "Find and fill in": the details, then a photo if there is none. */
+  /** "Find information": the details, then a photo if there is none. */
   onFind: () => void;
   onFindPhoto: () => void;
   material: Ingredient | null;
@@ -341,8 +304,7 @@ export function MaterialEditor({
 }) {
   /** The house's usual carrier, from Settings: offered first, never filled in unasked. */
   const { defaultSolvent } = useBenchPrefs();
-  const aiChoices = useAIChoices();
-  const { draft: d, set, patch, dirty, issues, issueFor, section, setSection, enrich } = editor;
+  const { draft: d, set, patch, dirty, issues, issueFor, section, setSection } = editor;
   const [customStrength, setCustomStrength] = useState(false);
   const [newStrength, setNewStrength] = useState("");
   const [finding, setFinding] = useState(false);
@@ -383,11 +345,6 @@ export function MaterialEditor({
     setSuppliers(suppliers.map((o, k) => (k === idx ? { ...o, ...next } : o)));
   const preferred = suppliers.find((o) => o.preferred) ?? suppliers[0];
   const preferredPerG = preferred && (preferred.sourceAmount ?? preferred.pricePerG ?? 0) / (preferred.packSizeG || 1);
-
-  const offered = enrich.suggestion ? offersIn(enrich.suggestion, d) : [];
-  const blanks = offered.filter((o) => o.key !== "ifraLimit" && !currentValue(o, d, dirty, !material).trim());
-  const isAccepted = (change: Partial<MaterialDraft>) =>
-    (Object.keys(change) as DraftField[]).every((k) => same(d[k], change[k]));
 
   const sectionState = (key: SectionKey) => ({
     errors: issues.filter((x) => x.level === "error" && FIELD_SECTION[x.field] === key).length,
@@ -473,142 +430,7 @@ export function MaterialEditor({
           hidden={section !== "identity"}
           className="space-y-4 p-4 md:pt-1"
         >
-          <section className="m-box p-3.5">
-            <label htmlFor="material-source-url" className="mb-1.5 block text-[12.5px] font-medium text-bright">
-              Get information
-            </label>
-            <div className="flex flex-wrap items-center gap-2">
-              <input
-                id="material-source-url"
-                type="url"
-                list="material-source-pages"
-                value={enrich.sourceUrl}
-                onChange={(event) => enrich.setSourceUrl(event.target.value)}
-                onKeyDown={(e) => {
-                  if (e.key !== "Enter") return;
-                  // Enter here looks the page up. It must not save the form.
-                  e.preventDefault();
-                  if (!enrich.enriching && d.name.trim()) onFind();
-                }}
-                placeholder="Product page link, if you have one"
-                className="min-w-[200px] flex-1"
-              />
-              <datalist id="material-source-pages">
-                {d.suppliers.filter((offer) => offer.url).map((offer, index) => (
-                  <option key={`${offer.name}-${index}`} value={offer.url}>{offer.name}</option>
-                ))}
-              </datalist>
-              <Button type="button" variant="primary" onClick={onFind} disabled={enrich.enriching || !d.name.trim()}>
-                {enrich.enriching ? "Looking up…" : "Find and fill in"}
-              </Button>
-            </div>
-            <p className="mt-1.5 text-[11.5px] text-mute">
-              Reads a Bulkaroma, Fraterworks, Aromology, PerfumersWorld or Perfumer&apos;s Apprentice page and The Good Scents Company, then PubChem if neither has it. No AI is used. Only empty boxes are filled, and nothing is saved until you save.
-            </p>
-            <details className="mt-1.5 text-[11.5px]">
-              <summary className="w-fit cursor-pointer text-dim hover:text-bright">Other ways</summary>
-              <div className="mt-2 flex flex-wrap items-center gap-2">
-                {aiChoices.length > 0 && (
-                  <select aria-label="AI to use" className="!w-auto" value={enrich.ai} disabled={enrich.enriching} onChange={(e) => enrich.setAi(e.target.value)}>
-                    <option value="">Any AI (automatic)</option>
-                    {aiChoices.map((m) => (
-                      <option key={m.id} value={m.id}>
-                        {m.label}
-                      </option>
-                    ))}
-                  </select>
-                )}
-                <Button type="button" onClick={() => enrich.run("ai")} disabled={enrich.enriching || !d.name.trim()}>
-                  Ask AI
-                </Button>
-                <Button type="button" onClick={() => enrich.run("online")} disabled={enrich.enriching || !d.name.trim()}>
-                  Search PubChem
-                </Button>
-                <span className="min-w-[200px] flex-1 text-mute">These only suggest. With a link, AI reads that page; without one it searches the web.</span>
-              </div>
-            </details>
-
-            {enrich.error && (
-              <p role="alert" className="mt-2 rounded border border-danger/40 bg-danger/10 px-2 py-1.5 text-[11px] text-danger">
-                {enrich.error}
-              </p>
-            )}
-
-            {enrich.suggestion && (
-              <div className="mt-2 rounded border border-ink-700 bg-ink-850">
-                <div className="flex flex-wrap items-center justify-between gap-2 border-b border-ink-700 px-3 py-1.5">
-                  <span className="text-[11px] text-dim">
-                    {offered.length} suggestion{offered.length === 1 ? "" : "s"}, confidence{" "}
-                    <span
-                      className={
-                        enrich.suggestion.confidence === "high"
-                          ? "text-ok"
-                          : enrich.suggestion.confidence === "medium"
-                            ? "text-warn"
-                            : "text-danger"
-                      }
-                    >
-                      {enrich.suggestion.confidence}
-                    </span>
-                    {enrich.source && <span className="text-mute">, from {enrich.source}</span>}
-                  </span>
-                  {offered.length > 0 && (
-                    <Button
-                      type="button"
-                      disabled={blanks.length === 0}
-                      onClick={() => patch(Object.assign({}, ...blanks.map((o) => o.change)) as Partial<MaterialDraft>)}
-                    >
-                      Fill empty boxes
-                    </Button>
-                  )}
-                </div>
-                {enrich.filled && (
-                  <p role="status" className="border-b border-ink-700 px-3 py-1.5 text-[11px] text-dim">
-                    {enrich.filled.length ? `Filled in: ${enrich.filled.join(", ")}. Check them, then save.` : "No empty boxes to fill. Press Use to replace a value you have."}
-                  </p>
-                )}
-                {(enrich.from.fromMemory || !!enrich.from.sources?.length) && (
-                  <div className="border-b border-ink-700 px-3 py-1.5">
-                    <LookupSources sources={enrich.from.sources ?? []} fromMemory={!!enrich.from.fromMemory} />
-                  </div>
-                )}
-                {enrich.suggestion.notesForUser && (
-                  <p className="border-b border-ink-700 px-3 py-1.5 text-[11px] text-warn">
-                    {enrich.suggestion.notesForUser}
-                  </p>
-                )}
-                <ul className="max-h-72 divide-y divide-ink-800 overflow-y-auto">
-                  {offered.map((o) => {
-                    const done = isAccepted(o.change);
-                    const now = currentValue(o, d, dirty, !material);
-                    return (
-                      <li key={o.key} className="flex items-start gap-2 px-3 py-1.5">
-                        <span className="w-24 shrink-0 text-[11px] font-medium text-mute">{o.label}</span>
-                        <span className="min-w-0 flex-1 break-words text-[11px] text-dim">
-                          {shown(o.key, o.value)}
-                          {!done && now && <span className="block text-mute">Replaces: {now}</span>}
-                        </span>
-                        {done ? (
-                          <span className="shrink-0 text-[11px] text-ok">✓ In the box</span>
-                        ) : (
-                          <Button type="button" onClick={() => patch(o.change)}>
-                            Use
-                          </Button>
-                        )}
-                      </li>
-                    );
-                  })}
-                </ul>
-                {offered.length === 0 && (
-                  <p className="px-3 py-2 text-[11px] text-mute">
-                    Nothing certain enough to suggest. Add a synonym or a product link, or try Other ways.
-                  </p>
-                )}
-              </div>
-            )}
-          </section>
-
-          <PhotoEdit photo={photo} onFind={onFindPhoto} />
+          <MaterialReview editor={editor} isNew={!material} onFind={onFind} />
 
           <div className={GRID}>
             <Field label="Material name" span={2} help="As you refer to it at the bench." {...f("name")}>
@@ -624,72 +446,84 @@ export function MaterialEditor({
                 <textarea {...c} rows={4} value={d.description} onChange={(e) => set("description", e.target.value)} />
               )}
             </Field>
-            <Field label="CAS number" help="Chemical Abstracts registry number." {...f("cas")}>
-              {(c) => (
-                <>
+          </div>
+
+          <Group title="Details">
+            <div className={GRID}>
+              <Field label="Material type" span={2} {...f("type")}>
+                {(c) => (
+                  <select {...c} value={d.type} onChange={(e) => set("type", e.target.value)}>
+                    {typeNames().map((t) => (
+                      <option key={t} value={t}>
+                        {labelize(t)}
+                      </option>
+                    ))}
+                  </select>
+                )}
+              </Field>
+              <Field label="CAS number" help="Chemical Abstracts registry number." {...f("cas")}>
+                {(c) => (
+                  <>
+                    <input
+                      {...c}
+                      value={d.cas}
+                      onChange={(e) => set("cas", e.target.value)}
+                      placeholder="78-70-6"
+                      className="num"
+                      autoComplete="off"
+                    />
+                    {!issueFor("cas") && isValidCas(d.cas.trim()) && (
+                      <p className="text-[10.5px] text-jade">Check digit valid</p>
+                    )}
+                  </>
+                )}
+              </Field>
+              <Field label="FEMA number" help="Flavor and Extract Manufacturers Association GRAS number." {...f("fema")}>
+                {(c) => (
                   <input
                     {...c}
-                    value={d.cas}
-                    onChange={(e) => set("cas", e.target.value)}
-                    placeholder="78-70-6"
+                    value={d.fema}
+                    onChange={(e) => set("fema", e.target.value)}
+                    inputMode="numeric"
+                    placeholder="2635"
                     className="num"
                     autoComplete="off"
                   />
-                  {!issueFor("cas") && isValidCas(d.cas.trim()) && (
-                    <p className="text-[10.5px] text-jade">Check digit valid</p>
-                  )}
-                </>
-              )}
-            </Field>
-            <Field label="Material type" {...f("type")}>
-              {(c) => (
-                <select {...c} value={d.type} onChange={(e) => set("type", e.target.value)}>
-                  {typeNames().map((t) => (
-                    <option key={t} value={t}>
-                      {labelize(t)}
-                    </option>
-                  ))}
-                </select>
-              )}
-            </Field>
-            <Field label="Maker" help="Who manufactures it, not who sells it." {...f("maker")}>
-              {(c) => (
-                <>
-                  <input {...c} value={d.maker} onChange={(e) => set("maker", e.target.value)} list="material-makers" placeholder="Firmenich, Givaudan" />
-                  <datalist id="material-makers">{listNames("maker").map((x) => <option key={x} value={x} />)}</datalist>
-                </>
-              )}
-            </Field>
-            <Field label="Origin" help="The country or region it comes from." {...f("origin")}>
-              {(c) => (
-                <>
-                  <input {...c} value={d.origin} onChange={(e) => set("origin", e.target.value)} list="material-origins" />
-                  <datalist id="material-origins">{listNames("origin").map((x) => <option key={x} value={x} />)}</datalist>
-                </>
-              )}
-            </Field>
-            <Field label="Tags" span={4} help="Your own grouping. Press Enter or a comma to add one." {...f("tags")}>
-              {(c) => (
-                <TagInput control={c} value={d.tags} onChange={(v) => set("tags", v)} placeholder="signature, natural, expensive" />
-              )}
-            </Field>
-            <Field label="FEMA number" help="Flavor and Extract Manufacturers Association GRAS number." {...f("fema")}>
-              {(c) => (
-                <input
-                  {...c}
-                  value={d.fema}
-                  onChange={(e) => set("fema", e.target.value)}
-                  inputMode="numeric"
-                  placeholder="2635"
-                  className="num"
-                  autoComplete="off"
-                />
-              )}
-            </Field>
-            <Field label="Bench notes" span={3} {...f("notes")}>
-              {(c) => <input {...c} value={d.notes} onChange={(e) => set("notes", e.target.value)} />}
-            </Field>
-          </div>
+                )}
+              </Field>
+              <Field label="Maker" span={2} help="Who manufactures it, not who sells it." {...f("maker")}>
+                {(c) => (
+                  <>
+                    <input {...c} value={d.maker} onChange={(e) => set("maker", e.target.value)} list="material-makers" placeholder="Firmenich, Givaudan" />
+                    <datalist id="material-makers">{listNames("maker").map((x) => <option key={x} value={x} />)}</datalist>
+                  </>
+                )}
+              </Field>
+              <Field label="Origin" span={2} help="The country or region it comes from." {...f("origin")}>
+                {(c) => (
+                  <>
+                    <input {...c} value={d.origin} onChange={(e) => set("origin", e.target.value)} list="material-origins" />
+                    <datalist id="material-origins">{listNames("origin").map((x) => <option key={x} value={x} />)}</datalist>
+                  </>
+                )}
+              </Field>
+            </div>
+          </Group>
+
+          <Group title="Your notes">
+            <div className={GRID}>
+              <Field label="Tags" span={4} help="Your own grouping. Press Enter or a comma to add one." {...f("tags")}>
+                {(c) => (
+                  <TagInput control={c} value={d.tags} onChange={(v) => set("tags", v)} placeholder="signature, natural, expensive" />
+                )}
+              </Field>
+              <Field label="Bench notes" span={4} {...f("notes")}>
+                {(c) => <input {...c} value={d.notes} onChange={(e) => set("notes", e.target.value)} />}
+              </Field>
+            </div>
+          </Group>
+
+          <PhotoEdit photo={photo} onFind={onFindPhoto} />
 
           {/* Where it is dosed tells you whether a change here is safe to make. */}
           <Group

@@ -66,6 +66,7 @@ export const DEFAULT_SETTINGS: Settings = {
   anthropicApiKey: "",
   supplierShops: "[]",
   materialLists: "{}",
+  lookupOrder: "{}",
   customFixatives: "Iso E Super, Ambroxan, Ambrocenide, Javanol, Galaxolide, Ethylene Brassylate, Fixateur 505",
   profileName: "",
   profileEmail: "",

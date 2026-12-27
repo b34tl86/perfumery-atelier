@@ -56,6 +56,12 @@ export function infoPage(link: string): { shop: string; page: string; plain: boo
   return shop && url.protocol === "https:" && url.pathname !== "/" ? { shop, page: url.href, plain: true } : null;
 }
 
+/** The link a lookup reads: one the app can read itself if there is one, the preferred supplier's first. */
+export function lookupLink(suppliers: { url?: string; preferred?: boolean }[]): string {
+  const links = [...suppliers].sort((a, b) => Number(!!b.preferred) - Number(!!a.preferred)).flatMap((s) => s.url?.trim() || []);
+  return links.find((l) => infoPage(l)) ?? links[0] ?? "";
+}
+
 /** Grams in a pack's name. Null when it does not plainly say, as with "10 ml" or "2 x 10g". */
 export function packGrams(name: string): number | null {
   if (/\d\s*[x×]\s*\d/i.test(name)) return null;

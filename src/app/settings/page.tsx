@@ -4,6 +4,7 @@ import { getSettings, listAccords, listBrandAssets, listIngredients, toClientSet
 import { CURRENCY_COOKIE, currencyOf, BASE, CURRENCIES, FALLBACK_RATES } from "@/lib/currency";
 import { getRates, listRates } from "@/lib/fx";
 import { LIST_KEYS, listRows, parseLists, type ListKey, type ListRow } from "@/lib/materialLists";
+import { parseLookup } from "@/lib/lookupSettings";
 import { parseSuppliers, supplierRows } from "@/lib/suppliers";
 import { cookies } from "next/headers";
 import { SettingsClient } from "@/components/SettingsClient";
@@ -46,6 +47,7 @@ export default async function SettingsPage() {
       aiGatewayConnected={aiGatewayConnected}
       suppliers={supplierRows(ingredients, parseSuppliers(settings.supplierShops))}
       lists={lists}
+      lookup={parseLookup(settings.lookupOrder)}
       ingredients={ingredients}
       brandAssets={brandAssets}
       scheme={schemeOf(jar.get(THEME_COOKIE)?.value)}

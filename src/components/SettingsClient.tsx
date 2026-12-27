@@ -15,6 +15,8 @@ import {
 } from "@/components/ui";
 import { Tooltip } from "@/components/Tooltip";
 import { SupplierPanel } from "@/components/SupplierPanel";
+import { LookupOrderPanel } from "@/components/LookupOrderPanel";
+import type { LookupSettings } from "@/lib/lookupSettings";
 import { MaterialListsPanel } from "@/components/MaterialListsPanel";
 import type { ListKey, ListRow } from "@/lib/materialLists";
 import type { SupplierRow } from "@/lib/suppliers";
@@ -73,6 +75,7 @@ export function SettingsClient({
   ingredients = [],
   suppliers = [],
   lists,
+  lookup,
   currency = BASE,
   scheme = "dark",
   accent = "periwinkle",
@@ -97,6 +100,8 @@ export function SettingsClient({
   suppliers?: SupplierRow[];
   /** Makers, origins, types and families, with how many materials use each. */
   lists: Record<ListKey, ListRow[]>;
+  /** Which sources a material lookup uses, and in what order. */
+  lookup: LookupSettings;
   ingredients?: Array<{ id: string; name: string }>;
   /** Uploaded fonts and images, without their contents. */
   brandAssets?: Array<{ id: string; kind: string; name: string; size: number }>;
@@ -534,6 +539,8 @@ export function SettingsClient({
               <MaterialListsPanel lists={lists} />
               </div>
               <div>
+              <LookupOrderPanel saved={lookup} />
+              <div className="flex min-w-0 flex-col gap-4">
               <Panel title="Stock and retest alerts">
                 <form action={handleSave} className="flex flex-col gap-5 p-4">
                   <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
@@ -621,6 +628,7 @@ export function SettingsClient({
                   </div>
                 </form>
               </Panel>
+              </div>
               </div>
             </div>
           )}

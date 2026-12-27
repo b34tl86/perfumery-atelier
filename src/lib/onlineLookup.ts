@@ -352,7 +352,7 @@ export async function lookupOnline(name: string, retryAfterMs = 1000): Promise<O
     impact: null,
     confidence: cid && cas ? "medium" : "low",
     notesForUser:
-      `Looked up online from ${sources}, not by AI. Family and note are guessed from odour words — check them. ` +
+      `Looked up online from ${sources}. Family and note are guessed from odour words — check them. ` +
       "IFRA limits, tenacity and impact are not available from these sources." +
       (missed > missedBefore ? " PubChem was busy, so some details may be missing. Search again later." : ""),
   };

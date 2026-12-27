@@ -825,11 +825,11 @@ export function MaterialModal({
   }
 
   const findPhoto = () =>
-    photo.find([editor.enrich.sourceUrl, ...editor.draft.suppliers.map((o) => o.url ?? "")], `${editor.draft.name} ${editor.draft.synonym}`);
+    photo.find(editor.draft.suppliers.map((o) => o.url ?? ""), `${editor.draft.name} ${editor.draft.synonym}`);
 
   /** The details first, then a photo when there is none yet, so a shop is not asked for both at once. */
   async function find(name?: string, hint?: string, m?: Ingredient) {
-    await editor.enrich.run("find", name, hint);
+    await editor.enrich.run(name, hint, m?.suppliers);
     if (photo.current || photo.found) return;
     if (m) await photo.find(m.suppliers.map((o) => o.url ?? ""), `${m.name} ${m.synonym ?? ""}`);
     else await findPhoto();

@@ -1,14 +1,15 @@
 "use server";
 
 import { getSettings, loadListNames, loadSuppliers } from "@/db/queries";
-import { AI_MODELS } from "@/lib/aiModels";
 import { getAICandidates, savedKeys } from "@/lib/aiWrapper";
-import { ASK_LIMITS, askEach } from "@/lib/askAssistant";
+import { askEach } from "@/lib/askAssistant";
 import { requireSession } from "@/lib/auth";
 import { askAboutMaterial, Suggested, type Source, type SuggestedMaterial } from "@/lib/materialLookup";
 import { findOnGoodScents, GOOD_SCENTS } from "@/lib/goodScents";
-import { casByName, isValidCas, lookupOnline } from "@/lib/onlineLookup";
-import { mergeSuggestions, readShopInfo, readShopPage } from "@/lib/shopInfo";
+import { casByName, lookupOnline } from "@/lib/onlineLookup";
+import { runLookup } from "@/lib/lookupOrder";
+import { parseLookup } from "@/lib/lookupSettings";
+import { readShopInfo, readShopPage } from "@/lib/shopInfo";
 import { searchShop } from "@/lib/shopCatalogue";
 import { searchTerms, type ShopProduct } from "@/lib/shopSearch";
 import { photoPage, readableShops } from "@/lib/shopPhoto";
@@ -22,43 +23,8 @@ export interface EnrichResult {
   error?: string;
   sources?: Source[];
   fromMemory?: boolean;
-}
-
-/**
- * Looks a material up with AI. Left on automatic it tries each configured
- * provider in turn, then the keyless PubChem + Wikipedia lookup. With a model
- * picked, only that provider answers, so its failure is said rather than hidden.
- */
-export async function enrichMaterial(name: string, hint?: string, sourceUrl?: string, picked?: string): Promise<EnrichResult> {
-  await requireSession();
-  const subject = name.trim();
-  if (!subject) return { ok: false, error: "Enter a material name first." };
-  const only = AI_MODELS.some((m) => m.id === picked);
-
-  let page: Awaited<ReturnType<typeof fetchSupplierPage>> | undefined;
-  if (sourceUrl?.trim()) {
-    try {
-      await loadSuppliers();
-      page = await fetchSupplierPage(sourceUrl.trim());
-    } catch (err) {
-      return { ok: false, error: err instanceof Error ? err.message : String(err) };
-    }
-  }
-
-  const settings = await getSettings();
-  const candidates = getAICandidates(only ? picked! : settings.aiModel || "gemini-3.8-flash", savedKeys(settings), only);
-  const fallsBack = !only && !page;
-  const asked = await askEach(
-    candidates,
-    (c, signal) => askAboutMaterial(c, { subject, hint, page, signal }),
-    // PubChem needs some of the minute too.
-    fallsBack ? { eachMs: 26_000, totalMs: 44_000 } : ASK_LIMITS,
-  );
-  if (asked.ok) return { ok: true, ...asked.answer, model: asked.model };
-  if (!fallsBack) return { ok: false, error: asked.error };
-
-  const online = await lookupMaterialOnline(subject);
-  return online.ok ? online : { ok: false, error: `${asked.error} ${online.error ?? ""}`.trim() };
+  /** The AI read the material's own link, which the app could not. */
+  readLink?: boolean;
 }
 
 const LIST_KEPT_SECONDS = 7 * 24 * 60 * 60;
@@ -149,37 +115,35 @@ export async function readSupplierLinks(material: { name: string; synonym: strin
 }
 
 /**
- * Everything that can be read about a material without AI: its shop page, when
- * the link is for one we know, and The Good Scents Company for what the shop
- * leaves out. The shop's CAS number also helps to find the right page there.
+ * Looks a material up in the sources the owner chose in Settings, in their
+ * order. AI is among them only when it was switched on there.
  */
 export async function lookupMaterialInfo(material: { name: string; synonym: string; cas: string; link: string }): Promise<EnrichResult> {
   await requireSession();
   if (!material.name.trim()) return { ok: false, error: "Enter a material name first." };
   await loadSuppliers();
-  const product = infoPage(String(material.link));
-  if (!product) return lookupGoodScents(material);
-
-  let shop: EnrichResult;
-  try {
-    shop = await readDetails(product, material, (await loadListNames()).maker);
-  } catch (err) {
-    const missed = shopFailure(product.shop, err, "");
-    const other = await lookupGoodScents(material);
-    if (other.suggestion) other.suggestion.notesForUser = [missed.trim(), other.suggestion.notesForUser].filter(Boolean).join(" ");
-    return other.ok ? other : { ok: false, error: `${missed.trim()} ${other.error ?? ""}`.trim() };
-  }
-  // A page that may be another material must not lead to a second wrong one.
-  if (!shop.suggestion || shop.suggestion.confidence === "low") return shop;
-  const cas = isValidCas(material.cas.trim()) ? material.cas : (shop.suggestion.cas ?? "");
-  const scents = await lookupGoodScents({ ...material, cas });
-  if (!scents.suggestion || scents.suggestion.confidence === "low") return shop;
-  return {
-    ok: true,
-    suggestion: mergeSuggestions(shop.suggestion, scents.suggestion),
-    model: `${shop.model} and The Good Scents Company`,
-    sources: [...shop.sources!, ...scents.sources!],
-  };
+  const settings = await getSettings();
+  return runLookup(parseLookup(settings.lookupOrder), { ...material, link: String(material.link) }, {
+    shop: async (m) => {
+      const at = infoPage(m.link);
+      if (!at) return m.link.trim() ? { ok: false, error: "Your link was not read: without AI the app cannot read that shop’s pages." } : null;
+      try {
+        return await readDetails(at, m, (await loadListNames()).maker);
+      } catch (err) {
+        return { ok: false, error: shopFailure(at.shop, err, "").trim() };
+      }
+    },
+    goodscents: lookupGoodScents,
+    pubchem: (m) => lookupMaterialOnline(m.name),
+    ai: async (m) => {
+      const candidates = getAICandidates(settings.aiModel || "gemini-3.8-flash", savedKeys(settings), false);
+      // A page from a shop the app cannot read itself. If it will not open, the AI searches instead.
+      const page = m.link.trim() && !infoPage(m.link) ? await fetchSupplierPage(m.link.trim()).catch(() => undefined) : undefined;
+      // The other sources have used part of the minute a request may take.
+      const asked = await askEach(candidates, (c, signal) => askAboutMaterial(c, { subject: m.name.trim(), hint: m.synonym || undefined, page, signal }), { eachMs: 20_000, totalMs: 32_000 });
+      return asked.ok ? { ok: true, ...asked.answer, model: asked.model, readLink: !!page } : { ok: false, error: asked.error };
+    },
+  });
 }
 
 export interface ShopPriceResult {
@@ -250,7 +214,7 @@ export async function findAtShops(query: string, shops: string[]): Promise<ShopS
 }
 
 /** Keyless lookup from PubChem and Wikipedia; no AI involved. */
-export async function lookupMaterialOnline(name: string): Promise<EnrichResult> {
+async function lookupMaterialOnline(name: string): Promise<EnrichResult> {
   await requireSession();
   const subject = name.trim();
   if (!subject) return { ok: false, error: "Enter a material name first." };

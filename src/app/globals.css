@@ -1088,9 +1088,9 @@ a.m-tile:hover { background: var(--m-raised); }
 }
 .m-seg button:hover { color: var(--color-bright); }
 /* Settings cards keep the preview's 24px inner margin, title and body alike. */
-.m-settings > div > .ov-card > header { padding: 22px 24px 6px; }
-.m-settings > div > .ov-card > header ~ * { padding-inline: 24px; }
-.m-settings > div > .ov-card > header ~ :has(> table) { padding-inline: 10px; }
+.m-settings > div .ov-card > header { padding: 22px 24px 6px; }
+.m-settings > div .ov-card > header ~ * { padding-inline: 24px; }
+.m-settings > div .ov-card > header ~ :has(> table) { padding-inline: 10px; }
 .m-settings button { white-space: nowrap; }
 .m-seg.is-wide button { min-height: 32px; padding: 0 14px; font-size: 13.5px; }
 .m-accent-pick {

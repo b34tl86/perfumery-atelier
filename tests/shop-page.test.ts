@@ -3,7 +3,7 @@ import { test } from "node:test";
 import type { Ingredient } from "../src/db/schema";
 import { fillsFor, stillFitting } from "../src/lib/materialFill";
 import { readShopInfo, readShopPage } from "../src/lib/shopInfo";
-import { infoPage } from "../src/lib/shopPrice";
+import { infoPage, lookupLink } from "../src/lib/shopPrice";
 
 const mine = (over = {}) => ({ name: "Terrasol", synonym: "", cas: "", ...over });
 
@@ -63,4 +63,14 @@ test("a box changed since the owner looked is left alone", () => {
   const fills = fillsFor(m, found).filter((f) => ["cas", "fema"].includes(f.key));
   assert.deepEqual(stillFitting(m, fills).map((f) => f.key), ["cas", "fema"]);
   assert.deepEqual(stillFitting({ ...m, cas: "78-70-6", tags: ["spec:fema=1111"] }, fills), []);
+});
+
+test("a lookup reads the preferred supplier's link, or the first one the app can read", () => {
+  const bulk = { url: "https://bulkaroma.com/products/x" };
+  const world = { url: "https://www.perfumersworld.com/view.php?pro_id=1" };
+  const other = { url: "https://example.com/a", preferred: true };
+  assert.equal(lookupLink([bulk, { ...world, preferred: true }]), world.url);
+  assert.equal(lookupLink([other, {}, bulk]), bulk.url);
+  assert.equal(lookupLink([{ url: " " }, other]), other.url);
+  assert.equal(lookupLink([]), "");
 });

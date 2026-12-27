@@ -1304,7 +1304,7 @@ export async function saveSettings(formData: FormData) {
 }
 
 
-import { lookupMaterialInfo, lookupMaterialOnline, readSupplierLinks } from "./enrich";
+import { lookupMaterialInfo, readSupplierLinks } from "./enrich";
 import { fillsFor, IDENTITY_KEYS, mergeFills, stillFitting, type Fill } from "@/lib/materialFill";
 import { infoPage } from "@/lib/shopPrice";
 
@@ -1337,12 +1337,7 @@ export async function suggestForIngredient(id: string, identityOnly = false, ski
   let res: Awaited<ReturnType<typeof lookupMaterialInfo>> & { refused?: string[] };
   if (identityOnly) res = await readSupplierLinks({ ...mine, links }, skipShops);
   else {
-    // Never AI: its daily limit is for when the owner asks for it.
     res = await lookupMaterialInfo({ ...mine, link: links[0] ?? "" });
-    if (!res.ok) {
-      const online = await lookupMaterialOnline(ing.name);
-      res = online.ok ? online : { ...online, error: [res.error, online.error].filter(Boolean).join(" ") };
-    }
   }
   const refused = res.refused ?? [];
   if (!res.ok || !res.suggestion) return { ok: false as const, name: ing.name, error: res.error ?? "Lookup failed.", refused };

@@ -6,8 +6,6 @@ import { Geist_Mono, Outfit } from "next/font/google";
 import { Sidebar, type NavCounts } from "@/components/Sidebar";
 import { getNavCounts, getSettings, loadListNames } from "@/db/queries";
 import type { Lists } from "@/lib/materialLists";
-import type { AIChoice } from "@/lib/aiModels";
-import { aiChoices, savedKeys } from "@/lib/aiWrapper";
 import { DEFAULT_BENCH_PREFS, toBenchPrefs } from "@/lib/benchPrefs";
 import { BenchPrefsProvider } from "@/components/bench-prefs";
 import { currentUser, hasSession } from "@/lib/auth";
@@ -69,7 +67,6 @@ export default async function RootLayout({ children }: { children: React.ReactNo
   // visitor who has not signed in.
   let counts = EMPTY_COUNTS;
   let prefs = DEFAULT_BENCH_PREFS;
-  let ai: AIChoice[] = [];
   let suppliers = "[]";
   let names: Lists | null = null;
   let currency = { code: BASE, aedPerUnit: 1 };
@@ -82,7 +79,6 @@ export default async function RootLayout({ children }: { children: React.ReactNo
       prefs = toBenchPrefs(settings);
       suppliers = settings.supplierShops;
       currency = await loadShownCurrency();
-      ai = aiChoices(savedKeys(settings));
       [counts, names] = await Promise.all([getNavCounts(prefs.lowStockFloorG), loadListNames()]);
     }
   } catch {
@@ -103,7 +99,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
         >
           Skip to content
         </a>
-        <BenchPrefsProvider value={prefs} ai={ai}>
+        <BenchPrefsProvider value={prefs}>
           <ShownCurrency {...currency} />
           <SupplierList saved={suppliers} names={names} />
           <Sidebar counts={counts} user={userName} />
