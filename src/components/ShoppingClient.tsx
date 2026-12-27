@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useMemo, useState, useRef, useEffect } from "react";
+import { clickRow } from "@/lib/deletedItems";
 import type { Accord, Ingredient, FormulaSummary } from "@/db/schema";
 import { analyseFormula, scaleToMass } from "@/lib/calc";
 import {
@@ -774,6 +775,30 @@ export function ShoppingClient({
     });
   };
 
+  // Ctrl/Shift multi-select, the same as Materials: Ctrl toggles one, Shift takes
+  // the range from the last pick, in the order shown.
+  const lastPicked = useRef<string | null>(null);
+  const pickRow = (id: string, shift = false) => {
+    const last = lastPicked.current && selected.has(lastPicked.current) ? lastPicked.current : null;
+    setSelected(clickRow(filteredNeeds.map((n) => n.ingredient.id), selected, id, last, shift));
+    if (!shift || !last) lastPicked.current = id;
+  };
+  /** True when the click was a selection (selecting mode, or a modifier held); the row then does not open. */
+  const selectClick = (id: string, e: React.MouseEvent): boolean => {
+    if (!(selecting || e.ctrlKey || e.metaKey || e.shiftKey)) return false;
+    if (e.shiftKey) window.getSelection()?.removeAllRanges();
+    setSelecting(true);
+    pickRow(id, e.shiftKey);
+    return true;
+  };
+  /** The tick box: a modifier click ranges/toggles here; a plain click falls to its own onChange. */
+  const pickBox = (id: string) => (e: React.MouseEvent) => {
+    e.stopPropagation();
+    if (!(e.ctrlKey || e.metaKey || e.shiftKey)) return;
+    e.preventDefault();
+    pickRow(id, e.shiftKey);
+  };
+
   const toggleAllShown = () => {
     setSelected((prev) => {
       const next = new Set(prev);
@@ -1500,7 +1525,7 @@ export function ShoppingClient({
                 <li
                   key={m.id}
                   id={m.id === focusId ? "shopping-focus" : undefined}
-                  onClick={selecting ? () => toggleOne(m.id) : undefined}
+                  onClick={(e) => selectClick(m.id, e)}
                   className={`m-lot !gap-1.5 ${isOrdered || isSkipped ? "is-waiting m-hatch" : "m-bevel-raised"} ${
                     m.id === focusId ? "outline outline-2 -outline-offset-2 outline-jade" : ""
                   } ${selecting ? "cursor-pointer select-none" : ""} ${isSkipped ? "opacity-50" : ""}`}
@@ -1513,8 +1538,8 @@ export function ShoppingClient({
                           type="button"
                           onClick={(e) => {
                             e.stopPropagation();
-                            if (selecting) toggleOne(m.id);
-                            else setEditingMaterial(m);
+                            if (selectClick(m.id, e)) return;
+                            setEditingMaterial(m);
                           }}
                           disabled={!selecting && !canOpen}
                           className={`min-w-0 [overflow-wrap:anywhere] text-left text-[15px] font-medium leading-snug ${isSkipped ? "text-mute line-through" : `text-bright ${canOpen ? "hover:text-jade" : ""}`}`}
@@ -1522,7 +1547,7 @@ export function ShoppingClient({
                           {m.name}
                         </button>
                         {selecting && (
-                          <span onClick={(e) => e.stopPropagation()}>
+                          <span onClick={pickBox(m.id)}>
                             <SelectionCheck
                               checked={selected.has(m.id)}
                               delayMs={cascadingSelection ? Math.min(index * 24, 480) : 0}
@@ -1596,11 +1621,11 @@ export function ShoppingClient({
                     key={m.id}
                     id={m.id === focusId ? "shopping-focus" : undefined}
                     title={selecting || !canOpen ? undefined : `Open ${m.name}`}
-                    onClick={selecting ? () => toggleOne(m.id) : canOpen ? () => setEditingMaterial(m) : undefined}
+                    onClick={(e) => { if (selectClick(m.id, e)) return; if (canOpen) setEditingMaterial(m); }}
                     className={`${m.id === focusId ? "outline outline-2 -outline-offset-2 outline-jade" : ""} ${selecting ? "select-none" : ""} ${isSkipped ? "opacity-50" : ""}`}
                   >
                     {selecting && (
-                      <Td align="center" onClick={(e) => e.stopPropagation()} className="w-8 shrink-0">
+                      <Td align="center" onClick={pickBox(m.id)} className="w-8 shrink-0">
                         <SelectionCheck
                           checked={selected.has(m.id)}
                           delayMs={cascadingSelection ? Math.min(index * 24, 480) : 0}
