@@ -102,6 +102,12 @@ test("a save on an older copy is refused by the write itself, and never adds a r
   }
 });
 
+test("an update leaves alone what its form does not have", async () => {
+  await actions.saveAccord(form({ id: "a", name: "A", components: "[]", rev: "v1" }));
+  await actions.saveFormula(form({ id: "f", name: "F", components: "[]", rev: "v1" }));
+  for (const { query } of writes) assert.deepEqual([...setOf(query).matchAll(/"(\w+)" =/g)].map((m) => m[1]).sort(), ["components", "name", "updated_at"]);
+});
+
 test("a new record is added without a version", async () => {
   await assert.rejects(actions.saveFormula(form({ name: "F", components: "[]" })), /redirect \/formulas\//);
   await actions.saveAccord(form({ name: "A", components: "[]" }));

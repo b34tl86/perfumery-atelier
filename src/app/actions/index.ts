@@ -232,6 +232,10 @@ function revalidateAll() {
   revalidatePath("/", "layout");
 }
 
+/** What an update writes: the boxes this form has. The others keep what they hold. */
+const sentOnly = <T extends object>(row: T, formData: FormData) =>
+  Object.fromEntries(Object.entries(row).filter(([key]) => key === "updatedAt" || formData.has(key))) as Partial<T>;
+
 /** The answer to a save made on an older copy of a record. Nothing was written, and the screen keeps what was typed. */
 const changedMeanwhile = (what: string) => ({
   ok: false as const,
@@ -620,7 +624,7 @@ export async function saveAccord(formData: FormData) {
     updatedAt: new Date(),
   };
   const [saved] = id
-    ? await getDb().update(accords).set(row).where(and(eq(accords.id, id), eq(accordVersion, str(formData.get("rev"))))).returning(accordColumns)
+    ? await getDb().update(accords).set(sentOnly(row, formData)).where(and(eq(accords.id, id), eq(accordVersion, str(formData.get("rev"))))).returning(accordColumns)
     : await getDb().insert(accords).values({ ...row, id: uid() }).returning(accordColumns);
   if (!saved) return changedMeanwhile("accord");
   revalidateAll();
@@ -675,7 +679,7 @@ export async function saveFormula(formData: FormData) {
     notes: nullable(formData.get("notes")),
     updatedAt: new Date(),
   };
-  if (existingId) return updateFormula(existingId, formData, row);
+  if (existingId) return updateFormula(existingId, formData, sentOnly(row, formData));
   const id = uid();
   await getDb().insert(formulas).values({ ...row, id });
   revalidateAll();
