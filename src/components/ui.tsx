@@ -1105,20 +1105,26 @@ export function DeleteConfirmModal({
       if (document.activeElement === document.body) opener.current?.focus?.();
     };
   }, [open]);
+  // A button that goes off drops the focus, and the keys would reach the window behind.
+  React.useEffect(() => {
+    if (open && loading) box.current?.focus();
+  }, [open, loading]);
   if (!open) return null;
   const label = `${count} ${itemName}${count === 1 ? "" : "s"}`;
   // Over everything, a window that asked for it included.
   return createPortal(
     <div
       ref={box}
-      className="fixed inset-0 z-[70] flex items-center justify-center bg-scrim/40 p-4"
+      // Takes the focus after a click beside the buttons, so the keys still arrive here.
+      tabIndex={-1}
+      className="fixed inset-0 z-[70] flex items-center justify-center bg-scrim/40 p-4 outline-none"
       onKeyDown={(e) => {
         // The keys stay with this question, not with a window it may be shown over.
         if (e.key !== "Escape" && e.key !== "Tab") return;
         e.preventDefault();
         e.stopPropagation();
-        if (e.key === "Escape") onCancel();
-        else [...e.currentTarget.querySelectorAll("button")].find((b) => b !== document.activeElement)?.focus();
+        if (e.key === "Tab") [...e.currentTarget.querySelectorAll("button")].find((b) => b !== document.activeElement)?.focus();
+        else if (!loading) onCancel();
       }}
     >
       <div role="alertdialog" aria-modal="true" aria-labelledby={id} aria-describedby={`${id}-text`} className="relative w-full max-w-sm rounded-xl border border-ink-700 bg-ink-900 p-5 shadow-2xl space-y-4 animate-in fade-in zoom-in-95 duration-150">

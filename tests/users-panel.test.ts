@@ -196,6 +196,8 @@ test("a question is drawn over any window, and gives the focus back", () => {
   const question = ui.slice(ui.indexOf("export function DeleteConfirmModal"));
   assert.match(question, /createPortal\([\s\S]*z-\[70\][\s\S]*document\.body,\n  \)/);
   assert.match(question, /opener\.current\?\.focus/);
+  assert.match(question, /ref=\{box\}[\s\S]{0,120}tabIndex=\{-1\}/, "a click on its words keeps the keys here");
+  assert.match(question, /if \(open && loading\) box\.current\?\.focus\(\)/, "and so does a button that goes off");
 });
 
 test("requiring two-step ends the sessions of somebody without it, in the same statement", () => {
