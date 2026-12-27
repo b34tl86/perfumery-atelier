@@ -175,6 +175,11 @@ export function AccordBench({
   const { defaultBatchG, printFontId, printLogoId } = useBenchPrefs();
   const [batchSize, setBatchSize] = useState(defaultBatchG);
   const [dirty, setDirty] = useState(false);
+  /** The lines as they are now, for a save that finishes after further edits. */
+  const latest = useRef(components);
+  useEffect(() => {
+    latest.current = components;
+  }, [components]);
   /**
    * With this on, changing a line's dilution keeps the neat material constant
    * by rescaling its parts: 1 part at 100% becomes 10 parts at 10%, which is
@@ -557,7 +562,8 @@ export function AccordBench({
       setRefused(res.ok ? "" : res.error);
       if (!res.ok) return;
       startFrom(res.saved);
-      setDirty(false);
+      // Edited while saving: those edits were not sent, so the sheet stays unsaved.
+      if (latest.current === components) setDirty(false);
     });
   });
 

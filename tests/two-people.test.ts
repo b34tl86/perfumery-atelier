@@ -120,3 +120,12 @@ test("a form that was refused is not emptied", () => {
     assert.match(fs.readFileSync(path.join(__dirname, "..", "src", "components", file), "utf8"), /onReset=\{\(e\) => e\.preventDefault\(\)\}/, file);
   }
 });
+
+test("a line changed while a save is running is still unsaved when it finishes", () => {
+  for (const file of ["FormulaBench.tsx", "AccordBench.tsx"]) {
+    const source = fs.readFileSync(path.join(__dirname, "..", "src", "components", file), "utf8");
+    const clears = source.split("\n").filter((line) => line.includes("setDirty(false)"));
+    assert.equal(clears.length, 1, file);
+    assert.match(clears[0], /if \(latest\.current(\.components)? === components\b.*\) setDirty\(false\);/, file);
+  }
+});
