@@ -108,5 +108,5 @@ Sending email, hiding costs from somebody who may see a module, permissions on a
 ## Limits to know
 
 - Everybody, the superadmin included, is signed out once when this goes live, and the superadmin sets up two-step at the next sign-in.
-- Authenticator secrets are encrypted with a key made from `AUTH_SECRET`. Changing `AUTH_SECRET` means everybody who uses two-step sets it up again.
+- Authenticator secrets are encrypted with a key made from `AUTH_SECRET`. After a change of `AUTH_SECRET` no authenticator or recovery code works: the superadmin uses `/reset` with "I also lost my authenticator" ticked, then Reset two-step for each user who has it.
 - The setup code can reset the superadmin's password and two-step, so it must be kept as safely as a password.

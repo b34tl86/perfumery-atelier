@@ -77,6 +77,9 @@ only ever one. Everybody else is a **user** and joins by the superadmin's invita
    ATELIER_SETUP_CODE=     # 12+ characters; creates the superadmin and resets their sign-in
    ```
 
+   `AUTH_SECRET` must be the same everywhere that uses the same database. Codes
+   set up in one place are otherwise refused in the other.
+
 3. Open the app. With no account yet it sends you to `/register`: enter your
    name, email, a password of 12 characters or more, and the setup code. Then
    set up two-step sign-in.
@@ -85,6 +88,10 @@ only ever one. Everybody else is a **user** and joins by the superadmin's invita
 `scripts/add-invited-users.sql` on the live database **before** you deploy this
 version, or nobody can sign in. Everybody is signed out once, and the superadmin
 sets up two-step at the next sign-in.
+
+**Going back to the version before invited users:** that version knows no
+permissions and lets every account in with full access. Delete all users first;
+switching them off is not enough.
 
 #### Users and permissions
 
@@ -106,12 +113,12 @@ Each module has one level per person:
 | Edit | Also add and change |
 | Full | Also delete and put back |
 
-A change counts from the person's next click. A module they have just been given
-shows in their menu after they reload the page.
+The server applies a change from the person's next click. Their menu and buttons
+may not follow until they reload the page.
 
 A module also shows what it needs from others: Production shows recipes with
-their quantities and costs, and Formulas shows materials and their costs. The
-note under the permissions says so.
+their quantities and costs, and Formulas, Accords, Inspired Oils and Shopping
+show materials and their costs. The note under the permissions says so.
 
 Only the superadmin can manage users, set AI keys and the AI model, make and
 restore backups, and erase materials for good.
@@ -120,16 +127,21 @@ restore backups, and erase materials for good.
 
 After the password, the app asks for a 6-digit code from an authenticator app.
 It is always required for the superadmin. For each user the superadmin sets it to
-Required or Optional. At setup everybody gets 10 recovery codes; each one replaces
+Required or Optional; with Optional, the user turns it on or off in Settings → My
+account. At setup everybody gets 10 recovery codes; each one replaces
 a code once.
 
 | Lost or changed | What to do |
 |---|---|
-| New phone, old one at hand | Settings → My account → **Move to a new phone**. The old phone works until the first code from the new one is right. |
-| A user's phone | Sign in with a recovery code, then Move to a new phone with another one. No codes left: the superadmin uses **Reset two-step**. |
+| New phone, old one at hand | Settings → My account → **Move to a new phone**. It asks for your password and a code. The old phone works until the first code from the new one is right. |
+| Your phone, the superadmin included | Sign in with a recovery code, then Move to a new phone with another one. |
+| A user's phone and recovery codes | The superadmin uses **Reset two-step** in Users. It is for users only. |
 | A user's password | The superadmin makes a **reset link** in Users. It lasts 72 hours. |
 | The superadmin's password | `/reset` with the email and the setup code |
 | The superadmin's phone and recovery codes | `/reset`, and tick **I also lost my authenticator** |
+
+`/reset` opens only when you are signed out in that browser. `/reset` and a reset
+link also lift a pause after wrong passwords or codes.
 
 Keep `ATELIER_SETUP_CODE` set, and as safe as a password: whoever has it and the
 superadmin's email can take over that account.
@@ -143,6 +155,11 @@ superadmin's email can take over that account.
 - **Changing `AUTH_SECRET`** signs everybody out and makes every authenticator and
   recovery code stop working. The superadmin then uses `/reset` with the tick, and
   Reset two-step for each user who has it.
+- **Two people saving the same material, accord or formula:** the first save
+  counts. The second is refused with a message, and what was typed stays on the
+  screen to copy before reloading. Stock taken by a batch meanwhile refuses
+  nothing and is kept. Everywhere else the last save wins.
+- A backup holds no accounts, permissions or links.
 
 #### Checking the accounts code
 
@@ -154,8 +171,12 @@ as `CHECK_DATABASE_URL`, then run:
 npx tsx --conditions=react-server scripts/check-accounts.ts
 ```
 
-It stops if that address is the live database in `.env.local`, and removes the
-accounts it makes.
+It stops if that address is the live database in `.env.local`, or if it finds no
+live `DATABASE_URL` there to compare with. It applies
+`scripts/add-invited-users.sql` to the test branch, and removes the accounts it
+makes.
+
+### AI routing
 
 OmniRoute is not a dependency of this app: it talks to a router over HTTP and
 never imports one. Install and run OmniRoute separately (`npm i -g omniroute`),
