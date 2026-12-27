@@ -444,6 +444,8 @@ export const settings = pgTable("settings", {
   anthropicApiKey: text("anthropic_api_key").notNull().default(""),
   /** Suppliers added in Settings, as JSON. See lib/suppliers.ts. */
   supplierShops: text("supplier_shops").notNull().default("[]"),
+  /** Names added or kept in Settings for makers, origins, types and families, as JSON. See lib/materialLists.ts. */
+  materialLists: text("material_lists").notNull().default("{}"),
   customFixatives: text("custom_fixatives").notNull().default("Iso E Super, Ambroxan, Ambrocenide, Javanol, Galaxolide, Ethylene Brassylate, Fixateur 505"),
   
   /* Profile & Account */

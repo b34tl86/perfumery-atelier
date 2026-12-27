@@ -28,7 +28,7 @@
 4. `MaterialListsPanel` in Settings; rename the supplier panel; delete `src/app/lists-preview`.
 5. Menus, spelling on save and import, lookups.
 
-The column is read by hand (`savedLists` in `src/db/queries.ts`), so every page opens before the script has been run; list changes save only after it. Once it has run, move the column into the schema so backups include it.
+The script was run on 27 December 2026. The column is in the schema, so backups include the kept names.
 
 ## Review focus
 

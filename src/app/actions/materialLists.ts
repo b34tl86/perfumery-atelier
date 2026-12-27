@@ -1,10 +1,9 @@
 "use server";
 
-import { eq, inArray, sql } from "drizzle-orm";
+import { eq, inArray } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
 import { getDb } from "@/db";
-import { missingColumn, savedLists } from "@/db/queries";
-import { accords, ingredients } from "@/db/schema";
+import { accords, ingredients, settings } from "@/db/schema";
 import { requireSession } from "@/lib/auth";
 import { cleanName, familyOf, idIn, keptAfter, LIST_KEYS, listRows, nameOf, nameProblem, parseLists, showName, type ListKey, type ListRow, type Lists } from "@/lib/materialLists";
 import { readSpec, writeTags } from "@/lib/materialSpec";
@@ -19,20 +18,20 @@ const refuse = (message: string): ListResult => ({ ok: false, message });
 async function read(key: ListKey) {
   const db = getDb();
   const [saved, all, blends] = await Promise.all([
-    savedLists(),
+    db.select({ lists: settings.materialLists }).from(settings).where(eq(settings.id, "settings")),
     db
       .select({ id: ingredients.id, maker: ingredients.maker, origin: ingredients.origin, type: ingredients.type, family: ingredients.family, tags: ingredients.tags, deletedAt: ingredients.deletedAt })
       .from(ingredients),
     db.select({ family: accords.family, deletedAt: accords.deletedAt }).from(accords),
   ]);
-  const kept = parseLists(saved);
+  const kept = parseLists(saved[0]?.lists);
   const rows = listRows(key, all.filter((m) => !m.deletedAt), blends.filter((a) => !a.deletedAt), kept);
   return { all, kept, rows };
 }
 
 const saving = (lists: Lists) => {
   const materialLists = JSON.stringify(lists);
-  return getDb().execute(sql`insert into settings (id, material_lists) values ('settings', ${materialLists}) on conflict (id) do update set material_lists = excluded.material_lists`);
+  return getDb().insert(settings).values({ id: "settings", materialLists }).onConflictDoUpdate({ target: settings.id, set: { materialLists } });
 };
 
 /** Runs one change to a list. A failure is told in words, and the list is read again by every page. */
@@ -44,7 +43,6 @@ async function run(key: ListKey, work: (list: Awaited<ReturnType<typeof read>>) 
     if (result.ok) revalidatePath("/", "layout");
     return result;
   } catch (err) {
-    if (missingColumn(err)) return refuse("Changes cannot be saved yet: the database still needs its new column. Nothing was changed.");
     console.error("Material lists failed:", err);
     return refuse("The list could not be saved. Try again.");
   }

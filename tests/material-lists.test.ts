@@ -1,5 +1,8 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
+import { getTableColumns } from "drizzle-orm";
+import { settings } from "../src/db/schema";
+import { buildBackup } from "../src/lib/backup";
 import { readMaterials } from "../src/lib/importMaterials";
 import { readSuggestion } from "../src/lib/materialLookup";
 import { cleanName, familyNames, keptAfter, listRows, nameProblem, namesIn, parseLists, setListNames, spell, spellMaterial, type ListedMaterial } from "../src/lib/materialLists";
@@ -69,4 +72,10 @@ test("menus offer the added names after the app's own", () => {
   assert.equal(familyNames()[0], "citrus");
   assert.equal(familyNames().at(-1), "tea");
   setListNames(namesIn([], [], none));
+});
+
+test("a backup carries the kept names", () => {
+  const { tables } = buildBackup({ settings: [{ id: "settings", materialLists: '{"maker":["IFF"]}' }] }, { now: new Date(0), includeFiles: false });
+  assert.equal(tables.settings[0].materialLists, '{"maker":["IFF"]}');
+  assert.ok("materialLists" in getTableColumns(settings), "read with the rest of the settings row");
 });

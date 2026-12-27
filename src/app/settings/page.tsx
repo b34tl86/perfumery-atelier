@@ -1,6 +1,6 @@
 import { aiChoices, savedKeys } from "@/lib/aiWrapper";
 import { requireSession } from "@/lib/auth";
-import { getSettings, listAccords, listBrandAssets, listIngredients, savedLists, toClientSettings } from "@/db/queries";
+import { getSettings, listAccords, listBrandAssets, listIngredients, toClientSettings } from "@/db/queries";
 import { CURRENCY_COOKIE, currencyOf, BASE, CURRENCIES, FALLBACK_RATES } from "@/lib/currency";
 import { getRates, listRates } from "@/lib/fx";
 import { LIST_KEYS, listRows, parseLists, type ListKey, type ListRow } from "@/lib/materialLists";
@@ -15,8 +15,8 @@ export const metadata = { title: "Settings — Atelier" };
 export default async function SettingsPage() {
   const account = await requireSession();
   const jar = await cookies();
-  const [settings, rates, rows, ingredients, brandAssets, accords, saved] = await Promise.all([getSettings(), getRates(), listRates(), listIngredients(), listBrandAssets(), listAccords(), savedLists()]);
-  const kept = parseLists(saved);
+  const [settings, rates, rows, ingredients, brandAssets, accords] = await Promise.all([getSettings(), getRates(), listRates(), listIngredients(), listBrandAssets(), listAccords()]);
+  const kept = parseLists(settings.materialLists);
   const lists = Object.fromEntries(LIST_KEYS.map((key) => [key, listRows(key, ingredients, accords, kept)])) as Record<ListKey, ListRow[]>;
   const cached = new Map(rows.map((r) => [r.code, r]));
   const entries = CURRENCIES.filter((c) => c.code !== BASE).map((c) => {
