@@ -33,9 +33,10 @@ test("every table of bench data is in a backup, and sign-in accounts are not", (
     assert.ok(names.includes(n), `${n} is backed up`);
   }
   assert.ok(!names.includes("users"), "accounts and password hashes stay out of the file");
+  assert.ok(!names.includes("accountLinks"), "so do invitations and reset links");
   // A table added to the schema later must be put in the backup or left out on purpose.
   const inSchema = [...read("db", "schema.ts").matchAll(/export const (\w+) = pgTable\(/g)].map((m) => m[1]).sort();
-  assert.deepEqual(inSchema, [...names, "users"].sort());
+  assert.deepEqual(inSchema, [...names, "users", "accountLinks"].sort());
   // A row can only be written after the row it points at.
   const before = (a: string, b: string) => names.indexOf(a) < names.indexOf(b);
   assert.ok(before("formulas", "evaluations") && before("formulas", "batches") && before("accords", "accordEvaluations"));

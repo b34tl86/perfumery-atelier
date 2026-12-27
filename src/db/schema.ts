@@ -1,4 +1,5 @@
 import {
+  bigint,
   boolean,
   doublePrecision,
   index,
@@ -485,9 +486,38 @@ export const users = pgTable(
     lockedUntil: timestamp("locked_until", { withTimezone: true }),
     lastLoginAt: timestamp("last_login_at", { withTimezone: true }),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+    /** Sealed by lib/totp. Set once setup starts; two-step counts only from totpEnabledAt. */
+    totpSecret: text("totp_secret"),
+    totpEnabledAt: timestamp("totp_enabled_at", { withTimezone: true }),
+    /** The last 30-second step a code was accepted for, so no code works twice. */
+    totpLastStep: bigint("totp_last_step", { mode: "number" }).notNull().default(0),
+    /** One bit for each recovery code already used. */
+    recoveryUsed: integer("recovery_used").notNull().default(0),
+    disabledAt: timestamp("disabled_at", { withTimezone: true }),
+    /** JSON, module to level. Not read for the owner, who may do everything. */
+    permissions: text("permissions").notNull().default("{}"),
+    /** Always treated as true for the owner. */
+    twoStepRequired: boolean("two_step_required").notNull().default(true),
   },
   (t) => [uniqueIndex("users_one_owner_idx").on(t.role).where(sql`${t.role} = 'owner'`)],
 );
+
+/** One-time links the superadmin hands out: an invitation, or a new password. */
+export const accountLinks = pgTable("account_links", {
+  id: text("id").primaryKey(),
+  kind: text("kind").notNull(),
+  email: text("email").notNull(),
+  /** SHA-256 of the token. The token itself is only ever in the link. */
+  tokenHash: text("token_hash").notNull().unique("account_links_token_hash_key"),
+  /** What an invited person starts with. A reset link leaves both alone. */
+  permissions: text("permissions").notNull().default("{}"),
+  twoStepRequired: boolean("two_step_required").notNull().default(true),
+  createdBy: text("created_by").notNull(),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
+  usedAt: timestamp("used_at", { withTimezone: true }),
+  cancelledAt: timestamp("cancelled_at", { withTimezone: true }),
+});
 
 export type User = typeof users.$inferSelect;
 export type NewIngredient = typeof ingredients.$inferInsert;
