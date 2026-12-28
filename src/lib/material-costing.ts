@@ -47,6 +47,13 @@ export function compareCost(a: number, b: number, desc: boolean): number {
   return desc ? b - a : a - b;
 }
 
+/** Sort order by CAS number, counting its digits as numbers. Materials without one come last whichever way it runs. */
+export function compareCas(a: string | null, b: string | null, desc: boolean): number {
+  if (!a || !b) return Number(!a) - Number(!b);
+  const cmp = a.localeCompare(b, "en", { numeric: true });
+  return desc ? -cmp : cmp;
+}
+
 /** Round a shortfall up to full packs, then price the grams actually purchased. */
 export function calculateMaterialPurchase(
   shortfallG: number,

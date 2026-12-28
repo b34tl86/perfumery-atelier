@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { calculateMaterialPurchase, calculateMaterialShortfall, calculatePlannedShortfall, compareCost } from "../src/lib/material-costing";
+import { calculateMaterialPurchase, calculateMaterialShortfall, calculatePlannedShortfall, compareCas, compareCost } from "../src/lib/material-costing";
 
 test("owned materials cover demand from stock and replenish to the reorder level", () => {
   assert.equal(
@@ -62,6 +62,12 @@ test("sorting by cost keeps unpriced materials last both ways", () => {
   const costs = [0, 5, 20, 0, 1];
   assert.deepEqual([...costs].sort((a, b) => compareCost(a, b, true)), [20, 5, 1, 0, 0]);
   assert.deepEqual([...costs].sort((a, b) => compareCost(a, b, false)), [1, 5, 20, 0, 0]);
+});
+
+test("sorting by CAS counts in numbers and keeps materials without one last both ways", () => {
+  const cas = [null, "8000-27-9", "", "105-87-3", "16409-43-1"];
+  assert.deepEqual([...cas].sort((a, b) => compareCas(a, b, false)), ["105-87-3", "8000-27-9", "16409-43-1", null, ""]);
+  assert.deepEqual([...cas].sort((a, b) => compareCas(a, b, true)), ["16409-43-1", "8000-27-9", "105-87-3", null, ""]);
 });
 
 test("hand-picked grams are bought as typed, on top of any formula shortfall", () => {

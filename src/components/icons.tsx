@@ -35,7 +35,8 @@ export type IconName =
   | "undo"
   | "redo"
   | "up"
-  | "down";
+  | "down"
+  | "ordered";
 
 export function Icon({ name, ...rest }: { name: IconName } & SVGProps<SVGSVGElement>) {
   const p = { ...base, ...rest };
@@ -184,6 +185,14 @@ export function Icon({ name, ...rest }: { name: IconName } & SVGProps<SVGSVGElem
       return (
         <svg {...p}>
           <path d="M12 5v14M6 13l6 6 6-6" />
+        </svg>
+      );
+    case "ordered":
+      return (
+        <svg {...p}>
+          <path d="M3 6h11v11H3zM14 10h4l3 3.5V17h-7z" />
+          <circle cx="7" cy="18" r="2" />
+          <circle cx="17" cy="18" r="2" />
         </svg>
       );
     case "chevron":

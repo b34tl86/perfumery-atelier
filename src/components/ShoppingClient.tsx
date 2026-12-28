@@ -26,11 +26,12 @@ import {
   UndoToastBottom,
   NumberInput,
 } from "./ui";
+import { Icon } from "./icons";
 import { PinBar } from "./PinBar";
 import { grams, labelize } from "@/lib/format";
 import { ExportMenu } from "./ExportMenu";
 import { amount, costMoney, exportAmount, money, rateNote, shownCode } from "@/lib/currency";
-import { calculateMaterialPurchase, calculatePlannedShortfall, compareCost, preferredOffer } from "@/lib/material-costing";
+import { calculateMaterialPurchase, calculatePlannedShortfall, compareCas, compareCost, preferredOffer } from "@/lib/material-costing";
 import { levelOf, live, needsBuying, toBuyList } from "@/lib/benchCounts";
 import { liveCopyOf } from "@/lib/formulaHealth";
 import { useBenchPrefs, useCan } from "./bench-prefs";
@@ -316,7 +317,7 @@ export function ShoppingClient({
   const [supplierFilter, setSupplierFilter] = useState<string>("all");
   const [reasonFilter, setReasonFilter] = useState<string>("all");
   const [familyFilter, setFamilyFilter] = useState<string>("all");
-  const [sortField, setSortField] = useState<"name" | "status" | "shortfall" | "order" | "cost" | "supplier">("shortfall");
+  const [sortField, setSortField] = useState<"name" | "cas" | "status" | "shortfall" | "order" | "cost" | "supplier">("shortfall");
   const [sortDir, setSortDir] = useState<"asc" | "desc">("desc");
   const [showOrderModal, setShowOrderModal] = useState(false);
   const [importing, setImporting] = useState(false);
@@ -631,6 +632,8 @@ export function ShoppingClient({
       let cmp = 0;
       if (sortField === "name") {
         cmp = a.ingredient.name.localeCompare(b.ingredient.name);
+      } else if (sortField === "cas") {
+        return compareCas(a.ingredient.cas, b.ingredient.cas, sortDir === "desc");
       } else if (sortField === "status") {
         const urgency = ({ ingredient: { id, owned, stockG } }: Need) =>
           toneUrgency(shoppingTone({ owned, stockG, skipped: skippedIds.has(id), ordered: orderedIds.has(id) }));
@@ -719,7 +722,7 @@ export function ShoppingClient({
       setSortDir((d) => (d === "asc" ? "desc" : "asc"));
     } else {
       setSortField(field);
-      setSortDir(field === "name" ? "asc" : "desc");
+      setSortDir(field === "name" || field === "cas" ? "asc" : "desc");
     }
   };
 
@@ -898,10 +901,12 @@ export function ShoppingClient({
             <button
               type="button"
               onClick={() => handleToggleOrdered(n)}
-              className="tap relative m-btn m-bevel-raised m-btn-sec rounded-full font-medium text-bright"
-              title={isOrdered ? "Click to unmark as ordered" : "Mark as ordered with supplier (pending delivery)"}
+              className={`tap relative m-btn inline-flex w-[34px] shrink-0 items-center justify-center rounded-full !px-0 ${isOrdered ? "!border !border-jade bg-ink-850 text-jade" : "m-bevel-raised m-btn-sec text-bright"}`}
+              title={isOrdered ? "Unmark ordered" : "Mark ordered"}
+              aria-label={`Ordered: ${m.name}`}
+              aria-pressed={isOrdered}
             >
-              {isOrdered ? "Unmark ordered" : "Mark ordered"}
+              <Icon name="ordered" />
             </button>
           )}
           {canReceive && (
@@ -909,10 +914,11 @@ export function ShoppingClient({
               type="button"
               disabled={isReceiving}
               onClick={() => handleReceiveOrder(m, arrivingG(n))}
-              className="tap relative m-btn m-bevel-raised m-btn-sec rounded-full font-medium text-bright disabled:opacity-50"
-              title={`Mark ${grams(arrivingG(n))} received and add it to stock`}
+              className="tap relative m-btn inline-flex w-[34px] shrink-0 items-center justify-center rounded-full !px-0 m-bevel-raised m-btn-sec text-bright disabled:opacity-50"
+              title={`Received: add ${grams(arrivingG(n))} to stock`}
+              aria-label={`Received ${m.name}: add ${grams(arrivingG(n))} to stock`}
             >
-              {isReceiving ? "…" : "Received"}
+              {isReceiving ? "…" : <Icon name="import" />}
             </button>
           )}
         </>
@@ -921,7 +927,7 @@ export function ShoppingClient({
         <button
           type="button"
           onClick={() => handleToggleSkip(m.id, m.name)}
-          className="tap relative m-btn ml-auto rounded-full text-mute hover:text-bright"
+          className="tap relative m-btn ml-auto rounded-full !px-1.5 text-mute hover:text-bright"
           title="Leave this material out until you restore it"
           aria-label={`Skip ${m.name}`}
         >
@@ -1313,7 +1319,7 @@ export function ShoppingClient({
           {cards && (
             <>
               <SortField
-                options={{ shortfall: "Shortfall", name: "Name", status: "Status", order: "Order", cost: "Cost", supplier: "Supplier" }}
+                options={{ shortfall: "Shortfall", name: "Name", cas: "CAS #", status: "Status", order: "Order", cost: "Cost", supplier: "Supplier" }}
                 sort={sortField}
                 desc={sortDir === "desc"}
                 onSort={handleSort}
@@ -1407,7 +1413,7 @@ export function ShoppingClient({
                       {chip}
                       {order}
                       <p className="text-[13px] text-dim">
-                        {m.owned ? `On hand ${grams(m.stockG)}` : "Not owned yet"} · Short {grams(n.shortfall)} · Buy <span className="text-bright">{grams(buyG)}</span>
+                        {m.cas && `CAS ${m.cas} · `}{m.owned ? `On hand ${grams(m.stockG)}` : "Not owned yet"} · Short {grams(n.shortfall)} · Buy <span className="text-bright">{grams(buyG)}</span>
                         {packs > 0 && ` (${packs} ${packs === 1 ? "pack" : "packs"})`}{cost > 0 ? ` · ${money(cost)} (${perGram})` : " · unpriced"} · {n.reasons.join(", ")}
                       </p>
                     </div>
@@ -1456,6 +1462,7 @@ export function ShoppingClient({
                 }>
                   Material
                 </SortTh>
+                <SortTh k="cas" sort={sortField} desc={sortDir === "desc"} onSort={handleSort}>CAS #</SortTh>
                 <SortTh k="status" sort={sortField} desc={sortDir === "desc"} onSort={handleSort}>Status</SortTh>
                 <SortTh k="shortfall" sort={sortField} desc={sortDir === "desc"} onSort={handleSort} align="right">Short</SortTh>
                 <SortTh k="order" sort={sortField} desc={sortDir === "desc"} onSort={handleSort} align="right">Buy</SortTh>
@@ -1485,7 +1492,7 @@ export function ShoppingClient({
                         </span>
                       </Td>
                     )}
-                    <Td className="max-w-[260px]">
+                    <Td className="max-w-[216px]">
                       <div className="flex items-center gap-3">
                         <PhotoTile id={m.id} version={photos[m.id]} family={m.family} />
                         <div className="min-w-0">
@@ -1495,6 +1502,7 @@ export function ShoppingClient({
                         </div>
                       </div>
                     </Td>
+                    <Td mono className="max-w-[130px] truncate text-[12.5px]">{m.cas ? <span title={m.cas}>{m.cas}</span> : <span className="text-mute">—</span>}</Td>
                     <Td>{chip}{!compact && order}</Td>
                     <Td align="right" mono className="text-[12.5px]">{grams(n.shortfall)}</Td>
                     <Td align="right" mono className="text-[12.5px] text-bright">
@@ -1507,7 +1515,7 @@ export function ShoppingClient({
                     </Td>
                     <Td className="!pl-4" onClick={(e) => e.stopPropagation()}>{supplier}</Td>
                     <Td align="right" onClick={(e) => e.stopPropagation()}>
-                      <div className="flex items-center justify-end gap-1.5">{buttons}{skip}</div>
+                      <div className="flex items-center justify-end gap-2.5">{buttons}{skip}</div>
                     </Td>
                   </Tr>
               ))}
