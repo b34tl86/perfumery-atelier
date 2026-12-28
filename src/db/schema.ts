@@ -11,6 +11,7 @@ import {
   uniqueIndex,
 } from "drizzle-orm/pg-core";
 import { sql } from "drizzle-orm";
+import type { BatchRecord } from "@/lib/batchRecord";
 
 /**
  * A component line inside an accord or a formula.
@@ -263,6 +264,8 @@ export const batches = pgTable(
       .$type<{ ingredientId: string; grams: number; takenG?: number; dilution?: number; cost?: number }[]>()
       .notNull()
       .default(sql`'[]'::jsonb`),
+    /** The recipe and prices on the day. A batch from before they were kept has none, and its cost is an estimate. */
+    made: jsonb("made").$type<BatchRecord>(),
     notes: text("notes"),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   },
@@ -308,6 +311,23 @@ export const stockTransactions = pgTable(
     index("stock_transactions_created_idx").on(t.createdAt),
   ],
 );
+
+/** The shopping list, shared by everyone on the bench: see lib/shoppingList. The id is the material's, formula's or accord's. */
+export const shoppingLines = pgTable("shopping_lines", {
+  id: text("id").primaryKey(),
+  /** formula | accord | material, while it is in the batch plan. */
+  planType: text("plan_type").$type<"formula" | "accord" | "material">(),
+  planG: doublePrecision("plan_g"),
+  ordered: boolean("ordered").notNull().default(false),
+  /** YYYY-MM-DD. */
+  orderedOn: text("ordered_on"),
+  orderedG: doublePrecision("ordered_g"),
+  orderedFrom: text("ordered_from"),
+  supplier: text("supplier"),
+  skipped: boolean("skipped").notNull().default(false),
+  removed: boolean("removed").notNull().default(false),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+});
 
 /** Files attached to a formula or a material — SDS, certificates, lab notes. */
 export const attachments = pgTable(

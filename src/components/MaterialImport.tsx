@@ -6,7 +6,7 @@ import { importIngredients } from "@/app/actions";
 import { readMaterials, type ImportReport } from "@/lib/importMaterials";
 import { Modal } from "./Modal";
 import { Button, Empty, TableWrap, Td, Th, Tr } from "./ui";
-import { amount } from "@/lib/currency";
+import { amount, shownAmount, shownCode } from "@/lib/currency";
 import { labelize } from "@/lib/format";
 import { fileKind } from "@/lib/formulaImport";
 import { cannotRead, scanFile } from "./scanImage";
@@ -162,7 +162,7 @@ export function MaterialImport({
               value={raw}
               onChange={(e) => read(e.target.value)}
               placeholder={
-                "A table:\nMaterial,CAS,Maker,Family,Note,AED/g,Stock (g)\nIso E Super,54464-57-2,IFF,woody,base,0.42,250\n\nor just a list of names:\nIso E Super\nCashmeran\nJavanol"
+                `A table:\nMaterial,CAS,Maker,Family,Note,${shownCode()}/g,Stock (g)\nIso E Super,54464-57-2,IFF,woody,base,0.42,250\n\nor just a list of names:\nIso E Super\nCashmeran\nJavanol`
               }
               className="font-mono text-[11px] leading-relaxed resize-none transition-colors border border-ink-700 bg-ink-900 rounded p-2 focus:border-jade focus:outline-none w-full"
             />
@@ -279,7 +279,7 @@ export function MaterialImport({
                             <Th>Family</Th>
                             <Th>Note</Th>
                             <Th>Maker</Th>
-                            <Th align="right">AED/g</Th>
+                            <Th align="right">{shownCode()}/g</Th>
                             <Th align="right">Stock</Th>
                           </>
                         )}
@@ -305,7 +305,7 @@ export function MaterialImport({
                               <Td className="text-dim">{labelize(r.note)}</Td>
                               <Td className="text-dim">{r.maker ?? "—"}</Td>
                               <Td align="right" mono>
-                                {amount(r.pricePerG, 2)}
+                                {shownAmount(r.pricePerG)}
                               </Td>
                               <Td align="right" mono>
                                 {amount(r.stockG, 2)}

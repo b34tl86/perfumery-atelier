@@ -7,6 +7,7 @@ import type { AnyPgTable } from "drizzle-orm/pg-core";
 import { getDb } from "./index";
 import { needsBuying } from "@/lib/benchCounts";
 import { accordVersion, formulaVersion, materialVersion } from "@/lib/recordVersion";
+import type { ShoppingList } from "@/lib/shoppingList";
 import { parseLayout, parsePaper, type LabelTemplate } from "@/lib/labelTemplate";
 import {
   accords,
@@ -24,6 +25,7 @@ import {
   dilutionBottles,
   labelTemplates,
   settings,
+  shoppingLines,
   stockTransactions,
   type Settings,
 } from "./schema";
@@ -188,6 +190,12 @@ export async function listAccordEvaluations(accordId?: string) {
     ? await q.where(eq(accordEvaluations.accordId, accordId))
     : await q;
   return rows.sort((a, b) => b.date.localeCompare(a.date));
+}
+
+/** What Shopping remembers, by material, formula or accord. */
+export async function getShoppingList(): Promise<ShoppingList> {
+  const rows = await getDb().select().from(shoppingLines);
+  return Object.fromEntries(rows.map((line) => [line.id, line]));
 }
 
 export async function listBatches() {

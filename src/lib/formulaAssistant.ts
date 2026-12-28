@@ -1,6 +1,7 @@
 import { z } from "zod";
 import type { Accord, Component, Ingredient } from "@/db/schema";
 import { analyseFormula, temporalArc, type FormulaAnalysis, type Pyramid } from "./calc";
+import { shownCode, toShown } from "./currency";
 import { LINE_FLAG_LABEL, lineFlags } from "./formulaHealth";
 import { isPriced } from "./material-costing";
 
@@ -81,7 +82,7 @@ export type Effect = {
 
 const round = (n: number) => Number(n.toFixed(3));
 const strengths = (m: Ingredient) => [...new Set([100, m.dilution, ...m.dilutions])].filter((d) => Number.isFinite(d) && d > 0 && d <= 100);
-const price = (m: Ingredient) => (isPriced(m) ? `AED ${round(m.pricePerG)}/g` : "no price");
+const price = (m: Ingredient) => (isPriced(m) ? `${shownCode()} ${round(toShown(m.pricePerG))}/g` : "no price");
 // Null or zero means nobody entered one, which is not the same as no limit.
 const limit = (m: Ingredient) => (m.ifraLimit ? `IFRA limit ${m.ifraLimit}%` : "IFRA: no limit recorded");
 
@@ -140,7 +141,7 @@ export function describeSheet(input: SheetInput): { text: string; palette: Ingre
   const figures = [
     `Top ${round(pyramid.top)}%, heart ${round(pyramid.heart)}%, base ${round(pyramid.base)}%`,
     `Families: ${analysis.families.map((f) => `${f.family} ${round(f.pct)}%`).join(", ") || "none"}`,
-    `Cost per gram of compound: ${analysis.unpriced ? "at least " : ""}AED ${round(analysis.costPerGCompound)} (${analysis.unpriced} unpriced)`,
+    `Cost per gram of compound: ${analysis.unpriced ? "at least " : ""}${shownCode()} ${round(toShown(analysis.costPerGCompound))} (${analysis.unpriced} unpriced)`,
     ...analysis.ifra.map((f) => `IFRA ${f.name}: ${round(f.inProduct)}% of the product, limit ${f.limit}% (${round(f.ratio * 100)}% of it used)`),
     ...(analysis.lines.length ? [`Fades after about ${round(temporalArc(analysis).fadeHour)} hours`] : []),
   ];

@@ -1,3 +1,4 @@
+import { BASE, CURRENCIES, amount, exportPlaces, headingMoney } from "./currency";
 import { FAMILIES, NOTES, TYPES } from "./format";
 import { familyNames, readName, typeNames } from "./materialLists";
 
@@ -183,6 +184,7 @@ export interface ExistingMaterial {
   id: string;
   name: string;
   cas?: string | null;
+  pricePerG?: number;
 }
 
 /**
@@ -205,16 +207,26 @@ export function readMaterials(
   const map = new Map<string, number>();
   const unknownColumns: string[] = [];
   let detectedCurrency = "AED";
+  // A file from this app names the rate it was made at, so a rate that moved since changes nothing.
+  let fileRate: number | null = null;
 
   header.forEach((h, idx) => {
     let field = HEADER_TO_FIELD.get(h);
+    const money = headingMoney(table[0][idx]);
+    // "USD/g", as this app exports it.
+    if (!field && money.code && norm(money.label) === "g") {
+      field = "pricePerG";
+      detectedCurrency = money.code;
+      fileRate = money.rate;
+    }
     
     // Auto-detect currency from price-like columns if not exactly matched
     if (!field && (h.includes("price") || h.includes("cost"))) {
-      const found = ["usd", "eur", "gbp", "aed", "aud", "cad", "chf", "inr", "jpy"].find(c => h.includes(c));
+      const found = money.code ?? CURRENCIES.slice(0, 10).find((c) => h.includes(c.code.toLowerCase()))?.code;
       if (found) {
         field = h.includes("gram") || h.includes("per") ? "pricePerG" : "priceOriginal";
-        detectedCurrency = found.toUpperCase();
+        detectedCurrency = found;
+        fileRate = money.rate;
       }
       if (!field) field = h.includes("gram") || h.includes("per") ? "pricePerG" : "priceOriginal";
     }
@@ -307,17 +319,18 @@ export function readMaterials(
       dilution: num(at(cells, "dilution"), 10),
       ifraLimit: ifraRaw === "" ? null : num(ifraRaw, 0),
       packG: num(at(cells, "packG"), 0),
-      priceOriginal: num(at(cells, "priceOriginal"), 0) || undefined,
+      priceOriginal: num(at(cells, "priceOriginal"), 0) || (detectedCurrency === BASE ? 0 : num(at(cells, "pricePerG"), 0)) || undefined,
       priceCurrency: detectedCurrency,
       pricePerG: (() => {
         const pOriginal = num(at(cells, "priceOriginal"), 0);
         const pPack = num(at(cells, "packG"), 0);
-        let pPerG = num(at(cells, "pricePerG"), 0) || (pOriginal && pPack ? pOriginal / pPack : 0);
+        const pPerG = num(at(cells, "pricePerG"), 0) || (pOriginal && pPack ? pOriginal / pPack : 0);
         
-        if (detectedCurrency && detectedCurrency !== "AED" && rates?.[detectedCurrency.toUpperCase()]) {
-          pPerG = pPerG * rates[detectedCurrency.toUpperCase()];
-        }
-        return pPerG;
+        const rate = detectedCurrency === BASE ? 1 : (fileRate ?? rates?.[detectedCurrency] ?? 1);
+        // An export is rounded: a price that reads the same is the same.
+        const written = (n: number) => amount(n, exportPlaces(detectedCurrency, true));
+        if (match?.pricePerG && written(pPerG) === written(match.pricePerG / rate)) return match.pricePerG;
+        return pPerG * rate;
       })(),
       stockG: owned ? num(at(cells, "stockG"), 0) : 0,
       reorderG: num(at(cells, "reorderG"), 0),

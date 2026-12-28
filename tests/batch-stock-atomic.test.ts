@@ -263,3 +263,12 @@ test("a batch from before takenG and bottles gives back its grams", async () => 
   await actions.deleteBatchDirect("r");
   assert.equal(db.stock.m, 104);
 });
+
+test("a weighed batch is all concentrate: its weight is what was weighed, with no alcohol in it", async () => {
+  for (const actualG of [24.01, 4, 0.35]) {
+    await actions.recordWeighBatch({ formulaId: "f", batchCode: "W2", targetG: actualG, actualG, skipStock: true });
+    const b = [...db.batches.values()].at(-1)!;
+    assert.equal(Number(b.concentration), 100);
+    assert.ok(Math.abs(Number(b.volumeMl) * Number(b.density) * Number(b.units) - actualG) < 0.0005, `${actualG} g`);
+  }
+});

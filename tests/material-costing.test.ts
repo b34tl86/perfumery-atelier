@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { calculateMaterialPurchase, calculateMaterialShortfall, calculatePlannedShortfall } from "../src/lib/material-costing";
+import { calculateMaterialPurchase, calculateMaterialShortfall, calculatePlannedShortfall, compareCost } from "../src/lib/material-costing";
 
 test("owned materials cover demand from stock and replenish to the reorder level", () => {
   assert.equal(
@@ -56,6 +56,12 @@ test("materials without a pack size are priced by their exact shortfall", () => 
     buyG: 2.5,
     cost: 1,
   });
+});
+
+test("sorting by cost keeps unpriced materials last both ways", () => {
+  const costs = [0, 5, 20, 0, 1];
+  assert.deepEqual([...costs].sort((a, b) => compareCost(a, b, true)), [20, 5, 1, 0, 0]);
+  assert.deepEqual([...costs].sort((a, b) => compareCost(a, b, false)), [1, 5, 20, 0, 0]);
 });
 
 test("hand-picked grams are bought as typed, on top of any formula shortfall", () => {

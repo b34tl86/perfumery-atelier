@@ -26,10 +26,11 @@ import {
   UndoToastBottom,
   NumberInput,
 } from "./ui";
+import { PinBar } from "./PinBar";
 import { grams, labelize } from "@/lib/format";
 import { ExportMenu } from "./ExportMenu";
-import { amount, costMoney, money } from "@/lib/currency";
-import { calculateMaterialPurchase, calculatePlannedShortfall, preferredOffer } from "@/lib/material-costing";
+import { amount, costMoney, exportAmount, money, rateNote, shownCode } from "@/lib/currency";
+import { calculateMaterialPurchase, calculatePlannedShortfall, compareCost, preferredOffer } from "@/lib/material-costing";
 import { levelOf, live, needsBuying, toBuyList } from "@/lib/benchCounts";
 import { liveCopyOf } from "@/lib/formulaHealth";
 import { useBenchPrefs, useCan } from "./bench-prefs";
@@ -41,6 +42,8 @@ import { PhotoTile } from "./MaterialPhoto";
 import { ShoppingImport } from "./ShoppingImport";
 import type { BuyRow } from "@/lib/importShopping";
 import { receiveOrder, adjustStock } from "@/app/actions";
+import { useShoppingList } from "@/lib/useShoppingList";
+import { applyChanges, dueOn, NOT_ORDERED, NOT_PLANNED, undoOf, type ShoppingChanges, type ShoppingLine, type ShoppingList } from "@/lib/shoppingList";
 
 interface Need {
   ingredient: Ingredient;
@@ -62,7 +65,6 @@ type ExportFormat = "text" | "csv" | "markdown";
  * makes a handler impure as far as React's compiler rules are concerned.
  */
 let actionSeq = 0;
-const REMOVED_KEY = "perfumery_removed_materials";
 const SOURCE_LABEL: Record<Source, string> = {
   restock: "Restock",
   wishlist: "Wishlist",
@@ -79,7 +81,7 @@ const orderColumns: Column<OrderLine>[] = [
   { key: "short", header: "Short (g)", value: (l) => amount(l.shortfall, 3), align: "right" },
   { key: "order", header: "Order (g)", value: (l) => amount(l.buyG, 3), align: "right" },
   { key: "packs", header: "Packs", value: (l) => l.packs || "", align: "right" },
-  { key: "cost", header: "Cost (AED)", value: (l) => (l.cost > 0 ? amount(l.cost) : ""), align: "right" },
+  { key: "cost", get header() { return `Cost (${shownCode()})${rateNote()}`; }, value: (l) => (l.cost > 0 ? exportAmount(l.cost) : ""), align: "right" },
   { key: "why", header: "Reason", value: (l) => l.reasons.join("; ") },
 ];
 
@@ -105,7 +107,7 @@ function OrderListModal({
       lines.push("─".repeat(Math.min(g.supplier.length + 2, 40)));
       for (const l of g.lines) {
         const packNote = l.packs ? ` (${l.packs} pack${l.packs > 1 ? "s" : ""})` : "";
-        lines.push(`  ${l.ingredient.name}  ·  ${grams(l.buyG)}${packNote}`);
+        lines.push(`  ${l.ingredient.name}  ·  ${grams(l.buyG)}${packNote}  ·  ${l.cost > 0 ? money(l.cost) : "unpriced"}`);
       }
       lines.push("");
     }
@@ -227,6 +229,18 @@ function OrderListModal({
   );
 }
 
+/** Undoes a delivery. A material that was on the wishlist goes back to it. */
+async function takeBack(id: string, buyG: number, owned: boolean) {
+  const fd = new FormData();
+  fd.set("id", id);
+  fd.set("delta", String(-buyG));
+  if (!owned) fd.set("unown", "1");
+  await adjustStock(fd);
+}
+
+const offerFor = (m: Ingredient, chosen: Record<string, string>) => m.suppliers.find((o) => o.name === chosen[m.id]) ?? preferredOffer(m);
+const day = (iso: string) => new Date(iso).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" });
+
 // ─── Main component ──────────────────────────────────────────────────────────
 export function ShoppingClient({
   formulas,
@@ -236,6 +250,7 @@ export function ShoppingClient({
   alcoholPricePerG,
   tableRowsPerPage = 25,
   rates,
+  saved,
   focusId,
 }: {
   formulas: FormulaSummary[];
@@ -246,6 +261,8 @@ export function ShoppingClient({
   alcoholPricePerG: number;
   tableRowsPerPage?: number;
   rates?: Record<string, number>;
+  /** The list as the account holds it. */
+  saved: ShoppingList;
   /** A material another page sent here to be ordered: first in the list, and marked. */
   focusId?: string;
 }) {
@@ -258,32 +275,31 @@ export function ShoppingClient({
   const planKinds = [can("formulas", "view") && "formula", (can("formulas", "view") || can("accords", "view")) && "accord", "material"].filter(Boolean);
   const listed = (word: string, s = "") => planKinds.map((k) => `${k}${s}`).join(", ").replace(/, (?=[^,]*$)/, ` ${word} `);
   const focus = focusId ? live(ingredients).find((i) => i.id === focusId) : undefined;
-  // Batch plan state — maps id → {mass, type}. A material's mass is grams to buy.
-  const [plan, setPlan] = useState<Record<string, { mass: number; type: "formula" | "accord" | "material" }>>(() =>
+  const { list, change, saveFailed, retry } = useShoppingList(() =>
     // Owned but with no shortfall (out of stock, no level set): picked, so the link still finds it.
-    focus && focus.owned && !needsBuying(focus, lowStockFloorG)
-      ? { [focus.id]: { mass: preferredOffer(focus)?.packSizeG || 100, type: "material" } }
-      : {},
+    focus && focus.owned && !needsBuying(focus, lowStockFloorG) && !saved[focus.id]?.planType
+      ? applyChanges(saved, { [focus.id]: { planG: preferredOffer(focus)?.packSizeG || 100, planType: "material" } })
+      : saved,
+    canReceive,
   );
+  const { plan, selectedSuppliers, skippedIds, removedIds, orderedIds } = useMemo(() => {
+    // A deleted formula or material leaves the plan, and is back in it once restored.
+    const there = new Map([...live(formulas), ...live(accords), ...live(ingredients)].map((r) => [r.id, r]));
+    const lines = Object.entries(list).filter(([id]) => there.has(id));
+    const ids = (field: "ordered" | "skipped" | "removed") => new Set(lines.filter(([, l]) => l[field]).map(([id]) => id));
+    return {
+      plan: Object.fromEntries(lines.flatMap(([id, l]) => (l.planType ? [[id, { mass: l.planG ?? 0, type: l.planType }]] : []))) as Record<string, { mass: number; type: NonNullable<ShoppingLine["planType"]> }>,
+      // A supplier since taken off the material is no longer a choice.
+      selectedSuppliers: Object.fromEntries(
+        ingredients.flatMap((i) => { const name = list[i.id]?.supplier; return name && i.suppliers.some((o) => o.name === name) ? [[i.id, name]] : []; }),
+      ) as Record<string, string>,
+      skippedIds: ids("skipped"),
+      removedIds: ids("removed"),
+      orderedIds: ids("ordered"),
+    };
+  }, [list, formulas, accords, ingredients]);
   const [source, setSource] = useState<Source>(focus && !focus.owned ? "wishlist" : "restock");
   const [editingMaterial, setEditingMaterial] = useState<Ingredient | null>(null);
-  const [selectedSuppliers, setSelectedSuppliers] = useState<Record<string, string>>({});
-  const [skippedIds, setSkippedIds] = useState<Set<string>>(new Set());
-  /**
-   * Materials deleted from the order list, kept in this browser so a reload does
-   * not bring them back. Picking one again, or Restore, brings it back.
-   */
-  const [removedIds, setRemovedIdsState] = useState<Set<string>>(new Set());
-  // Saved where it changes, not from an effect: an effect would also run on mount
-  // and could write the empty list over the stored one.
-  const setRemovedIds = (update: Set<string> | ((prev: Set<string>) => Set<string>)) =>
-    setRemovedIdsState((prev) => {
-      const next = typeof update === "function" ? update(prev) : update;
-      try {
-        localStorage.setItem(REMOVED_KEY, JSON.stringify([...next]));
-      } catch {}
-      return next;
-    });
   const [history, setHistory] = useState<Array<{ id: string; label: string; undo: () => void }>>([]);
   const [lastToast, setLastToast] = useState<{ id: string; message: string; undo: () => void; expiresAt: number } | null>(null);
   const [undoNow, setUndoNow] = useState(0);
@@ -300,7 +316,7 @@ export function ShoppingClient({
   const [supplierFilter, setSupplierFilter] = useState<string>("all");
   const [reasonFilter, setReasonFilter] = useState<string>("all");
   const [familyFilter, setFamilyFilter] = useState<string>("all");
-  const [sortField, setSortField] = useState<"name" | "status" | "shortfall" | "order" | "supplier">("shortfall");
+  const [sortField, setSortField] = useState<"name" | "status" | "shortfall" | "order" | "cost" | "supplier">("shortfall");
   const [sortDir, setSortDir] = useState<"asc" | "desc">("desc");
   const [showOrderModal, setShowOrderModal] = useState(false);
   const [importing, setImporting] = useState(false);
@@ -311,35 +327,10 @@ export function ShoppingClient({
   const compact = compactRows && !cards;
   const [materialSearch, setMaterialSearch] = useState("");
   const [receivingIds, setReceivingIds] = useState<Set<string>>(new Set());
-  const [orderedIds, setOrderedIds] = useState<Set<string>>(new Set());
-
-  useEffect(() => {
-    try {
-      const stored = localStorage.getItem(REMOVED_KEY);
-      // eslint-disable-next-line react-hooks/set-state-in-effect
-      if (stored) setRemovedIdsState(new Set(JSON.parse(stored)));
-    } catch {}
-  }, []);
 
   useEffect(() => {
     if (focusId) document.getElementById("shopping-focus")?.scrollIntoView({ block: "center" });
   }, [focusId]);
-
-  useEffect(() => {
-    try {
-      const stored = localStorage.getItem("perfumery_ordered_materials");
-      if (stored) {
-        // eslint-disable-next-line react-hooks/set-state-in-effect
-        setOrderedIds(new Set(JSON.parse(stored)));
-      }
-    } catch {}
-  }, []);
-
-  useEffect(() => {
-    try {
-      localStorage.setItem("perfumery_ordered_materials", JSON.stringify([...orderedIds]));
-    } catch {}
-  }, [orderedIds]);
 
   useEffect(() => {
     if (!lastToast) return;
@@ -367,77 +358,59 @@ export function ShoppingClient({
     setUndoNow(Date.now());
   };
 
-  // ─── Mark as Ordered Handler ──────────────────────────────────────────────
-  const handleToggleOrdered = (id: string, name: string) => {
-    const isNowOrdered = !orderedIds.has(id);
-    setOrderedIds((prev) => {
-      const next = new Set(prev);
-      if (isNowOrdered) next.add(id);
-      else next.delete(id);
-      return next;
-    });
-
-    const action = {
-      id: nextActionId(),
-      label: isNowOrdered ? `Marked ${name} as Ordered` : `Unmarked ${name} as Ordered`,
-      undo: () => {
-        setOrderedIds((prev) => {
-          const next = new Set(prev);
-          if (isNowOrdered) next.delete(id);
-          else next.add(id);
-          return next;
-        });
-      },
-    };
-    setHistory((h) => [...h, action]);
-    showToast(
-      action.id,
-      isNowOrdered ? `Marked ${name} as Ordered (pending delivery)` : `Unmarked ${name} as Ordered`,
-      action.undo,
-    );
+  /** Something that can be undone. */
+  const did = (label: string, undo: () => void, toast: string | null = label) => {
+    const id = nextActionId();
+    setHistory((h) => [...h, { id, label, undo }]);
+    if (toast) showToast(id, toast, undo);
   };
+  /** Changes the list and offers to undo it. */
+  const act = (label: string, changes: ShoppingChanges, toast?: string | null) => {
+    const before = undoOf(list, changes);
+    change(changes);
+    did(label, () => change(before), toast);
+  };
+  const each = (ids: string[], line: Partial<ShoppingLine>): ShoppingChanges => Object.fromEntries(ids.map((id) => [id, line]));
+
+  // ─── Mark as Ordered Handler ──────────────────────────────────────────────
+  /** The order as it stands now: today, what would be bought, and from whom. */
+  const orderOf = (n: Need): Partial<ShoppingLine> => {
+    const offer = offerFor(n.ingredient, selectedSuppliers);
+    return {
+      ordered: true,
+      orderedOn: new Date().toLocaleDateString("en-CA"),
+      orderedG: calculateMaterialPurchase(n.shortfall, offer).buyG,
+      orderedFrom: offer?.name ?? null,
+    };
+  };
+  const handleToggleOrdered = (n: Need) => {
+    const { id, name } = n.ingredient;
+    if (orderedIds.has(id)) act(`Unmarked ${name} as Ordered`, { [id]: NOT_ORDERED });
+    else act(`Marked ${name} as Ordered`, { [id]: orderOf(n) }, `Marked ${name} as Ordered (pending delivery)`);
+  };
+  /** What a delivery brings: the grams that were ordered, else what would be bought now. */
+  const arrivingG = (n: Need) =>
+    list[n.ingredient.id]?.orderedG || calculateMaterialPurchase(n.shortfall, offerFor(n.ingredient, selectedSuppliers)).buyG;
+  /** Once it is here it is no longer on order, nor an amount picked to buy. */
+  const arrived = (id: string): Partial<ShoppingLine> => ({ ...NOT_ORDERED, ...(plan[id]?.type === "material" ? NOT_PLANNED : {}) });
 
   // ─── Order Received Handler (Propagates to DB and Stock) ──────────────────
-  const handleReceiveOrder = async (id: string, name: string, buyG: number) => {
+  const handleReceiveOrder = async ({ id, name, owned }: Ingredient, buyG: number) => {
     if (receivingIds.has(id) || buyG <= 0) return;
     setReceivingIds((prev) => new Set(prev).add(id));
-    const wasOrdered = orderedIds.has(id);
     try {
       const res = await receiveOrder(id, buyG);
       if (res.ok) {
-        // Clear ordered status
-        if (wasOrdered) {
-          setOrderedIds((prev) => {
-            const next = new Set(prev);
-            next.delete(id);
-            return next;
-          });
-        }
-        // Also skip it from the current order list since it is now delivered
-        setSkippedIds((prev) => new Set(prev).add(id));
-        const action = {
-          id: nextActionId(),
-          label: `Received ${grams(buyG)} of ${name} (Added to stock)`,
-          undo: async () => {
-            const fd = new FormData();
-            fd.set("id", id);
-            fd.set("delta", String(-buyG));
-            await adjustStock(fd);
-            if (wasOrdered) {
-              setOrderedIds((prev) => new Set(prev).add(id));
-            }
-            setSkippedIds((prev) => {
-              const next = new Set(prev);
-              next.delete(id);
-              return next;
-            });
+        const changes = { [id]: arrived(id) };
+        const before = undoOf(list, changes);
+        change(changes);
+        did(
+          `Received ${grams(buyG)} of ${name} (Added to stock)`,
+          async () => {
+            await takeBack(id, buyG, owned);
+            change(before);
           },
-        };
-        setHistory((h) => [...h, action]);
-        showToast(
-          action.id,
           `Received ${grams(buyG)} of ${name} · Stock updated to ${grams(res.newStock ?? 0)}`,
-          action.undo,
         );
       }
     } finally {
@@ -472,96 +445,24 @@ export function ShoppingClient({
   }, [history]);
 
   const handleToggleSkip = (id: string, name: string) => {
-    const isCurrentlySkipped = skippedIds.has(id);
-    if (!isCurrentlySkipped) {
-      setSkippedIds((prev) => new Set(prev).add(id));
-      const action = {
-        id: nextActionId(),
-        label: `Skipped ${name}`,
-        undo: () => {
-          setSkippedIds((prev) => {
-            const next = new Set(prev);
-            next.delete(id);
-            return next;
-          });
-        },
-      };
-      setHistory((h) => [...h, action]);
-      showToast(action.id, `Skipped ${name}`, action.undo);
-    } else {
-      setSkippedIds((prev) => {
-        const next = new Set(prev);
-        next.delete(id);
-        return next;
-      });
-      const action = {
-        id: nextActionId(),
-        label: `Restored ${name}`,
-        undo: () => {
-          setSkippedIds((prev) => new Set(prev).add(id));
-        },
-      };
-      setHistory((h) => [...h, action]);
-      showToast(action.id, `Restored ${name}`, action.undo);
-    }
+    const skipped = !skippedIds.has(id);
+    act(`${skipped ? "Skipped" : "Restored"} ${name}`, { [id]: { skipped } });
   };
 
   /** An imported list joins the plan as picked materials, and Undo takes it out again. */
   const handleImport = (rows: BuyRow[]) => {
-    const prevPlan = plan;
-    const prevRemoved = removedIds;
-    setPlan((p) => ({ ...p, ...Object.fromEntries(rows.map((r) => [r.id, { mass: r.grams, type: "material" as const }])) }));
-    setRemovedIds((prev) => new Set([...prev].filter((id) => !rows.some((r) => r.id === id))));
-    const label = `Added ${rows.length} material${rows.length === 1 ? "" : "s"} to the plan`;
-    const action = {
-      id: nextActionId(),
-      label,
-      undo: () => {
-        setPlan(prevPlan);
-        setRemovedIds(prevRemoved);
-      },
-    };
-    setHistory((h) => [...h, action]);
-    showToast(action.id, label, action.undo);
+    act(
+      `Added ${rows.length} material${rows.length === 1 ? "" : "s"} to the plan`,
+      Object.fromEntries(rows.map((r) => [r.id, { planG: r.grams, planType: "material" as const, removed: false }])),
+    );
     setImporting(false);
   };
 
   const handleRemoveBatchItem = (id: string, name: string) => {
-    const existing = plan[id];
-    if (!existing) return;
-    setPlan((p) => {
-      const next = { ...p };
-      delete next[id];
-      return next;
-    });
-    const action = {
-      id: nextActionId(),
-      label: `Removed ${name}`,
-      undo: () => {
-        setPlan((p) => ({ ...p, [id]: existing }));
-      },
-    };
-    setHistory((h) => [...h, action]);
-    showToast(action.id, `Removed ${name} from plan`, action.undo);
+    if (plan[id]) act(`Removed ${name}`, { [id]: NOT_PLANNED }, `Removed ${name} from plan`);
   };
 
-  const handleSupplierChange = (ingredientId: string, ingredientName: string, newSupplier: string) => {
-    const prev = selectedSuppliers[ingredientId];
-    setSelectedSuppliers((p) => ({ ...p, [ingredientId]: newSupplier }));
-    const action = {
-      id: nextActionId(),
-      label: `Supplier for ${ingredientName}`,
-      undo: () => {
-        setSelectedSuppliers((p) => {
-          const next = { ...p };
-          if (prev !== undefined) next[ingredientId] = prev;
-          else delete next[ingredientId];
-          return next;
-        });
-      },
-    };
-    setHistory((h) => [...h, action]);
-  };
+  const handleSupplierChange = (id: string, name: string, supplier: string) => act(`Supplier for ${name}`, { [id]: { supplier } }, null);
 
   // ─── Needs computation ───────────────────────────────────────────────────
   const needs = useMemo(() => {
@@ -619,8 +520,16 @@ export function ShoppingClient({
       }
     }
 
+    // What is on its way stays on the list, whichever list was open when it was ordered.
+    if (source !== "plan")
+      for (const id of orderedIds) {
+        const ing = ingredients.find((i) => i.id === id);
+        if (ing && list[id].orderedG && !acc.has(id)) touch(ing).reasons.push("Ordered");
+      }
+
     for (const n of acc.values()) {
-      n.shortfall = calculatePlannedShortfall({
+      const onlyOrdered = n.reasons[0] === "Ordered";
+      n.shortfall = onlyOrdered ? list[n.ingredient.id].orderedG! : calculatePlannedShortfall({
         requiredG: n.required,
         pickedG: n.picked,
         // Only picked: buy exactly that, with no top-up to the reorder level.
@@ -632,7 +541,7 @@ export function ShoppingClient({
     }
 
     return [...acc.values()].filter((n) => n.shortfall > 0 && (n.ingredient.id === focusId || !removedIds.has(n.ingredient.id)));
-  }, [plan, source, focusId, formulas, accords, ingredients, alcoholPricePerG, lowStockFloorG, removedIds]);
+  }, [plan, source, focusId, formulas, accords, ingredients, alcoholPricePerG, lowStockFloorG, removedIds, orderedIds, list]);
 
   const bySupplier = useMemo(() => {
     const groups = new Map<
@@ -641,11 +550,7 @@ export function ShoppingClient({
     >();
     for (const n of needs) {
       if (skippedIds.has(n.ingredient.id)) continue;
-      const explicit = selectedSuppliers[n.ingredient.id];
-      if (explicit === "SKIP") continue;
-      const offer = explicit
-        ? n.ingredient.suppliers.find((o) => o.name === explicit)
-        : (n.ingredient.suppliers.find((o) => o.preferred) ?? n.ingredient.suppliers[0]);
+      const offer = offerFor(n.ingredient, selectedSuppliers);
       const key = offer?.name || "· no supplier ·";
       const purchase = calculateMaterialPurchase(n.shortfall, offer, n.ingredient.pricePerG);
       const g = groups.get(key) ?? { supplier: key, lines: [] };
@@ -743,6 +648,13 @@ export function ShoppingClient({
           return calculateMaterialPurchase(n.shortfall, offer).buyG;
         };
         cmp = getOrder(a) - getOrder(b);
+      } else if (sortField === "cost") {
+        const getCost = (n: Need) => {
+          const exp = selectedSuppliers[n.ingredient.id];
+          const offer = exp ? n.ingredient.suppliers.find((o) => o.name === exp) : preferredOffer(n.ingredient);
+          return calculateMaterialPurchase(n.shortfall, offer, n.ingredient.pricePerG).cost;
+        };
+        return compareCost(getCost(a), getCost(b), sortDir === "desc");
       } else if (sortField === "supplier") {
         const getName = (n: Need) => {
           const exp = selectedSuppliers[n.ingredient.id];
@@ -811,140 +723,59 @@ export function ShoppingClient({
     }
   };
 
-  const handleBulkMarkOrdered = () => {
-    if (selected.size === 0) return;
-    const targetIds = Array.from(selected);
-    const prevOrdered = new Set(orderedIds);
-    setOrderedIds((prev) => {
-      const next = new Set(prev);
-      for (const id of targetIds) next.add(id);
-      return next;
-    });
-    const action = {
-      id: nextActionId(),
-      label: `Marked ${targetIds.length} materials as Ordered`,
-      undo: () => {
-        setOrderedIds(prevOrdered);
-      },
-    };
-    setHistory((h) => [...h, action]);
-    showToast(action.id, `Marked ${targetIds.length} materials as Ordered`, action.undo);
+  const endSelecting = () => {
     setSelected(new Set());
     setSelecting(false);
+    setDeleteModalOpen(false);
+  };
+
+  const handleBulkMarkOrdered = () => {
+    // One already on order keeps the day and amount it was ordered with.
+    const fresh = needs.filter((n) => selected.has(n.ingredient.id) && !orderedIds.has(n.ingredient.id));
+    if (fresh.length > 0)
+      act(`Marked ${fresh.length} material${fresh.length === 1 ? "" : "s"} as Ordered`, Object.fromEntries(fresh.map((n) => [n.ingredient.id, orderOf(n)])));
+    endSelecting();
   };
 
   const handleBulkReceive = async () => {
-    if (selected.size === 0) return;
-    const selectedList = filteredNeeds.filter((n) => selected.has(n.ingredient.id));
-    if (selectedList.length === 0) return;
+    const chosen = filteredNeeds.filter((n) => selected.has(n.ingredient.id));
+    if (chosen.length === 0) return;
     setIsBulkActing(true);
     try {
-      const receivedItems: { id: string; name: string; buyG: number; wasOrdered: boolean }[] = [];
-      for (const n of selectedList) {
-        const explicit = selectedSuppliers[n.ingredient.id];
-        const offer = explicit
-          ? n.ingredient.suppliers.find((o) => o.name === explicit)
-          : (n.ingredient.suppliers.find((o) => o.preferred) ?? n.ingredient.suppliers[0]);
-        const { buyG } = calculateMaterialPurchase(n.shortfall, offer);
-        if (buyG <= 0) continue;
-        const wasOrdered = orderedIds.has(n.ingredient.id);
-        const res = await receiveOrder(n.ingredient.id, buyG);
-        if (res.ok) {
-          receivedItems.push({ id: n.ingredient.id, name: n.ingredient.name, buyG, wasOrdered });
-        }
+      const received: { id: string; buyG: number; owned: boolean }[] = [];
+      for (const n of chosen) {
+        const { id, owned } = n.ingredient;
+        const buyG = arrivingG(n);
+        if (buyG > 0 && (await receiveOrder(id, buyG)).ok) received.push({ id, buyG, owned });
       }
-      if (receivedItems.length > 0) {
-        const recIds = new Set(receivedItems.map((r) => r.id));
-        setOrderedIds((prev) => {
-          const next = new Set(prev);
-          for (const id of recIds) next.delete(id);
-          return next;
+      if (received.length > 0) {
+        const changes = Object.fromEntries(received.map(({ id }) => [id, arrived(id)]));
+        const before = undoOf(list, changes);
+        change(changes);
+        did(`Received ${received.length} materials into stock`, async () => {
+          for (const { id, buyG, owned } of received) await takeBack(id, buyG, owned);
+          change(before);
         });
-        setSkippedIds((prev) => {
-          const next = new Set(prev);
-          for (const id of recIds) next.add(id);
-          return next;
-        });
-        const action = {
-          id: nextActionId(),
-          label: `Received ${receivedItems.length} materials into stock`,
-          undo: async () => {
-            for (const item of receivedItems) {
-              const fd = new FormData();
-              fd.set("id", item.id);
-              fd.set("delta", String(-item.buyG));
-              await adjustStock(fd);
-            }
-            setOrderedIds((prev) => {
-              const next = new Set(prev);
-              for (const item of receivedItems) {
-                if (item.wasOrdered) next.add(item.id);
-              }
-              return next;
-            });
-            setSkippedIds((prev) => {
-              const next = new Set(prev);
-              for (const item of receivedItems) next.delete(item.id);
-              return next;
-            });
-          },
-        };
-        setHistory((h) => [...h, action]);
-        showToast(action.id, `Received ${receivedItems.length} materials into stock`, action.undo);
       }
-      setSelected(new Set());
-      setSelecting(false);
+      endSelecting();
     } finally {
       setIsBulkActing(false);
     }
   };
 
   const handleConfirmBulkSkip = () => {
-    const targetIds = Array.from(selected);
-    const prevSkipped = new Set(skippedIds);
-    setSkippedIds((prev) => {
-      const next = new Set(prev);
-      for (const id of targetIds) next.add(id);
-      return next;
-    });
-    const action = {
-      id: nextActionId(),
-      label: `Skipped ${targetIds.length} materials`,
-      undo: () => {
-        setSkippedIds(prevSkipped);
-      },
-    };
-    setHistory((h) => [...h, action]);
-    showToast(action.id, `Skipped ${targetIds.length} materials from order`, action.undo);
-    setSelected(new Set());
-    setSelecting(false);
-    setDeleteModalOpen(false);
+    act(`Skipped ${selected.size} materials`, each([...selected], { skipped: true }), `Skipped ${selected.size} materials from order`);
+    endSelecting();
   };
 
   /** Takes the selected rows off the list; a picked material also leaves the plan. */
   const handleConfirmBulkDelete = () => {
-    const targetIds = Array.from(selected);
-    const prevRemoved = removedIds;
-    const prevPlan = plan;
-    setRemovedIds((prev) => new Set([...prev, ...targetIds]));
-    setPlan((p) => {
-      const next = { ...p };
-      for (const id of targetIds) if (next[id]?.type === "material") delete next[id];
-      return next;
-    });
-    const action = {
-      id: nextActionId(),
-      label: `Deleted ${targetIds.length} materials`,
-      undo: () => {
-        setRemovedIds(prevRemoved);
-        setPlan(prevPlan);
-      },
-    };
-    setHistory((h) => [...h, action]);
-    showToast(action.id, `Deleted ${targetIds.length} material${targetIds.length === 1 ? "" : "s"} from the list`, action.undo);
-    setSelected(new Set());
-    setSelecting(false);
-    setDeleteModalOpen(false);
+    act(
+      `Deleted ${selected.size} materials`,
+      Object.fromEntries([...selected].map((id) => [id, { removed: true, ...(plan[id]?.type === "material" ? NOT_PLANNED : {}) }])),
+      `Deleted ${selected.size} material${selected.size === 1 ? "" : "s"} from the list`,
+    );
+    endSelecting();
   };
 
   // Batch plan helpers
@@ -999,16 +830,38 @@ export function ShoppingClient({
       ? m.suppliers.find((o) => o.name === explicit)
       : (m.suppliers.find((o) => o.preferred) ?? m.suppliers[0]);
     const { buyG, packs, cost } = calculateMaterialPurchase(n.shortfall, offer, m.pricePerG);
+    const line = list[m.id];
+    const due = isOrdered ? dueOn(line, m.suppliers) : null;
+    const order = isOrdered && !isSkipped
+      ? [line.orderedG && grams(line.orderedG), line.orderedFrom && `from ${line.orderedFrom}`, line.orderedOn && `on ${day(line.orderedOn)}`].filter(Boolean).join(" ")
+      : "";
     // One colour signal per line, on its chip: see lib/tone.
     const colour = TONE_COLOUR[shoppingTone({ owned: m.owned, stockG: m.stockG, skipped: isSkipped, ordered: isOrdered })];
     const state = isSkipped ? "Skipped" : isOrdered ? "Ordered" : !m.owned ? "Wishlist" : m.stockG <= 0 ? "Out of stock" : "Low";
     return {
       n, m, isSkipped, isOrdered, buyG, packs, cost,
+      perGram: cost > 0 ? `${money(cost / buyG)}/g` : null,
+      addPrice: cost <= 0 && canOpen && can("materials", "edit") ? (
+        <button
+          type="button"
+          onClick={(e) => { e.stopPropagation(); setEditingMaterial(m); }}
+          className="tap relative m-btn rounded-full text-dim hover:text-bright"
+          aria-label={`Add a price for ${m.name}`}
+        >
+          + Add price
+        </button>
+      ) : null,
       chip: (
         <span className="num inline-flex h-7 shrink-0 items-center gap-2 whitespace-nowrap rounded-full border border-ink-700 bg-ink-850 px-2.5 text-[11.5px] text-bright">
           <i className="h-1.5 w-1.5 rounded-full" style={{ background: colour }} />
           {state}
         </span>
+      ),
+      order: order && (
+        <div className={`mt-1 text-[11.5px] leading-[1.35] text-mute ${cards ? "" : "w-[124px] whitespace-normal"}`}>
+          {order}
+          {due && <div className="text-dim">Expected {day(due)}</div>}
+        </div>
       ),
       supplier: m.suppliers.length === 0 && !can("materials", "edit") ? (
         <span className="text-[12px] text-mute">No supplier</span>
@@ -1041,21 +894,23 @@ export function ShoppingClient({
         </button>
       ) : (
         <>
-          <button
-            type="button"
-            onClick={() => handleToggleOrdered(m.id, m.name)}
-            className="tap relative m-btn m-bevel-raised m-btn-sec rounded-full font-medium text-bright"
-            title={isOrdered ? "Click to unmark as ordered" : "Mark as ordered with supplier (pending delivery)"}
-          >
-            {isOrdered ? "Unmark ordered" : "Mark ordered"}
-          </button>
+          {canReceive && (
+            <button
+              type="button"
+              onClick={() => handleToggleOrdered(n)}
+              className="tap relative m-btn m-bevel-raised m-btn-sec rounded-full font-medium text-bright"
+              title={isOrdered ? "Click to unmark as ordered" : "Mark as ordered with supplier (pending delivery)"}
+            >
+              {isOrdered ? "Unmark ordered" : "Mark ordered"}
+            </button>
+          )}
           {canReceive && (
             <button
               type="button"
               disabled={isReceiving}
-              onClick={() => handleReceiveOrder(m.id, m.name, buyG)}
+              onClick={() => handleReceiveOrder(m, arrivingG(n))}
               className="tap relative m-btn m-bevel-raised m-btn-sec rounded-full font-medium text-bright disabled:opacity-50"
-              title={`Mark ${grams(buyG)} received and add it to stock`}
+              title={`Mark ${grams(arrivingG(n))} received and add it to stock`}
             >
               {isReceiving ? "…" : "Received"}
             </button>
@@ -1067,7 +922,7 @@ export function ShoppingClient({
           type="button"
           onClick={() => handleToggleSkip(m.id, m.name)}
           className="tap relative m-btn ml-auto rounded-full text-mute hover:text-bright"
-          title="Skip this material (session only)"
+          title="Leave this material out until you restore it"
           aria-label={`Skip ${m.name}`}
         >
           Skip
@@ -1135,6 +990,14 @@ export function ShoppingClient({
         }
       />
 
+      {saveFailed && (
+        <p role="alert" className="flex flex-wrap items-center gap-3 text-[13px] text-danger">
+          Your last changes to this list are not saved.
+          <Button type="button" onClick={retry}>Try again</Button>
+        </p>
+      )}
+      {!canReceive && <p className="text-[12px] text-mute">You can view Shopping only, so changes you make to this list are not saved.</p>}
+
       {/* ── Stats ── */}
       <div className="m-kpis">
         <Stat label="Items to buy" value={unskippedNeeds.length} sub={withoutSupplier ? `${withoutSupplier} without a supplier` : "all have a supplier"} />
@@ -1188,10 +1051,7 @@ export function ShoppingClient({
                     step="10"
                     value={plan[item.id]?.mass ?? ""}
                     onChange={(e) =>
-                      setPlan((p) => ({
-                        ...p,
-                        [item.id]: { ...p[item.id], mass: Number(e.target.value) },
-                      }))
+                      change({ [item.id]: { planType: item.type, planG: Math.max(0, Number(e.target.value) || 0) } })
                     }
                     className="num w-11 text-right bg-ink-800 border border-ink-700 rounded px-1 py-0.5 text-[11px] focus:border-jade outline-none ml-1"
                     placeholder="g"
@@ -1274,7 +1134,7 @@ export function ShoppingClient({
                         disabled={inPlan}
                         className="w-full flex items-center justify-between px-4 py-2.5 text-left hover:bg-ink-900 transition-colors border-b border-ink-800/30 last:border-0 group disabled:opacity-40"
                         onClick={() => {
-                          setPlan((p) => ({ ...p, [f.id]: { mass: 100, type: "formula" } }));
+                          change({ [f.id]: { planG: 100, planType: "formula" } });
                         }}
                       >
                         <div>
@@ -1310,7 +1170,7 @@ export function ShoppingClient({
                         disabled={inPlan}
                         className="w-full flex items-center justify-between px-4 py-2.5 text-left hover:bg-ink-900 transition-colors border-b border-ink-800/30 last:border-0 group disabled:opacity-40"
                         onClick={() => {
-                          setPlan((p) => ({ ...p, [a.id]: { mass: 100, type: "accord" } }));
+                          change({ [a.id]: { planG: 100, planType: "accord" } });
                         }}
                       >
                         <div>
@@ -1344,12 +1204,7 @@ export function ShoppingClient({
                         type="button"
                         className="w-full flex items-center justify-between px-4 py-2.5 text-left hover:bg-ink-900 transition-colors border-b border-ink-800/30 last:border-0 group"
                         onClick={() => {
-                          setPlan((p) => ({ ...p, [i.id]: { mass: pack || 100, type: "material" } }));
-                          setRemovedIds((prev) => {
-                            const next = new Set(prev);
-                            next.delete(i.id);
-                            return next;
-                          });
+                          change({ [i.id]: { planG: pack || 100, planType: "material", removed: false } });
                         }}
                       >
                         <div className="min-w-0">
@@ -1458,7 +1313,7 @@ export function ShoppingClient({
           {cards && (
             <>
               <SortField
-                options={{ shortfall: "Shortfall", name: "Name", status: "Status", order: "Order", supplier: "Supplier" }}
+                options={{ shortfall: "Shortfall", name: "Name", status: "Status", order: "Order", cost: "Cost", supplier: "Supplier" }}
                 sort={sortField}
                 desc={sortDir === "desc"}
                 onSort={handleSort}
@@ -1497,13 +1352,14 @@ export function ShoppingClient({
               </span>
             ) : <span />}
             {removedIds.size > 0 && (
-              <button type="button" onClick={() => setRemovedIds(new Set())} className="text-mute underline hover:text-bright">
+              <button type="button" onClick={() => change(each([...removedIds], { removed: false }))} className="text-mute underline hover:text-bright">
                 {removedIds.size} deleted · Restore
               </button>
             )}
           </div>
         )}
 
+        <PinBar title="Shopping" search={materialSearch} onSearch={(v) => { setMaterialSearch(v); setPage(1); }} placeholder="Filter material…">
         {filteredNeeds.length === 0 ? (
           <Empty>
             {needs.length === 0
@@ -1512,7 +1368,7 @@ export function ShoppingClient({
           </Empty>
         ) : cards ? (
           <ul className="m-cards">
-            {lines.map(({ n, m, isSkipped, isOrdered, buyG, packs, cost, chip, supplier, buttons, skip }, index) => (
+            {lines.map(({ n, m, isSkipped, isOrdered, buyG, packs, cost, perGram, addPrice, chip, order, supplier, buttons, skip }, index) => (
                 <li
                   key={m.id}
                   id={m.id === focusId ? "shopping-focus" : undefined}
@@ -1549,15 +1405,17 @@ export function ShoppingClient({
                         )}
                       </div>
                       {chip}
+                      {order}
                       <p className="text-[13px] text-dim">
                         {m.owned ? `On hand ${grams(m.stockG)}` : "Not owned yet"} · Short {grams(n.shortfall)} · Buy <span className="text-bright">{grams(buyG)}</span>
-                        {packs > 0 && ` (${packs} ${packs === 1 ? "pack" : "packs"})`}{cost > 0 && ` · ${money(cost)}`} · {n.reasons.join(", ")}
+                        {packs > 0 && ` (${packs} ${packs === 1 ? "pack" : "packs"})`}{cost > 0 ? ` · ${money(cost)} (${perGram})` : " · unpriced"} · {n.reasons.join(", ")}
                       </p>
                     </div>
                   </div>
                   <div className="mt-auto flex flex-wrap items-center gap-2 pt-2" onClick={(e) => e.stopPropagation()}>
                     {buttons}
                     {!isSkipped && supplier}
+                    {!isSkipped && addPrice}
                     {skip}
                   </div>
                 </li>
@@ -1601,13 +1459,13 @@ export function ShoppingClient({
                 <SortTh k="status" sort={sortField} desc={sortDir === "desc"} onSort={handleSort}>Status</SortTh>
                 <SortTh k="shortfall" sort={sortField} desc={sortDir === "desc"} onSort={handleSort} align="right">Short</SortTh>
                 <SortTh k="order" sort={sortField} desc={sortDir === "desc"} onSort={handleSort} align="right">Buy</SortTh>
-                <Th align="right">Cost</Th>
+                <SortTh k="cost" sort={sortField} desc={sortDir === "desc"} onSort={handleSort} align="right">Cost</SortTh>
                 <SortTh k="supplier" className="!pl-4" sort={sortField} desc={sortDir === "desc"} onSort={handleSort}>Supplier</SortTh>
                 <Th align="right"><span className="sr-only">Order</span></Th>
               </tr>
             </thead>
             <tbody>
-              {lines.map(({ n, m, isSkipped, buyG, packs, cost, chip, supplier, buttons, skip }, index) => (
+              {lines.map(({ n, m, isSkipped, buyG, packs, cost, perGram, addPrice, chip, order, supplier, buttons, skip }, index) => (
                   <Tr
                     key={m.id}
                     id={m.id === focusId ? "shopping-focus" : undefined}
@@ -1637,13 +1495,16 @@ export function ShoppingClient({
                         </div>
                       </div>
                     </Td>
-                    <Td>{chip}</Td>
+                    <Td>{chip}{!compact && order}</Td>
                     <Td align="right" mono className="text-[12.5px]">{grams(n.shortfall)}</Td>
                     <Td align="right" mono className="text-[12.5px] text-bright">
                       {grams(buyG)}
                       {!compact && packs > 0 && <div className="text-[11px] text-mute">{packs} {packs === 1 ? "pack" : "packs"}</div>}
                     </Td>
-                    <Td align="right" mono className="text-[12.5px]">{cost > 0 ? money(cost) : <span className="text-mute">unpriced</span>}</Td>
+                    <Td align="right" mono className="text-[12.5px]">
+                      {cost > 0 ? money(cost) : (!isSkipped && addPrice) || <span className="text-mute">unpriced</span>}
+                      {!compact && perGram && <div className="text-[11px] text-mute">{perGram}</div>}
+                    </Td>
                     <Td className="!pl-4" onClick={(e) => e.stopPropagation()}>{supplier}</Td>
                     <Td align="right" onClick={(e) => e.stopPropagation()}>
                       <div className="flex items-center justify-end gap-1.5">{buttons}{skip}</div>
@@ -1653,6 +1514,7 @@ export function ShoppingClient({
             </tbody>
           </TableWrap>
         )}
+        </PinBar>
 
         {/* Table footer total */}
         {needs.length > 0 && (
@@ -1718,7 +1580,7 @@ export function ShoppingClient({
 
       {selecting && selected.size > 0 && (
         <SelectionBar count={selected.size} onClear={() => setSelected(new Set())} onDelete={() => setDeleteModalOpen(true)}>
-          <Button onClick={handleBulkMarkOrdered}>Mark Ordered</Button>
+          {canReceive && <Button onClick={handleBulkMarkOrdered}>Mark Ordered</Button>}
           {canReceive && <Button onClick={handleBulkReceive} disabled={isBulkActing}>{isBulkActing ? "Receiving…" : "Receive"}</Button>}
           <Button onClick={handleConfirmBulkSkip}>Skip</Button>
         </SelectionBar>

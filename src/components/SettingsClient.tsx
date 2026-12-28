@@ -11,8 +11,7 @@ import {
   Td,
   Th,
   Tr,
-  PageHeader,
-} from "@/components/ui";
+  PageHeader, MoneyField } from "@/components/ui";
 import { Tooltip } from "@/components/Tooltip";
 import { SupplierPanel } from "@/components/SupplierPanel";
 import { LookupOrderPanel } from "@/components/LookupOrderPanel";
@@ -20,8 +19,8 @@ import type { LookupSettings } from "@/lib/lookupSettings";
 import { MaterialListsPanel } from "@/components/MaterialListsPanel";
 import type { ListKey, ListRow } from "@/lib/materialLists";
 import type { SupplierRow } from "@/lib/suppliers";
-import { BASE, CURRENCIES, CURRENCY_COOKIE } from "@/lib/currency";
-import { useRouter } from "next/navigation";
+import { BASE, PLAIN_LOOK, lookText, shownCode, type MoneyLook } from "@/lib/currency";
+import { ValuationPanel, type MoneyExample } from "./ValuationPanel";
 import { useCan } from "@/components/bench-prefs";
 import { getPrivacyServerSnapshot, getPrivacySnapshot, setPrivacy, subscribePrivacy } from "@/components/privacy-store";
 import { BackupPanel } from "@/components/BackupPanel";
@@ -85,7 +84,7 @@ function SaveRow({ pending, className = "", children }: { pending: boolean; clas
 }
 
 type SettingsRecord = Record<string, string | number | boolean | null | undefined>;
-type RateEntry = { code: string; label: string; rate: number; manual?: boolean };
+export type RateEntry = { code: string; label: string; rate: number; manual?: boolean; source?: string; updatedAt?: Date | null };
 
 export function SettingsClient({
   settings,
@@ -103,12 +102,18 @@ export function SettingsClient({
   lists,
   lookup,
   currency = BASE,
+  look = PLAIN_LOOK,
+  examples = [],
   scheme = "dark",
   accent = "periwinkle",
   brandAssets = [],
 }: {
   /** The currency amounts are shown in, from its cookie. */
   currency?: string;
+  /** How an amount is written, from its cookie. */
+  look?: MoneyLook;
+  /** Real figures to try a currency on. */
+  examples?: MoneyExample[];
   /** The colour scheme in use, read from its cookie on the server. */
   scheme?: Scheme;
   /** The signal accent in use, from its own cookie. */
@@ -137,7 +142,6 @@ export function SettingsClient({
   /** Uploaded fonts and images, without their contents. */
   brandAssets?: Array<{ id: string; kind: string; name: string; size: number }>;
 }) {
-  const router = useRouter();
   const [isPending, startTransition] = useTransition();
   const [toast, setToast] = useState<string | null>(null);
   const can = useCan();
@@ -313,13 +317,12 @@ export function SettingsClient({
                       </select>
                     </Field>
 
-                    <Field label="Ethanol Price / gram (AED)" help="Cost per gram of carrier alcohol for finished bottle compounding.">
-                      <input
-                        type="number"
-                        step="0.0001"
+                    <Field label={`Ethanol Price / gram (${shownCode()})`} help="Cost per gram of carrier alcohol for finished bottle compounding.">
+                      <MoneyField
                         min="0"
                         name="alcoholPricePerG"
-                        defaultValue={valueText(settings.alcoholPricePerG, "0.012")}
+                        aria-label={`Ethanol Price / gram in ${shownCode()}`}
+                        defaultValue={Number(settings.alcoholPricePerG ?? 0.012)}
                         className="w-full bg-ink-950 border border-ink-700 rounded px-3 py-2 text-[11px] text-bright focus:border-jade outline-none num"
                       />
                     </Field>
@@ -680,32 +683,32 @@ export function SettingsClient({
                       />
                     </Field>
 
-                    <Field label="Empty Bottle Cost (AED)" help="Default flacon cost including pump and collar.">
-                      <input
-                        type="number"
-                        step="0.01"
+                    <Field label={`Empty Bottle Cost (${shownCode()})`} help="Default flacon cost including pump and collar.">
+                      <MoneyField
+                        min="0"
                         name="defaultBottleCost"
-                        defaultValue={valueText(settings.defaultBottleCost, "5")}
+                        aria-label={`Empty Bottle Cost in ${shownCode()}`}
+                        defaultValue={Number(settings.defaultBottleCost ?? 5)}
                         className="w-full bg-ink-950 border border-ink-700 rounded px-3 py-2 text-[11px] text-bright focus:border-jade outline-none num"
                       />
                     </Field>
 
-                    <Field label="Box & Packaging Cost (AED)" help="Default secondary packaging box, insert, and cellophane.">
-                      <input
-                        type="number"
-                        step="0.01"
+                    <Field label={`Box & Packaging Cost (${shownCode()})`} help="Default secondary packaging box, insert, and cellophane.">
+                      <MoneyField
+                        min="0"
                         name="defaultBoxCost"
-                        defaultValue={valueText(settings.defaultBoxCost, "2")}
+                        aria-label={`Box & Packaging Cost in ${shownCode()}`}
+                        defaultValue={Number(settings.defaultBoxCost ?? 2)}
                         className="w-full bg-ink-950 border border-ink-700 rounded px-3 py-2 text-[11px] text-bright focus:border-jade outline-none num"
                       />
                     </Field>
 
-                    <Field label="Labor & Assembly Cost (AED)" help="Labor cost per unit for compounding, crimping, and packaging.">
-                      <input
-                        type="number"
-                        step="0.01"
+                    <Field label={`Labor & Assembly Cost (${shownCode()})`} help="Labor cost per unit for compounding, crimping, and packaging.">
+                      <MoneyField
+                        min="0"
                         name="defaultLaborCost"
-                        defaultValue={valueText(settings.defaultLaborCost, "1")}
+                        aria-label={`Labor & Assembly Cost in ${shownCode()}`}
+                        defaultValue={Number(settings.defaultLaborCost ?? 1)}
                         className="w-full bg-ink-950 border border-ink-700 rounded px-3 py-2 text-[11px] text-bright focus:border-jade outline-none num"
                       />
                     </Field>
@@ -800,28 +803,7 @@ export function SettingsClient({
               </Panel>
               </div>
               <div>
-              <Panel title="Valuation Currency">
-                <div className="p-4 flex flex-col gap-2">
-                  <select
-                    value={currency}
-                    disabled={isPending}
-                    aria-label="Valuation currency"
-                    onChange={(e) => {
-                      keep(CURRENCY_COOKIE, e.target.value);
-                      startTransition(() => router.refresh());
-                    }}
-                    className="w-full max-w-sm rounded border border-ink-700 bg-ink-950 px-3 py-2 text-xs text-bright focus:border-jade outline-none"
-                  >
-                    {CURRENCIES.map((c) => <option key={c.code} value={c.code}>{c.code} — {c.label}</option>)}
-                  </select>
-                  {currency !== BASE && (
-                    <p className="num text-[11px] text-dim">1 {currency} = {(entries.find((e) => e.code === currency)?.rate ?? 0).toFixed(4)} AED</p>
-                  )}
-                  <p className="text-[11px] text-mute leading-relaxed">
-                    Prices, costs and stock value are shown in this currency on this device. Your records stay in AED, so changing it never alters a saved price. Cost boxes marked AED and exported tables stay in AED.
-                  </p>
-                </div>
-              </Panel>
+              <ValuationPanel key={`${currency}.${lookText(look)}`} currency={currency} look={look} entries={entries} examples={examples} />
               </div>
             </div>
           )}
@@ -1020,7 +1002,7 @@ export function SettingsClient({
     </div>
   );
 }
-const keep = (name: string, value: string) => {
+export const keep = (name: string, value: string) => {
   document.cookie = `${name}=${value}; path=/; max-age=31536000; samesite=lax`;
 };
 

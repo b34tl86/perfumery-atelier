@@ -2,7 +2,7 @@ import { eq } from "drizzle-orm";
 import { getDb } from "@/db";
 import { fxRates } from "@/db/schema";
 import { cookies } from "next/headers";
-import { BASE, CURRENCIES, CURRENCY_COOKIE, FALLBACK_RATES, currencyOf, showMoneyIn, type RateTable } from "./currency";
+import { BASE, CURRENCIES, CURRENCY_COOKIE, FALLBACK_RATES, LOOK_COOKIE, currencyOf, lookOf, showMoneyIn, type RateTable, type Shown } from "./currency";
 
 /** Rates older than this are refreshed on the next read. */
 const MAX_AGE_MS = 12 * 60 * 60 * 1000;
@@ -84,11 +84,13 @@ export async function getRates(): Promise<RateTable> {
 }
 
 /** The currency chosen in Settings and its rate. Also sets it for what the server draws, so a page with money in a Server Component calls this itself: a page does not wait for the layout. */
-export async function loadShownCurrency(): Promise<{ code: string; aedPerUnit: number }> {
-  const code = currencyOf((await cookies()).get(CURRENCY_COOKIE)?.value);
+export async function loadShownCurrency(): Promise<Shown> {
+  const jar = await cookies();
+  const code = currencyOf(jar.get(CURRENCY_COOKIE)?.value);
+  const look = lookOf(jar.get(LOOK_COOKIE)?.value);
   const aedPerUnit = code === BASE ? 1 : (await getRates())[code];
-  showMoneyIn(code, aedPerUnit);
-  return { code, aedPerUnit };
+  showMoneyIn(code, aedPerUnit, look);
+  return { code, aedPerUnit, look };
 }
 
 export async function listRates() {
@@ -97,6 +99,11 @@ export async function listRates() {
   } catch {
     return [];
   }
+}
+
+/** The rates as last saved, without asking the feed: recording a batch does not wait for it. A currency never fetched is left out, so a rounded guess is not kept as that day's rate. */
+export async function savedRates(): Promise<RateTable> {
+  return Object.fromEntries((await listRates()).map((r) => [r.code, r.aedPerUnit]));
 }
 
 /** A hand-set rate wins over the feed until it is cleared. */

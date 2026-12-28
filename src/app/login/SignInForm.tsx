@@ -43,12 +43,9 @@ export function SignInForm({ next }: { next: string }) {
             type="button"
             aria-pressed={shown}
             onClick={() => setShown((v) => !v)}
-            // 44px to tap; the negative margin keeps the label row its usual height.
-            className="group -mb-1.5 -mr-3 -mt-[18px] min-h-11 min-w-11 px-2 text-[12px] font-medium text-dim outline-none hover:text-bright"
+            className="min-h-11 min-w-11 rounded-[10px] px-3 text-[14px] font-medium text-dim hover:text-bright"
           >
-            <span className="rounded px-1 group-focus-visible:outline-2 group-focus-visible:outline-jade">
-              {shown ? "Hide" : "Show"}
-            </span>
+            {shown ? "Hide" : "Show"}
           </button>
         }
       />

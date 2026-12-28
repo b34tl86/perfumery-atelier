@@ -2,7 +2,7 @@
 
 import { useMemo, useRef, useState } from "react";
 import { importOils } from "@/app/actions";
-import { SYMBOL, amount } from "@/lib/currency";
+import { amount, fromShown, shownAmount, shownCode } from "@/lib/currency";
 import { readOils } from "@/lib/importOils";
 import { Modal } from "./Modal";
 import { Button, TableWrap, Td, Th, Tr } from "./ui";
@@ -16,7 +16,7 @@ export function OilImport({ oils, formulas, onClose }: { oils: Library; formulas
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState<{ text: string; bad: boolean } | null>(null);
   const fileRef = useRef<HTMLInputElement>(null);
-  const report = useMemo(() => readOils(raw, oils, formulas), [raw, oils, formulas]);
+  const report = useMemo(() => readOils(raw, oils, formulas, { code: shownCode(), aedPerUnit: fromShown(1) }), [raw, oils, formulas]);
   const { rows, skipped, notes } = report;
   const created = rows.filter((r) => !r.id).length;
 
@@ -38,7 +38,7 @@ export function OilImport({ oils, formulas, onClose }: { oils: Library; formulas
     }
   };
 
-  const figure = (now: number | undefined, isNew: boolean) => (now === undefined ? <span className="text-mute">{isNew ? "—" : "same"}</span> : amount(now));
+  const figure = (now: number | undefined, isNew: boolean, write = amount) => (now === undefined ? <span className="text-mute">{isNew ? "—" : "same"}</span> : write(now));
 
   return (
     <Modal
@@ -81,11 +81,11 @@ export function OilImport({ oils, formulas, onClose }: { oils: Library; formulas
             rows={6}
             value={raw}
             onChange={(e) => read(e.target.value)}
-            placeholder={`Oil,Supplier,Description,Batch ml,Total paid ${SYMBOL}\nElysium,Luzi,Citrus and vetiver,100,75`}
+            placeholder={`Oil,Supplier,Description,Batch ml,Total paid ${shownCode()}\nElysium,Luzi,Citrus and vetiver,100,75`}
             className="w-full font-mono text-[11px]"
           />
           <p className="mt-1 text-mute">
-            The first line names the columns. A file exported from this page can be edited and brought back. Prices are in {SYMBOL}; a blank cell leaves the oil as it is.
+            The first line names the columns. A file exported from this page can be edited and brought back. Prices are in {shownCode()} unless a heading names another currency; a blank cell leaves the oil as it is.
           </p>
         </div>
 
@@ -112,7 +112,7 @@ export function OilImport({ oils, formulas, onClose }: { oils: Library; formulas
                   <Th>Action</Th>
                   <Th>Supplier</Th>
                   <Th align="right">Batch ml</Th>
-                  <Th align="right">Total paid {SYMBOL}</Th>
+                  <Th align="right">Total paid {shownCode()}</Th>
                 </tr>
               </thead>
               <tbody>
@@ -122,7 +122,7 @@ export function OilImport({ oils, formulas, onClose }: { oils: Library; formulas
                     <Td className="text-dim">{r.id ? "Update" : "Add"}</Td>
                     <Td className="text-dim">{r.set.supplier ?? r.supplier ?? "—"}</Td>
                     <Td align="right" mono>{figure(r.set.quantity, !r.id)}</Td>
-                    <Td align="right" mono>{figure(r.set.price, !r.id)}</Td>
+                    <Td align="right" mono>{figure(r.set.price, !r.id, shownAmount)}</Td>
                   </Tr>
                 ))}
               </tbody>

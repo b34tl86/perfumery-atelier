@@ -110,8 +110,8 @@ test("resetting with the setup code is the superadmin's only, and says so to nob
 
 test("signed-out visitors reach the sign-in pages and nothing beside them", () => {
   const guarded = (url: string) => unstable_doesMiddlewareMatch({ config, nextConfig: {}, url });
-  for (const url of ["/login", "/login/verify", "/login/setup", "/invite", "/register", "/reset"]) assert.equal(guarded(url), false, url);
-  for (const url of ["/", "/settings", "/login/other", "/login/verify/more", "/login/setup2", "/invite/other", "/invited"]) assert.equal(guarded(url), true, url);
+  for (const url of ["/login", "/login/verify", "/login/setup", "/invite", "/register", "/reset", "/lamp/desk-off.jpg", "/lamp/chain.png"]) assert.equal(guarded(url), false, url);
+  for (const url of ["/", "/settings", "/login/other", "/login/verify/more", "/login/setup2", "/invite/other", "/invited", "/lamp", "/lamp/x/y.jpg"]) assert.equal(guarded(url), true, url);
 });
 
 test("the QR code is one drawing with a clear edge", () => {

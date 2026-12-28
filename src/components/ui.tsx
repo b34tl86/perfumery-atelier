@@ -2,9 +2,11 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import React, { useState, type ReactNode } from "react";
+import React, { useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
+import { boxFigure, fromShown } from "@/lib/currency";
 import { shownNumber } from "@/lib/format";
+import { usePin } from "@/lib/usePin";
 import { useBenchPrefs } from "./bench-prefs";
 
 /** A link, or the same text without one for somebody who may not open the page. */
@@ -31,6 +33,35 @@ export function NumberInput({ value, onChange, onBlur, ...rest }: Omit<React.Inp
         onBlur?.(e);
       }}
     />
+  );
+}
+
+/** A cost box in the currency on screen. It gives back AED, and left alone the exact saved figure stays. */
+export function MoneyInput({ value, onValue, ...rest }: Omit<React.InputHTMLAttributes<HTMLInputElement>, "value" | "type" | "step" | "onChange" | "onBlur"> & { value: number | ""; onValue: (aed: number | "") => void }) {
+  const [typed, setTyped] = useState<string | null>(null);
+  return (
+    <input
+      {...rest}
+      type="number"
+      step="any"
+      value={typed ?? (value === "" ? "" : boxFigure(value))}
+      onChange={(e) => {
+        setTyped(e.target.value);
+        onValue(e.target.value === "" ? "" : fromShown(Number(e.target.value)));
+      }}
+      onBlur={() => setTyped(null)}
+    />
+  );
+}
+
+/** The same in a form, which is sent the AED. */
+export function MoneyField({ name, defaultValue = "", ...rest }: Omit<React.ComponentProps<typeof MoneyInput>, "value" | "onValue" | "defaultValue"> & { name: string; defaultValue?: number | "" }) {
+  const [aed, setAed] = useState<number | "">(defaultValue);
+  return (
+    <>
+      <input type="hidden" name={name} value={aed} />
+      <MoneyInput {...rest} value={aed} onValue={setAed} />
+    </>
   );
 }
 
@@ -770,7 +801,12 @@ export function Empty({ children }: { children: ReactNode }) {
   return <div className="px-3 py-8 text-center text-xs text-mute">{children}</div>;
 }
 
-/** Table primitives — dense rows, sticky header, horizontal scroll on phones. */
+/**
+ * Table primitives — dense rows, headings that stay in view while the page
+ * scrolls, and sideways scroll when a table is wider than its place. A box that
+ * scrolls sideways also catches sticky headings, so it is one only when it has
+ * to be; the headings are then moved along by globals.css. See PinBar for lists.
+ */
 export function TableWrap({
   children,
   fit = false,
@@ -783,9 +819,24 @@ export function TableWrap({
   /** For the table itself; className is for the scrolling box around it. */
   tableClassName?: string;
 }) {
+  const outer = useRef<HTMLDivElement>(null);
+  usePin(outer, (el, line) => {
+    const table = el.querySelector("table")!;
+    const head = table.tHead?.offsetHeight ?? 0;
+    const { top, bottom, height } = el.getBoundingClientRect();
+    // A sheet's box has space at its sides, which is not for the table.
+    const { paddingLeft, paddingRight } = getComputedStyle(table.parentElement!);
+    el.toggleAttribute("data-fits", table.offsetWidth <= el.clientWidth - parseFloat(paddingLeft) - parseFloat(paddingRight) + 1);
+    el.toggleAttribute("data-pinned", top < line - 0.5 && bottom > line + head);
+    el.style.setProperty("--pin-head", `${head}px`);
+    el.style.setProperty("--pin-end", `${Math.max(0, height - head)}px`);
+    el.style.setProperty("--pin-y", `${Math.min(Math.max(0, line - top), Math.max(0, height - head))}px`);
+  });
   return (
-    <div className={`relative max-w-full overflow-x-auto ${fit ? "overflow-y-visible" : "overflow-auto max-h-[calc(100vh-160px)]"} ${className}`}>
-      <table className={`w-full border-collapse text-xs ${fit ? "min-w-0" : "min-w-max"} ${tableClassName}`}>{children}</table>
+    <div ref={outer} className="pin-table min-w-0 max-w-full">
+      <div data-table-box className={`relative max-w-full overflow-x-auto ${className}`}>
+        <table className={`w-full border-collapse text-xs ${fit ? "min-w-0" : "min-w-max"} ${tableClassName}`}>{children}</table>
+      </div>
     </div>
   );
 }
@@ -810,7 +861,7 @@ export function Th({
   return (
     <th
       aria-sort={ariaSort}
-      className={`m-cap sticky top-0 z-10 whitespace-nowrap border-b border-ink-700 bg-ink-850 ${
+      className={`m-cap whitespace-nowrap border-b border-ink-700 bg-ink-850 ${
         dense ? "px-2.5 py-1.5 text-[11px]" : "px-3.5 py-2 text-[11px]"
       } font-medium text-dim ${ALIGN[align]} ${className}`}
     >

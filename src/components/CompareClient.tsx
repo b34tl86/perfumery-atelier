@@ -24,8 +24,9 @@ import {
   ToolField,
   Tr,
 } from "./ui";
+import { PinBar } from "./PinBar";
 import { labelize, n1, n2 } from "@/lib/format";
-import { costMoney, money } from "@/lib/currency";
+import { costMoney, moneyChange } from "@/lib/currency";
 
 const HOLLOW = "!rounded-[2px] border border-dim";
 const STATUS: Record<DiffStatus, { label: string; dot?: string }> = {
@@ -33,6 +34,7 @@ const STATUS: Record<DiffStatus, { label: string; dot?: string }> = {
   removed: { label: "Removed", dot: "m-ember-dot" },
   raised: { label: "Raised", dot: "m-glow-pip" },
   lowered: { label: "Lowered", dot: HOLLOW },
+  strength: { label: "Strength", dot: "m-glow-pip" },
   shifted: { label: "Shifted", dot: HOLLOW },
   same: { label: "Same", dot: HOLLOW },
 };
@@ -68,12 +70,12 @@ function Picker({
   );
 }
 
-/** A signed number where the sign is the point. */
-function Delta({ v, unit = "", places = 2 }: { v: number; unit?: string; places?: number }) {
+/** A signed number where the sign is the point. Neither way is better, so it is neutral unless given a `tone`. */
+function Delta({ v, unit = "", places = 2, tone = "text-bright" }: { v: number; unit?: string; places?: number; tone?: string }) {
   if (Math.abs(v) < 10 ** -places / 2)
     return <span className="num text-mute">—</span>;
   return (
-    <span className={`num ${v > 0 ? "text-ok" : "text-danger"}`}>
+    <span className={`num ${tone}`}>
       {v > 0 ? "+" : "−"}
       {Math.abs(v).toFixed(places)}
       {unit}
@@ -141,6 +143,10 @@ export function CompareClient({
   );
   const diff = useMemo(() => (A && B ? diffFormulas(A, B) : null), [A, B]);
 
+  const cost = A && B ? moneyChange(A.costPerGCompound, B.costPerGCompound, { decimals: 3 }) : null;
+  // With a price missing on either side, the lower figure may not be the cheaper formula.
+  const costTone = !cost?.by || A?.unpriced || B?.unpriced ? "text-bright" : cost.by < 0 ? "text-ok" : "text-danger";
+
   const [q, setQ] = useState("");
   // Biggest move first, whichever way it went.
   const [sort, setSort] = useState<"name" | "a" | "b" | "delta" | "status">("delta");
@@ -154,7 +160,7 @@ export function CompareClient({
     .sort((x, y) => {
       const by = {
         name: x.ingredient.name.localeCompare(y.ingredient.name), a: x.a - y.a, b: x.b - y.b,
-        delta: Math.abs(x.delta) - Math.abs(y.delta), status: x.status.localeCompare(y.status),
+        delta: x.move - y.move, status: x.status.localeCompare(y.status),
       }[sort];
       return desc ? -by : by;
     });
@@ -171,7 +177,7 @@ export function CompareClient({
     <div className="space-y-[18px]">
       <PageHeader
         title={noun === "accord" ? "Compare accords" : "Compare"}
-        meta={aFormula && bFormula && diff ? `${aFormula.name} v${aFormula.version} → ${bFormula.name} v${bFormula.version} · ${diff.changed} changes` : undefined}
+        meta={aFormula && bFormula && diff ? `${aFormula.name} v${aFormula.version} → ${bFormula.name} v${bFormula.version} · ${diff.changed} ${diff.changed === 1 ? "change" : "changes"}` : undefined}
         actions={bFormula && <LinkButton href={`/${plural}/${bFormula.id}`}>Back to sheet</LinkButton>}
       />
       <div className="m-toolbar m-compare">
@@ -201,7 +207,7 @@ export function CompareClient({
           </div>
       </div>
 
-      {!A || !B || !diff ? (
+      {!A || !B || !diff || !cost ? (
         <Panel title="Difference">
           <Empty>
             {formulas.length < 2
@@ -214,7 +220,7 @@ export function CompareClient({
           <section className="ov-card m-section min-w-0" aria-labelledby="share-delta">
             <div className="flex flex-wrap items-center justify-between gap-3">
               <h2 id="share-delta" className="text-[18px] font-medium tracking-[-0.01em] text-bright">Material share delta</h2>
-              <Chip accent>{diff.costPerG >= 0 ? "+" : "−"}{money(Math.abs(diff.costPerG))}/g</Chip>
+              <Chip accent>{cost.by === 0 ? "Same cost / g" : `${cost.text}/g`}</Chip>
             </div>
             <div className="m-toolbar">
               <ToolField label="Search" className="min-w-[180px] flex-1">
@@ -222,7 +228,11 @@ export function CompareClient({
               </ToolField>
               <IdTag>{rows.length} rows</IdTag>
             </div>
-            <p className="text-[12px] text-mute">“Shifted” means the dose is untouched and its share moved because the rest changed.</p>
+            <p className="text-[12px] text-mute">
+              “Shifted” means the dose is untouched and its share moved because the rest changed.{" "}
+              {Math.abs(diff.scale - 1) > 0.001 && `B is written ${n2(diff.scale)} times the size of A, so doses are compared at the same size.`}
+            </p>
+            <PinBar title="Material share delta" search={q} onSearch={setQ} placeholder="Search material or change…">
             <TableWrap fit tableClassName="!min-w-[620px]">
               <thead>
                 <tr>
@@ -238,7 +248,7 @@ export function CompareClient({
                   <Tr key={r.ingredient.id}>
                     <Td>
                       <div className={`text-[14.5px] font-medium leading-[1.3] ${r.status === "same" ? "text-dim" : "text-bright"}`}>{r.ingredient.name}</div>
-                      <div className="num text-[11.5px] text-mute">{r.aParts === 0 ? "—" : n2(r.aParts)} → {r.bParts === 0 ? "—" : n2(r.bParts)} parts</div>
+                      <div className="num text-[11.5px] text-mute">{r.aParts === 0 ? "—" : n2(r.aParts)} → {r.bParts === 0 ? "—" : n2(r.bParts)} parts{r.strength && <span className="text-bright"> · strength {r.strength.a} → {r.strength.b}</span>}</div>
                     </Td>
                     <Td align="right" mono className="text-bright">{n2(r.a)}%</Td>
                     <Td align="right" mono className="text-bright">{n2(r.b)}%</Td>
@@ -249,13 +259,14 @@ export function CompareClient({
               </tbody>
             </TableWrap>
             {rows.length === 0 && <Empty>No matching changes.</Empty>}
+            </PinBar>
           </section>
 
           <div className="m-kpis">
             <Stat label="Materials changed" value={diff.changed} sub={`of ${diff.rows.length}`} />
             <Stat
               label="Cost / g"
-              value={<Delta v={diff.costPerG} />}
+              value={<span className={`num ${costTone}`}>{cost.text}</span>}
               sub={`${costMoney(A.costPerGCompound, A.unpriced, { decimals: 3 })} → ${costMoney(B.costPerGCompound, B.unpriced, { decimals: 3 })}`}
             />
             <Stat
@@ -266,7 +277,7 @@ export function CompareClient({
             {canSeeRatings && (
               <Stat
                 label="Mean rating"
-                value={ra && rb ? <Delta v={rb.mean - ra.mean} places={1} /> : "—"}
+                value={ra && rb ? <Delta v={rb.mean - ra.mean} places={1} tone={rb.mean > ra.mean ? "text-ok" : "text-danger"} /> : "—"}
                 sub={ra && rb ? `${n1(ra.mean)} → ${n1(rb.mean)}` : "not both assessed"}
               />
             )}

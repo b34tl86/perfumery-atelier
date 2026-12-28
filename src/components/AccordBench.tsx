@@ -46,6 +46,7 @@ import {
   UndoToastBottom,
   NumberInput,
 } from "./ui";
+import { PinBar } from "./PinBar";
 import { STATUSES, grams, labelize, n1, n2 } from "@/lib/format";
 import { costMoney } from "@/lib/currency";
 
@@ -902,6 +903,7 @@ export function AccordBench({
               batchPresets={BATCH_PRESETS}
               onBatchSize={setBatchSize}
             />
+            <PinBar title={accord.name} search={searchQuery} onSearch={setSearchQuery} placeholder="Filter materials..." className="px-[18px]">
             {components.length === 0 ? (
               <Empty>Nothing dosed yet.{canEdit && " Add a material or an accord below."}</Empty>
             ) : (
@@ -1222,6 +1224,7 @@ export function AccordBench({
                 </tbody>
               </TableWrap>
             )}
+            </PinBar>
 
             {canEdit && (
               <div className="flex flex-wrap items-end gap-2 border-t border-ink-700 px-3 py-2">

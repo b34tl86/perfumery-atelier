@@ -1158,7 +1158,7 @@ export function MaterialEditor({
                           />
                           <span className="text-[11px] text-mute">g</span>
                         </div>
-                        <div className="flex min-w-[96px] shrink-0 flex-col items-end">
+                        <div data-money className="flex min-w-[96px] shrink-0 flex-col items-end">
                           <span className="num text-[11px] font-semibold text-jade">
                             {shownPerG > 0 ? (shownPerG < 0.1 ? shownPerG.toFixed(4) : shownPerG.toFixed(2)) : "0.00"}
                             <span className="ml-1 text-[11px] font-normal text-mute">{shownCode()}/g</span>

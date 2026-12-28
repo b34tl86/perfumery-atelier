@@ -3,7 +3,7 @@
 import { useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { applyRestore, createBackup, createPhotoBackup, listPhotoFiles, previewRestore, type RestorePreview } from "@/app/actions/backup";
-import { Button, Panel } from "./ui";
+import { Button, Panel, TableWrap } from "./ui";
 
 type Preview = Extract<RestorePreview, { ok: true }>;
 
@@ -246,7 +246,7 @@ export function BackupPanel() {
               <p className="text-[11px] text-bright">Nothing to restore: the bench already has everything in this backup.</p>
             ) : (
               <>
-                <table className="w-full text-[11px]">
+                <TableWrap fit tableClassName="!text-[11px]">
                   <thead>
                     <tr className="text-left text-[11px] text-mute">
                       <th className="py-1 font-medium">What</th>
@@ -265,7 +265,7 @@ export function BackupPanel() {
                       </tr>
                     ))}
                   </tbody>
-                </table>
+                </TableWrap>
                 <p className="text-[11px] leading-relaxed text-mute">
                   Changed items lose the edits made since {when(preview.createdAt)}. Before anything is written, a backup
                   of {preview.photosOnly ? "the photos it would replace" : "the bench as it is now"} is downloaded, so this can be undone.

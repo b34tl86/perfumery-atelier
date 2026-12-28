@@ -7,7 +7,8 @@ import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { unstable_rethrow } from "next/navigation";
 import type { Accord, Batch, Ingredient, FormulaSummary } from "@/db/schema";
 import type { PageSettings } from "@/lib/visibleData";
-import { analyseFormula, costBatch, stockDraw } from "@/lib/calc";
+import { batchCosting, type BatchRecord } from "@/lib/batchRecord";
+import { analyseFormula, stockDraw } from "@/lib/calc";
 import type { Bottle } from "@/lib/dilutionBottles";
 import { findAlcoholIngredient } from "@/lib/inspiredOilStock";
 import { deleteBatch, deleteBatchDirect, restoreBatch, saveBatch, saveBatchInternalName } from "@/app/actions";
@@ -32,22 +33,51 @@ import {
   type ViewMode,
   UndoToastBottom,
   menuItem,
+  MoneyField,
   NumberInput,
 } from "./ui";
+import { PinBar } from "./PinBar";
 import { grams, n1 } from "@/lib/format";
 import { ExportMenu } from "./ExportMenu";
-import { amount } from "@/lib/currency";
 import { type Column } from "@/lib/export";
 import { labelFormat, labelSheetHtml, readyOn, type LabelKind } from "@/lib/labels";
 import { labelValues, resolveTitle, type TitleOil } from "@/lib/labelFields";
 import type { LabelTemplate } from "@/lib/labelTemplate";
 import type { AssetInfo } from "./LabelPreview";
 import { LabelPrintDialog, type BuiltInLabel } from "./LabelPrintDialog";
+import { IfraCheck } from "./IfraCheck";
 import { InternalNameField } from "./InternalNameField";
-import { costMoney, money } from "@/lib/currency";
+import { amount, costMoney, exportAmount, fromShown, money, shownCode, toShown } from "@/lib/currency";
+
+/** The formula as it was when the batch was made, at the prices of that day. */
+function MadeFrom({ made, compoundG }: { made: BatchRecord; compoundG: number }) {
+  return (
+    <details>
+      <summary className="cursor-pointer text-[12px] text-dim hover:text-bright">Recipe as made · v{made.version}, {made.lines.length} {made.lines.length === 1 ? "line" : "lines"}</summary>
+      <div className="pt-2 max-sm:-mx-2">
+        <TableWrap fit>
+          <thead>
+            <tr><Th dense>Material</Th><Th dense align="right" className="max-sm:hidden">Share</Th><Th dense align="right">Strength</Th><Th dense align="right">Weight</Th><Th dense align="right">Price / g</Th></tr>
+          </thead>
+          <tbody>
+            {made.lines.map((l, i) => (
+              <Tr key={i}>
+                <Td dense>{l.name}{l.via.length > 0 && <span className="text-mute"> · {l.via.join(" › ")}</span>}</Td>
+                <Td dense align="right" mono className="max-sm:hidden">{n1(l.pct)}%</Td>
+                <Td dense align="right" mono>{l.dilution === 100 ? "Neat" : `${n1(l.dilution)}%`}</Td>
+                <Td dense align="right" mono className="whitespace-nowrap">{grams((l.pct / 100) * compoundG)}</Td>
+                <Td dense align="right" mono className="whitespace-nowrap">{l.pricePerG > 0 ? money(l.pricePerG, { rates: made.rates }) : "unpriced"}</Td>
+              </Tr>
+            ))}
+          </tbody>
+        </TableWrap>
+      </div>
+    </details>
+  );
+}
 
 /** What a batch shows in Compact rows. */
-const SHORT_FACTS = new Set(["Compound", "Units", "Vol", "Batch cost", "Ready"]);
+const SHORT_FACTS = new Set(["Compound", "Units", "Vol", "Batch cost", "Costs", "Ready"]);
 
 export function ProductionClient({
   batches,
@@ -131,20 +161,11 @@ export function ProductionClient({
   };
 
   const rows = batches.map((b) => {
-    const f = formulas.find((x) => x.id === b.formulaId);
-    const analysis = analyseFormula(f?.components ?? [], ingredients, accords, {
-      concentration: b.concentration,
-      alcoholPricePerG: settings.alcoholPricePerG,
-    });
-    const costing = costBatch(analysis, {
-      volumeMl: b.volumeMl,
-      concentration: b.concentration,
-      density: b.density,
-      packagingCost: b.packagingCost,
-      units: b.units,
-      alcoholPricePerG: settings.alcoholPricePerG,
-    });
-    return { batch: b, formula: f, costing, unpriced: analysis.unpriced };
+    const now = formulas.find((x) => x.id === b.formulaId);
+    // The version is the one it was made from; the name follows the formula, as its labels do.
+    const f = now && b.made ? { ...now, version: b.made.version } : now;
+    const { costing, unpriced } = batchCosting(b, now?.components, ingredients, accords, settings.alcoholPricePerG);
+    return { batch: b, formula: f, costing, unpriced };
   });
 
   // The concentrate rests, then the diluted batch macerates: both from Settings.
@@ -168,7 +189,8 @@ export function ProductionClient({
     });
 
   const totalUnits = rows.reduce((s, r) => s + r.batch.units, 0);
-  const totalCost = rows.reduce((s, r) => s + r.costing.totalCost, 0);
+  // Added up as shown: each batch at the rate of its own day.
+  const totalCost = fromShown(rows.reduce((s, r) => s + toShown(r.costing.totalCost, r.batch.made?.rates), 0));
   const totalCompound = rows.reduce((s, r) => s + r.costing.batchCompoundG, 0);
 
   const batchColumns: Column<(typeof rows)[number]>[] = [
@@ -179,12 +201,13 @@ export function ProductionClient({
     { key: "conc", header: "Conc %", value: (r) => n1(r.batch.concentration), align: "right" },
     { key: "units", header: "Units", value: (r) => r.batch.units, align: "right" },
     { key: "compound", header: "Compound g", value: (r) => amount(r.costing.batchCompoundG), align: "right" },
-    { key: "cpd", header: "Compound AED", value: (r) => amount(r.costing.compoundCost), align: "right" },
-    { key: "alc", header: "Alcohol AED", value: (r) => amount(r.costing.alcoholCost), align: "right" },
-    { key: "pack", header: "Packaging AED", value: (r) => amount(r.costing.packagingCost), align: "right" },
-    { key: "unit", header: "Unit cost AED", value: (r) => amount(r.costing.unitCost), align: "right" },
-    { key: "total", header: "Batch cost AED", value: (r) => amount(r.costing.totalCost), align: "right" },
+    { key: "cpd", header: `Compound ${shownCode()}`, value: (r) => exportAmount(r.costing.compoundCost, { rates: r.batch.made?.rates }), align: "right" },
+    { key: "alc", header: `Alcohol ${shownCode()}`, value: (r) => exportAmount(r.costing.alcoholCost, { rates: r.batch.made?.rates }), align: "right" },
+    { key: "pack", header: `Packaging ${shownCode()}`, value: (r) => exportAmount(r.costing.packagingCost, { rates: r.batch.made?.rates }), align: "right" },
+    { key: "unit", header: `Unit cost ${shownCode()}`, value: (r) => exportAmount(r.costing.unitCost, { rates: r.batch.made?.rates }), align: "right" },
+    { key: "total", header: `Batch cost ${shownCode()}`, value: (r) => exportAmount(r.costing.totalCost, { rates: r.batch.made?.rates }), align: "right" },
     { key: "unpriced", header: "Unpriced materials", value: (r) => r.unpriced, align: "right" },
+    { key: "basis", header: "Cost basis", value: (r) => (r.batch.made ? "Prices on the day" : "Estimate at today's prices") },
   ];
 
   return (
@@ -231,21 +254,24 @@ export function ProductionClient({
           </div>
         </div>
 
+        <PinBar title="Production" search={query} onSearch={setQuery} placeholder="Search batch code, formula, status…">
         {shown.length === 0 ? (
           <Empty>{rows.length === 0 ? "No batches recorded yet." : "No matching batches."}</Empty>
         ) : (
           <ul className={cards ? "m-cards" : "flex flex-col gap-3"}>
             {shown.map(({ batch: b, formula: f, costing: c, unpriced, ready, day, status }) => {
+              const on = { rates: b.made?.rates };
               const facts: [string, ReactNode][] = [
                 ["Compound", grams(c.batchCompoundG)],
                 ["Units", b.units],
                 ["Vol", `${n1(b.volumeMl)} ml`],
                 ["Conc", `${n1(b.concentration)}%`],
-                ["Batch cost", costMoney(c.totalCost, unpriced)],
-                ["Unit cost", costMoney(c.unitCost, unpriced)],
-                ["Compound cost", costMoney(c.compoundCost, unpriced)],
-                ["Alcohol", money(c.alcoholCost)],
-                ["Packaging", money(c.packagingCost)],
+                ["Batch cost", costMoney(c.totalCost, unpriced, on)],
+                ["Unit cost", costMoney(c.unitCost, unpriced, on)],
+                ["Compound cost", costMoney(c.compoundCost, unpriced, on)],
+                ["Alcohol", money(c.alcoholCost, on)],
+                ["Packaging", money(c.packagingCost, on)],
+                ...(b.made ? [] : [["Costs", <span key="estimate" className="text-warn">estimated at today’s prices</span>] as [string, ReactNode]]),
                 ["Made", b.date],
                 ["Ready", ready],
                 ["Drew", b.deductions.length ? grams(b.deductions.reduce((s, d) => s + d.grams, 0)) : "not taken"],
@@ -260,7 +286,7 @@ export function ProductionClient({
                           {f.name} v{f.version}
                         </MaybeLink>
                       ) : (
-                        <span className="text-danger">· deleted ·</span>
+                        <span className="text-danger">{b.made ? `${b.made.name} v${b.made.version} ` : ""}· deleted ·</span>
                       )}
                     </div>
                     <div className="flex items-center gap-2">
@@ -289,11 +315,13 @@ export function ProductionClient({
                       <div key={k} className={`flex gap-1.5 ${cards ? "justify-between" : ""}`}><dt className="text-dim">{k}:</dt><dd className="font-medium text-bright">{v}</dd></div>
                     ))}
                   </dl>
+                  {b.made && can("formulas", "view") && <MadeFrom made={b.made} compoundG={c.batchCompoundG} />}
                 </li>
               );
             })}
           </ul>
         )}
+        </PinBar>
       </section>
 
       <details className="ov-card px-6 py-4">
@@ -302,7 +330,8 @@ export function ProductionClient({
           <p>
             <span className="text-dim">Compound cost</span> comes from the formula as
             written: each line&apos;s neat material at its price per gram, plus the
-            carrier solvent its dilution brings in.
+            carrier solvent its dilution brings in. A batch keeps the recipe and prices of the day
+            it was recorded; one from before that was kept is estimated at today’s prices.
           </p>
           <p>
             <span className="text-dim">Unit cost</span> is compound + ethanol + packaging
@@ -399,7 +428,7 @@ function LabelDialog({
     labelSheetHtml({
       ...o,
       kind,
-      batch: { code: b.code, date: b.date, volumeMl: b.volumeMl, concentration: b.concentration, formulaName: f.name, formulaVersion: f.version },
+      batch: { code: b.code, date: b.date, volumeMl: Number(b.volumeMl.toFixed(2)), concentration: b.concentration, formulaName: f.name, formulaVersion: f.version },
       readyOn: readyOn(b.date, settings.maturationDays, settings.macerationDays),
       houseName: settings.houseName,
       fontUrl: printBrand(prefs, location.origin).fontUrl,
@@ -462,6 +491,8 @@ function BatchForm({
   const [units, setUnits] = useState(1);
   const [skipStock, setSkipStock] = useState(false);
   const [refused, setRefused] = useState("");
+  /** The recipe and strength the server refused as over a limit, when this screen had not seen it. */
+  const [askedFor, setAskedFor] = useState("");
 
   const formula = formulas.find((f) => f.id === formulaId);
   const totalBatchG = volumeMl * density * units;
@@ -469,14 +500,15 @@ function BatchForm({
   const alcoholG = Math.max(0, totalBatchG - compoundG);
   const alcohol = findAlcoholIngredient(ingredients);
 
+  const analysis = useMemo(
+    () => (formula ? analyseFormula(formula.components, ingredients, accords, { concentration, alcoholPricePerG: settings.alcoholPricePerG }) : null),
+    [formula, ingredients, accords, concentration, settings.alcoholPricePerG],
+  );
+  const dose = `${formulaId}-${concentration}`;
   const draw = useMemo(() => {
-    if (!formula) return [];
-    const analysis = analyseFormula(formula.components, ingredients, accords, {
-      concentration,
-      alcoholPricePerG: settings.alcoholPricePerG,
-    });
+    if (!analysis) return [];
     return stockDraw(analysis, compoundG, alcohol && alcoholG > 0 ? { ingredient: alcohol, grams: alcoholG } : undefined, bottles);
-  }, [formula, ingredients, accords, concentration, compoundG, alcohol, alcoholG, settings.alcoholPricePerG, bottles]);
+  }, [analysis, compoundG, alcohol, alcoholG, bottles]);
 
   const shortages = draw.filter((d) => d.short);
   const short = skipStock ? 0 : shortages.length;
@@ -489,7 +521,10 @@ function BatchForm({
         try {
           const res = await saveBatch(fd);
           if (res.ok) onDone();
-          else setRefused(res.error);
+          else {
+            setRefused(res.error);
+            if (res.overLimit) setAskedFor(dose);
+          }
         } catch (err) {
           unstable_rethrow(err);
           setRefused("No answer from the app. Reload and look whether the batch is in the list before you record it again.");
@@ -572,14 +607,21 @@ function BatchForm({
           />
         </div>
         <div>
-          <label>Packaging / unit (AED)</label>
-          <input type="number" step="0.01" name="packagingCost" defaultValue={0} />
+          <label>Packaging / unit ({shownCode()})</label>
+          <MoneyField name="packagingCost" defaultValue={0} aria-label={`Packaging per unit in ${shownCode()}`} />
         </div>
         <div className="col-span-2 sm:col-span-3 lg:col-span-7">
           <label>Notes</label>
           <input name="notes" placeholder="Maceration, filtration, observations." />
         </div>
       </div>
+
+      {analysis && (
+        <div className="border-t border-ink-700 px-3 py-2.5">
+          {/* A new key for another recipe or strength, so a tick given for one does not carry over. */}
+          <IfraCheck key={dose} analysis={analysis} strength={`${n1(concentration)}%`} asked={askedFor === dose} confirm={{ name: "overLimitOk", value: "1", required: true }} />
+        </div>
+      )}
 
       {formula && (
         <div className="border-t border-ink-700 px-3 py-2">

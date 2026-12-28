@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useMemo, useState, useSyncExternalStore, type CSSProperties, type ReactNode } from "react";
 import { FamilyTile, Icon } from "@/components/icons";
 import { IfraChip, LinkButton, MaybeLink, NoteTag, PageHeader, SearchInput, Segmented, SortTh, TableWrap, Td, Tr } from "@/components/ui";
+import { PinBar } from "./PinBar";
 import { bucketActivity, PERIODS, type ActivityEvent, type Period } from "@/lib/activity";
 import { shownAmount, shownCode } from "@/lib/currency";
 import { useCan, type Can } from "@/components/bench-prefs";
@@ -361,6 +362,7 @@ function Formulas({ rows }: { rows: BenchFormula[] }) {
           <option value="name">Sort: Name</option><option value="cost">Sort: Cost / g</option><option value="stock">Sort: In stock</option><option value="ifra">Sort: IFRA</option>
         </select>
       </div>
+      <PinBar title="Formulas" search={q} onSearch={setQ} placeholder="Search formulas…">
       <TableWrap fit>
         <thead><tr>
           <SortTh k="name" sort={sort.key} desc={sort.desc} onSort={onSort}>Formula</SortTh>
@@ -386,6 +388,7 @@ function Formulas({ rows }: { rows: BenchFormula[] }) {
         </tbody>
       </TableWrap>
       {found.length === 0 && <p className="py-6 text-center text-dim">{q ? "No matching formulas." : "None at this stage."}</p>}
+      </PinBar>
     </section>
   );
 }
@@ -423,6 +426,7 @@ function Materials({ rows }: { rows: BenchMaterial[] }) {
         <SearchInput value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search materials, CAS, maker…" aria-label="Search materials" containerClassName="min-w-40 flex-1" />
         <Segmented label="Note" options={NOTES} value={note} onChange={setNote} />
       </div>
+      <PinBar title="Materials" search={q} onSearch={setQ} placeholder="Search materials, CAS, maker…">
       <TableWrap fit>
         <thead><tr>
           <SortTh k="name" sort={sort.key} desc={sort.desc} onSort={onSort}>Material</SortTh>
@@ -449,12 +453,13 @@ function Materials({ rows }: { rows: BenchMaterial[] }) {
                   <span className={`block h-full rounded-full ${m.low ? "bg-accent" : "bg-dim"}`} style={{ width: `${Math.min(100, (m.stockG / Math.max(m.levelG * 2, 1)) * 100)}%` }} />
                 </span>
               </Td>
-              <Td dense align="right" mono>{m.pricePerG > 0 ? shownAmount(m.pricePerG) : "—"}</Td>
+              <Td dense align="right" mono>{m.pricePerG > 0 ? <span data-money>{shownAmount(m.pricePerG)}</span> : "—"}</Td>
             </Tr>
           ))}
         </tbody>
       </TableWrap>
       {found.length === 0 && <p className="py-6 text-center text-dim">No matching materials.</p>}
+      </PinBar>
     </section>
   );
 }

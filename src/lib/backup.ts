@@ -43,6 +43,7 @@ export const BACKUP_TABLES: BackupTable[] = [
   { name: "inspiredOils", label: "Inspired oils", table: schema.inspiredOils, key: "id" },
   { name: "inspiredOilRuns", label: "Bottling runs", table: schema.inspiredOilRuns, key: "id" },
   { name: "stockTransactions", label: "Stock records", table: schema.stockTransactions, key: "id" },
+  { name: "shoppingLines", label: "Shopping list", table: schema.shoppingLines, key: "id" },
   { name: "attachments", label: "Documents", table: schema.attachments, key: "id" },
   { name: "feeds", label: "Feeds", table: schema.feeds, key: "id" },
   { name: "feedItems", label: "Feed items", table: schema.feedItems, key: "id" },

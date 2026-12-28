@@ -39,12 +39,13 @@ import {
   ViewSwitch,
   type ViewMode,
 } from "./ui";
+import { PinBar } from "./PinBar";
 import { NOTES, grams, labelize, n1, type MaterialView } from "@/lib/format";
 import { familyNames, typeNames } from "@/lib/materialLists";
 import { isBelowLevel, isLowStock, isRetestDue, levelOf } from "@/lib/benchCounts";
 import { isPriced } from "@/lib/material-costing";
 import { userTags } from "@/lib/materialSpec";
-import { amount, costMoney, money, shownCode } from "@/lib/currency";
+import { amount, costMoney, exportAmount, money, rateNote, shownCode } from "@/lib/currency";
 import type { Column } from "@/lib/export";
 
 type SortKey =
@@ -393,7 +394,7 @@ export function IngredientsClient({
     { key: "tenacity", header: "Tenacity (h)", value: (i) => i.tenacity, align: "right" },
     { key: "dilution", header: "Dilution %", value: (i) => n1(i.dilution), align: "right" },
     { key: "ifra", header: "IFRA %", value: (i) => (i.ifraLimit == null ? "" : n1(i.ifraLimit)), align: "right" },
-    { key: "price", header: "AED/g", value: (i) => (isPriced(i) ? amount(i.pricePerG, 2) : ""), align: "right" },
+    { key: "price", header: `${shownCode()}/g${rateNote()}`, value: (i) => (isPriced(i) ? exportAmount(i.pricePerG, { fine: true }) : ""), align: "right" },
     { key: "stock", header: "Stock (g)", value: (i) => amount(i.stockG), align: "right" },
     { key: "reorder", header: "Reorder at (g)", value: (i) => amount(i.reorderG), align: "right" },
     { key: "status", header: "Status", value: (i) => (i.owned ? "Owned" : "Wishlist") },
@@ -555,6 +556,7 @@ export function IngredientsClient({
           </div>
         </div>
 
+        <PinBar title="Materials" search={q} onSearch={handleSearchChange} placeholder="name, CAS, supplier, origin, tag, descriptor…">
         {rows.length === 0 ? (
           <Empty>No materials match. Adjust the filters{canEdit && ", or add one"}.</Empty>
         ) : view === "cards" ? (
@@ -740,6 +742,7 @@ export function IngredientsClient({
             </tbody>
           </TableWrap>
         )}
+        </PinBar>
 
         
         {totalPages > 1 && (

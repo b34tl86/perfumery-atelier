@@ -1,6 +1,6 @@
 import { permissionsOf, requireAccess } from "@/lib/auth";
 import { ShoppingClient } from "@/components/ShoppingClient";
-import { getBenchData, listPhotoVersions } from "@/db/queries";
+import { getBenchData, getShoppingList, listPhotoVersions } from "@/db/queries";
 import { getRates } from "@/lib/fx";
 import { photosOf, visibleData } from "@/lib/visibleData";
 
@@ -11,11 +11,14 @@ export default async function ShoppingPage({ searchParams }: { searchParams: Pro
   const p = permissionsOf(await requireAccess("shopping", "view"));
   const { material } = await searchParams;
   const focusId = typeof material === "string" ? material : undefined;
-  const [{ formulas, accords, ingredients, settings }, photos, rates] = await Promise.all([
+  const [{ formulas, accords, ingredients, settings }, photos, rates, saved] = await Promise.all([
     getBenchData().then((d) => visibleData(d, p, "shopping")),
     listPhotoVersions(),
     getRates(),
+    getShoppingList(),
   ]);
+  // Only what this person was sent: the list must not name a formula they may not see.
+  const sent = new Set([...formulas, ...accords, ...ingredients].map((r) => r.id));
   return (
     <ShoppingClient
       // A new link starts the page afresh, so its material is found again.
@@ -28,6 +31,7 @@ export default async function ShoppingPage({ searchParams }: { searchParams: Pro
       alcoholPricePerG={settings.alcoholPricePerG}
       tableRowsPerPage={settings.tableRowsPerPage}
       rates={rates}
+      saved={Object.fromEntries(Object.entries(saved).filter(([id]) => sent.has(id)))}
     />
   );
 }

@@ -164,7 +164,9 @@ import { costOr, isValidTargetGrossMargin } from "@/lib/inspired-oil-costing";
 import { materialView } from "@/lib/format";
 import { labelFormat } from "@/lib/labels";
 import { batchOilRecord, isBatchOil } from "@/lib/inspiredOils";
-import { clearManualRate, getRates, setManualRate } from "@/lib/fx";
+import { clearManualRate, getRates, savedRates, setManualRate } from "@/lib/fx";
+import { batchIfra } from "@/lib/batchIfra";
+import { BatchRecordShape, batchRecord, weighedComponents, type Reading } from "@/lib/batchRecord";
 
 const num = (v: FormDataEntryValue | null, fallback = 0) => {
   const n = Number(v);
@@ -223,6 +225,7 @@ const RestoredBatch = z.object({
       }),
     )
     .nullish(),
+  made: BatchRecordShape.nullish(),
   notes: z.string().nullish(),
 });
 
@@ -908,8 +911,24 @@ export async function restoreAccordEvaluation(input: unknown) {
 
 /* ------------------------------------------------------------------ batches */
 
+/** Refuses a batch over an IFRA limit that nobody confirmed. The screen asks first; this is for one that did not know. */
+async function overLimit(components: Component[], concentration: number): Promise<{ ok: false; error: string; overLimit: true } | null> {
+  const db = getDb();
+  const [allIngredients, allAccords] = await Promise.all([db.select().from(ingredients), db.select().from(accords)]);
+  const { over } = batchIfra(analyseFormula(components, allIngredients, allAccords, { concentration }));
+  if (over.length === 0) return null;
+  return { ok: false, overLimit: true, error: `Over the IFRA limit at ${concentration}%: ${over.map((f) => f.name).join(", ")}. Nothing was recorded. Tick the box to record it anyway.` };
+}
+
+/** The recipe and prices as they are now, to keep with a batch. */
+async function recordNow(formula: { name: string; version: number; components: Component[] }, alcoholPricePerG: number, readings?: Reading[]) {
+  const db = getDb();
+  const [allIngredients, allAccords, rates] = await Promise.all([db.select().from(ingredients), db.select().from(accords), savedRates()]);
+  return batchRecord({ formula, ingredients: allIngredients, accords: allAccords, alcoholPricePerG, rates, readings });
+}
+
 /** A refusal comes back as words for the form. Thrown, production would hide them and the form would be lost. */
-export async function saveBatch(formData: FormData): Promise<{ ok: true } | { ok: false; error: string }> {
+export async function saveBatch(formData: FormData): Promise<{ ok: true } | { ok: false; error: string; overLimit?: boolean }> {
   await requireAccess("production", "edit");
   const db = getDb();
   const existingId = str(formData.get("id"));
@@ -925,6 +944,8 @@ export async function saveBatch(formData: FormData): Promise<{ ok: true } | { ok
   }
   const [formula] = await db.select().from(formulas).where(eq(formulas.id, formulaId));
   if (!formula) return { ok: false, error: "Formula not found. Choose another one." };
+  const refused = str(formData.get("overLimitOk")) === "1" ? null : await overLimit(formula.components, concentration);
+  if (refused) return refused;
   const compoundG = batchCompoundMass({ volumeMl, density, concentration, units });
 
   // Editing a batch reverses its previous draw before taking the new one, so
@@ -953,6 +974,8 @@ export async function saveBatch(formData: FormData): Promise<{ ok: true } | { ok
     packagingCost: num(formData.get("packagingCost")),
     units,
     deductions,
+    // Correcting a batch keeps what it was made from, unless it was another formula.
+    made: prior?.formulaId === formulaId && prior.made ? prior.made : await recordNow(formula, appSettings.alcoholPricePerG),
     notes: nullable(formData.get("notes")),
   };
   const price = deductions.reduce((sum, d) => sum + (d.cost ?? 0), 0);
@@ -1073,6 +1096,7 @@ export async function restoreBatch(input: unknown) {
     packagingCost: batchData.packagingCost ?? 0,
     units: batchData.units ?? 1,
     deductions: batchData.deductions ?? [],
+    made: batchData.made ?? null,
     notes: batchData.notes,
   });
   await db.batch([insert, ...batchDraw(batchData.id, batchData.deductions ?? [], `Production draw for restored batch ${batchData.code}`)]);
@@ -1178,6 +1202,8 @@ export type WeighRecordInput = {
   targetG: number;
   actualG: number;
   skipStock?: boolean;
+  /** Somebody saw that it is over an IFRA limit and records it anyway. */
+  overLimitOk?: boolean;
   notes?: string;
   readings?: {
     refId: string;
@@ -1197,6 +1223,9 @@ export async function recordWeighBatch(data: WeighRecordInput) {
   const fRows = await db.select().from(formulas).where(eq(formulas.id, data.formulaId));
   const formula = fRows[0];
   if (!formula) return { ok: false, error: "Formula not found" };
+  // Judged on what went on the scale, at the strength the formula is meant to be bottled at.
+  const refused = data.overLimitOk ? null : await overLimit(data.readings?.length ? weighedComponents(data.readings) : formula.components, formula.concentration);
+  if (refused) return refused;
 
   const id = uid();
   const todayStr = new Date().toISOString().slice(0, 10);
@@ -1206,6 +1235,7 @@ export async function recordWeighBatch(data: WeighRecordInput) {
       : `B-${todayStr.replace(/-/g, "")}-${Math.floor(100 + Math.random() * 900)}`;
 
   let deductions: Movement[] = [];
+  const appSettings = await getSettings();
 
   if (!data.skipStock) {
     const allIngredients = await db.select().from(ingredients);
@@ -1232,7 +1262,6 @@ export async function recordWeighBatch(data: WeighRecordInput) {
       }
       deductions = await drawFor(doses, allIngredients);
     } else {
-      const appSettings = await getSettings();
       deductions = await computeBatchDraw(data.formulaId, data.actualG, appSettings.alcoholPricePerG);
     }
   }
@@ -1242,12 +1271,14 @@ export async function recordWeighBatch(data: WeighRecordInput) {
     formulaId: data.formulaId,
     code,
     date: todayStr,
-    volumeMl: Number((data.actualG / 0.87).toFixed(1)),
-    concentration: formula.concentration,
+    // Only the concentrate goes on the scale: all of what was weighed is compound, and no alcohol is in it yet.
+    volumeMl: Number((data.actualG / 0.87).toFixed(3)),
+    concentration: 100,
     density: 0.87,
     packagingCost: 0,
     units: 1,
     deductions,
+    made: await recordNow(formula, appSettings.alcoholPricePerG, data.readings),
     notes:
       data.notes ||
       `Weighed on bench scale. Target: ${data.targetG.toFixed(3)}g, Actual: ${data.actualG.toFixed(3)}g`,
@@ -1255,18 +1286,19 @@ export async function recordWeighBatch(data: WeighRecordInput) {
 
   const price = deductions.reduce((sum, d) => sum + (d.cost ?? 0), 0);
   const oil = batchOilRecord({
-    batch: { id, code, date: todayStr, volumeMl: batchRow.volumeMl, concentration: batchRow.concentration, units: batchRow.units },
+    batch: { id, code, date: todayStr, volumeMl: Number(batchRow.volumeMl.toFixed(1)), concentration: batchRow.concentration, units: batchRow.units },
     formula: { name: formula.name, version: formula.version },
     compoundG: data.actualG,
     materialCost: price,
   });
-  // Only the concentrate was weighed: its bottling, and the alcohol for it, is recorded on the oil.
+  // Its bottling, and the alcohol for it, is recorded on the oil, which starts from the strength the formula is meant for.
+  const toBottle = { concentrateOnly: true, concentratePercent: formula.concentration };
   await db.batch([
     db.insert(batches).values(batchRow),
     db
       .insert(inspiredOils)
-      .values({ ...oil.insert, concentrateOnly: true })
-      .onConflictDoUpdate({ target: inspiredOils.id, set: { ...oil.update, concentrateOnly: true } }),
+      .values({ ...oil.insert, ...toBottle })
+      .onConflictDoUpdate({ target: inspiredOils.id, set: { ...oil.update, ...toBottle } }),
     ...batchDraw(id, deductions, `Weigh bench batch ${code}`),
   ]);
 
