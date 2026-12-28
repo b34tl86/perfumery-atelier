@@ -31,7 +31,7 @@ import { PinBar } from "./PinBar";
 import { grams, labelize } from "@/lib/format";
 import { ExportMenu } from "./ExportMenu";
 import { amount, costMoney, exportAmount, money, rateNote, shownCode } from "@/lib/currency";
-import { calculateMaterialPurchase, calculatePlannedShortfall, compareCost, preferredOffer } from "@/lib/material-costing";
+import { calculateMaterialPurchase, calculatePlannedShortfall, compareCas, compareCost, preferredOffer } from "@/lib/material-costing";
 import { levelOf, live, needsBuying, toBuyList } from "@/lib/benchCounts";
 import { liveCopyOf } from "@/lib/formulaHealth";
 import { useBenchPrefs, useCan } from "./bench-prefs";
@@ -317,7 +317,7 @@ export function ShoppingClient({
   const [supplierFilter, setSupplierFilter] = useState<string>("all");
   const [reasonFilter, setReasonFilter] = useState<string>("all");
   const [familyFilter, setFamilyFilter] = useState<string>("all");
-  const [sortField, setSortField] = useState<"name" | "status" | "shortfall" | "order" | "cost" | "supplier">("shortfall");
+  const [sortField, setSortField] = useState<"name" | "cas" | "status" | "shortfall" | "order" | "cost" | "supplier">("shortfall");
   const [sortDir, setSortDir] = useState<"asc" | "desc">("desc");
   const [showOrderModal, setShowOrderModal] = useState(false);
   const [importing, setImporting] = useState(false);
@@ -632,6 +632,8 @@ export function ShoppingClient({
       let cmp = 0;
       if (sortField === "name") {
         cmp = a.ingredient.name.localeCompare(b.ingredient.name);
+      } else if (sortField === "cas") {
+        return compareCas(a.ingredient.cas, b.ingredient.cas, sortDir === "desc");
       } else if (sortField === "status") {
         const urgency = ({ ingredient: { id, owned, stockG } }: Need) =>
           toneUrgency(shoppingTone({ owned, stockG, skipped: skippedIds.has(id), ordered: orderedIds.has(id) }));
@@ -720,7 +722,7 @@ export function ShoppingClient({
       setSortDir((d) => (d === "asc" ? "desc" : "asc"));
     } else {
       setSortField(field);
-      setSortDir(field === "name" ? "asc" : "desc");
+      setSortDir(field === "name" || field === "cas" ? "asc" : "desc");
     }
   };
 
@@ -1317,7 +1319,7 @@ export function ShoppingClient({
           {cards && (
             <>
               <SortField
-                options={{ shortfall: "Shortfall", name: "Name", status: "Status", order: "Order", cost: "Cost", supplier: "Supplier" }}
+                options={{ shortfall: "Shortfall", name: "Name", cas: "CAS #", status: "Status", order: "Order", cost: "Cost", supplier: "Supplier" }}
                 sort={sortField}
                 desc={sortDir === "desc"}
                 onSort={handleSort}
@@ -1460,7 +1462,7 @@ export function ShoppingClient({
                 }>
                   Material
                 </SortTh>
-                <Th>CAS #</Th>
+                <SortTh k="cas" sort={sortField} desc={sortDir === "desc"} onSort={handleSort}>CAS #</SortTh>
                 <SortTh k="status" sort={sortField} desc={sortDir === "desc"} onSort={handleSort}>Status</SortTh>
                 <SortTh k="shortfall" sort={sortField} desc={sortDir === "desc"} onSort={handleSort} align="right">Short</SortTh>
                 <SortTh k="order" sort={sortField} desc={sortDir === "desc"} onSort={handleSort} align="right">Buy</SortTh>
