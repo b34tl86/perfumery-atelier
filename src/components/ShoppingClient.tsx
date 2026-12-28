@@ -26,6 +26,7 @@ import {
   UndoToastBottom,
   NumberInput,
 } from "./ui";
+import { Icon } from "./icons";
 import { PinBar } from "./PinBar";
 import { grams, labelize } from "@/lib/format";
 import { ExportMenu } from "./ExportMenu";
@@ -898,10 +899,12 @@ export function ShoppingClient({
             <button
               type="button"
               onClick={() => handleToggleOrdered(n)}
-              className="tap relative m-btn m-bevel-raised m-btn-sec rounded-full font-medium text-bright"
-              title={isOrdered ? "Click to unmark as ordered" : "Mark as ordered with supplier (pending delivery)"}
+              className={`tap relative m-btn inline-flex w-[34px] shrink-0 items-center justify-center rounded-full !px-0 ${isOrdered ? "m-btn-pill-primary" : "m-bevel-raised m-btn-sec text-bright"}`}
+              title={isOrdered ? "Unmark ordered" : "Mark ordered"}
+              aria-label={`Ordered: ${m.name}`}
+              aria-pressed={isOrdered}
             >
-              {isOrdered ? "Unmark ordered" : "Mark ordered"}
+              <Icon name="ordered" />
             </button>
           )}
           {canReceive && (
@@ -909,10 +912,11 @@ export function ShoppingClient({
               type="button"
               disabled={isReceiving}
               onClick={() => handleReceiveOrder(m, arrivingG(n))}
-              className="tap relative m-btn m-bevel-raised m-btn-sec rounded-full font-medium text-bright disabled:opacity-50"
-              title={`Mark ${grams(arrivingG(n))} received and add it to stock`}
+              className="tap relative m-btn inline-flex w-[34px] shrink-0 items-center justify-center rounded-full !px-0 m-bevel-raised m-btn-sec text-bright disabled:opacity-50"
+              title={`Received: add ${grams(arrivingG(n))} to stock`}
+              aria-label={`Received ${m.name}: add ${grams(arrivingG(n))} to stock`}
             >
-              {isReceiving ? "…" : "Received"}
+              {isReceiving ? "…" : <Icon name="import" />}
             </button>
           )}
         </>
@@ -1407,7 +1411,7 @@ export function ShoppingClient({
                       {chip}
                       {order}
                       <p className="text-[13px] text-dim">
-                        {m.owned ? `On hand ${grams(m.stockG)}` : "Not owned yet"} · Short {grams(n.shortfall)} · Buy <span className="text-bright">{grams(buyG)}</span>
+                        {m.cas && `CAS ${m.cas} · `}{m.owned ? `On hand ${grams(m.stockG)}` : "Not owned yet"} · Short {grams(n.shortfall)} · Buy <span className="text-bright">{grams(buyG)}</span>
                         {packs > 0 && ` (${packs} ${packs === 1 ? "pack" : "packs"})`}{cost > 0 ? ` · ${money(cost)} (${perGram})` : " · unpriced"} · {n.reasons.join(", ")}
                       </p>
                     </div>
@@ -1456,6 +1460,7 @@ export function ShoppingClient({
                 }>
                   Material
                 </SortTh>
+                <Th>CAS #</Th>
                 <SortTh k="status" sort={sortField} desc={sortDir === "desc"} onSort={handleSort}>Status</SortTh>
                 <SortTh k="shortfall" sort={sortField} desc={sortDir === "desc"} onSort={handleSort} align="right">Short</SortTh>
                 <SortTh k="order" sort={sortField} desc={sortDir === "desc"} onSort={handleSort} align="right">Buy</SortTh>
@@ -1495,6 +1500,7 @@ export function ShoppingClient({
                         </div>
                       </div>
                     </Td>
+                    <Td mono className="max-w-[130px] truncate text-[12.5px]">{m.cas ? <span title={m.cas}>{m.cas}</span> : <span className="text-mute">—</span>}</Td>
                     <Td>{chip}{!compact && order}</Td>
                     <Td align="right" mono className="text-[12.5px]">{grams(n.shortfall)}</Td>
                     <Td align="right" mono className="text-[12.5px] text-bright">
@@ -1507,7 +1513,7 @@ export function ShoppingClient({
                     </Td>
                     <Td className="!pl-4" onClick={(e) => e.stopPropagation()}>{supplier}</Td>
                     <Td align="right" onClick={(e) => e.stopPropagation()}>
-                      <div className="flex items-center justify-end gap-1.5">{buttons}{skip}</div>
+                      <div className="flex items-center justify-end gap-2.5">{buttons}{skip}</div>
                     </Td>
                   </Tr>
               ))}
