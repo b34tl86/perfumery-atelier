@@ -191,6 +191,14 @@ export function costMoney(value: number, unpriced: number, opts: { decimals?: nu
   return value > 0 ? `≥ ${money(value, opts)}` : "—";
 }
 
+/** The change between two amounts as they are written, so a difference that can be seen between them is never shown as none. */
+export function moneyChange(a: number, b: number, opts: { decimals?: number } = {}) {
+  const [x, y] = [toShown(a), toShown(b)];
+  const d = Math.max(places(x, shown, opts.decimals), places(y, shown, opts.decimals));
+  const by = Number((Number(y.toFixed(d)) - Number(x.toFixed(d))).toFixed(d));
+  return { by, text: by === 0 ? "—" : `${by > 0 ? "+" : "−"}${money(fromShown(Math.abs(by)), opts)}` };
+}
+
 /** A plain number with its decimals: grams, millilitres, or money already converted. */
 export function amount(value: number, decimals = 2) {
   return Number.isFinite(value)

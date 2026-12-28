@@ -604,7 +604,7 @@ const labelFamily = (s: string) => s.replace(/-/g, " ");
 
 /* ---------------------------------------------------------------- comparing */
 
-export type DiffStatus = "added" | "removed" | "raised" | "lowered" | "shifted" | "same";
+export type DiffStatus = "added" | "removed" | "raised" | "lowered" | "strength" | "shifted" | "same";
 
 export interface DiffRow {
   ingredient: Ingredient;
@@ -615,17 +615,36 @@ export interface DiffRow {
   /** Parts as dosed, before normalising. */
   aParts: number;
   bParts: number;
+  /** The strengths it is used at, when they differ between the sides. */
+  strength: { a: string; b: string } | null;
+  /** How far it moved, by share or by neat material: a stronger dilution at the same share is a move too. */
+  move: number;
   status: DiffStatus;
 }
 
 export interface FormulaDiff {
   rows: DiffRow[];
   changed: number;
+  /** How many times bigger b was written than a. Doses are compared at the same size. */
+  scale: number;
   /** Signed differences, b minus a. */
-  costPerG: number;
   pyramid: Pyramid;
   /** Families whose share moved by more than a tenth of a percent. */
   families: { family: string; a: number; b: number; delta: number }[];
+}
+
+/**
+ * How many times bigger b was written than a: the ratio most of their shared
+ * materials agree on. A dose left alone means the size was too, unless far
+ * more of them grew together. With no agreement, the totals decide.
+ */
+function batchScale(pairs: { a: number; b: number }[], totalA: number, totalB: number) {
+  const ratios = pairs.filter((p) => p.a > 0 && p.b > 0).map((p) => p.b / p.a);
+  const agree = (r: number) => ratios.filter((x) => Math.abs(x / r - 1) < 0.001).length;
+  const best = ratios.reduce((top, r) => (agree(r) > agree(top) ? r : top), 1);
+  if (agree(1) > 0 && agree(best) <= 2 * agree(1)) return 1;
+  if (agree(best) > 1) return best;
+  return ratios.length > 0 ? totalB / totalA : 1;
 }
 
 /**
@@ -635,20 +654,23 @@ export interface FormulaDiff {
  */
 export function diffFormulas(a: FormulaAnalysis, b: FormulaAnalysis): FormulaDiff {
   const totals = (an: FormulaAnalysis) => {
-    const m = new Map<string, { ing: Ingredient; pct: number; parts: number }>();
+    const m = new Map<string, { ing: Ingredient; pct: number; parts: number; neat: number; strengths: Set<number> }>();
     for (const l of an.lines) {
-      const hit = m.get(l.ingredient.id);
-      if (hit) {
-        hit.pct += l.pct;
-        hit.parts += l.parts;
-      } else m.set(l.ingredient.id, { ing: l.ingredient, pct: l.pct, parts: l.parts });
+      const hit = m.get(l.ingredient.id) ?? { ing: l.ingredient, pct: 0, parts: 0, neat: 0, strengths: new Set<number>() };
+      hit.pct += l.pct;
+      hit.parts += l.parts;
+      hit.neat += (l.pct * l.dilution) / 100;
+      if (l.parts > 0) hit.strengths.add(Number(l.dilution.toFixed(3)));
+      m.set(l.ingredient.id, hit);
     }
     return m;
   };
+  const strengthsOf = (v?: { strengths: Set<number> }) => [...(v?.strengths ?? [])].sort((x, y) => x - y).map((s) => `${s}%`).join(" + ");
 
   const ma = totals(a);
   const mb = totals(b);
   const rows: DiffRow[] = [];
+  const scale = batchScale([...ma].map(([id, v]) => ({ a: v.parts, b: mb.get(id)?.parts ?? 0 })), a.totalParts, b.totalParts);
 
   for (const id of new Set([...ma.keys(), ...mb.keys()])) {
     const av = ma.get(id)?.pct ?? 0;
@@ -662,25 +684,40 @@ export function diffFormulas(a: FormulaAnalysis, b: FormulaAnalysis): FormulaDif
     // A material whose dose is untouched but whose share moved was not edited:
     // the rest of the formula changed around it. Saying "raised" there would
     // be wrong, so it reads as "shifted".
-    const doseChanged = Math.abs(bParts - aParts) > 0.001;
+    // Scaling a recipe rounds its parts, so a scaled dose has a little room.
+    const doseChanged = Math.abs(bParts / scale - aParts) > (scale === 1 ? 0.001 : Math.max(0.001, aParts * 0.001));
+
+    // Used at two strengths, a material can also change by how much of each.
+    const aNeat = ma.get(id)?.neat ?? 0;
+    const bNeat = mb.get(id)?.neat ?? 0;
+    let strength: DiffRow["strength"] = null;
+    if (av > 0 && bv > 0) {
+      const from = strengthsOf(ma.get(id));
+      const to = strengthsOf(mb.get(id));
+      const overall = (neat: number, pct: number) => `${Number(((neat / pct) * 100).toFixed(1))}% overall`;
+      if (from !== to) strength = { a: from, b: to };
+      else if (from.includes("+") && Math.abs(aNeat / av - bNeat / bv) > 0.001) strength = { a: overall(aNeat, av), b: overall(bNeat, bv) };
+    }
     const status: DiffStatus =
       av === 0
         ? "added"
         : bv === 0
           ? "removed"
-          : Math.abs(delta) < 0.01
-            ? "same"
-            : !doseChanged
-              ? "shifted"
-              : delta > 0
-                ? "raised"
-                : "lowered";
-    rows.push({ ingredient: ing, a: av, b: bv, delta, aParts, bParts, status });
+          : doseChanged && Math.abs(delta) >= 0.01
+            ? delta > 0
+              ? "raised"
+              : "lowered"
+            : strength
+              ? "strength"
+              : Math.abs(delta) < 0.01
+                ? "same"
+                : "shifted";
+    rows.push({ ingredient: ing, a: av, b: bv, delta, aParts, bParts, strength, move: Math.max(Math.abs(delta), Math.abs(bNeat - aNeat)), status });
   }
 
   rows.sort(
     (x, y) =>
-      Math.abs(y.delta) - Math.abs(x.delta) || x.ingredient.name.localeCompare(y.ingredient.name),
+      y.move - x.move || x.ingredient.name.localeCompare(y.ingredient.name),
   );
 
   const famMap = new Map<string, { a: number; b: number }>();
@@ -698,7 +735,7 @@ export function diffFormulas(a: FormulaAnalysis, b: FormulaAnalysis): FormulaDif
     rows,
     // Only deliberate edits count as changes; a shifted share is a consequence.
     changed: rows.filter((r) => !["same", "shifted"].includes(r.status)).length,
-    costPerG: b.costPerGCompound - a.costPerGCompound,
+    scale,
     pyramid: {
       top: b.pyramid.top - a.pyramid.top,
       heart: b.pyramid.heart - a.pyramid.heart,
