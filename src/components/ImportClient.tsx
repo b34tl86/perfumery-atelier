@@ -457,7 +457,8 @@ export function ImportClient({ ingredients, onClose, initialTarget = "formula" }
     <div className="space-y-6">
       <PageHeader title={heading} meta={hint} />
       {lines ? check : add}
-      {actions && <div className="sticky bottom-0 z-20 flex flex-wrap items-center gap-2 border-t border-ink-700 bg-ink-950 py-3.5">{actions}</div>}
+      {/* pr-14 leaves the corner to ScrollJump. */}
+      {actions && <div className="sticky bottom-0 z-20 flex flex-wrap items-center gap-2 border-t border-ink-700 bg-ink-950 py-3.5 pr-14">{actions}</div>}
     </div>
   );
 }

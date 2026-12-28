@@ -37,3 +37,8 @@ test("the button is on every page, and finds the tables that scroll in their own
   assert.match(read("ScrollJump.tsx"), /\[data-table-box\]/);
   assert.match(read("ScrollJump.tsx"), /prefers-reduced-motion/);
 });
+
+test("the bar at the bottom of Import leaves the corner to the button", () => {
+  const src = fs.readFileSync(path.join(__dirname, "..", "src", "components", "ImportClient.tsx"), "utf8");
+  assert.match(src, /className="sticky bottom-0 [^"]*\bpr-14\b/);
+});
