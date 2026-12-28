@@ -312,6 +312,23 @@ export const stockTransactions = pgTable(
   ],
 );
 
+/** The shopping list, shared by everyone on the bench: see lib/shoppingList. The id is the material's, formula's or accord's. */
+export const shoppingLines = pgTable("shopping_lines", {
+  id: text("id").primaryKey(),
+  /** formula | accord | material, while it is in the batch plan. */
+  planType: text("plan_type").$type<"formula" | "accord" | "material">(),
+  planG: doublePrecision("plan_g"),
+  ordered: boolean("ordered").notNull().default(false),
+  /** YYYY-MM-DD. */
+  orderedOn: text("ordered_on"),
+  orderedG: doublePrecision("ordered_g"),
+  orderedFrom: text("ordered_from"),
+  supplier: text("supplier"),
+  skipped: boolean("skipped").notNull().default(false),
+  removed: boolean("removed").notNull().default(false),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+});
+
 /** Files attached to a formula or a material — SDS, certificates, lab notes. */
 export const attachments = pgTable(
   "attachments",

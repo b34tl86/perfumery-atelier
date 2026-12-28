@@ -114,6 +114,7 @@ const EXPECTED: Record<string, Record<string, string>> = {
     getMaterialPhoto: "materials view",
     saveOilPhoto: "oils edit",
   },
+  "shopping.ts": { saveShoppingLines: "materials edit | shopping edit" },
   "suppliers.ts": { addSupplier: "settings edit", removeSupplier: "settings full" },
   "users.ts": {
     inviteUser: "owner",
