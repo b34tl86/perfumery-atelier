@@ -7,6 +7,7 @@ import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { unstable_rethrow } from "next/navigation";
 import type { Accord, Batch, Ingredient, FormulaSummary } from "@/db/schema";
 import type { PageSettings } from "@/lib/visibleData";
+import type { BatchRecord } from "@/lib/batchRecord";
 import { analyseFormula, costBatch, stockDraw } from "@/lib/calc";
 import type { Bottle } from "@/lib/dilutionBottles";
 import { findAlcoholIngredient } from "@/lib/inspiredOilStock";
@@ -47,8 +48,35 @@ import { LabelPrintDialog, type BuiltInLabel } from "./LabelPrintDialog";
 import { InternalNameField } from "./InternalNameField";
 import { costMoney, money } from "@/lib/currency";
 
+/** The formula as it was when the batch was made, at the prices of that day. */
+function MadeFrom({ made, compoundG }: { made: BatchRecord; compoundG: number }) {
+  return (
+    <details>
+      <summary className="cursor-pointer text-[12px] text-dim hover:text-bright">Recipe as made · v{made.version}, {made.lines.length} {made.lines.length === 1 ? "line" : "lines"}</summary>
+      <div className="pt-2 max-sm:-mx-2">
+        <TableWrap fit>
+          <thead>
+            <tr><Th dense>Material</Th><Th dense align="right" className="max-sm:hidden">Share</Th><Th dense align="right">Strength</Th><Th dense align="right">Weight</Th><Th dense align="right">Price / g</Th></tr>
+          </thead>
+          <tbody>
+            {made.lines.map((l, i) => (
+              <Tr key={i}>
+                <Td dense>{l.name}{l.via.length > 0 && <span className="text-mute"> · {l.via.join(" › ")}</span>}</Td>
+                <Td dense align="right" mono className="max-sm:hidden">{n1(l.pct)}%</Td>
+                <Td dense align="right" mono>{l.dilution === 100 ? "Neat" : `${n1(l.dilution)}%`}</Td>
+                <Td dense align="right" mono className="whitespace-nowrap">{grams((l.pct / 100) * compoundG)}</Td>
+                <Td dense align="right" mono className="whitespace-nowrap">{l.pricePerG > 0 ? money(l.pricePerG) : "unpriced"}</Td>
+              </Tr>
+            ))}
+          </tbody>
+        </TableWrap>
+      </div>
+    </details>
+  );
+}
+
 /** What a batch shows in Compact rows. */
-const SHORT_FACTS = new Set(["Compound", "Units", "Vol", "Batch cost", "Ready"]);
+const SHORT_FACTS = new Set(["Compound", "Units", "Vol", "Batch cost", "Costs", "Ready"]);
 
 export function ProductionClient({
   batches,
@@ -132,18 +160,20 @@ export function ProductionClient({
   };
 
   const rows = batches.map((b) => {
-    const f = formulas.find((x) => x.id === b.formulaId);
-    const analysis = analyseFormula(f?.components ?? [], ingredients, accords, {
-      concentration: b.concentration,
-      alcoholPricePerG: settings.alcoholPricePerG,
-    });
+    const now = formulas.find((x) => x.id === b.formulaId);
+    // The version is the one it was made from; the name follows the formula, as its labels do.
+    const f = now && b.made ? { ...now, version: b.made.version } : now;
+    const alcoholPricePerG = b.made?.alcoholPricePerG ?? settings.alcoholPricePerG;
+    const analysis = b.made
+      ? { costPerGCompound: b.made.costPerG, unpriced: b.made.unpriced }
+      : analyseFormula(f?.components ?? [], ingredients, accords, { concentration: b.concentration, alcoholPricePerG });
     const costing = costBatch(analysis, {
       volumeMl: b.volumeMl,
       concentration: b.concentration,
       density: b.density,
       packagingCost: b.packagingCost,
       units: b.units,
-      alcoholPricePerG: settings.alcoholPricePerG,
+      alcoholPricePerG,
     });
     return { batch: b, formula: f, costing, unpriced: analysis.unpriced };
   });
@@ -186,6 +216,7 @@ export function ProductionClient({
     { key: "unit", header: "Unit cost AED", value: (r) => amount(r.costing.unitCost), align: "right" },
     { key: "total", header: "Batch cost AED", value: (r) => amount(r.costing.totalCost), align: "right" },
     { key: "unpriced", header: "Unpriced materials", value: (r) => r.unpriced, align: "right" },
+    { key: "basis", header: "Cost basis", value: (r) => (r.batch.made ? "Prices on the day" : "Estimate at today's prices") },
   ];
 
   return (
@@ -248,6 +279,7 @@ export function ProductionClient({
                 ["Compound cost", costMoney(c.compoundCost, unpriced)],
                 ["Alcohol", money(c.alcoholCost)],
                 ["Packaging", money(c.packagingCost)],
+                ...(b.made ? [] : [["Costs", <span key="estimate" className="text-warn">estimated at today’s prices</span>] as [string, ReactNode]]),
                 ["Made", b.date],
                 ["Ready", ready],
                 ["Drew", b.deductions.length ? grams(b.deductions.reduce((s, d) => s + d.grams, 0)) : "not taken"],
@@ -262,7 +294,7 @@ export function ProductionClient({
                           {f.name} v{f.version}
                         </MaybeLink>
                       ) : (
-                        <span className="text-danger">· deleted ·</span>
+                        <span className="text-danger">{b.made ? `${b.made.name} v${b.made.version} ` : ""}· deleted ·</span>
                       )}
                     </div>
                     <div className="flex items-center gap-2">
@@ -291,6 +323,7 @@ export function ProductionClient({
                       <div key={k} className={`flex gap-1.5 ${cards ? "justify-between" : ""}`}><dt className="text-dim">{k}:</dt><dd className="font-medium text-bright">{v}</dd></div>
                     ))}
                   </dl>
+                  {b.made && can("formulas", "view") && <MadeFrom made={b.made} compoundG={c.batchCompoundG} />}
                 </li>
               );
             })}
@@ -305,7 +338,8 @@ export function ProductionClient({
           <p>
             <span className="text-dim">Compound cost</span> comes from the formula as
             written: each line&apos;s neat material at its price per gram, plus the
-            carrier solvent its dilution brings in.
+            carrier solvent its dilution brings in. A batch keeps the recipe and prices of the day
+            it was recorded; one from before that was kept is estimated at today’s prices.
           </p>
           <p>
             <span className="text-dim">Unit cost</span> is compound + ethanol + packaging

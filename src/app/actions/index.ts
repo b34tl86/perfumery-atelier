@@ -164,7 +164,8 @@ import { costOr, isValidTargetGrossMargin } from "@/lib/inspired-oil-costing";
 import { materialView } from "@/lib/format";
 import { labelFormat } from "@/lib/labels";
 import { batchOilRecord, isBatchOil } from "@/lib/inspiredOils";
-import { clearManualRate, getRates, setManualRate } from "@/lib/fx";
+import { clearManualRate, getRates, savedRates, setManualRate } from "@/lib/fx";
+import { BatchRecordShape, batchRecord, type Reading } from "@/lib/batchRecord";
 
 const num = (v: FormDataEntryValue | null, fallback = 0) => {
   const n = Number(v);
@@ -223,6 +224,7 @@ const RestoredBatch = z.object({
       }),
     )
     .nullish(),
+  made: BatchRecordShape.nullish(),
   notes: z.string().nullish(),
 });
 
@@ -908,6 +910,13 @@ export async function restoreAccordEvaluation(input: unknown) {
 
 /* ------------------------------------------------------------------ batches */
 
+/** The recipe and prices as they are now, to keep with a batch. */
+async function recordNow(formula: { name: string; version: number; components: Component[] }, alcoholPricePerG: number, readings?: Reading[]) {
+  const db = getDb();
+  const [allIngredients, allAccords, rates] = await Promise.all([db.select().from(ingredients), db.select().from(accords), savedRates()]);
+  return batchRecord({ formula, ingredients: allIngredients, accords: allAccords, alcoholPricePerG, rates, readings });
+}
+
 /** A refusal comes back as words for the form. Thrown, production would hide them and the form would be lost. */
 export async function saveBatch(formData: FormData): Promise<{ ok: true } | { ok: false; error: string }> {
   await requireAccess("production", "edit");
@@ -953,6 +962,8 @@ export async function saveBatch(formData: FormData): Promise<{ ok: true } | { ok
     packagingCost: num(formData.get("packagingCost")),
     units,
     deductions,
+    // Correcting a batch keeps what it was made from, unless it was another formula.
+    made: prior?.formulaId === formulaId && prior.made ? prior.made : await recordNow(formula, appSettings.alcoholPricePerG),
     notes: nullable(formData.get("notes")),
   };
   const price = deductions.reduce((sum, d) => sum + (d.cost ?? 0), 0);
@@ -1073,6 +1084,7 @@ export async function restoreBatch(input: unknown) {
     packagingCost: batchData.packagingCost ?? 0,
     units: batchData.units ?? 1,
     deductions: batchData.deductions ?? [],
+    made: batchData.made ?? null,
     notes: batchData.notes,
   });
   await db.batch([insert, ...batchDraw(batchData.id, batchData.deductions ?? [], `Production draw for restored batch ${batchData.code}`)]);
@@ -1206,6 +1218,7 @@ export async function recordWeighBatch(data: WeighRecordInput) {
       : `B-${todayStr.replace(/-/g, "")}-${Math.floor(100 + Math.random() * 900)}`;
 
   let deductions: Movement[] = [];
+  const appSettings = await getSettings();
 
   if (!data.skipStock) {
     const allIngredients = await db.select().from(ingredients);
@@ -1232,7 +1245,6 @@ export async function recordWeighBatch(data: WeighRecordInput) {
       }
       deductions = await drawFor(doses, allIngredients);
     } else {
-      const appSettings = await getSettings();
       deductions = await computeBatchDraw(data.formulaId, data.actualG, appSettings.alcoholPricePerG);
     }
   }
@@ -1248,6 +1260,7 @@ export async function recordWeighBatch(data: WeighRecordInput) {
     packagingCost: 0,
     units: 1,
     deductions,
+    made: await recordNow(formula, appSettings.alcoholPricePerG, data.readings),
     notes:
       data.notes ||
       `Weighed on bench scale. Target: ${data.targetG.toFixed(3)}g, Actual: ${data.actualG.toFixed(3)}g`,

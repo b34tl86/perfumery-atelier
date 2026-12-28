@@ -11,6 +11,7 @@ import {
   uniqueIndex,
 } from "drizzle-orm/pg-core";
 import { sql } from "drizzle-orm";
+import type { BatchRecord } from "@/lib/batchRecord";
 
 /**
  * A component line inside an accord or a formula.
@@ -263,6 +264,8 @@ export const batches = pgTable(
       .$type<{ ingredientId: string; grams: number; takenG?: number; dilution?: number; cost?: number }[]>()
       .notNull()
       .default(sql`'[]'::jsonb`),
+    /** The recipe and prices on the day. A batch from before they were kept has none, and its cost is an estimate. */
+    made: jsonb("made").$type<BatchRecord>(),
     notes: text("notes"),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   },

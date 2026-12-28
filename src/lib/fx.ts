@@ -99,6 +99,11 @@ export async function listRates() {
   }
 }
 
+/** The rates as last saved, without asking the feed: recording a batch does not wait for it. */
+export async function savedRates(): Promise<RateTable> {
+  return { ...FALLBACK_RATES, ...Object.fromEntries((await listRates()).map((r) => [r.code, r.aedPerUnit])) };
+}
+
 /** A hand-set rate wins over the feed until it is cleared. */
 export async function setManualRate(code: string, aedPerUnit: number) {
   const db = getDb();

@@ -309,7 +309,7 @@ export interface BatchCosting {
 }
 
 export function costBatch(
-  analysis: FormulaAnalysis,
+  analysis: Pick<FormulaAnalysis, "costPerGCompound">,
   opts: {
     volumeMl: number;
     concentration: number;
