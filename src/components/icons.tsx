@@ -36,7 +36,12 @@ export type IconName =
   | "redo"
   | "up"
   | "down"
-  | "ordered";
+  | "ordered"
+  | "empty"
+  | "low"
+  | "waiting"
+  | "wish"
+  | "skipped";
 
 export function Icon({ name, ...rest }: { name: IconName } & SVGProps<SVGSVGElement>) {
   const p = { ...base, ...rest };
@@ -193,6 +198,40 @@ export function Icon({ name, ...rest }: { name: IconName } & SVGProps<SVGSVGElem
           <path d="M3 6h11v11H3zM14 10h4l3 3.5V17h-7z" />
           <circle cx="7" cy="18" r="2" />
           <circle cx="17" cy="18" r="2" />
+        </svg>
+      );
+    case "empty":
+      return (
+        <svg {...p}>
+          <path d="M10 3h4v3l3 3.5V19a2 2 0 0 1-2 2H9a2 2 0 0 1-2-2V9.5L10 6z" />
+          <path d="M4 4l16 17" />
+        </svg>
+      );
+    case "low":
+      return (
+        <svg {...p}>
+          <path d="M10 3h4v3l3 3.5V19a2 2 0 0 1-2 2H9a2 2 0 0 1-2-2V9.5L10 6z" />
+          <path d="M7 16h10v3a2 2 0 0 1-2 2H9a2 2 0 0 1-2-2z" fill="currentColor" stroke="none" />
+        </svg>
+      );
+    case "waiting":
+      return (
+        <svg {...p}>
+          <circle cx="12" cy="12" r="8.5" />
+          <path d="M12 7v5l3.5 2" />
+        </svg>
+      );
+    case "wish":
+      return (
+        <svg {...p}>
+          <path d="M12 20s-7.5-4.6-7.5-10A4.2 4.2 0 0 1 12 7.4 4.2 4.2 0 0 1 19.5 10c0 5.4-7.5 10-7.5 10z" />
+        </svg>
+      );
+    case "skipped":
+      return (
+        <svg {...p}>
+          <circle cx="12" cy="12" r="8.5" />
+          <path d="M8 12h8" />
         </svg>
       );
     case "chevron":

@@ -26,7 +26,7 @@ import {
   UndoToastBottom,
   NumberInput,
 } from "./ui";
-import { Icon } from "./icons";
+import { Icon, type IconName } from "./icons";
 import { PinBar } from "./PinBar";
 import { grams, labelize } from "@/lib/format";
 import { ExportMenu } from "./ExportMenu";
@@ -243,6 +243,28 @@ const offerFor = (m: Ingredient, chosen: Record<string, string>) => m.suppliers.
 const day = (iso: string) => new Date(iso).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" });
 
 // ─── Main component ──────────────────────────────────────────────────────────
+/** Each status in the table: its icon and colour. The guide above the table lists them in this order. */
+const STATUS = {
+  "Out of stock": { icon: "empty", colour: "text-danger" },
+  Low: { icon: "low", colour: "text-warn" },
+  Ordered: { icon: "waiting", colour: "text-jade" },
+  Wishlist: { icon: "wish", colour: "text-dim" },
+  Skipped: { icon: "skipped", colour: "text-mute" },
+} satisfies Record<string, { icon: IconName; colour: string }>;
+type Status = keyof typeof STATUS;
+
+function StatusIcon({ status, label }: { status: Status; /** Left out where the word is beside it. */ label?: string }) {
+  const { icon, colour } = STATUS[status];
+  return (
+    <span
+      {...(label ? { role: "img", "aria-label": label, title: label } : { "aria-hidden": true })}
+      className={`inline-grid h-[30px] w-[30px] shrink-0 place-items-center rounded-full bg-[color-mix(in_srgb,currentColor_13%,transparent)] align-middle ${colour}`}
+    >
+      <Icon name={icon} />
+    </span>
+  );
+}
+
 export function ShoppingClient({
   formulas,
   accords,
@@ -840,7 +862,7 @@ export function ShoppingClient({
       : "";
     // One colour signal per line, on its chip: see lib/tone.
     const colour = TONE_COLOUR[shoppingTone({ owned: m.owned, stockG: m.stockG, skipped: isSkipped, ordered: isOrdered })];
-    const state = isSkipped ? "Skipped" : isOrdered ? "Ordered" : !m.owned ? "Wishlist" : m.stockG <= 0 ? "Out of stock" : "Low";
+    const state: Status = isSkipped ? "Skipped" : isOrdered ? "Ordered" : !m.owned ? "Wishlist" : m.stockG <= 0 ? "Out of stock" : "Low";
     return {
       n, m, isSkipped, isOrdered, buyG, packs, cost,
       perGram: cost > 0 ? `${money(cost / buyG)}/g` : null,
@@ -854,7 +876,7 @@ export function ShoppingClient({
           + Add price
         </button>
       ) : null,
-      chip: (
+      chip: !cards ? <StatusIcon status={state} label={state} /> : (
         <span className="num inline-flex h-7 shrink-0 items-center gap-2 whitespace-nowrap rounded-full border border-ink-700 bg-ink-850 px-2.5 text-[11.5px] text-bright">
           <i className="h-1.5 w-1.5 rounded-full" style={{ background: colour }} />
           {state}
@@ -1428,6 +1450,12 @@ export function ShoppingClient({
             ))}
           </ul>
         ) : (
+          <>
+          <ul aria-label="What the status icons mean" className="mb-2 flex flex-wrap gap-x-5 gap-y-2 text-[12.5px] text-dim">
+            {(Object.keys(STATUS) as Status[]).map((s) => (
+              <li key={s} className="flex items-center gap-2"><StatusIcon status={s} />{s}</li>
+            ))}
+          </ul>
           <TableWrap fit tableClassName="!min-w-[960px]">
             <thead>
               <tr>
@@ -1521,6 +1549,7 @@ export function ShoppingClient({
               ))}
             </tbody>
           </TableWrap>
+          </>
         )}
         </PinBar>
 
