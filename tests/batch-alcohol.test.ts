@@ -30,7 +30,8 @@ test("a Production batch draws alcohol, and only a weighed batch's oil is left t
   assert.match(body("saveBatch"), /computeBatchDraw\(formulaId, compoundG, appSettings\.alcoholPricePerG, Math\.max\(0, volumeMl \* density \* units - compoundG\)/);
   assert.ok(!body("saveBatch").includes("concentrateOnly"));
   assert.match(body("recordWeighBatch"), /computeBatchDraw\(data\.formulaId, data\.actualG, appSettings\.alcoholPricePerG\)/);
-  assert.equal(body("recordWeighBatch").match(/concentrateOnly: true/g)?.length, 2, "on insert and on update");
+  assert.match(body("recordWeighBatch"), /toBottle = \{ concentrateOnly: true/);
+  assert.equal(body("recordWeighBatch").match(/\.\.\.toBottle/g)?.length, 2, "on insert and on update");
 });
 
 test("the Production preview counts alcohol once, short rows first", () => {

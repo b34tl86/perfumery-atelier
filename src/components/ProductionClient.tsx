@@ -427,7 +427,7 @@ function LabelDialog({
     labelSheetHtml({
       ...o,
       kind,
-      batch: { code: b.code, date: b.date, volumeMl: b.volumeMl, concentration: b.concentration, formulaName: f.name, formulaVersion: f.version },
+      batch: { code: b.code, date: b.date, volumeMl: Number(b.volumeMl.toFixed(2)), concentration: b.concentration, formulaName: f.name, formulaVersion: f.version },
       readyOn: readyOn(b.date, settings.maturationDays, settings.macerationDays),
       houseName: settings.houseName,
       fontUrl: printBrand(prefs, location.origin).fontUrl,

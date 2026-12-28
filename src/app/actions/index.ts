@@ -1254,8 +1254,9 @@ export async function recordWeighBatch(data: WeighRecordInput) {
     formulaId: data.formulaId,
     code,
     date: todayStr,
-    volumeMl: Number((data.actualG / 0.87).toFixed(1)),
-    concentration: formula.concentration,
+    // Only the concentrate goes on the scale: all of what was weighed is compound, and no alcohol is in it yet.
+    volumeMl: Number((data.actualG / 0.87).toFixed(3)),
+    concentration: 100,
     density: 0.87,
     packagingCost: 0,
     units: 1,
@@ -1268,18 +1269,19 @@ export async function recordWeighBatch(data: WeighRecordInput) {
 
   const price = deductions.reduce((sum, d) => sum + (d.cost ?? 0), 0);
   const oil = batchOilRecord({
-    batch: { id, code, date: todayStr, volumeMl: batchRow.volumeMl, concentration: batchRow.concentration, units: batchRow.units },
+    batch: { id, code, date: todayStr, volumeMl: Number(batchRow.volumeMl.toFixed(1)), concentration: batchRow.concentration, units: batchRow.units },
     formula: { name: formula.name, version: formula.version },
     compoundG: data.actualG,
     materialCost: price,
   });
-  // Only the concentrate was weighed: its bottling, and the alcohol for it, is recorded on the oil.
+  // Its bottling, and the alcohol for it, is recorded on the oil, which starts from the strength the formula is meant for.
+  const toBottle = { concentrateOnly: true, concentratePercent: formula.concentration };
   await db.batch([
     db.insert(batches).values(batchRow),
     db
       .insert(inspiredOils)
-      .values({ ...oil.insert, concentrateOnly: true })
-      .onConflictDoUpdate({ target: inspiredOils.id, set: { ...oil.update, concentrateOnly: true } }),
+      .values({ ...oil.insert, ...toBottle })
+      .onConflictDoUpdate({ target: inspiredOils.id, set: { ...oil.update, ...toBottle } }),
     ...batchDraw(id, deductions, `Weigh bench batch ${code}`),
   ]);
 
