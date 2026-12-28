@@ -30,7 +30,7 @@ import { PinBar } from "./PinBar";
 import { grams, labelize } from "@/lib/format";
 import { ExportMenu } from "./ExportMenu";
 import { amount, costMoney, money } from "@/lib/currency";
-import { calculateMaterialPurchase, calculatePlannedShortfall, preferredOffer } from "@/lib/material-costing";
+import { calculateMaterialPurchase, calculatePlannedShortfall, compareCost, preferredOffer } from "@/lib/material-costing";
 import { levelOf, live, needsBuying, toBuyList } from "@/lib/benchCounts";
 import { liveCopyOf } from "@/lib/formulaHealth";
 import { useBenchPrefs, useCan } from "./bench-prefs";
@@ -106,7 +106,7 @@ function OrderListModal({
       lines.push("─".repeat(Math.min(g.supplier.length + 2, 40)));
       for (const l of g.lines) {
         const packNote = l.packs ? ` (${l.packs} pack${l.packs > 1 ? "s" : ""})` : "";
-        lines.push(`  ${l.ingredient.name}  ·  ${grams(l.buyG)}${packNote}`);
+        lines.push(`  ${l.ingredient.name}  ·  ${grams(l.buyG)}${packNote}  ·  ${l.cost > 0 ? money(l.cost) : "unpriced"}`);
       }
       lines.push("");
     }
@@ -301,7 +301,7 @@ export function ShoppingClient({
   const [supplierFilter, setSupplierFilter] = useState<string>("all");
   const [reasonFilter, setReasonFilter] = useState<string>("all");
   const [familyFilter, setFamilyFilter] = useState<string>("all");
-  const [sortField, setSortField] = useState<"name" | "status" | "shortfall" | "order" | "supplier">("shortfall");
+  const [sortField, setSortField] = useState<"name" | "status" | "shortfall" | "order" | "cost" | "supplier">("shortfall");
   const [sortDir, setSortDir] = useState<"asc" | "desc">("desc");
   const [showOrderModal, setShowOrderModal] = useState(false);
   const [importing, setImporting] = useState(false);
@@ -744,6 +744,13 @@ export function ShoppingClient({
           return calculateMaterialPurchase(n.shortfall, offer).buyG;
         };
         cmp = getOrder(a) - getOrder(b);
+      } else if (sortField === "cost") {
+        const getCost = (n: Need) => {
+          const exp = selectedSuppliers[n.ingredient.id];
+          const offer = exp ? n.ingredient.suppliers.find((o) => o.name === exp) : preferredOffer(n.ingredient);
+          return calculateMaterialPurchase(n.shortfall, offer, n.ingredient.pricePerG).cost;
+        };
+        return compareCost(getCost(a), getCost(b), sortDir === "desc");
       } else if (sortField === "supplier") {
         const getName = (n: Need) => {
           const exp = selectedSuppliers[n.ingredient.id];
@@ -1005,6 +1012,17 @@ export function ShoppingClient({
     const state = isSkipped ? "Skipped" : isOrdered ? "Ordered" : !m.owned ? "Wishlist" : m.stockG <= 0 ? "Out of stock" : "Low";
     return {
       n, m, isSkipped, isOrdered, buyG, packs, cost,
+      perGram: cost > 0 ? `${money(cost / buyG)}/g` : null,
+      addPrice: cost <= 0 && canOpen && can("materials", "edit") ? (
+        <button
+          type="button"
+          onClick={(e) => { e.stopPropagation(); setEditingMaterial(m); }}
+          className="tap relative m-btn rounded-full text-dim hover:text-bright"
+          aria-label={`Add a price for ${m.name}`}
+        >
+          + Add price
+        </button>
+      ) : null,
       chip: (
         <span className="num inline-flex h-7 shrink-0 items-center gap-2 whitespace-nowrap rounded-full border border-ink-700 bg-ink-850 px-2.5 text-[11.5px] text-bright">
           <i className="h-1.5 w-1.5 rounded-full" style={{ background: colour }} />
@@ -1459,7 +1477,7 @@ export function ShoppingClient({
           {cards && (
             <>
               <SortField
-                options={{ shortfall: "Shortfall", name: "Name", status: "Status", order: "Order", supplier: "Supplier" }}
+                options={{ shortfall: "Shortfall", name: "Name", status: "Status", order: "Order", cost: "Cost", supplier: "Supplier" }}
                 sort={sortField}
                 desc={sortDir === "desc"}
                 onSort={handleSort}
@@ -1514,7 +1532,7 @@ export function ShoppingClient({
           </Empty>
         ) : cards ? (
           <ul className="m-cards">
-            {lines.map(({ n, m, isSkipped, isOrdered, buyG, packs, cost, chip, supplier, buttons, skip }, index) => (
+            {lines.map(({ n, m, isSkipped, isOrdered, buyG, packs, cost, perGram, addPrice, chip, supplier, buttons, skip }, index) => (
                 <li
                   key={m.id}
                   id={m.id === focusId ? "shopping-focus" : undefined}
@@ -1553,13 +1571,14 @@ export function ShoppingClient({
                       {chip}
                       <p className="text-[13px] text-dim">
                         {m.owned ? `On hand ${grams(m.stockG)}` : "Not owned yet"} · Short {grams(n.shortfall)} · Buy <span className="text-bright">{grams(buyG)}</span>
-                        {packs > 0 && ` (${packs} ${packs === 1 ? "pack" : "packs"})`}{cost > 0 && ` · ${money(cost)}`} · {n.reasons.join(", ")}
+                        {packs > 0 && ` (${packs} ${packs === 1 ? "pack" : "packs"})`}{cost > 0 ? ` · ${money(cost)} (${perGram})` : " · unpriced"} · {n.reasons.join(", ")}
                       </p>
                     </div>
                   </div>
                   <div className="mt-auto flex flex-wrap items-center gap-2 pt-2" onClick={(e) => e.stopPropagation()}>
                     {buttons}
                     {!isSkipped && supplier}
+                    {!isSkipped && addPrice}
                     {skip}
                   </div>
                 </li>
@@ -1603,13 +1622,13 @@ export function ShoppingClient({
                 <SortTh k="status" sort={sortField} desc={sortDir === "desc"} onSort={handleSort}>Status</SortTh>
                 <SortTh k="shortfall" sort={sortField} desc={sortDir === "desc"} onSort={handleSort} align="right">Short</SortTh>
                 <SortTh k="order" sort={sortField} desc={sortDir === "desc"} onSort={handleSort} align="right">Buy</SortTh>
-                <Th align="right">Cost</Th>
+                <SortTh k="cost" sort={sortField} desc={sortDir === "desc"} onSort={handleSort} align="right">Cost</SortTh>
                 <SortTh k="supplier" className="!pl-4" sort={sortField} desc={sortDir === "desc"} onSort={handleSort}>Supplier</SortTh>
                 <Th align="right"><span className="sr-only">Order</span></Th>
               </tr>
             </thead>
             <tbody>
-              {lines.map(({ n, m, isSkipped, buyG, packs, cost, chip, supplier, buttons, skip }, index) => (
+              {lines.map(({ n, m, isSkipped, buyG, packs, cost, perGram, addPrice, chip, supplier, buttons, skip }, index) => (
                   <Tr
                     key={m.id}
                     id={m.id === focusId ? "shopping-focus" : undefined}
@@ -1645,7 +1664,10 @@ export function ShoppingClient({
                       {grams(buyG)}
                       {!compact && packs > 0 && <div className="text-[11px] text-mute">{packs} {packs === 1 ? "pack" : "packs"}</div>}
                     </Td>
-                    <Td align="right" mono className="text-[12.5px]">{cost > 0 ? money(cost) : <span className="text-mute">unpriced</span>}</Td>
+                    <Td align="right" mono className="text-[12.5px]">
+                      {cost > 0 ? money(cost) : (!isSkipped && addPrice) || <span className="text-mute">unpriced</span>}
+                      {!compact && perGram && <div className="text-[11px] text-mute">{perGram}</div>}
+                    </Td>
                     <Td className="!pl-4" onClick={(e) => e.stopPropagation()}>{supplier}</Td>
                     <Td align="right" onClick={(e) => e.stopPropagation()}>
                       <div className="flex items-center justify-end gap-1.5">{buttons}{skip}</div>

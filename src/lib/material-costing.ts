@@ -41,6 +41,12 @@ export function calculatePlannedShortfall(input: {
   return (input.needsTopUp ? calculateMaterialShortfall(input) : 0) + input.pickedG;
 }
 
+/** Sort order by cost. Unpriced lines come last whichever way it runs: their cost is not known, not low. */
+export function compareCost(a: number, b: number, desc: boolean): number {
+  if (a <= 0 || b <= 0) return Number(a <= 0) - Number(b <= 0);
+  return desc ? b - a : a - b;
+}
+
 /** Round a shortfall up to full packs, then price the grams actually purchased. */
 export function calculateMaterialPurchase(
   shortfallG: number,
