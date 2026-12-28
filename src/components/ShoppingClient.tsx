@@ -899,7 +899,7 @@ export function ShoppingClient({
             <button
               type="button"
               onClick={() => handleToggleOrdered(n)}
-              className={`tap relative m-btn inline-flex w-[34px] shrink-0 items-center justify-center rounded-full !px-0 ${isOrdered ? "m-btn-pill-primary" : "m-bevel-raised m-btn-sec text-bright"}`}
+              className={`tap relative m-btn inline-flex w-[34px] shrink-0 items-center justify-center rounded-full !px-0 ${isOrdered ? "!border !border-jade bg-ink-850 text-jade" : "m-bevel-raised m-btn-sec text-bright"}`}
               title={isOrdered ? "Unmark ordered" : "Mark ordered"}
               aria-label={`Ordered: ${m.name}`}
               aria-pressed={isOrdered}
@@ -925,7 +925,7 @@ export function ShoppingClient({
         <button
           type="button"
           onClick={() => handleToggleSkip(m.id, m.name)}
-          className="tap relative m-btn ml-auto rounded-full text-mute hover:text-bright"
+          className="tap relative m-btn ml-auto rounded-full !px-1.5 text-mute hover:text-bright"
           title="Leave this material out until you restore it"
           aria-label={`Skip ${m.name}`}
         >
@@ -1490,7 +1490,7 @@ export function ShoppingClient({
                         </span>
                       </Td>
                     )}
-                    <Td className="max-w-[260px]">
+                    <Td className="max-w-[216px]">
                       <div className="flex items-center gap-3">
                         <PhotoTile id={m.id} version={photos[m.id]} family={m.family} />
                         <div className="min-w-0">
