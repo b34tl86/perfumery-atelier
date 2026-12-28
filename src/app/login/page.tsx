@@ -30,7 +30,7 @@ export default async function LoginPage({
 
   if (devLoginEnabled()) {
     return (
-      <AuthShell title="Local development">
+      <AuthShell title="Local development" sleeps>
         <form action={devSignIn} className="flex flex-col gap-4">
           <input type="hidden" name="next" value={typeof next === "string" ? next : ""} />
           <AuthNotice>Running under npm run dev with ATELIER_DEV_LOGIN=1. Nothing is stored.</AuthNotice>
@@ -54,7 +54,7 @@ export default async function LoginPage({
   if (accounts === 0) redirect("/register");
 
   return (
-    <AuthShell title="Sign in" step={1}>
+    <AuthShell title="Welcome back" lede="Sign in to your account." step={1} sleeps>
       <SignInForm next={typeof next === "string" ? next : ""} />
     </AuthShell>
   );

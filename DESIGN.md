@@ -275,7 +275,7 @@ The sidebar groups are Library, Formulation, Make and System, with 11px items, a
 - **Do** keep text at 11px or above.
 
 ### Don't:
-- **Don't** make it look like luxury-brand marketing: no hero photography, gloss or style that outranks the figures.
+- **Don't** make it look like luxury-brand marketing: no hero photography, gloss or style that outranks the figures. One exception: the screens before sign-in show a photograph of a perfumer's desk by lamplight (`LampScene`, `lamp.css`). No figures are shown there, and it never appears inside the app.
 - **Don't** make it look like a generic SaaS admin: no blue primary buttons, white cards or template dashboards.
 - **Don't** introduce a brand hue or recolour status to decorate.
 - **Don't** add ambient drop shadows to cards.

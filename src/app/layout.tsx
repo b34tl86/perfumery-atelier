@@ -20,6 +20,7 @@ import { Shell } from "@/components/Shell";
 import { PWARegister } from "@/components/PWARegister";
 import { PrivacyProvider } from "@/components/PrivacyProvider";
 import "./globals.css";
+import "./lamp.css";
 
 /** The Mullion working & display face: thin hero figures, crisp titles, clean UI. */
 const outfit = Outfit({

@@ -558,14 +558,6 @@ body.privacy-mode [data-amount] {
   user-select: none;
 }
 
-/* ── Sign-in figure ───────────────────────────────────────────────── *
- * The three evaporation curves draw themselves once. Paths carry
- * pathLength="1", so the same keyframes fit every curve. */
-@keyframes dry-down {
-  from { stroke-dashoffset: 1; }
-  to   { stroke-dashoffset: 0; }
-}
-
 /* ── Touch targets ────────────────────────────────────────────────── *
  * The tables are dense on purpose, so their row controls are small. On a
  * touch screen a control with the tap class keeps its size but answers a finger

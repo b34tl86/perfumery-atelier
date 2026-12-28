@@ -1,0 +1,103 @@
+/* The perfumer's desk behind the screens before sign-in: components/LampScene.
+ * The one place in the app with a photograph (DESIGN.md). Always dark,
+ * whichever scheme the visitor chose, so it carries its own tokens. */
+.lamp {
+  /* The white bulb: it lights the desk, the mist and the form. */
+  --g: 240 243 255;
+  --color-bright: #f7efe3;
+  --color-dim: #c9baa7;
+  --color-mute: #a39380;
+  --color-ink-900: #17130b;
+  --color-ink-500: #7a6552;
+  --color-jade: rgb(var(--g));
+  position: fixed;
+  inset: 0;
+  z-index: 100;
+  overflow: hidden auto;
+  overscroll-behavior: contain;
+  background: #080604;
+  color: var(--color-bright);
+}
+
+/* Stays put while a long form scrolls over it. */
+.lamp-hold { position: sticky; top: 0; height: 0; }
+.lamp-scene { position: relative; height: 100dvh; overflow: hidden; }
+.lamp-scene img { position: absolute; inset: 0; width: 100%; height: 100%; max-width: none; object-fit: cover; object-position: 8% 60%; }
+.lamp-lit { position: absolute; inset: 0; isolation: isolate; background: #080604; transition: opacity 0.45s; }
+.lamp-lit img { filter: saturate(0.7); }
+.lamp-lit::after { content: ""; position: absolute; inset: 0; background: #d3e2ff; mix-blend-mode: multiply; }
+.lamp[data-lamp="off"] .lamp-lit { opacity: 0; }
+.lamp[data-lamp="on"][data-struck] .lamp-lit { transition: none; animation: lamp-warm 0.5s; }
+@keyframes lamp-warm {
+  0% { opacity: 0; }
+  12% { opacity: 0.75; }
+  22% { opacity: 0.3; }
+  45% { opacity: 0.85; }
+  60% { opacity: 0.7; }
+  100% { opacity: 1; }
+}
+
+.lamp-clip { position: absolute; overflow: hidden; pointer-events: none; }
+.lamp-clip canvas { position: absolute; inset: 0; width: 100%; height: 100%; transition: filter 0.4s; }
+.lamp[data-lamp="off"] .lamp-clip canvas { filter: brightness(0.4); }
+.lamp-mist { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+.lamp-cord {
+  position: absolute;
+  width: 72px;
+  height: 88px;
+  margin: -44px 0 0 -36px;
+  border-radius: 50%;
+  cursor: grab;
+  touch-action: none;
+}
+.lamp-cord:active { cursor: grabbing; }
+.lamp :focus-visible { outline: 2px solid rgb(var(--g)); outline-offset: 3px; }
+.lamp-hint {
+  position: absolute;
+  transform: translateX(-50%);
+  white-space: nowrap;
+  font-size: 17px;
+  text-shadow: 0 1px 8px #000, 0 0 2px #000;
+  pointer-events: none;
+  transition: opacity 0.3s;
+}
+.lamp[data-lamp="on"] .lamp-hint, .lamp-scene:has(.lamp-cord:active) .lamp-hint { opacity: 0; }
+/* Without its script there is no chain to pull. */
+.lamp:not([data-ready]) :is(.lamp-cord, .lamp-hint) { visibility: hidden; }
+
+/* The empty part lets a pull or a tap through to the lamp behind it. */
+.lamp-main {
+  position: relative;
+  display: grid;
+  align-items: center;
+  justify-items: end;
+  min-height: 100dvh;
+  padding: 72px clamp(24px, 6vw, 110px) max(28px, env(safe-area-inset-bottom));
+  pointer-events: none;
+}
+.lamp-card {
+  width: min(400px, 100%);
+  min-width: 0;
+  padding: 28px;
+  border: 1px solid rgb(var(--g) / 0.28);
+  border-radius: 20px;
+  background: linear-gradient(160deg, rgb(38 28 21 / 0.93), rgb(17 12 9 / 0.95));
+  box-shadow: inset 0 1px 0 rgb(255 240 215 / 0.14), 0 30px 70px rgb(0 0 0 / 0.73);
+  pointer-events: auto;
+  transition: opacity 0.45s 0.1s, transform 0.45s 0.1s, visibility 0s;
+}
+.lamp[data-lamp="off"] .lamp-card { visibility: hidden; opacity: 0; transform: translateX(24px); transition-delay: 0.1s, 0.1s, 0.55s; }
+.lamp-card input:not([type="checkbox"]) { border: 1px solid #7a6552; border-radius: 12px; background: #120d09; }
+.lamp-card input:not([type="checkbox"]):focus { border-color: rgb(var(--g)); box-shadow: 0 0 0 3px rgb(var(--g) / 0.2); }
+.lamp-card input[type="checkbox"] { accent-color: rgb(var(--g)); }
+.lamp-card [type="submit"] { min-height: 50px; border-radius: 12px; background: rgb(var(--g)); box-shadow: none; color: #17130b; font-size: 16px; font-weight: 600; }
+.lamp-card [type="submit"]:hover { filter: brightness(1.08); }
+
+@media (max-aspect-ratio: 1/1) {
+  .lamp-scene img { object-position: 25% 0; }
+  .lamp-main { align-items: start; justify-items: center; padding: 44svh 16px max(28px, env(safe-area-inset-bottom)); }
+  .lamp-card { padding: 22px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .lamp *, .lamp *::after { animation: none !important; transition: none !important; }
+}
