@@ -36,6 +36,10 @@ export function batchCosting(b: Batch, now: Component[] | undefined, ingredients
 /** One line as weighed on the bench. */
 export type Reading = { refId: string; kind: "ingredient" | "accord"; dilution?: number | null; actualG: number };
 
+/** What was weighed is a formula too: its parts are the grams on the scale. */
+export const weighedComponents = (readings: Reading[]): Component[] =>
+  readings.map((r) => ({ refId: r.refId, kind: r.kind, parts: r.actualG, dilution: r.dilution ?? undefined }));
+
 export function batchRecord(input: {
   formula: { name: string; version: number; components: Component[] };
   ingredients: Ingredient[];
@@ -46,10 +50,7 @@ export function batchRecord(input: {
   readings?: Reading[];
 }): BatchRecord {
   const { formula, ingredients, accords, alcoholPricePerG, rates, readings } = input;
-  // What was weighed is a formula too: its parts are the grams on the scale.
-  const components: Component[] = readings?.length
-    ? readings.map((r) => ({ refId: r.refId, kind: r.kind, parts: r.actualG, dilution: r.dilution ?? undefined }))
-    : formula.components;
+  const components = readings?.length ? weighedComponents(readings) : formula.components;
   const analysis = analyseFormula(components, ingredients, accords, { concentration: 100, alcoholPricePerG });
   return {
     name: formula.name,

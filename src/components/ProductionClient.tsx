@@ -45,6 +45,7 @@ import { labelValues, resolveTitle, type TitleOil } from "@/lib/labelFields";
 import type { LabelTemplate } from "@/lib/labelTemplate";
 import type { AssetInfo } from "./LabelPreview";
 import { LabelPrintDialog, type BuiltInLabel } from "./LabelPrintDialog";
+import { IfraCheck } from "./IfraCheck";
 import { InternalNameField } from "./InternalNameField";
 import { amount, costMoney, exportAmount, fromShown, money, shownCode, toShown } from "@/lib/currency";
 
@@ -490,6 +491,8 @@ function BatchForm({
   const [units, setUnits] = useState(1);
   const [skipStock, setSkipStock] = useState(false);
   const [refused, setRefused] = useState("");
+  /** The recipe and strength the server refused as over a limit, when this screen had not seen it. */
+  const [askedFor, setAskedFor] = useState("");
 
   const formula = formulas.find((f) => f.id === formulaId);
   const totalBatchG = volumeMl * density * units;
@@ -497,14 +500,15 @@ function BatchForm({
   const alcoholG = Math.max(0, totalBatchG - compoundG);
   const alcohol = findAlcoholIngredient(ingredients);
 
+  const analysis = useMemo(
+    () => (formula ? analyseFormula(formula.components, ingredients, accords, { concentration, alcoholPricePerG: settings.alcoholPricePerG }) : null),
+    [formula, ingredients, accords, concentration, settings.alcoholPricePerG],
+  );
+  const dose = `${formulaId}-${concentration}`;
   const draw = useMemo(() => {
-    if (!formula) return [];
-    const analysis = analyseFormula(formula.components, ingredients, accords, {
-      concentration,
-      alcoholPricePerG: settings.alcoholPricePerG,
-    });
+    if (!analysis) return [];
     return stockDraw(analysis, compoundG, alcohol && alcoholG > 0 ? { ingredient: alcohol, grams: alcoholG } : undefined, bottles);
-  }, [formula, ingredients, accords, concentration, compoundG, alcohol, alcoholG, settings.alcoholPricePerG, bottles]);
+  }, [analysis, compoundG, alcohol, alcoholG, bottles]);
 
   const shortages = draw.filter((d) => d.short);
   const short = skipStock ? 0 : shortages.length;
@@ -517,7 +521,10 @@ function BatchForm({
         try {
           const res = await saveBatch(fd);
           if (res.ok) onDone();
-          else setRefused(res.error);
+          else {
+            setRefused(res.error);
+            if (res.overLimit) setAskedFor(dose);
+          }
         } catch (err) {
           unstable_rethrow(err);
           setRefused("No answer from the app. Reload and look whether the batch is in the list before you record it again.");
@@ -608,6 +615,13 @@ function BatchForm({
           <input name="notes" placeholder="Maceration, filtration, observations." />
         </div>
       </div>
+
+      {analysis && (
+        <div className="border-t border-ink-700 px-3 py-2.5">
+          {/* A new key for another recipe or strength, so a tick given for one does not carry over. */}
+          <IfraCheck key={dose} analysis={analysis} strength={`${n1(concentration)}%`} asked={askedFor === dose} confirm={{ name: "overLimitOk", value: "1", required: true }} />
+        </div>
+      )}
 
       {formula && (
         <div className="border-t border-ink-700 px-3 py-2">

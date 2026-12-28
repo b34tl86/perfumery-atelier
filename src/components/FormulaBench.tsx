@@ -1023,6 +1023,7 @@ export function FormulaBench({
         formulaId={formula.id}
         saveId={`formula-${formula.id}`}
         recordHref={`/production?formula=${formula.id}`}
+        limits={{ ingredients, accords, concentration }}
         onRescale={setBatchSize}
       />
 

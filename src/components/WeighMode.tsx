@@ -7,6 +7,11 @@ import { Button, Empty, NoteTag } from "./ui";
 import { grams, n1, n2 } from "@/lib/format";
 import { useBenchPrefs, useCan } from "./bench-prefs";
 import { recordWeighBatch } from "@/app/actions";
+import type { Accord, Ingredient } from "@/db/schema";
+import { batchIfra } from "@/lib/batchIfra";
+import { weighedComponents } from "@/lib/batchRecord";
+import { analyseFormula } from "@/lib/calc";
+import { IfraCheck } from "./IfraCheck";
 import { gramsIn, loadProgress, makeProgress, restoreProgress, sameGrams, scaleUp, storeProgress, type WeighProgress } from "@/lib/weighProgress";
 
 /** One thing to weigh, in the order it will be weighed. */
@@ -41,6 +46,8 @@ interface WeighModeProps {
   /** What the progress is saved under in this browser: one weigh per formula or accord. */
   saveId: string;
   recordHref: string;
+  /** What the IFRA limits are checked with before a batch is recorded, at the strength it is to be bottled at. */
+  limits?: { ingredients: Ingredient[]; accords: Accord[]; concentration: number };
   /** Grows the whole batch so an overdosed line becomes correct in ratio. */
   onRescale: (nextBatchSize: number) => void;
 }
@@ -98,6 +105,7 @@ function WeighSession({
   formulaId,
   saveId,
   recordHref,
+  limits,
   onRescale,
 }: WeighModeProps) {
   // The balance's precision, from Settings. Stock is still kept to the milligram.
@@ -195,6 +203,18 @@ function WeighSession({
   }
 
   const [recordingOpen, setRecordingOpen] = useState(false);
+  const [overLimitOk, setOverLimitOk] = useState(false);
+  /** The server found it over a limit when this screen had not. */
+  const [asked, setAsked] = useState(false);
+  const readings = rows.map((r) => ({
+    refId: r.refId ?? r.key.split("-")[0],
+    kind: (r.kind ?? (r.isAccord ? "accord" : "ingredient")) as "ingredient" | "accord",
+    dilution: r.dilution,
+    targetG: r.targetG,
+    actualG: r.weighed,
+  }));
+  const weighed = recordingOpen && limits ? analyseFormula(weighedComponents(readings), limits.ingredients, limits.accords, { concentration: limits.concentration }) : null;
+  const unconfirmed = !overLimitOk && (asked || (!!weighed && batchIfra(weighed).over.length > 0));
   const [batchCode, setBatchCode] = useState("");
   const [deductStock, setDeductStock] = useState(true);
   const [batchNotes, setBatchNotes] = useState("");
@@ -212,6 +232,8 @@ function WeighSession({
     setBatchNotes(`Weighed at scale bench. Target: ${g(batchSize)}, Weighed: ${g(totalWeighed)}`);
     setRecordError(null);
     setRecordSuccess(null);
+    setOverLimitOk(false);
+    setAsked(false);
     setRecordingOpen(true);
   }
 
@@ -221,20 +243,13 @@ function WeighSession({
     setRecordError(null);
 
     try {
-      const readings = rows.map((r) => ({
-        refId: r.refId ?? r.key.split("-")[0],
-        kind: (r.kind ?? (r.isAccord ? "accord" : "ingredient")) as "ingredient" | "accord",
-        dilution: r.dilution,
-        targetG: r.targetG,
-        actualG: r.weighed,
-      }));
-
       const res = await recordWeighBatch({
         formulaId,
         batchCode: batchCode.trim() || defaultBatchCode,
         targetG: batchSize,
         actualG: totalWeighed,
         skipStock: !deductStock,
+        overLimitOk,
         notes: batchNotes.trim(),
         readings,
       });
@@ -244,6 +259,7 @@ function WeighSession({
         setRecordSuccess({ batchId: res.batchId, batchCode: res.batchCode ?? batchCode });
       } else {
         setRecordError(res.error || "Failed to record production batch.");
+        if ("overLimit" in res) setAsked(true);
       }
     } catch (err) {
       setRecordError(err instanceof Error ? err.message : "Error recording batch.");
@@ -558,7 +574,7 @@ function WeighSession({
                 type="button"
                 variant="primary"
                 onClick={handleRecordBatch}
-                disabled={submitting}
+                disabled={submitting || unconfirmed}
               >
                 {submitting ? "Recording…" : "Confirm & Save Batch"}
               </Button>
@@ -612,6 +628,15 @@ function WeighSession({
                   </div>
                 </div>
               </div>
+
+              {weighed && limits && (
+                <IfraCheck
+                  analysis={weighed}
+                  strength={`${n1(limits.concentration)}%, the strength this formula is meant for`}
+                  asked={asked}
+                  confirm={{ checked: overLimitOk, onChange: (e) => setOverLimitOk(e.target.checked) }}
+                />
+              )}
 
               {/* Batch Code Field */}
               <div className="space-y-1.5">

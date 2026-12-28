@@ -24,11 +24,12 @@ stub("../src/lib/auth", { requireAccess: allowed, requireAny: allowed, requireOw
 let photos: Map<string, string>;
 let line: { parts: number | null; dilution: number };
 let stock: number;
+let ifraLimit: number | null;
 let deductions: { ingredientId: string; grams: number; takenG?: number }[];
 let writes: string[];
 beforeEach(() => {
   photos = new Map();
-  [line, stock, writes] = [{ parts: 10, dilution: 100 }, 100, []];
+  [line, stock, ifraLimit, writes] = [{ parts: 10, dilution: 100 }, 100, null, []];
   deductions = [{ ingredientId: "m", grams: 5, takenG: 5 }];
 });
 
@@ -40,7 +41,7 @@ const row = (table: PgTable, values: Record<string, unknown>) =>
 
 function answer(query: string, params: string[]): unknown[][] {
   const from = /^select [\s\S]* from "(\w+)"/.exec(query)?.[1];
-  if (from === "ingredients") return /^select "id" from/.test(query) ? [["x"]] : [row(schema.ingredients, { id: "m", name: "M", owned: true, stockG: stock, pricePerG: 1, dilution: 100 })];
+  if (from === "ingredients") return /^select "id" from/.test(query) ? [["x"]] : [row(schema.ingredients, { id: "m", name: "M", owned: true, stockG: stock, pricePerG: 1, dilution: 100, ifraLimit })];
   if (from === "inspired_oils") return [["x"]];
   if (from === "formulas") return params.includes("f") ? [row(schema.formulas, { id: "f", name: "F", version: 1, concentration: 20, components: [{ kind: "ingredient", refId: "m", ...line }] })] : [];
   if (from === "batches") return [row(schema.batches, { id: "b", formulaId: "f", code: "B", date: "2026-01-01", volumeMl: 50, concentration: 20, density: 0.87, packagingCost: 0, units: 1, deductions })];
@@ -181,4 +182,24 @@ test("a formula's own lines cannot add stock", async () => {
 test("receiving an order needs a real amount", async () => {
   for (const grams of [Number.NaN, Number.POSITIVE_INFINITY, -1, 0]) assert.equal((await actions.receiveOrder("m", grams)).ok, false);
   assert.deepEqual(writes, []);
+});
+
+test("a batch over an IFRA limit is written only once somebody confirmed it", async () => {
+  ifraLimit = 25;
+  const form = (over: Record<string, string>) => {
+    const fd = new FormData();
+    for (const [k, v] of Object.entries({ formulaId: "f", code: "L", volumeMl: "50", concentration: "20", density: "1", units: "1", ...over })) fd.set(k, v);
+    return fd;
+  };
+  const weighed = (overLimitOk?: boolean) => actions.recordWeighBatch({ formulaId: "f", targetG: 2, actualG: 2, overLimitOk });
+  assert.deepEqual(await actions.saveBatch(form({})), { ok: true }, "20% of the product is under 25");
+  writes = [];
+  const refused = await actions.saveBatch(form({ concentration: "30" }));
+  assert.ok(!refused.ok && refused.overLimit && /M\. Nothing was recorded/.test(refused.error));
+  ifraLimit = 10;
+  assert.ok("overLimit" in (await weighed()));
+  assert.deepEqual(writes, []);
+  assert.deepEqual(await actions.saveBatch(form({ concentration: "30", overLimitOk: "1" })), { ok: true });
+  assert.ok((await weighed(true)).ok);
+  assert.ok((writes as string[]).some((q) => q.startsWith('insert into "batches"')));
 });
