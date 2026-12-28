@@ -6,6 +6,7 @@ import { useCan } from "./bench-prefs";
 import { moduleOf } from "@/lib/permissions";
 import { KIND_LABEL, clickRow, type DeletedKind, type DeletedRow } from "@/lib/deletedItems";
 import { Button, DeleteConfirmModal, Empty, PageHeader, Panel, SearchInput, SelectionBar, TableWrap, Td, Th, Tr } from "./ui";
+import { PinBar } from "./PinBar";
 
 const ALL_KINDS: DeletedKind[] = ["ingredients", "formulas", "accords", "inspiredOils"];
 const PLURAL: Record<DeletedKind, string> = {
@@ -121,7 +122,7 @@ export function DeletedClient({ rows, canEraseMaterials }: { rows: DeletedRow[];
       </p>
 
       <Panel>
-        <div className="flex flex-wrap items-end gap-2 border-b border-ink-700 px-3 py-2">
+        <div className="pin-menu flex flex-wrap items-end gap-2 border-b border-ink-700 px-3 py-2">
           <div className="min-w-[180px] flex-1">
             <label>Search</label>
             <SearchInput value={q} onChange={(e) => setQ(e.target.value)} onClear={() => setQ("")} placeholder="Name of a deleted item…" />
@@ -156,6 +157,7 @@ export function DeletedClient({ rows, canEraseMaterials }: { rows: DeletedRow[];
           </p>
         )}
 
+        <PinBar title="Deleted items" search={q} onSearch={setQ} placeholder="Name of a deleted item…">
         {rows.length === 0 ? (
           <Empty>Nothing has been deleted. Anything you delete is kept here and can be restored.</Empty>
         ) : shown.length === 0 ? (
@@ -247,6 +249,7 @@ export function DeletedClient({ rows, canEraseMaterials }: { rows: DeletedRow[];
             </tbody>
           </TableWrap>
         )}
+        </PinBar>
       </Panel>
 
       {chosen.length > 0 && (

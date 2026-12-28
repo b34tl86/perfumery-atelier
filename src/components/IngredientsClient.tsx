@@ -39,6 +39,7 @@ import {
   ViewSwitch,
   type ViewMode,
 } from "./ui";
+import { PinBar } from "./PinBar";
 import { NOTES, grams, labelize, n1, type MaterialView } from "@/lib/format";
 import { familyNames, typeNames } from "@/lib/materialLists";
 import { isBelowLevel, isLowStock, isRetestDue, levelOf } from "@/lib/benchCounts";
@@ -555,6 +556,7 @@ export function IngredientsClient({
           </div>
         </div>
 
+        <PinBar title="Materials" search={q} onSearch={handleSearchChange} placeholder="name, CAS, supplier, origin, tag, descriptor…">
         {rows.length === 0 ? (
           <Empty>No materials match. Adjust the filters{canEdit && ", or add one"}.</Empty>
         ) : view === "cards" ? (
@@ -740,6 +742,7 @@ export function IngredientsClient({
             </tbody>
           </TableWrap>
         )}
+        </PinBar>
 
         
         {totalPages > 1 && (

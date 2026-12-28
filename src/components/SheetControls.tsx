@@ -60,7 +60,7 @@ export function SheetControls({
     }`;
 
   return (
-    <div className="m-toolbar mx-[18px] mb-2 mt-1 flex flex-wrap items-center text-xs">
+    <div className="m-toolbar mx-[18px] [--menu-side:18px] mb-2 mt-1 flex flex-wrap items-center text-xs">
       {/* Find and order the lines. */}
       <SearchInput
         id={`${noun}-search`}

@@ -34,6 +34,7 @@ import {
   menuItem,
   NumberInput,
 } from "./ui";
+import { PinBar } from "./PinBar";
 import { grams, n1 } from "@/lib/format";
 import { ExportMenu } from "./ExportMenu";
 import { amount } from "@/lib/currency";
@@ -231,6 +232,7 @@ export function ProductionClient({
           </div>
         </div>
 
+        <PinBar title="Production" search={query} onSearch={setQuery} placeholder="Search batch code, formula, status…">
         {shown.length === 0 ? (
           <Empty>{rows.length === 0 ? "No batches recorded yet." : "No matching batches."}</Empty>
         ) : (
@@ -294,6 +296,7 @@ export function ProductionClient({
             })}
           </ul>
         )}
+        </PinBar>
       </section>
 
       <details className="ov-card px-6 py-4">

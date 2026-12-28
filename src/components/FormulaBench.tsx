@@ -55,6 +55,7 @@ import {
   UndoToastBottom,
   NumberInput,
 } from "./ui";
+import { PinBar } from "./PinBar";
 import { STATUSES, grams, labelize, n1, n2 } from "@/lib/format";
 import { costMoney, money } from "@/lib/currency";
 
@@ -1187,6 +1188,7 @@ export function FormulaBench({
                 </label>
               }
             />
+            <PinBar title={formula.name} search={searchQuery} onSearch={setSearchQuery} placeholder="Filter materials..." className="px-[18px]">
             {components.length === 0 ? (
               <Empty>Nothing dosed yet.{canEdit && " Add a material or an accord below."}</Empty>
             ) : (
@@ -1626,6 +1628,7 @@ export function FormulaBench({
                 </tbody>
               </TableWrap>
             )}
+            </PinBar>
 
             {diffMode && diffTarget && removedComponents.length > 0 && (
               <div className="border-t border-danger/30 bg-danger/15 p-3 space-y-2">

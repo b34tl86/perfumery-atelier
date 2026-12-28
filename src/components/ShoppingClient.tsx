@@ -26,6 +26,7 @@ import {
   UndoToastBottom,
   NumberInput,
 } from "./ui";
+import { PinBar } from "./PinBar";
 import { grams, labelize } from "@/lib/format";
 import { ExportMenu } from "./ExportMenu";
 import { amount, costMoney, money } from "@/lib/currency";
@@ -1504,6 +1505,7 @@ export function ShoppingClient({
           </div>
         )}
 
+        <PinBar title="Shopping" search={materialSearch} onSearch={(v) => { setMaterialSearch(v); setPage(1); }} placeholder="Filter material…">
         {filteredNeeds.length === 0 ? (
           <Empty>
             {needs.length === 0
@@ -1653,6 +1655,7 @@ export function ShoppingClient({
             </tbody>
           </TableWrap>
         )}
+        </PinBar>
 
         {/* Table footer total */}
         {needs.length > 0 && (

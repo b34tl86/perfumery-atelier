@@ -36,6 +36,7 @@ import {
   ViewSwitch,
   type ViewMode,
 } from "./ui";
+import { PinBar } from "./PinBar";
 import { useCompactRows } from "./compact-rows-store";
 import { CLASSIFICATIONS, STATUSES, ago, labelize, n1 } from "@/lib/format";
 import { familyNames } from "@/lib/materialLists";
@@ -607,6 +608,7 @@ export function LibraryClient({
 
         {creating && renderCreateForm()}
 
+        <PinBar title={tab === "accords" ? "Accords" : tab === "formulas" ? "Formulas" : "Library"} search={search} onSearch={(v) => { setSearch(v); setPage(1); }} placeholder={`Search ${tab}…`}>
         {filtered.length === 0 ? (
           <Empty>No items match your criteria.</Empty>
         ) : viewMode === "cards" ? (
@@ -788,6 +790,7 @@ export function LibraryClient({
             </tbody>
           </TableWrap>
         )}
+        </PinBar>
       
         {totalPages > 1 && (
           <div className="flex items-center justify-between border-t border-ink-700 px-3 py-2 text-xs">

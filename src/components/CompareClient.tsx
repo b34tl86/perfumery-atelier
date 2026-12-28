@@ -24,6 +24,7 @@ import {
   ToolField,
   Tr,
 } from "./ui";
+import { PinBar } from "./PinBar";
 import { labelize, n1, n2 } from "@/lib/format";
 import { costMoney, money } from "@/lib/currency";
 
@@ -223,6 +224,7 @@ export function CompareClient({
               <IdTag>{rows.length} rows</IdTag>
             </div>
             <p className="text-[12px] text-mute">“Shifted” means the dose is untouched and its share moved because the rest changed.</p>
+            <PinBar title="Material share delta" search={q} onSearch={setQ} placeholder="Search material or change…">
             <TableWrap fit tableClassName="!min-w-[620px]">
               <thead>
                 <tr>
@@ -249,6 +251,7 @@ export function CompareClient({
               </tbody>
             </TableWrap>
             {rows.length === 0 && <Empty>No matching changes.</Empty>}
+            </PinBar>
           </section>
 
           <div className="m-kpis">

@@ -22,6 +22,7 @@ import {
   type ViewMode,
   NumberInput,
 } from "./ui";
+import { PinBar } from "./PinBar";
 import { SYMBOL, amount, costMoney, money } from "@/lib/currency";
 import type { Column } from "@/lib/export";
 import { ExportMenu } from "./ExportMenu";
@@ -437,6 +438,7 @@ export function InspiredOilsClient({
               <ViewSwitch view={view} onChange={setView} compact={compact} onCompact={setCompactRows} />
             </div>
           </div>
+          <PinBar title="Inspired oils" search={search} onSearch={handleSearchChange} placeholder="Search by name, internal name or supplier…">
           {view === "cards" ? (
           <div className="m-cards">
             {paginatedRows.map((oil) => {
@@ -636,6 +638,7 @@ export function InspiredOilsClient({
             </tbody>
           </TableWrap>
           )}
+          </PinBar>
           {totalPages > 1 && (
             <div className="flex items-center justify-between border-t border-ink-700 pt-3 text-xs">
               <div className="text-mute">
