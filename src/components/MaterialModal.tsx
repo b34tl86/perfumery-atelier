@@ -450,7 +450,7 @@ function MaterialView({
                       <div className="num shrink-0 text-right">
                         <div className="text-bright">{each > 0 ? `${costMoney(each, 0, { decimals: 2 })}/g` : "No price"}</div>
                         {each > 0 && (o.sourceAmount ?? 0) > 0 && (
-                          <div className="text-[11.5px] text-mute">
+                          <div data-money className="text-[11.5px] text-mute">
                             {o.sourceAmount} {o.sourceCurrency || "AED"} / {o.packSizeG || 1} g
                           </div>
                         )}

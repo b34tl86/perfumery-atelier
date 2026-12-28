@@ -2,11 +2,11 @@
 "use client";
 
 import { useEffect } from "react";
-import { BASE, shownCode } from "@/lib/currency";
+import { hasMoney } from "@/lib/currency";
 
 /**
- * Finds every text that names an amount, in AED or the currency shown, for the
- * stylesheet to hide. The page itself is left as it is: React keeps hold of
+ * Finds every text that names an amount, in any currency, for the stylesheet to
+ * hide, and any figure marked data-money because its currency stands elsewhere. The page itself is left as it is: React keeps hold of
  * the nodes it drew, and fails when one was moved. A browser without
  * highlights gets a mark on the element around the text instead.
  */
@@ -16,7 +16,7 @@ function hideAmounts() {
     const walk = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
     while (walk.nextNode()) {
       const node = walk.currentNode as Text;
-      if (node.data.includes(`${BASE} `) || node.data.includes(`${shownCode()} `)) found.push(node);
+      if (hasMoney(node.data) || node.parentElement?.closest("[data-money]")) found.push(node);
     }
   }
   if ("highlights" in CSS) {

@@ -1,15 +1,18 @@
 import { aiChoices, savedKeys } from "@/lib/aiWrapper";
 import { isOwner, permissionsOf, requireSession } from "@/lib/auth";
 import { allows } from "@/lib/permissions";
-import { getSettings, listAccords, listBrandAssets, listIngredients, toClientSettings } from "@/db/queries";
-import { CURRENCY_COOKIE, currencyOf, BASE, CURRENCIES, FALLBACK_RATES } from "@/lib/currency";
+import { getFormula, getSettings, listAccords, listBatches, listBrandAssets, listIngredients, toClientSettings } from "@/db/queries";
+import { CURRENCY_COOKIE, LOOK_COOKIE, currencyOf, lookOf, BASE, CURRENCIES, FALLBACK_RATES } from "@/lib/currency";
 import { getRates, listRates } from "@/lib/fx";
+import { batchCosting } from "@/lib/batchRecord";
+import { isPriced } from "@/lib/material-costing";
 import { LIST_KEYS, listRows, parseLists, type ListKey, type ListRow } from "@/lib/materialLists";
 import { listOpenInvites } from "@/lib/invites";
 import { listUsers } from "@/lib/users";
 import { DEFAULT_LOOKUP, parseLookup } from "@/lib/lookupSettings";
 import { parseSuppliers, supplierRows } from "@/lib/suppliers";
 import { cookies } from "next/headers";
+import type { MoneyExample } from "@/components/ValuationPanel";
 import { SettingsClient } from "@/components/SettingsClient";
 import { ACCENT_COOKIE, accentOf, schemeOf, THEME_COOKIE } from "@/lib/theme";
 
@@ -52,6 +55,21 @@ export default async function SettingsPage() {
     };
   });
 
+  // Real figures to try a currency on, of what this person may see.
+  const may = permissionsOf(account);
+  const [batch] = await (allows(may, "production", "view") ? listBatches() : []);
+  const material = ingredients.find((i) => isPriced(i) && i.stockG > 0) ?? ingredients.find((i) => isPriced(i));
+  const examples: MoneyExample[] = [];
+  if (material && allows(may, "materials", "view")) examples.push({ label: `${material.name}, 1 g`, aed: material.pricePerG });
+  if (batch) {
+    // Deleted rows too, or an old batch's estimate would leave a line out.
+    const [formula, all, allAccords] = batch.made ? [] : await Promise.all([getFormula(batch.formulaId), listIngredients(true), listAccords(true)]);
+    const { costing, unpriced } = batchCosting(batch, formula?.components, all ?? [], allAccords ?? [], settings.alcoholPricePerG);
+    examples.push({ label: `Batch ${batch.code}`, aed: costing.totalCost, unpriced, rates: batch.made?.rates });
+  }
+  if (allows(may, "materials", "view"))
+    examples.push({ label: "Total stock value", aed: ingredients.reduce((s, i) => s + i.stockG * i.pricePerG, 0), unpriced: ingredients.filter((i) => i.stockG > 0 && !isPriced(i)).length });
+
   const aiGatewayConnected = owner && !!(
     process.env.OMNIROUTE_API_KEY ||
     aiChoices(savedKeys(settings)).length
@@ -76,6 +94,8 @@ export default async function SettingsPage() {
       brandAssets={brandAssets}
       scheme={schemeOf(jar.get(THEME_COOKIE)?.value)}
       currency={currencyOf(jar.get(CURRENCY_COOKIE)?.value)}
+      look={lookOf(jar.get(LOOK_COOKIE)?.value)}
+      examples={examples}
       accent={accentOf(jar.get(ACCENT_COOKIE)?.value)}
     />
   );

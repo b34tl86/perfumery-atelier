@@ -14,7 +14,7 @@ import { visibleCounts } from "@/lib/visibleData";
 import { PaletteProvider } from "@/components/PaletteProvider";
 import { SupplierList } from "@/components/SupplierList";
 import { ShownCurrency } from "@/components/ShownCurrency";
-import { BASE } from "@/lib/currency";
+import { BASE, PLAIN_LOOK, type Shown } from "@/lib/currency";
 import { loadShownCurrency } from "@/lib/fx";
 import { Shell } from "@/components/Shell";
 import { PWARegister } from "@/components/PWARegister";
@@ -71,7 +71,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
   let prefs = DEFAULT_BENCH_PREFS;
   let suppliers = "[]";
   let names: Lists | null = null;
-  let currency = { code: BASE, aedPerUnit: 1 };
+  let currency: Shown = { code: BASE, aedPerUnit: 1, look: PLAIN_LOOK };
   let userName: string | null = null;
   let userNote: string | null = null;
   let p = parsePermissions(null);

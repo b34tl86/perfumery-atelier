@@ -453,7 +453,7 @@ function Materials({ rows }: { rows: BenchMaterial[] }) {
                   <span className={`block h-full rounded-full ${m.low ? "bg-accent" : "bg-dim"}`} style={{ width: `${Math.min(100, (m.stockG / Math.max(m.levelG * 2, 1)) * 100)}%` }} />
                 </span>
               </Td>
-              <Td dense align="right" mono>{m.pricePerG > 0 ? shownAmount(m.pricePerG) : "—"}</Td>
+              <Td dense align="right" mono>{m.pricePerG > 0 ? <span data-money>{shownAmount(m.pricePerG)}</span> : "—"}</Td>
             </Tr>
           ))}
         </tbody>

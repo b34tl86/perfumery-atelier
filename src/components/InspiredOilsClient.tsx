@@ -20,10 +20,12 @@ import {
   SelectionBar,
   ViewSwitch,
   type ViewMode,
+  MoneyField,
+  MoneyInput,
   NumberInput,
 } from "./ui";
 import { PinBar } from "./PinBar";
-import { SYMBOL, amount, costMoney, money } from "@/lib/currency";
+import { amount, costMoney, exportAmount, money, rateNote, shownAmount, shownCode } from "@/lib/currency";
 import type { Column } from "@/lib/export";
 import { ExportMenu } from "./ExportMenu";
 import { OilImport } from "./OilImport";
@@ -383,8 +385,8 @@ export function InspiredOilsClient({
     ...(can("formulas", "view") ? [{ key: "formula", header: "Recreated by", value: (o) => recreationOf({ formulaId: o.formulaId ?? null }, formulas)?.name }] satisfies Column<InspiredOil>[] : []),
     { key: "description", header: "Description", value: (o) => o.description },
     { key: "qty", header: "Batch ml", value: (o) => amount(o.quantity), align: "right" },
-    { key: "price", header: `Total paid ${SYMBOL}`, value: (o) => amount(o.price), align: "right" },
-    { key: "perMl", header: `Cost/ml ${SYMBOL}`, value: (o) => amount(o.quantity > 0 ? o.price / o.quantity : 0), align: "right" },
+    { key: "price", header: `Total paid ${shownCode()}${rateNote()}`, value: (o) => exportAmount(o.price), align: "right" },
+    { key: "perMl", header: `Cost/ml ${shownCode()}`, value: (o) => exportAmount(o.quantity > 0 ? o.price / o.quantity : 0), align: "right" },
   ];
 
   return (
@@ -767,8 +769,8 @@ export function InspiredOilsClient({
                   <input name="quantity" type="number" step="0.01" required className="w-full bg-ink-900 border border-ink-700 rounded p-2 text-bright" />
                 </div>
                 <div>
-                  <label className="text-[11px] font-medium text-mute mb-1 block">Price Paid ({SYMBOL})</label>
-                  <input name="price" type="number" step="0.01" required className="w-full bg-ink-900 border border-ink-700 rounded p-2 text-bright" />
+                  <label className="text-[11px] font-medium text-mute mb-1 block">Price Paid ({shownCode()})</label>
+                  <MoneyField name="price" required aria-label={`Price paid in ${shownCode()}`} className="w-full bg-ink-900 border border-ink-700 rounded p-2 text-bright" />
                 </div>
               </div>
               {addError && <p role="alert" className="text-[12px] text-danger">Not saved. Check your connection and try again; what you typed is still here.</p>}
@@ -1041,8 +1043,8 @@ function CostingDashboard({
     { key: "category", header: "Category", value: (r) => r.category },
     { key: "pct", header: "%", value: (r) => (r.pct == null ? "" : n2(r.pct)), align: "right" },
     { key: "weight", header: "Weight ml", value: (r) => (r.weight == null ? "" : n2(r.weight)), align: "right" },
-    { key: "costPerMl", header: `Cost/ml ${SYMBOL}`, value: (r) => (r.costPerMl == null ? "" : r.unpriced ? "—" : amount(r.costPerMl)), align: "right" },
-    { key: "lineCost", header: `Line cost ${SYMBOL}`, value: (r) => (r.lineCost == null || r.unpriced ? "—" : amount(r.lineCost)), align: "right" },
+    { key: "costPerMl", header: `Cost/ml ${shownCode()}${rateNote()}`, value: (r) => (r.costPerMl == null ? "" : r.unpriced ? "—" : exportAmount(r.costPerMl)), align: "right" },
+    { key: "lineCost", header: `Line cost ${shownCode()}`, value: (r) => (r.lineCost == null || r.unpriced ? "—" : exportAmount(r.lineCost)), align: "right" },
   ];
 
   return (
@@ -1112,9 +1114,9 @@ function CostingDashboard({
               </div>
             </div>
             <div className="mt-6 grid grid-cols-2 gap-x-2.5 gap-y-3">
-              <CostField label={`Bottle + cap (${SYMBOL})`} value={bottleCost} onValue={setBottleCost} step="0.01" />
-              <CostField label={`Box + label (${SYMBOL})`} value={boxCost} onValue={setBoxCost} step="0.01" />
-              <CostField label={`Labor (${SYMBOL})`} value={laborCost} onValue={setLaborCost} step="0.01" />
+              <CostField label={`Bottle + cap (${shownCode()})`} value={bottleCost} onValue={setBottleCost} aed />
+              <CostField label={`Box + label (${shownCode()})`} value={boxCost} onValue={setBoxCost} aed />
+              <CostField label={`Labor (${shownCode()})`} value={laborCost} onValue={setLaborCost} aed />
               <CostField label="Overhead (%)" value={overheadPercent} onValue={setOverheadPercent} />
             </div>
           </section>
@@ -1381,8 +1383,8 @@ function CostingDashboard({
                       <NumberInput id="oil-quantity" step="0.01" value={quantity} onChange={e => setQuantity(Number(e.target.value))} />
                     </div>
                     <div>
-                      <label htmlFor="oil-price">Batch cost ({SYMBOL})</label>
-                      <NumberInput id="oil-price" step="0.01" value={price} onChange={e => setPrice(Number(e.target.value))} />
+                      <label htmlFor="oil-price">Batch cost ({shownCode()})</label>
+                      <MoneyInput id="oil-price" value={price} onValue={(aed) => setPrice(aed || 0)} />
                     </div>
                   </div>
                 </div>
@@ -1403,21 +1405,21 @@ function OilThumb({ oil, photos }: { oil: InspiredOil; photos: Record<string, nu
   return <img src={oilPhotoSrc(oil.id, photos[oil.id])} alt="" loading="lazy" className="h-9 w-9 shrink-0 rounded-[8px] border border-ink-700 bg-white object-contain" />;
 }
 
-/** One number the costing is worked from. */
-function CostField({ label, value, onValue, ...rest }: { label: string; value: number; onValue: (n: number) => void } & Omit<React.InputHTMLAttributes<HTMLInputElement>, "value" | "onChange" | "type">) {
+/** One number the costing is worked from. `aed`: a cost, read and typed in the currency on screen. */
+function CostField({ label, value, onValue, aed = false, ...rest }: { label: string; value: number; onValue: (n: number) => void; aed?: boolean } & Omit<React.InputHTMLAttributes<HTMLInputElement>, "value" | "onChange" | "type">) {
   const id = useId();
   const canEdit = useCan()("oils", "edit");
   if (!canEdit)
     return (
       <div className="min-w-0">
         <div className="text-[11px] text-mute">{label}</div>
-        <div className="num mt-1 text-[14px] text-bright">{n2(value)}</div>
+        <div className="num mt-1 text-[14px] text-bright" data-money={aed || undefined}>{aed ? shownAmount(value) : n2(value)}</div>
       </div>
     );
   return (
     <div className="min-w-0">
       <label htmlFor={id}>{label}</label>
-      <NumberInput id={id} value={value} onChange={(e) => onValue(Number(e.target.value))} {...rest} />
+      {aed ? <MoneyInput id={id} value={value} onValue={(n) => onValue(n || 0)} /> : <NumberInput id={id} value={value} onChange={(e) => onValue(Number(e.target.value))} {...rest} />}
     </div>
   );
 }

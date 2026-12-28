@@ -4,6 +4,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import React, { useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
+import { boxFigure, fromShown } from "@/lib/currency";
 import { shownNumber } from "@/lib/format";
 import { usePin } from "@/lib/usePin";
 import { useBenchPrefs } from "./bench-prefs";
@@ -32,6 +33,35 @@ export function NumberInput({ value, onChange, onBlur, ...rest }: Omit<React.Inp
         onBlur?.(e);
       }}
     />
+  );
+}
+
+/** A cost box in the currency on screen. It gives back AED, and left alone the exact saved figure stays. */
+export function MoneyInput({ value, onValue, ...rest }: Omit<React.InputHTMLAttributes<HTMLInputElement>, "value" | "type" | "step" | "onChange" | "onBlur"> & { value: number | ""; onValue: (aed: number | "") => void }) {
+  const [typed, setTyped] = useState<string | null>(null);
+  return (
+    <input
+      {...rest}
+      type="number"
+      step="any"
+      value={typed ?? (value === "" ? "" : boxFigure(value))}
+      onChange={(e) => {
+        setTyped(e.target.value);
+        onValue(e.target.value === "" ? "" : fromShown(Number(e.target.value)));
+      }}
+      onBlur={() => setTyped(null)}
+    />
+  );
+}
+
+/** The same in a form, which is sent the AED. */
+export function MoneyField({ name, defaultValue = "", ...rest }: Omit<React.ComponentProps<typeof MoneyInput>, "value" | "onValue" | "defaultValue"> & { name: string; defaultValue?: number | "" }) {
+  const [aed, setAed] = useState<number | "">(defaultValue);
+  return (
+    <>
+      <input type="hidden" name={name} value={aed} />
+      <MoneyInput {...rest} value={aed} onValue={setAed} />
+    </>
   );
 }
 

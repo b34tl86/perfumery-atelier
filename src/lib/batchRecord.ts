@@ -1,6 +1,6 @@
 import { z } from "zod";
-import type { Accord, Ingredient } from "@/db/schema";
-import { analyseFormula, scaleToMass } from "./calc";
+import type { Accord, Batch, Ingredient } from "@/db/schema";
+import { analyseFormula, costBatch, scaleToMass } from "./calc";
 import { unpricedCount } from "./formulaHealth";
 import type { Component } from "./types";
 
@@ -22,6 +22,16 @@ export const BatchRecordShape = z.object({
   lines: z.array(z.object({ name: z.string(), via: z.array(z.string()), pct: z.number(), dilution: z.number(), pricePerG: z.number() })),
 });
 export type BatchRecord = z.infer<typeof BatchRecordShape>;
+
+/** What a batch cost: by its own record, or at today's prices for one from before records were kept. */
+export function batchCosting(b: Batch, now: Component[] | undefined, ingredients: Ingredient[], accords: Accord[], alcoholToday: number) {
+  const alcoholPricePerG = b.made?.alcoholPricePerG ?? alcoholToday;
+  const { costPerGCompound, unpriced } = b.made
+    ? { costPerGCompound: b.made.costPerG, unpriced: b.made.unpriced }
+    : analyseFormula(now ?? [], ingredients, accords, { concentration: b.concentration, alcoholPricePerG });
+  const { volumeMl, concentration, density, packagingCost, units } = b;
+  return { costing: costBatch({ costPerGCompound }, { volumeMl, concentration, density, packagingCost, units, alcoholPricePerG }), unpriced };
+}
 
 /** One line as weighed on the bench. */
 export type Reading = { refId: string; kind: "ingredient" | "accord"; dilution?: number | null; actualG: number };

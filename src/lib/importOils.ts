@@ -1,4 +1,4 @@
-import { amount } from "./currency";
+import { BASE, amount, exportPlaces, headingMoney } from "./currency";
 import { parseDelimited, sniffDelimiter } from "./importMaterials";
 
 /**
@@ -73,20 +73,31 @@ export function readOils(
   raw: string,
   library: readonly ExistingOil[],
   formulas: readonly { id: string; name: string; deletedAt: Date | null }[],
+  /** The currency on screen, for a price whose heading names none. */
+  shown: { code: string; aedPerUnit: number } = { code: BASE, aedPerUnit: 1 },
 ): OilImportReport {
   const report: OilImportReport = { rows: [], unchanged: 0, skipped: [], notes: [], unknownColumns: [] };
   if (!raw.trim()) return report;
   const table = parseDelimited(raw.trim(), sniffDelimiter(raw));
 
   const column = new Map<string, number>();
+  // What one unit of the price column is in AED. A file from this app says so itself, so a rate that moved since changes nothing.
+  let priced: { code: string; rate: number | null } = { code: shown.code, rate: shown.aedPerUnit };
   table[0].forEach((h, i) => {
-    const field = FIELD_OF.get(header(h));
+    const { label, code, rate } = headingMoney(h);
+    const field = FIELD_OF.get(header(h)) ?? FIELD_OF.get(header(label));
+    if (field === "price" && code && !column.has(field)) priced = { code, rate: code === BASE ? 1 : (rate ?? (code === shown.code ? shown.aedPerUnit : null)) };
     if (!field) {
       if (h.trim()) report.unknownColumns.push(h.trim());
     } else if (!column.has(field)) column.set(field, i);
   });
   if (!column.has("name")) {
     report.skipped.push({ line: 1, reason: "The first line needs column names, one of them called Oil or Name." });
+    return report;
+  }
+
+  if (!priced.rate) {
+    report.skipped.push({ line: 1, reason: `The prices are in ${priced.code}. Choose ${priced.code} as the currency in Settings first, or convert them to AED.` });
     return report;
   }
 
@@ -117,10 +128,13 @@ export function readOils(
     seen.add(key);
 
     const quantity = at("quantity") ? figure(at("quantity"), /\s*ml\.?$/i) : undefined;
-    const price = at("price") ? figure(at("price"), /^aed\s*|\s*aed$/i) : undefined;
+    // A cell may name its currency too, but only AED or the column's own can be read.
+    const paid = /aed/i.test(at("price")) ? { code: BASE, rate: 1 } : { code: priced.code, rate: priced.rate! };
+    const written = at("price") ? figure(at("price"), new RegExp(`^${paid.code}\\s*|\\s*${paid.code}$`, "i")) : undefined;
+    const price = typeof written === "number" ? written * paid.rate : written;
     if (quantity === null || quantity === 0) return skip(`"${at("quantity")}" is not an amount in ml.`);
-    if (price === null) return skip(`"${at("price")}" is not a price in AED.`);
-    if (!known && (quantity === undefined || price === undefined)) return skip(`"${name}" is new, so it needs the ml bought and the total paid in AED.`);
+    if (price === null) return skip(`"${at("price")}" is not a price in ${paid.code}.`);
+    if (!known && (quantity === undefined || price === undefined)) return skip(`"${name}" is new, so it needs the ml bought and the total paid in ${priced.code}.`);
 
     const wanted = at("formula");
     const formula = wanted ? formulas.find((f) => !f.deletedAt && same(f.name) === same(wanted)) : undefined;
@@ -135,11 +149,13 @@ export function readOils(
       quantity,
       price,
     };
-    // An export carries two decimals, so a figure that reads the same is the same.
+    // An export is rounded, so a figure that reads the same is the same.
     const differs = ([field, v]: [string, unknown]) => {
       if (v === undefined) return false;
       const now = known?.[field as keyof ExistingOil];
-      return typeof v === "number" && typeof now === "number" ? amount(v) !== amount(now) : v !== now;
+      const as = field === "price" ? paid : { code: BASE, rate: 1 };
+      const written = (n: number) => amount(n / as.rate, exportPlaces(as.code));
+      return typeof v === "number" && typeof now === "number" ? written(v) !== written(now) : v !== now;
     };
     const set = Object.fromEntries(Object.entries(read).filter(known ? differs : ([, v]) => v !== undefined)) as OilPatch;
     if (known && same(supplier) === same(known.supplier)) delete set.supplier;

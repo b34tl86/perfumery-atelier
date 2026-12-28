@@ -40,7 +40,7 @@ import { PinBar } from "./PinBar";
 import { useCompactRows } from "./compact-rows-store";
 import { CLASSIFICATIONS, STATUSES, ago, labelize, n1 } from "@/lib/format";
 import { familyNames } from "@/lib/materialLists";
-import { costMoney, shownAmount, shownCode } from "@/lib/currency";
+import { costMoney, rateNote, shownAmount, shownCode, toShown } from "@/lib/currency";
 
 type Tab = "all" | "formulas" | "accords" | "inspired";
 type ItemType = "formula" | "accord" | "inspired";
@@ -86,7 +86,7 @@ function FormulaFigures({ items, summary }: { items: LibraryItem[]; summary?: { 
         value={<>{items.length - over - unchecked}<span className="text-[20px] text-mute"> / {items.length}</span></>}
         sub={over ? <span className="text-danger">{over} over a limit</span> : unchecked ? `${unchecked} not checked` : "all checked"}
       />
-      <Stat label="Avg cost / g" value={priced.length ? shownAmount(average) : "—"} sub={`${shownCode()}, over the ${priced.length} fully priced`} />
+      <Stat label="Avg cost / g" value={priced.length ? <span data-money>{shownAmount(average)}</span> : "—"} sub={`${shownCode()}, over the ${priced.length} fully priced`} />
       {summary && summary.macerating !== null && (
         <Stat label="In maceration" value={summary.macerating} sub={summary.nextReadyDays === null ? "nothing resting" : `next ready in ${summary.nextReadyDays}d`} />
       )}
@@ -120,7 +120,7 @@ const EXPORT_COLUMNS = [
   { key: "Class", header: "Class", value: (r: LibraryItem) => r.classification },
   { key: "Family", header: "Family", value: (r: LibraryItem) => r.family },
   { key: "Lines", header: "Lines", value: (r: LibraryItem) => r.analysis.lines.length },
-  { key: "Cost (AED)", header: "Cost (AED)", value: (r: LibraryItem) => r.analysis.costPerGCompound },
+  { key: "cost", get header() { return `Cost/g (${shownCode()})${rateNote()}`; }, value: (r: LibraryItem) => toShown(r.analysis.costPerGCompound) },
   { key: "Unpriced", header: "Unpriced", value: (r: LibraryItem) => r.analysis.unpriced },
   { key: "Top %", header: "Top %", value: (r: LibraryItem) => r.analysis.pyramid.top },
   { key: "Heart %", header: "Heart %", value: (r: LibraryItem) => r.analysis.pyramid.heart },

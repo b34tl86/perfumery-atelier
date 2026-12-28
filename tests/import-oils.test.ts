@@ -48,7 +48,9 @@ test("an amount in another currency or unit is refused, not read as AED or ml", 
   const r = read("Oil,ml,Price\nA,100,$60\nB,100,USD 60\nC,1 kg,60\nD,100 ml,60 AED\nE,100,-5\nF,0,5");
   assert.deepEqual(r.rows.map((x) => x.name), ["D"]);
   assert.equal(r.skipped.length, 5);
-  assert.deepEqual(read("Oil,ml,Price USD\nA,100,60").unknownColumns, ["Price USD"]);
+  const usd = read("Oil,ml,Price USD\nA,100,60");
+  assert.equal(usd.rows.length, 0);
+  assert.match(usd.skipped[0].reason, /prices are in USD/);
 });
 
 test("a formula is linked by name, and an unknown one is said", () => {
