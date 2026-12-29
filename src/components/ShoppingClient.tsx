@@ -36,7 +36,7 @@ import { levelOf, live, needsBuying, toBuyList } from "@/lib/benchCounts";
 import { liveCopyOf } from "@/lib/formulaHealth";
 import { useBenchPrefs, useCan } from "./bench-prefs";
 import { LIST_VIEWS, useCompactRows, useLastView } from "./compact-rows-store";
-import { useTableRows } from "./show-count";
+import { usePageSize } from "./paging";
 import { TONE_COLOUR, shoppingTone, toneUrgency } from "@/lib/tone";
 import { toCsv, type Column } from "@/lib/export";
 import { MaterialModal } from "./MaterialModal";
@@ -327,7 +327,7 @@ export function ShoppingClient({
   const [history, setHistory] = useState<Array<{ id: string; label: string; undo: () => void }>>([]);
   const [lastToast, setLastToast] = useState<{ id: string; message: string; undo: () => void; expiresAt: number } | null>(null);
   const [undoNow, setUndoNow] = useState(0);
-  const [page, setPage] = useState(1);
+  const [wantedPage, setPage] = useState(1);
 
   // Multi-selection state
   const [selecting, setSelecting] = useState(false);
@@ -697,8 +697,10 @@ export function ShoppingClient({
     return list;
   }, [needs, supplierFilter, materialSearch, reasonFilter, familyFilter, sortField, sortDir, selectedSuppliers, skippedIds, orderedIds, focusId]);
 
-  const PAGE_SIZE = useTableRows("shopping", tableRowsPerPage);
+  const { size: PAGE_SIZE, grid: cardGrid } = usePageSize("shopping", tableRowsPerPage, cards);
   const totalPages = Math.ceil(filteredNeeds.length / PAGE_SIZE);
+  /** Fuller pages can mean fewer of them, so never stay past the last one. */
+  const page = Math.min(wantedPage, Math.max(1, totalPages));
   const paginatedNeeds = filteredNeeds.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE);
 
   const picked = selecting ? paginatedNeeds.filter((n) => selected.has(n.ingredient.id)) : [];
@@ -1396,7 +1398,7 @@ export function ShoppingClient({
               : "No materials match the current filter."}
           </Empty>
         ) : cards ? (
-          <ul className="m-cards">
+          <ul ref={cardGrid} className="m-cards">
             {lines.map(({ n, m, isSkipped, isOrdered, buyG, packs, cost, perGram, addPrice, chip, order, supplier, buttons, skip }, index) => (
                 <li
                   key={m.id}
@@ -1577,13 +1579,13 @@ export function ShoppingClient({
               Showing {(page - 1) * PAGE_SIZE + 1} to {Math.min(page * PAGE_SIZE, filteredNeeds.length)} of {filteredNeeds.length}
             </span>
             <div className="flex items-center gap-1">
-              <Button variant="default" disabled={page <= 1} onClick={() => setPage((p) => p - 1)}>
+              <Button variant="default" disabled={page <= 1} onClick={() => setPage(page - 1)}>
                 Prev
               </Button>
               <span className="px-2 text-bright">
                 Page {page} of {totalPages}
               </span>
-              <Button variant="default" disabled={page >= totalPages} onClick={() => setPage((p) => p + 1)}>
+              <Button variant="default" disabled={page >= totalPages} onClick={() => setPage(page + 1)}>
                 Next
               </Button>
             </div>

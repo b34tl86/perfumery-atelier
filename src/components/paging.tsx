@@ -1,12 +1,46 @@
 "use client";
 
-import { Children, useState, type ReactNode } from "react";
+import { Children, useCallback, useState, type ReactNode } from "react";
+import { copyLayout, useFromLayout } from "./saved-layout";
 import { START_ROWS, useTableRows, type TablePage } from "./show-count";
 import { Button } from "./ui";
 
-/** A long list in pages, as many rows on each as Settings says. `first` says which page it opens on, given the size. */
-export function usePaged<T>(table: TablePage, rows: T[], first?: (size: number) => number) {
-  const size = useTableRows(table, START_ROWS);
+/**
+ * How many items a page holds. As cards the number is rounded up to whole rows,
+ * so only the last page can end with a gap. Put `grid` on the `.m-cards` element:
+ * it counts the cards in one row as the width changes, and remembers it so the
+ * next load starts with the right number.
+ */
+export function usePageSize(table: TablePage, start: number, cards: boolean) {
+  const rows = useTableRows(table, start);
+  const key = `atelier:${table}-columns-count`;
+  const [columns, setColumns] = useState(Number(useFromLayout(key)) || 1);
+  const grid = useCallback((el: HTMLElement | null) => {
+    if (!el) return;
+    const count = () => {
+      const n = getComputedStyle(el).gridTemplateColumns.split(" ").length;
+      setColumns(n);
+      try {
+        if (localStorage.getItem(key) === String(n)) return;
+        localStorage.setItem(key, String(n));
+        copyLayout();
+      } catch {
+        /* Storage is blocked: counted again on the next load. */
+      }
+    };
+    count();
+    const watch = new ResizeObserver(count);
+    watch.observe(el);
+    return () => watch.disconnect();
+  }, [key]);
+  return { size: cards ? wholeRows(rows, columns) : rows, grid: cards ? grid : undefined };
+}
+
+export const wholeRows = (rows: number, columns: number) => (Number.isInteger(columns) && columns > 0 && columns < 100 ? Math.ceil(rows / columns) * columns : rows);
+
+/** A long list in pages, as many on each as Settings says. `first` says which page it opens on, given the size. */
+export function usePaged<T>(table: TablePage, rows: T[], { cards = false, first }: { cards?: boolean; first?: (size: number) => number } = {}) {
+  const { size, grid } = usePageSize(table, START_ROWS, cards);
   const [picked, setPage] = useState<number | null>(null);
   const pages = Math.max(1, Math.ceil(rows.length / size));
   // The list can get shorter while a later page is open.
@@ -14,6 +48,7 @@ export function usePaged<T>(table: TablePage, rows: T[], first?: (size: number) 
   const from = (page - 1) * size;
   return {
     size,
+    grid,
     setPage,
     paged: rows.slice(from, from + size),
     pager: pages > 1 && (

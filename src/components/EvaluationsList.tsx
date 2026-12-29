@@ -29,7 +29,7 @@ export function EvaluationsList({ rows }: { rows: Row[] }) {
       }[sort];
       return desc ? -by : by;
     });
-  const { paged, pager, setPage } = usePaged("evaluations", shown);
+  const { paged, pager, setPage, grid } = usePaged("evaluations", shown, { cards: true });
   return (
     <>
       <div className="m-toolbar">
@@ -43,7 +43,7 @@ export function EvaluationsList({ rows }: { rows: Row[] }) {
           <Empty>{rows.length ? "No matching evaluations." : `No assessments yet.${canOpen && can("evaluations", "edit") ? " Log them from a formula's page as it develops on the blotter." : ""}`}</Empty>
         </section>
       )}
-      <div className="m-cards">
+      <div ref={grid} className="m-cards">
         {paged.map((e) => (
           <article key={e.id} className="ov-card m-section min-w-0">
             <div className="flex flex-wrap items-center justify-between gap-3">

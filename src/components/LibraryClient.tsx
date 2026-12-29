@@ -38,7 +38,7 @@ import {
 } from "./ui";
 import { PinBar } from "./PinBar";
 import { LIST_VIEWS, useCompactRows, useLastView } from "./compact-rows-store";
-import { useTableRows } from "./show-count";
+import { usePageSize } from "./paging";
 import { CLASSIFICATIONS, STATUSES, ago, labelize, n1 } from "@/lib/format";
 import { familyNames } from "@/lib/materialLists";
 import { costMoney, rateNote, shownAmount, shownCode, toShown } from "@/lib/currency";
@@ -167,8 +167,7 @@ export function LibraryClient({
   const canDelete = can(own, "full");
   const [tab] = useState<Tab>(initialTab);
   const [search, setSearch] = useState("");
-  const [page, setPage] = useState(1);
-  const PAGE_SIZE = useTableRows(initialTab === "accords" ? "accords" : "formulas", tableRowsPerPage);
+  const [wantedPage, setPage] = useState(1);
   const [classification, setClassification] = useState("");
   const [family, setFamily] = useState("");
   const [status, setStatus] = useState("");
@@ -495,7 +494,10 @@ export function LibraryClient({
   const picked = selecting ? sortedFiltered.filter((r) => selected.has(r.id)) : [];
   const allShown = sortedFiltered.length > 0 && picked.length === sortedFiltered.length;
 
+  const { size: PAGE_SIZE, grid: cardGrid } = usePageSize(initialTab === "accords" ? "accords" : "formulas", tableRowsPerPage, viewMode === "cards");
   const totalPages = Math.ceil(sortedFiltered.length / PAGE_SIZE);
+  /** Fuller pages can mean fewer of them, so never stay past the last one. */
+  const page = Math.min(wantedPage, Math.max(1, totalPages));
   const paginatedRows = sortedFiltered.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE);
 
   const toggleAllShown = () => {
@@ -613,7 +615,7 @@ export function LibraryClient({
         {filtered.length === 0 ? (
           <Empty>No items match your criteria.</Empty>
         ) : viewMode === "cards" ? (
-          <div className="m-cards">
+          <div ref={cardGrid} className="m-cards">
             {paginatedRows.map((r) => {
               const breaches = r.analysis.ifra.filter((x) => x.ratio > 1).length;
               // The materials that make up most of it, by share.
@@ -799,9 +801,9 @@ export function LibraryClient({
               Showing {(page - 1) * PAGE_SIZE + 1} to {Math.min(page * PAGE_SIZE, filtered.length)} of {filtered.length}
             </div>
             <div className="flex gap-1">
-              <Button variant="default" onClick={() => setPage(p => Math.max(1, p - 1))} disabled={page === 1}>Prev</Button>
+              <Button variant="default" onClick={() => setPage(Math.max(1, page - 1))} disabled={page === 1}>Prev</Button>
               <div className="px-2 py-1.5 text-bright">Page {page} of {totalPages}</div>
-              <Button variant="default" onClick={() => setPage(p => Math.min(totalPages, p + 1))} disabled={page === totalPages}>Next</Button>
+              <Button variant="default" onClick={() => setPage(Math.min(totalPages, page + 1))} disabled={page === totalPages}>Next</Button>
             </div>
           </div>
         )}

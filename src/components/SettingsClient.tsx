@@ -1047,7 +1047,7 @@ function TableRows({ start, onSaved }: { start: number; onSaved: () => void }) {
   return (
     <CountsForm
       title="Rows per page"
-      help="How many items each menu shows on one page. Type any number. Cards on Materials may show a few more, to fill the last row."
+      help="How many items each menu shows on one page. Type any number. Cards may show a few more, to fill the last row."
       save="Save rows per page"
       onSaved={onSaved}
       lists={(Object.keys(TABLE_PAGES) as TablePage[]).map((page) => [`${page}-rows`, TABLE_PAGES[page], rows[page]])}
