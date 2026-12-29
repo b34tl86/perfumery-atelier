@@ -81,10 +81,9 @@ export function BenchOverview({ onHand, lowCount, outCount, ledger, near, over, 
   return (
     <div className="space-y-4">
       <PageHeader
-        title="Overview"
-        hideTitle
+        title="Bench"
         // A space until the browser knows the day, so nothing moves when it appears.
-        meta={clock ? clock.toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long" }) : "\u00a0"}
+        middle={clock ? clock.toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long" }) : "\u00a0"}
         actions={
           <>
             <Segmented label="Activity period" options={PERIODS} value={period} onChange={setPeriod} />

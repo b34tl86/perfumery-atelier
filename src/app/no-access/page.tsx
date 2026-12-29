@@ -8,7 +8,7 @@ export default async function NoAccessPage() {
   return (
     <div className="mx-auto mt-10 max-w-lg space-y-4">
       <RefreshLayout />
-      <PageHeader title="You do not have access" />
+      <PageHeader big title="You do not have access" />
       <p className="text-dim">Ask the superadmin if you need this part of the bench.</p>
       <LinkButton href="/" variant="primary">Back to the Bench</LinkButton>
     </div>

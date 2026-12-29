@@ -20,7 +20,7 @@ export default async function Dashboard() {
   if (!shelf && !["formulas", "production", "evaluations"].some((m) => sees(m as ModuleKey)))
     return (
       <div className="space-y-4">
-        <PageHeader title="Overview" />
+        <PageHeader title="Bench" />
         <p className="text-dim">
           {MODULES.some(({ key }) => sees(key)) ? "Choose a page from the menu to start." : "You do not have access to any part of the bench yet. Ask the superadmin."}
         </p>
