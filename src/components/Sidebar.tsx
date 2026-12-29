@@ -146,6 +146,7 @@ export function Sidebar({ counts, user, note }: { counts: NavCounts; /** The sig
   const pathname = usePathname();
   const collapsed = useSyncExternalStore(subscribe, getSnapshot, getServerSnapshot);
   const [drawer, setDrawer] = useState(false);
+  const pageName = groups.flatMap((g) => g.items).find((it) => isActive(pathname, it))?.label;
 
   const userCard = user && (
     <Link
@@ -330,12 +331,18 @@ export function Sidebar({ counts, user, note }: { counts: NavCounts; /** The sig
             ))}
           </nav>
 
-          {/* Compact shelf micro-ruler spacer on tall screens */}
+          {/* The logo and the open page on tall screens, over a micro-ruler. Hidden from screen readers: the menu says it already. */}
           <div
             aria-hidden
-            className="m-bevel-panel hidden min-h-0 flex-1 flex-col items-center justify-between overflow-hidden rounded-[32px] py-3 xl:flex [@media(max-height:820px)]:!hidden"
+            className="m-bevel-panel hidden min-h-0 flex-1 flex-col items-center gap-3 overflow-hidden rounded-[32px] py-4 text-bright xl:flex [@media(max-height:820px)]:!hidden"
           >
-            <div className="flex flex-1 flex-col items-center justify-center gap-[3px]">
+            <span className="shrink-0"><FlaskMark size={24} /></span>
+            {pageName && (
+              <span className="flex min-h-0 flex-1 rotate-180 items-center justify-center whitespace-nowrap font-display text-[14px] font-medium leading-none [writing-mode:vertical-rl] [@media(min-height:1000px)]:text-[22px] [@media(max-height:899px)]:hidden">
+                {pageName}
+              </span>
+            )}
+            <div className="flex shrink-0 flex-col items-center gap-[3px] [@media(max-height:999px)]:hidden">
               {Array.from({ length: 12 }).map((_, i) => (
                 <span
                   key={i}
