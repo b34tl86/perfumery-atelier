@@ -226,6 +226,7 @@ const RestoredBatch = z.object({
     )
     .nullish(),
   made: BatchRecordShape.nullish(),
+  doneOn: z.string().nullish(),
   notes: z.string().nullish(),
 });
 
@@ -1050,6 +1051,19 @@ export async function saveBatchInternalName(batchId: string, internalName: strin
   return { ok: true };
 }
 
+/** Marks a batch as bottled, so the dashboard stops reminding of it, or takes that back. Stock is not touched. */
+export async function setBatchDone(id: string, done: boolean): Promise<{ ok: true } | { ok: false; error: string }> {
+  await requireAccess("production", "edit");
+  const updated = await getDb()
+    .update(batches)
+    .set({ doneOn: done === true ? new Date().toISOString().slice(0, 10) : null })
+    .where(eq(batches.id, String(id)))
+    .returning({ id: batches.id });
+  if (!updated.length) return { ok: false, error: "This batch no longer exists." };
+  revalidateAll();
+  return { ok: true };
+}
+
 /**
  * Gives back what a stored batch took. It locks the batch first and needs it to
  * be there still, so sent with the write that follows it returns stock once.
@@ -1097,6 +1111,7 @@ export async function restoreBatch(input: unknown) {
     units: batchData.units ?? 1,
     deductions: batchData.deductions ?? [],
     made: batchData.made ?? null,
+    doneOn: batchData.doneOn ?? null,
     notes: batchData.notes,
   });
   await db.batch([insert, ...batchDraw(batchData.id, batchData.deductions ?? [], `Production draw for restored batch ${batchData.code}`)]);

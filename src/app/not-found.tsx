@@ -8,7 +8,7 @@ export default async function NotFound() {
   const p = user && permissionsOf(user);
   return (
     <div className="mx-auto mt-10 max-w-lg space-y-4">
-      <PageHeader title="Not found" />
+      <PageHeader big title="Not found" />
       <p className="text-dim">This page or record does not exist, or it was deleted.</p>
       <div className="flex gap-2">
         <LinkButton href="/" variant="primary">Back to the Bench</LinkButton>

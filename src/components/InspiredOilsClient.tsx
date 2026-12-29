@@ -42,7 +42,8 @@ import { LabelPrintDialog } from "./LabelPrintDialog";
 import { InternalNameField } from "./InternalNameField";
 import Link from "next/link";
 import { Modal } from "./Modal";
-import { useCompactRows } from "./compact-rows-store";
+import { LIST_VIEWS, useCompactRows, useLastView } from "./compact-rows-store";
+import { useTableRows } from "./show-count";
 import { useCan } from "./bench-prefs";
 
 type IngredientLike = {
@@ -223,7 +224,7 @@ export function InspiredOilsClient({
     }
   };
   const [importing, setImporting] = useState(false);
-  const [view, setView] = useState<ViewMode>("list");
+  const [view, setView] = useLastView<ViewMode>("oils", LIST_VIEWS, "list");
   const [compact, setCompactRows] = useCompactRows("oils", false);
   const [labelOil, setLabelOil] = useState<InspiredOil | null>(null);
   const [search, setSearch] = useState("");
@@ -242,7 +243,7 @@ export function InspiredOilsClient({
   const lastSelectedId = useRef<string | null>(null);
   const cascadeTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const nextUndoId = useRef(0);
-  const PAGE_SIZE = settings?.tableRowsPerPage || 25;
+  const PAGE_SIZE = useTableRows("oils", settings?.tableRowsPerPage || 25);
 
   const handleSearchChange = (value: string) => {
     setSearch(value);

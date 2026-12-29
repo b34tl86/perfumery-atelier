@@ -1,7 +1,6 @@
 "use client";
 
-import { useSyncExternalStore } from "react";
-import { getServerSnapshot, getSnapshot, subscribe } from "./nav-store";
+import { useCollapsed } from "./nav-store";
 import { ScrollJump } from "./ScrollJump";
 
 /**
@@ -10,7 +9,7 @@ import { ScrollJump } from "./ScrollJump";
  * fixed sidebar on the frame's left edge.
  */
 export function Shell({ children }: { children: React.ReactNode }) {
-  const collapsed = useSyncExternalStore(subscribe, getSnapshot, getServerSnapshot);
+  const collapsed = useCollapsed();
   return (
     <div
       className={`app-frame min-h-dvh p-2.5 transition-[padding] duration-200 ease-out min-[761px]:p-3.5 ${

@@ -1,7 +1,6 @@
 "use client";
 
 import Link from "next/link";
-import { usePathname } from "next/navigation";
 import React, { useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { boxFigure, fromShown } from "@/lib/currency";
@@ -160,38 +159,43 @@ export function SearchInput({
   );
 }
 
-/** The part of the bench a page belongs to, shown over its title. */
-const SECTIONS: Record<string, string> = {
-  "": "Bench", ingredients: "Library", "inspired-oils": "Library", shopping: "Restock", formulas: "Formulas",
-  accords: "Accords", evaluations: "Blotter log", production: "Make", labels: "Make",
-  import: "System", feeds: "System", deleted: "System", settings: "System",
-};
-
 /**
- * The top of a page: where it is, its one main heading, a line that describes
- * what is listed, and the actions that apply to the whole page. Every page opens the
- * same way, so the title is always where the eye and a screen reader expect it.
+ * The top of a page: its name, a line that describes what is listed, and the
+ * actions that apply to the whole page. The name is small, because the menu
+ * already says it: the height goes to the page. Every page opens the same way,
+ * so the name is always where the eye and a screen reader expect it.
  */
 export function PageHeader({
   title,
+  big = false,
   meta,
+  middle,
   actions,
 }: {
   title: ReactNode;
+  /** For a page the menu does not lead to, such as "Not found": the title in large type. */
+  big?: boolean;
   /** A short line under the title, e.g. "360 of 538". */
   meta?: ReactNode;
+  /** Stands in the middle of the row, where there is room. */
+  middle?: ReactNode;
   actions?: ReactNode;
 }) {
   const { houseName } = useBenchPrefs();
-  const section = SECTIONS[(usePathname() ?? "/").split("/")[1]];
   return (
-    <header className="flex flex-wrap items-end justify-between gap-4">
+    <header className={`flex flex-wrap items-center justify-between gap-x-4 gap-y-2 ${middle != null ? "xl:grid xl:grid-cols-[1fr_auto_1fr]" : ""}`}>
       <div className="min-w-0">
-        {section && <p className="m-cap mb-2.5 text-[11px] text-mute">{houseName ? `${houseName} / ${section}` : section}</p>}
-        <h1 className="font-display text-[36px] font-normal leading-none tracking-[-0.025em] text-bright sm:text-[44px]">{title}</h1>
-        {meta != null && <p className="mt-2 text-[15px] text-dim">{meta}</p>}
+        {big ? (
+          <h1 className="font-display text-[36px] font-normal leading-none tracking-[-0.025em] text-bright sm:text-[44px]">{title}</h1>
+        ) : (
+          <div className="m-cap text-[11px] text-mute">
+            {houseName && `${houseName} / `}<h1 className="inline text-bright [font:inherit] [letter-spacing:inherit]">{title}</h1>
+          </div>
+        )}
+        {meta != null && <p className={`text-[15px] text-dim ${big ? "mt-2" : "mt-1"}`}>{meta}</p>}
       </div>
-      {actions != null && <div className="page-actions flex flex-wrap items-center gap-2">{actions}</div>}
+      {middle != null && <p className="font-display text-[22px] leading-tight text-bright max-sm:w-full">{middle}</p>}
+      {actions != null && <div className="page-actions flex flex-wrap items-center gap-2 xl:justify-self-end">{actions}</div>}
     </header>
   );
 }
@@ -736,7 +740,7 @@ export function SelectionBar({ count, onClear, onDelete, deleteLabel = "Delete",
 }
 
 /** A few choices, one of them on. */
-export function Segmented<K extends string>({ label, options, value, onChange }: { label: string; options: Record<K, ReactNode>; value: K; onChange: (k: K) => void }) {
+export function Segmented<K extends string>({ label, options, value, onChange }: { label: string; options: Record<K, ReactNode>; value: K | null; onChange: (k: K) => void }) {
   return (
     <div className="m-seg flex-wrap" role="group" aria-label={label}>
       {(Object.keys(options) as K[]).map((k) => (

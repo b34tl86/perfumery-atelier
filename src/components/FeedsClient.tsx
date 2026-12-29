@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import type { Feed } from "@/db/schema";
 import { useCan } from "./bench-prefs";
+import { usePaged } from "./paging";
 import { addFeed, refreshAllFeeds, removeFeedDirect, restoreFeed, toggleFeed } from "@/app/actions/feeds";
 import {
   Button,
@@ -30,6 +31,7 @@ const SUGGESTIONS: { label: string; url: string; category: string }[] = [
 export function FeedsClient({ feeds }: { feeds: Feed[] }) {
   const can = useCan();
   const canEdit = can("feeds", "edit");
+  const { paged, pager } = usePaged("feeds", feeds);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [url, setUrl] = useState("");
@@ -148,7 +150,7 @@ export function FeedsClient({ feeds }: { feeds: Feed[] }) {
               </tr>
             </thead>
             <tbody>
-              {feeds.map((f) => (
+              {paged.map((f) => (
                 <Tr key={f.id}>
                   <Td>
                     <span className={f.enabled ? "text-bright" : "text-mute line-through"}>
@@ -196,6 +198,7 @@ export function FeedsClient({ feeds }: { feeds: Feed[] }) {
             </tbody>
           </TableWrap>
         )}
+        {pager}
       </Panel>
 
       <DeleteConfirmModal

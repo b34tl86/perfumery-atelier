@@ -1146,6 +1146,27 @@ a.m-tile:hover { background: var(--m-raised); }
   background-image: radial-gradient(var(--m-line) 1px, transparent 1.2px);
   background-size: 20px 20px;
 }
+/* As the page loads, the Now line travels through the days to its place and each
+ * column rises as it passes. The line and the ridge share one curve, a cubic
+ * ease-out; passed() in BenchOverview is its inverse, so change them together. */
+.is-arriving { --travel: 620ms; }
+.is-arriving > .bench-now { animation: bench-now 840ms both; }
+.is-arriving > .bench-ridge { animation: bench-ridge 840ms both; }
+.is-arriving .bench-col { animation: bench-col 220ms var(--m-ease) calc(var(--at) * var(--travel)) both; }
+/* 73.8% of 840ms is the 620ms of travel; the rest lets the last column finish. */
+@keyframes bench-now {
+  from { transform: translateX(calc(-1 * var(--now))); animation-timing-function: cubic-bezier(0.215, 0.61, 0.355, 1); }
+  73.8%, to { transform: none; }
+}
+@keyframes bench-ridge {
+  from { clip-path: inset(-2px 100% -2px 0); animation-timing-function: cubic-bezier(0.215, 0.61, 0.355, 1); }
+  73.8% { clip-path: inset(-2px calc(100% - var(--now)) -2px 0); }
+  to { clip-path: inset(-2px 0 -2px 0); }
+}
+@keyframes bench-col { from { clip-path: inset(calc(100% + 2px) -8px -8px); } to { clip-path: inset(calc(100% - var(--rise) - 8px) -8px -8px); } }
+@media (prefers-reduced-motion: reduce) {
+  .is-arriving :is(.bench-now, .bench-ridge, .bench-col) { animation: none; }
+}
 .m-seg { display: inline-flex; gap: 2px; padding: 4px; border-radius: 14px; background: var(--m-well); }
 .m-seg :is(button, label) {
   display: inline-flex;
@@ -1252,4 +1273,19 @@ a.m-tile:hover { background: var(--m-raised); }
 .atlas-in { animation: atlas-in 700ms cubic-bezier(0.16, 1, 0.3, 1) both; }
 @media (prefers-reduced-motion: reduce) {
   .atlas-in { animation: none; }
+}
+
+/* The narrow menu's lower panel. The name and the ruler's line travel the way
+ * the eye went through the menu: down for a page further down, up for one above. */
+.rail-names { display: grid; place-items: center; }
+.rail-names > span { grid-area: 1 / 1; writing-mode: vertical-rl; rotate: 180deg; white-space: nowrap; }
+.rail-name-out { opacity: 0; }
+.rail-names[data-moved] > .rail-name-out { animation: rail-name-out 130ms var(--m-ease) both; }
+.rail-names[data-moved] > .rail-name-in { animation: rail-name-in 380ms var(--m-ease-spring) 70ms both; }
+.rail-marker { transition: transform 450ms var(--m-ease-spring); }
+@keyframes rail-name-out { from { opacity: 1; } to { opacity: 0; translate: 0 calc(var(--way) * 18px); } }
+@keyframes rail-name-in { from { opacity: 0; translate: 0 calc(var(--way) * -36px); } }
+@media (prefers-reduced-motion: reduce) {
+  .rail-names[data-moved] > .rail-name-out, .rail-names[data-moved] > .rail-name-in { animation: none; }
+  .rail-marker { transition: none; }
 }

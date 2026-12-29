@@ -7,6 +7,7 @@ import { moduleOf } from "@/lib/permissions";
 import { KIND_LABEL, clickRow, type DeletedKind, type DeletedRow } from "@/lib/deletedItems";
 import { Button, DeleteConfirmModal, Empty, PageHeader, Panel, SearchInput, SelectionBar, TableWrap, Td, Th, Tr } from "./ui";
 import { PinBar } from "./PinBar";
+import { usePaged } from "./paging";
 
 const ALL_KINDS: DeletedKind[] = ["ingredients", "formulas", "accords", "inspiredOils"];
 const PLURAL: Record<DeletedKind, string> = {
@@ -58,6 +59,9 @@ export function DeletedClient({ rows, canEraseMaterials }: { rows: DeletedRow[];
     const needle = q.trim().toLowerCase();
     return rows.filter((r) => (!kind || r.kind === kind) && (!needle || r.name.toLowerCase().includes(needle)));
   }, [rows, kind, q]);
+
+  const { paged, pager, setPage } = usePaged("deleted", shown);
+  const search = (text: string) => { setQ(text); setPage(1); };
 
   const selectable = shown.filter(canRestore);
   const canErase = (r: DeletedRow) => canEraseMaterials && r.kind === "ingredients" && !r.neededBy?.length;
@@ -125,11 +129,11 @@ export function DeletedClient({ rows, canEraseMaterials }: { rows: DeletedRow[];
         <div className="pin-menu flex flex-wrap items-end gap-2 border-b border-ink-700 px-3 py-2">
           <div className="min-w-[180px] flex-1">
             <label>Search</label>
-            <SearchInput value={q} onChange={(e) => setQ(e.target.value)} onClear={() => setQ("")} placeholder="Name of a deleted item…" />
+            <SearchInput value={q} onChange={(e) => search(e.target.value)} onClear={() => search("")} placeholder="Name of a deleted item…" />
           </div>
           <div className="w-44">
             <label>Kind</label>
-            <select value={kind} onChange={(e) => setKind(e.target.value as DeletedKind | "")}>
+            <select value={kind} onChange={(e) => { setKind(e.target.value as DeletedKind | ""); setPage(1); }}>
               <option value="">All ({rows.length})</option>
               {KINDS.map((k) => (
                 <option key={k} value={k}>
@@ -157,7 +161,7 @@ export function DeletedClient({ rows, canEraseMaterials }: { rows: DeletedRow[];
           </p>
         )}
 
-        <PinBar title="Deleted items" search={q} onSearch={setQ} placeholder="Name of a deleted item…">
+        <PinBar title="Deleted items" search={q} onSearch={search} placeholder="Name of a deleted item…">
         {rows.length === 0 ? (
           <Empty>Nothing has been deleted. Anything you delete is kept here and can be restored.</Empty>
         ) : shown.length === 0 ? (
@@ -185,7 +189,7 @@ export function DeletedClient({ rows, canEraseMaterials }: { rows: DeletedRow[];
               </tr>
             </thead>
             <tbody>
-              {shown.map((r) => {
+              {paged.map((r) => {
                 const key = keyOf(r);
                 return (
                   <Tr
@@ -250,6 +254,7 @@ export function DeletedClient({ rows, canEraseMaterials }: { rows: DeletedRow[];
           </TableWrap>
         )}
         </PinBar>
+        {pager}
       </Panel>
 
       {chosen.length > 0 && (

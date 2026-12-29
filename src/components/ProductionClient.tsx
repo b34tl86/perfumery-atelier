@@ -1,9 +1,10 @@
 "use client";
 
 import { useBenchPrefs, useCan } from "./bench-prefs";
-import { useCompactRows } from "./compact-rows-store";
+import { LIST_VIEWS, useCompactRows, useLastView } from "./compact-rows-store";
+import { usePaged } from "./paging";
 import { printBrand } from "@/lib/brandAssets";
-import { useEffect, useMemo, useState, type ReactNode } from "react";
+import { useEffect, useMemo, useState, useSyncExternalStore, type ReactNode } from "react";
 import { unstable_rethrow } from "next/navigation";
 import type { Accord, Batch, Ingredient, FormulaSummary } from "@/db/schema";
 import type { PageSettings } from "@/lib/visibleData";
@@ -11,7 +12,7 @@ import { batchCosting, type BatchRecord } from "@/lib/batchRecord";
 import { analyseFormula, stockDraw } from "@/lib/calc";
 import type { Bottle } from "@/lib/dilutionBottles";
 import { findAlcoholIngredient } from "@/lib/inspiredOilStock";
-import { deleteBatch, deleteBatchDirect, restoreBatch, saveBatch, saveBatchInternalName } from "@/app/actions";
+import { deleteBatch, deleteBatchDirect, restoreBatch, saveBatch, saveBatchInternalName, setBatchDone } from "@/app/actions";
 import {
   Button,
   Chip,
@@ -79,6 +80,11 @@ function MadeFrom({ made, compoundG }: { made: BatchRecord; compoundG: number })
 /** What a batch shows in Compact rows. */
 const SHORT_FACTS = new Set(["Compound", "Units", "Vol", "Batch cost", "Costs", "Ready"]);
 
+const onHashChange = (changed: () => void) => {
+  window.addEventListener("hashchange", changed);
+  return () => window.removeEventListener("hashchange", changed);
+};
+
 export function ProductionClient({
   batches,
   formulas,
@@ -112,7 +118,7 @@ export function ProductionClient({
   const can = useCan();
   const [open, setOpen] = useState(startOpen);
   const [query, setQuery] = useState("");
-  const [view, setView] = useState<ViewMode>("list");
+  const [view, setView] = useLastView<ViewMode>("production", LIST_VIEWS, "list");
   const [compactRows, setCompactRows] = useCompactRows("production", false);
   const cards = view === "cards";
   const compact = compactRows && !cards;
@@ -160,6 +166,23 @@ export function ProductionClient({
     setUndoToast(null);
   };
 
+  /** The batch being marked, then what went wrong with it, if anything did. */
+  const [marking, setMarking] = useState("");
+  const [markError, setMarkError] = useState<{ id: string; text: string } | null>(null);
+  const markDone = async (id: string, done: boolean) => {
+    setMarking(id);
+    setMarkError(null);
+    try {
+      const res = await setBatchDone(id, done);
+      if (!res.ok) setMarkError({ id, text: res.error });
+    } catch (err) {
+      unstable_rethrow(err);
+      setMarkError({ id, text: "Not saved. Please try again." });
+    } finally {
+      setMarking("");
+    }
+  };
+
   const rows = batches.map((b) => {
     const now = formulas.find((x) => x.id === b.formulaId);
     // The version is the one it was made from; the name follows the formula, as its labels do.
@@ -177,7 +200,7 @@ export function ProductionClient({
       const ready = readyOn(x.batch.date, settings.maturationDays, settings.macerationDays);
       const left = Math.max(0, Math.round((Date.parse(ready) - today) / 86_400_000) || 0);
       const day = Math.max(0, restDays - left);
-      return { ...x, ready, day, status: left > 0 ? `Day ${day} / ${restDays}` : "Ready to bottle" };
+      return { ...x, ready, day, status: x.batch.doneOn ? `Done ${x.batch.doneOn}` : left > 0 ? `Day ${day} / ${restDays}` : "Ready to bottle" };
     })
     .filter((x) => `${x.batch.code} ${x.formula?.name ?? "deleted"} ${x.status}`.toLowerCase().includes(needle))
     .sort((a, b) => {
@@ -187,6 +210,16 @@ export function ProductionClient({
       }[sort];
       return desc ? -by : by;
     });
+
+  // The Bench links to one batch: open on the page it is on.
+  const hash = useSyncExternalStore(onHashChange, () => location.hash, () => "");
+  const linked = shown.findIndex((x) => `#batch-${x.batch.id}` === hash);
+  const { size, paged, pager, setPage } = usePaged("production", shown, (at) => Math.floor(Math.max(0, linked) / at) + 1);
+  const onLaterPage = linked >= size;
+  useEffect(() => {
+    if (onLaterPage) document.getElementById(hash.slice(1))?.scrollIntoView();
+  }, [hash, onLaterPage]);
+  const search = (text: string) => { setQuery(text); setPage(1); };
 
   const totalUnits = rows.reduce((s, r) => s + r.batch.units, 0);
   // Added up as shown: each batch at the rate of its own day.
@@ -243,24 +276,25 @@ export function ProductionClient({
       <section className="ov-card m-section min-w-0" aria-label="Batches">
         <div className="m-toolbar">
           <ToolField label="Search" className="min-w-[180px] flex-1">
-            <SearchInput showIcon={false} value={query} onChange={(e) => setQuery(e.target.value)} onClear={() => setQuery("")} placeholder="Search batch code, formula, status…" />
+            <SearchInput showIcon={false} value={query} onChange={(e) => search(e.target.value)} onClear={() => search("")} placeholder="Search batch code, formula, status…" />
           </ToolField>
           <SortField
             options={{ date: "Date", code: "Batch code", name: "Formula", progress: "Progress", cost: "Batch cost" }}
-            sort={sort} desc={desc} onSort={(k) => setSort(k)} onFlip={() => setDesc(!desc)}
+            sort={sort} desc={desc} onSort={(k) => { setSort(k); setPage(1); }} onFlip={() => { setDesc(!desc); setPage(1); }}
           />
           <div className="m-view">
             <ViewSwitch view={view} onChange={setView} compact={compact} onCompact={setCompactRows} />
           </div>
         </div>
 
-        <PinBar title="Production" search={query} onSearch={setQuery} placeholder="Search batch code, formula, status…">
+        <PinBar title="Production" search={query} onSearch={search} placeholder="Search batch code, formula, status…">
         {shown.length === 0 ? (
           <Empty>{rows.length === 0 ? "No batches recorded yet." : "No matching batches."}</Empty>
         ) : (
           <ul className={cards ? "m-cards" : "flex flex-col gap-3"}>
-            {shown.map(({ batch: b, formula: f, costing: c, unpriced, ready, day, status }) => {
+            {paged.map(({ batch: b, formula: f, costing: c, unpriced, ready, day, status }) => {
               const on = { rates: b.made?.rates };
+              const resting = day < restDays;
               const facts: [string, ReactNode][] = [
                 ["Compound", grams(c.batchCompoundG)],
                 ["Units", b.units],
@@ -277,7 +311,7 @@ export function ProductionClient({
                 ["Drew", b.deductions.length ? grams(b.deductions.reduce((s, d) => s + d.grams, 0)) : "not taken"],
               ];
               return (
-                <li key={b.id} className={`m-lot ${day < restDays ? "m-bevel-raised" : "is-waiting m-hatch"}`}>
+                <li key={b.id} id={`batch-${b.id}`} className={`m-lot scroll-mt-40 ${resting || b.doneOn ? "m-bevel-raised" : "is-waiting m-hatch"}`}>
                   <div className="flex flex-wrap items-center justify-between gap-2.5">
                     <div className="flex min-w-0 items-center gap-2.5">
                       <IdTag>{b.code}</IdTag>
@@ -289,8 +323,13 @@ export function ProductionClient({
                         <span className="text-danger">{b.made ? `${b.made.name} v${b.made.version} ` : ""}· deleted ·</span>
                       )}
                     </div>
-                    <div className="flex items-center gap-2">
-                      {day < restDays ? <Chip dot="m-glow-pip">{status}</Chip> : <Chip accent>{status}</Chip>}
+                    <div className="flex flex-wrap items-center gap-2">
+                      {b.doneOn ? <Chip>{status}</Chip> : resting ? <Chip dot="m-glow-pip">{status}</Chip> : <Chip accent>{status}</Chip>}
+                      {can("production", "edit") && (b.doneOn || !resting) && (
+                        <Button type="button" disabled={marking === b.id} onClick={() => markDone(b.id, !b.doneOn)} aria-label={b.doneOn ? `Undo done for batch ${b.code}` : `Mark batch ${b.code} done`}>
+                          {b.doneOn ? "Undo" : "Mark done"}
+                        </Button>
+                      )}
                       <Button
                         type="button"
                         disabled={!f}
@@ -307,8 +346,9 @@ export function ProductionClient({
                       )}
                     </div>
                   </div>
+                  {markError?.id === b.id && <p role="alert" className="text-[12px] text-danger">{markError.text}</p>}
                   <div className="m-bar h-1.5 overflow-hidden rounded-full bg-ink-800" role="img" aria-label={status}>
-                    <div className={`h-full rounded-full ${day < restDays ? "bg-dim" : "m-glow-pip"}`} style={{ width: `${(day / Math.max(restDays, 1)) * 100}%` }} />
+                    <div className={`h-full rounded-full ${resting || b.doneOn ? "bg-dim" : "m-glow-pip"}`} style={{ width: `${(day / Math.max(restDays, 1)) * 100}%` }} />
                   </div>
                   <dl className={`num text-[12px] ${cards ? "flex flex-col gap-1" : "flex flex-wrap gap-x-[18px] gap-y-1"}`}>
                     {facts.filter(([k]) => !compact || SHORT_FACTS.has(k)).map(([k, v]) => (
@@ -322,6 +362,7 @@ export function ProductionClient({
           </ul>
         )}
         </PinBar>
+        {pager}
       </section>
 
       <details className="ov-card px-6 py-4">
@@ -341,6 +382,7 @@ export function ProductionClient({
           <p>
             <span className="text-dim">Ready</span> adds {settings.maturationDays} days of concentrate
             maturation and {settings.macerationDays} days of maceration to the batch date.{can("settings", "edit") && " Change either in Settings."}
+            {" "}Mark a batch done once it is bottled, and the dashboard stops reminding you of it.
           </p>
           <p>
             <span className="text-dim">Stock.</span> Recording a batch draws its materials

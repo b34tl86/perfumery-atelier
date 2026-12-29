@@ -37,7 +37,8 @@ import {
   type ViewMode,
 } from "./ui";
 import { PinBar } from "./PinBar";
-import { useCompactRows } from "./compact-rows-store";
+import { LIST_VIEWS, useCompactRows, useLastView } from "./compact-rows-store";
+import { useTableRows } from "./show-count";
 import { CLASSIFICATIONS, STATUSES, ago, labelize, n1 } from "@/lib/format";
 import { familyNames } from "@/lib/materialLists";
 import { costMoney, rateNote, shownAmount, shownCode, toShown } from "@/lib/currency";
@@ -167,13 +168,13 @@ export function LibraryClient({
   const [tab] = useState<Tab>(initialTab);
   const [search, setSearch] = useState("");
   const [page, setPage] = useState(1);
-  const PAGE_SIZE = tableRowsPerPage;
+  const PAGE_SIZE = useTableRows(initialTab === "accords" ? "accords" : "formulas", tableRowsPerPage);
   const [classification, setClassification] = useState("");
   const [family, setFamily] = useState("");
   const [status, setStatus] = useState("");
   const [availability, setAvailability] = useState("");
   const [compact, setCompactRows] = useCompactRows(initialTab === "accords" ? "accords" : "formulas", true);
-  const [viewMode, setViewMode] = useState<ViewMode>(initialTab === "accords" ? "cards" : "list");
+  const [viewMode, setViewMode] = useLastView<ViewMode>(initialTab === "accords" ? "accords" : "formulas", LIST_VIEWS, initialTab === "accords" ? "cards" : "list");
   const [importing, setImporting] = useState(false);
   const [creating, setCreating] = useState<"formula" | "accord" | null>(startNew && canEdit ? (initialTab === "accords" ? "accord" : "formula") : null);
   const [previewItem, setPreviewItem] = useState<LibraryItem | null>(null);

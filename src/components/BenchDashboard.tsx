@@ -1,9 +1,12 @@
 import Link from "next/link";
 import type { CSSProperties } from "react";
 import { BenchOverview, CardHead, type BenchAlert } from "@/components/BenchOverview";
+import { OlfactoryShelf, type CellState } from "@/components/OlfactoryShelf";
+import { ShownItems } from "@/components/show-count";
 import { LinkButton, PyramidBar } from "@/components/ui";
 import { analyseFormula } from "@/lib/calc";
 import type { ActivityEvent } from "@/lib/activity";
+import type { BatchReminder } from "@/lib/batchReady";
 import { isOnHand, isRetestDue, levelOf, restockCost } from "@/lib/benchCounts";
 import { costMoney, money } from "@/lib/currency";
 import { n1 } from "@/lib/format";
@@ -20,7 +23,7 @@ import type { Accord, FormulaSummary, Ingredient } from "@/db/schema";
  * resolve; `low` is the shared reorder list, so "low" means the same here as
  * on Shopping.
  */
-export function BenchDashboard({ permissions: p, ingredients, accords, formulas, alcoholPricePerG, low, lowStockFloorG, retestWindowDays, events, readyLots }: {
+export function BenchDashboard({ permissions: p, ingredients, accords, formulas, alcoholPricePerG, low, lowStockFloorG, retestWindowDays, events, lots }: {
   permissions: Permissions;
   ingredients: Ingredient[]; accords: Accord[]; formulas: FormulaSummary[]; alcoholPricePerG: number; low: Ingredient[];
   /** From Settings: the level for a material with none of its own. */
@@ -28,8 +31,8 @@ export function BenchDashboard({ permissions: p, ingredients, accords, formulas,
   /** From Settings: a retest date this close counts as due. */
   retestWindowDays: number;
   events: ActivityEvent[];
-  /** Batches past the day they are ready. */
-  readyLots: number;
+  /** Batches ready to bottle, or nearly. */
+  lots: BatchReminder[];
 }) {
   const seesFormulas = allows(p, "formulas", "view");
   const seesMaterials = allows(p, "materials", "view");
@@ -126,6 +129,19 @@ export function BenchDashboard({ permissions: p, ingredients, accords, formulas,
       href: `/ingredients?open=${i.id}`,
     });
   }
+  for (const b of lots) {
+    const ready = b.days <= 0;
+    alerts.push({
+      kind: "batch",
+      rank: ready ? 2 : 5,
+      name: b.name,
+      sub: `Batch ${b.code} · ready ${ready ? "since" : "on"} ${b.ready}`,
+      tag: "Batch",
+      figure: ready ? "Ready to bottle" : `Ready in ${b.days} ${b.days === 1 ? "day" : "days"}`,
+      tone: "warn",
+      href: `/production#batch-${b.id}`,
+    });
+  }
   alerts.sort((x, y) => x.rank - y.rank || x.name.localeCompare(y.name));
 
   // ── The shelf map: families, largest first ───────────────────────
@@ -145,7 +161,7 @@ export function BenchDashboard({ permissions: p, ingredients, accords, formulas,
     : "Every material on the shelf is above its reorder point.";
 
   // ── Jump back in ─────────────────────────────────────────────────
-  const recent = [...analysed].sort((x, y) => +new Date(y.f.updatedAt) - +new Date(x.f.updatedAt)).slice(0, 5);
+  const recent = [...analysed].sort((x, y) => +new Date(y.f.updatedAt) - +new Date(x.f.updatedAt));
   // Only formulas priced in full: one with unpriced materials would pull the average down.
   const costs = analysed.filter(({ a }) => !a.unpriced).map(({ a }) => a.costPerGCompound).filter((v) => v > 0);
   const avgCost = costs.length ? costs.reduce((s, v) => s + v, 0) / costs.length : 0;
@@ -162,7 +178,7 @@ export function BenchDashboard({ permissions: p, ingredients, accords, formulas,
       over={flagged}
       near={nearLimit}
       retests={retests}
-      readyLots={readyLots}
+      readyLots={lots.filter((b) => b.days <= 0).length}
       events={events}
       alerts={alerts}
       ledger={[
@@ -187,25 +203,8 @@ export function BenchDashboard({ permissions: p, ingredients, accords, formulas,
       aside={
         <>
           {seesShelf && <section className="ov-card min-w-0 p-5 sm:p-6" aria-labelledby="shelf-map">
-            <CardHead id="shelf-map" title="The shelf, by family" sub={shelfLine} right={<span className="num rounded-[8px] border border-ink-700 bg-ink-850 px-2 py-0.5 text-[11px] text-dim">{shelf.length} materials</span>} />
-            <ul className="space-y-[3px]">
-              {rows.map((r, k) => (
-                <li key={r.family} className="grid grid-cols-[80px_minmax(0,1fr)_28px] items-center gap-2">
-                  <span className="truncate text-[13px] font-medium text-bright">{cap(r.family)}</span>
-                  <span
-                    className="atlas-in flex flex-wrap gap-px"
-                    style={{ "--c": famColor(r.family), animationDelay: `${120 + k * 45}ms` } as CSSProperties}
-                    role="img"
-                    aria-label={`${cap(r.family)}: ${r.items.length} materials, ${r.low} below reorder`}
-                  >
-                    {r.items.map((i) => (
-                      <span key={i.id} className="atlas-cell" data-s={stateOf(i)} title={`${i.name} · ${n1(i.stockG)} g`} />
-                    ))}
-                  </span>
-                  <span className="num text-right text-[11px] text-mute">{r.items.length}</span>
-                </li>
-              ))}
-            </ul>
+            <CardHead id="shelf-map" title="Olfactory Shelf" sub={shelfLine} right={<span className="num rounded-[8px] border border-ink-700 bg-ink-850 px-2 py-0.5 text-[11px] text-dim">{shelf.length} materials</span>} />
+            <OlfactoryShelf rows={rows.map((r) => ({ family: r.family, low: r.low, items: r.items.map((i) => ({ id: i.id, state: stateOf(i), title: `${i.name} · ${n1(i.stockG)} g` })) }))} />
             <div className="mt-3 flex flex-wrap gap-x-4 gap-y-1 text-[11px] text-dim" style={{ "--c": "var(--color-bright)" } as CSSProperties}>
               <span className="flex items-center gap-1.5"><span className="atlas-swatch !h-2.5 !w-2.5" /> stocked</span>
               <span className="flex items-center gap-1.5"><span className="atlas-swatch !h-2.5 !w-2.5" data-s="low" /> below reorder</span>
@@ -220,7 +219,7 @@ export function BenchDashboard({ permissions: p, ingredients, accords, formulas,
               sub={avgCost > 0 && <>Average fully priced: <span className="num text-bright">{money(avgCost)}/g</span></>}
               right={<LinkButton href="/formulas">All formulas →</LinkButton>}
             />
-            <ul>
+            <ShownItems list="recent">
               {recent.map(({ f, a }) => (
                 <li key={f.id} className="border-b border-ink-700 last:border-0">
                   <Link href={`/formulas/${f.id}`} className="group grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-1 py-2.5 sm:grid-cols-[minmax(0,1fr)_120px_auto]">
@@ -230,7 +229,7 @@ export function BenchDashboard({ permissions: p, ingredients, accords, formulas,
                   </Link>
                 </li>
               ))}
-            </ul>
+            </ShownItems>
           </section>}
         </>
       }
@@ -240,7 +239,4 @@ export function BenchDashboard({ permissions: p, ingredients, accords, formulas,
 
 /* ── Pieces ────────────────────────────────────────────────────────── */
 
-type CellState = "ok" | "low" | "out";
-
 const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
-const famColor = (family: string) => `var(--color-fam-${family}, var(--color-mute))`;

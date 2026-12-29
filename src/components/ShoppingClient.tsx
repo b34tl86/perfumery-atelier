@@ -35,7 +35,8 @@ import { calculateMaterialPurchase, calculatePlannedShortfall, compareCas, compa
 import { levelOf, live, needsBuying, toBuyList } from "@/lib/benchCounts";
 import { liveCopyOf } from "@/lib/formulaHealth";
 import { useBenchPrefs, useCan } from "./bench-prefs";
-import { useCompactRows } from "./compact-rows-store";
+import { LIST_VIEWS, useCompactRows, useLastView } from "./compact-rows-store";
+import { useTableRows } from "./show-count";
 import { TONE_COLOUR, shoppingTone, toneUrgency } from "@/lib/tone";
 import { toCsv, type Column } from "@/lib/export";
 import { MaterialModal } from "./MaterialModal";
@@ -344,7 +345,7 @@ export function ShoppingClient({
   const [showOrderModal, setShowOrderModal] = useState(false);
   const [importing, setImporting] = useState(false);
   const [batchSearch, setBatchSearch] = useState("");
-  const [view, setView] = useState<ViewMode>("list");
+  const [view, setView] = useLastView<ViewMode>("shopping", LIST_VIEWS, "list");
   const [compactRows, setCompactRows] = useCompactRows("shopping", false);
   const cards = view === "cards";
   const compact = compactRows && !cards;
@@ -696,7 +697,7 @@ export function ShoppingClient({
     return list;
   }, [needs, supplierFilter, materialSearch, reasonFilter, familyFilter, sortField, sortDir, selectedSuppliers, skippedIds, orderedIds, focusId]);
 
-  const PAGE_SIZE = tableRowsPerPage;
+  const PAGE_SIZE = useTableRows("shopping", tableRowsPerPage);
   const totalPages = Math.ceil(filteredNeeds.length / PAGE_SIZE);
   const paginatedNeeds = filteredNeeds.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE);
 
