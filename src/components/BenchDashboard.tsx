@@ -4,6 +4,7 @@ import { BenchOverview, CardHead, type BenchAlert } from "@/components/BenchOver
 import { LinkButton, PyramidBar } from "@/components/ui";
 import { analyseFormula } from "@/lib/calc";
 import type { ActivityEvent } from "@/lib/activity";
+import type { BatchReminder } from "@/lib/batchReady";
 import { isOnHand, isRetestDue, levelOf, restockCost } from "@/lib/benchCounts";
 import { costMoney, money } from "@/lib/currency";
 import { n1 } from "@/lib/format";
@@ -20,7 +21,7 @@ import type { Accord, FormulaSummary, Ingredient } from "@/db/schema";
  * resolve; `low` is the shared reorder list, so "low" means the same here as
  * on Shopping.
  */
-export function BenchDashboard({ permissions: p, ingredients, accords, formulas, alcoholPricePerG, low, lowStockFloorG, retestWindowDays, events, readyLots }: {
+export function BenchDashboard({ permissions: p, ingredients, accords, formulas, alcoholPricePerG, low, lowStockFloorG, retestWindowDays, events, lots }: {
   permissions: Permissions;
   ingredients: Ingredient[]; accords: Accord[]; formulas: FormulaSummary[]; alcoholPricePerG: number; low: Ingredient[];
   /** From Settings: the level for a material with none of its own. */
@@ -28,8 +29,8 @@ export function BenchDashboard({ permissions: p, ingredients, accords, formulas,
   /** From Settings: a retest date this close counts as due. */
   retestWindowDays: number;
   events: ActivityEvent[];
-  /** Batches past the day they are ready. */
-  readyLots: number;
+  /** Batches ready to bottle, or nearly. */
+  lots: BatchReminder[];
 }) {
   const seesFormulas = allows(p, "formulas", "view");
   const seesMaterials = allows(p, "materials", "view");
@@ -126,6 +127,19 @@ export function BenchDashboard({ permissions: p, ingredients, accords, formulas,
       href: `/ingredients?open=${i.id}`,
     });
   }
+  for (const b of lots) {
+    const ready = b.days <= 0;
+    alerts.push({
+      kind: "batch",
+      rank: ready ? 2 : 5,
+      name: b.name,
+      sub: `Batch ${b.code} · ready ${ready ? "since" : "on"} ${b.ready}`,
+      tag: "Batch",
+      figure: ready ? "Ready to bottle" : `Ready in ${b.days} ${b.days === 1 ? "day" : "days"}`,
+      tone: "warn",
+      href: `/production#batch-${b.id}`,
+    });
+  }
   alerts.sort((x, y) => x.rank - y.rank || x.name.localeCompare(y.name));
 
   // ── The shelf map: families, largest first ───────────────────────
@@ -162,7 +176,7 @@ export function BenchDashboard({ permissions: p, ingredients, accords, formulas,
       over={flagged}
       near={nearLimit}
       retests={retests}
-      readyLots={readyLots}
+      readyLots={lots.filter((b) => b.days <= 0).length}
       events={events}
       alerts={alerts}
       ledger={[

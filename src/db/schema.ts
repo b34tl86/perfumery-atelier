@@ -266,6 +266,8 @@ export const batches = pgTable(
       .default(sql`'[]'::jsonb`),
     /** The recipe and prices on the day. A batch from before they were kept has none, and its cost is an estimate. */
     made: jsonb("made").$type<BatchRecord>(),
+    /** The day it was marked done, as YYYY-MM-DD. Until then the dashboard reminds of it. */
+    doneOn: text("done_on"),
     notes: text("notes"),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   },

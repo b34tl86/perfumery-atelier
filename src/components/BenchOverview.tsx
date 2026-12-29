@@ -11,8 +11,8 @@ import { useCan, type Can } from "@/components/bench-prefs";
 import { n1, n2 } from "@/lib/format";
 
 export type BenchAlert = {
-  kind: "order" | "review" | "fix";
-  /** What sort of thing it is: IFRA, Stock, Retest, Broken line. */
+  kind: "order" | "review" | "fix" | "batch";
+  /** What sort of thing it is: IFRA, Stock, Retest, Batch, Broken line. */
   tag: string;
   /** Lower is worse: over a limit, broken line, near a limit, out, low. */
   rank: number;
@@ -37,13 +37,13 @@ export type BenchMaterial = {
   dilution: number; stockG: number; levelG: number; low: boolean; pricePerG: number;
 };
 
-const ACTION = { order: "Order", review: "Review", fix: "Fix" } as const;
+const ACTION = { order: "Order", review: "Review", fix: "Fix", batch: "Open batch" } as const;
 
 /** The shelf goes with Materials and with Shopping. */
 const seesShelf = (can: Can) => can("materials", "view") || can("shopping", "view");
 /** What it means that nothing needs this person, as far as they can see. */
 const allWell = (can: Can) =>
-  !seesShelf(can) ? "Every live formula is within its IFRA limits." : can("formulas", "view") ? "Everything in live use is in stock and within IFRA limits." : "Everything on the shelf is above its reorder level.";
+  !seesShelf(can) && !can("formulas", "view") ? "No batch is waiting to be bottled." : !seesShelf(can) ? "Every live formula is within its IFRA limits." : can("formulas", "view") ? "Everything in live use is in stock and within IFRA limits." : "Everything on the shelf is above its reorder level.";
 /** Without Shopping, a low material opens as a material. */
 const actionOf = (can: Can, a: BenchAlert) => (a.kind === "order" && !can("shopping", "view") ? "Open" : ACTION[a.kind]);
 
@@ -68,12 +68,14 @@ export function BenchOverview({ onHand, lowCount, outCount, ledger, near, over, 
   const can = useCan();
   const seesFormulas = can("formulas", "view");
   const shelf = seesShelf(can);
-  const needs = seesFormulas || shelf;
+  const needs = seesFormulas || shelf || can("production", "view");
   const [picked, setPeriod] = useState<Period | null>(null);
   // Opens on the shortest period with something in it, so the chart is not blank first thing.
   const period = picked ?? ((now && (Object.keys(PERIODS) as Period[]).find((p) => bucketActivity(events, p, now).total > 0)) || "today");
   const review = alerts.find((a) => a.kind === "review");
   const order = alerts.find((a) => a.kind === "order");
+  const fix = alerts.some((a) => a.kind === "fix");
+  const batch = !review && !order && !fix ? alerts.find((a) => a.kind === "batch") : undefined;
   const clock = now && new Date(now);
 
   return (
@@ -128,11 +130,12 @@ export function BenchOverview({ onHand, lowCount, outCount, ledger, near, over, 
           <p className="min-w-60 flex-1 text-[14px] leading-snug text-bright">
             {review && <><strong className="font-medium">{review.name}</strong> is at {review.figure}{review.tag === "IFRA" ? " of its IFRA limit" : " from its retest date"}: {review.sub}. </>}
             {order && <><strong className="font-medium">{order.name}</strong>: {order.figure} left, {seesFormulas || !order.need ? order.sub : `needs ${order.need}`}.</>}
-            {!review && !order && (alerts.length ? "A formula has a line to fix." : allWell(can))}
+            {!review && !order && (fix ? "A formula has a line to fix." : batch ? <><strong className="font-medium">{batch.name}</strong>: {batch.sub}.</> : allWell(can))}
           </p>
           <div className="flex gap-2">
             {review && <LinkButton href={review.href}>Review</LinkButton>}
             {order && <LinkButton href={order.href}>{actionOf(can, order)} →</LinkButton>}
+            {batch && <LinkButton href={batch.href}>{actionOf(can, batch)} →</LinkButton>}
           </div>
         </div>}
       </section>

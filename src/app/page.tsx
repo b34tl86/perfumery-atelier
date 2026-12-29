@@ -7,7 +7,7 @@ import { getBenchData, listBatches, listEvaluations, listStockMoveTimes } from "
 import type { ActivityEvent } from "@/lib/activity";
 import { live, reorderList } from "@/lib/benchCounts";
 import { toBenchPrefs } from "@/lib/benchPrefs";
-import { readyOn } from "@/lib/labels";
+import { batchReminders } from "@/lib/batchReady";
 import { loadShownCurrency } from "@/lib/fx";
 
 export const dynamic = "force-dynamic";
@@ -28,11 +28,13 @@ export default async function Dashboard() {
     );
   // A day more than the chart's longest period, so no time zone falls short.
   const since = new Date(new Date().getTime() - 31 * 86_400_000);
-  const [{ ingredients, accords, formulas, settings }, evaluations, batches, stockMoves] =
+  const [{ ingredients, accords, formulas, settings }, evaluations, batches, made, stockMoves] =
     await Promise.all([
       getBenchData().then((d) => visibleData(d, p, sees("formulas") ? "formulas" : "shopping")),
       sees("evaluations") ? listEvaluations() : [],
       sees("production") ? listBatches() : [],
+      // What Production shows: a batch reminder names its formula. Read once per request, so this costs nothing.
+      getBenchData().then((d) => visibleData(d, p, "production")),
       shelf ? listStockMoveTimes(since) : [],
       loadShownCurrency(),
     ]);
@@ -60,7 +62,7 @@ export default async function Dashboard() {
     ...[...batches, ...evaluations].map((r) => [r.createdAt.getTime(), "work"] as const),
   ].filter(([at]) => at >= since.getTime());
   const today = new Date().toISOString().slice(0, 10);
-  const readyLots = batches.filter((b) => readyOn(b.date, settings.maturationDays, settings.macerationDays) <= today).length;
+  const lots = batchReminders(batches, new Map(made.formulas.map((f) => [f.id, f.name])), settings, today);
 
   // Said only to somebody who sees all three lists.
   const empty =
@@ -96,7 +98,7 @@ export default async function Dashboard() {
       lowStockFloorG={lowStockFloorG}
       retestWindowDays={retestWindowDays}
       events={events}
-      readyLots={readyLots}
+      lots={lots}
     />
   );
 }
