@@ -338,11 +338,11 @@ export function Sidebar({ counts, user, note }: { counts: NavCounts; /** The sig
           >
             <span className="shrink-0"><FlaskMark size={24} /></span>
             {pageName && (
-              <span className="flex min-h-0 flex-1 rotate-180 items-center justify-center whitespace-nowrap font-display text-[14px] font-medium leading-none [writing-mode:vertical-rl] [@media(min-height:1000px)]:text-[22px] [@media(max-height:899px)]:hidden">
+              <span className="flex min-h-0 flex-1 rotate-180 items-center justify-center whitespace-nowrap font-display text-[14px] font-medium leading-none [writing-mode:vertical-rl] [@media(min-height:1040px)]:text-[22px] [@media(max-height:899px)]:hidden">
                 {pageName}
               </span>
             )}
-            <div className="flex shrink-0 flex-col items-center gap-[3px] [@media(max-height:999px)]:hidden">
+            <div className="flex shrink-0 flex-col items-center gap-[3px] [@media(max-height:1039px)]:hidden">
               {Array.from({ length: 12 }).map((_, i) => (
                 <span
                   key={i}
