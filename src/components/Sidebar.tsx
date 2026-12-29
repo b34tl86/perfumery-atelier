@@ -140,18 +140,57 @@ const initials = (name: string) => {
   return ((words[0]?.[0] ?? "") + (words.length > 1 ? words[words.length - 1][0] : "")).toUpperCase();
 };
 
+/**
+ * The narrow menu's lower panel on tall screens: the logo, the open page, and a
+ * ruler with a line for each page, where the glowing one slides to where you
+ * are. Hidden from screen readers: the menu says it already. It keeps its own
+ * state, so opening the narrow menu again never replays the last move.
+ */
+function RailPlace({ pages, pathname }: { pages: Item[]; pathname: string }) {
+  const at = pages.findIndex((it) => isActive(pathname, it));
+  const pageName = pages[at]?.label;
+  // The move being shown: which name left, and whether it went down the menu (1) or up (-1). 0 is at rest.
+  const [move, setMove] = useState({ at, name: pageName, left: undefined as string | undefined, way: 0 });
+  if (move.at !== at || move.name !== pageName) setMove({ at, name: pageName, left: move.name, way: at > move.at ? 1 : -1 });
+  return (
+    <div
+      aria-hidden
+      className="m-bevel-panel hidden min-h-0 flex-1 flex-col items-center gap-3 overflow-hidden rounded-[32px] py-4 text-bright xl:flex [@media(max-height:820px)]:!hidden"
+    >
+      <span className="shrink-0"><FlaskMark size={24} /></span>
+      <div
+        data-moved={move.way !== 0 || undefined}
+        className="rail-names min-h-0 w-full flex-1 overflow-clip font-display text-[14px] font-medium leading-none [@media(min-height:1040px)]:text-[22px] [@media(max-height:899px)]:hidden"
+        style={{ "--way": move.way } as CSSProperties}
+      >
+        {move.left && <span key={`${move.at}-left`} className="rail-name-out">{move.left}</span>}
+        {pageName && <span key={`${at}-now`} className="rail-name-in" onAnimationEnd={() => setMove({ ...move, left: undefined, way: 0 })}>{pageName}</span>}
+      </div>
+      <div className="relative flex shrink-0 flex-col items-center gap-[3px] [@media(max-height:1039px)]:hidden">
+        {at >= 0 && <span className="rail-marker m-glow-pip absolute top-0 z-10 h-[2px] w-5 rounded-full" style={{ transform: `translateY(${at * 5}px)` }} />}
+        {pages.map((_, i) => (
+          <span
+            key={i}
+            className={`block h-[2px] rounded-full ${
+              i === 4 || i === 5
+                ? "m-ember-dot w-5"
+                : i % 4 === 0
+                  ? "w-4 bg-dim/70"
+                  : "w-2.5 bg-mute/40"
+            }`}
+          />
+        ))}
+      </div>
+    </div>
+  );
+}
+
 export function Sidebar({ counts, user, note }: { counts: NavCounts; /** The signed-in name; null when signed out. */ user: string | null; /** Said under the name. */ note: string | null }) {
   const { houseName } = useBenchPrefs();
   const groups = menuFor(useCan());
   const pathname = usePathname();
   const collapsed = useSyncExternalStore(subscribe, getSnapshot, getServerSnapshot);
   const [drawer, setDrawer] = useState(false);
-  const pages = groups.flatMap((g) => g.items);
-  const at = pages.findIndex((it) => isActive(pathname, it));
-  const pageName = pages[at]?.label;
-  // The last move through the menu: which name left, and whether it went down (1) or up (-1). None on arrival.
-  const [move, setMove] = useState({ at, name: pageName, left: undefined as string | undefined, way: 0 });
-  if (move.at !== at || move.name !== pageName) setMove({ at, name: pageName, left: move.name, way: at > move.at ? 1 : -1 });
 
   const userCard = user && (
     <Link
@@ -336,36 +375,7 @@ export function Sidebar({ counts, user, note }: { counts: NavCounts; /** The sig
             ))}
           </nav>
 
-          {/* The logo and the open page on tall screens, over a ruler with a line for each page: the glowing one slides to where you are. Hidden from screen readers: the menu says it already. */}
-          <div
-            aria-hidden
-            className="m-bevel-panel hidden min-h-0 flex-1 flex-col items-center gap-3 overflow-hidden rounded-[32px] py-4 text-bright xl:flex [@media(max-height:820px)]:!hidden"
-          >
-            <span className="shrink-0"><FlaskMark size={24} /></span>
-            <div
-              data-moved={move.way !== 0 || undefined}
-              className="rail-names min-h-0 w-full flex-1 overflow-clip font-display text-[14px] font-medium leading-none [@media(min-height:1040px)]:text-[22px] [@media(max-height:899px)]:hidden"
-              style={{ "--way": move.way } as CSSProperties}
-            >
-              {move.left && <span key={`${move.at}-left`} className="rail-name-out">{move.left}</span>}
-              {pageName && <span key={`${at}-now`} className="rail-name-in">{pageName}</span>}
-            </div>
-            <div className="relative flex shrink-0 flex-col items-center gap-[3px] [@media(max-height:1039px)]:hidden">
-              {at >= 0 && <span className="rail-marker m-glow-pip absolute top-0 z-10 h-[2px] w-5 rounded-full" style={{ transform: `translateY(${at * 5}px)` }} />}
-              {pages.map((_, i) => (
-                <span
-                  key={i}
-                  className={`block h-[2px] rounded-full ${
-                    i === 4 || i === 5
-                      ? "m-ember-dot w-5"
-                      : i % 4 === 0
-                        ? "w-4 bg-dim/70"
-                        : "w-2.5 bg-mute/40"
-                  }`}
-                />
-              ))}
-            </div>
-          </div>
+          <RailPlace pages={groups.flatMap((g) => g.items)} pathname={pathname} />
 
           {/* Bottom quick theme switch capsule (Frost ↔ Graphite) */}
           <button
