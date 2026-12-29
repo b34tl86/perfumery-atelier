@@ -2,7 +2,8 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import React from "react";
 import { renderToStaticMarkup } from "react-dom/server";
-import { PagedList } from "../src/components/paging";
+import fs from "node:fs";
+import { PagedList, wholeRows } from "../src/components/paging";
 import { layoutText } from "../src/lib/layoutCookie";
 import { withOthers, type CellState, type ShelfRow } from "../src/components/OlfactoryShelf";
 import { readCount, setCount } from "../src/components/show-count";
@@ -52,4 +53,11 @@ test("a paged list shows its page, with buttons only when there is another", () 
   assert.match(list(26), /row 24<[\s\S]*Showing 1 to 25 of 26[\s\S]*Page 1 of 2/);
   assert.ok(!list(26).includes("row 25"));
   assert.ok(!list(25).includes("Next"));
+});
+
+test("a page of cards is whole rows", () => {
+  assert.deepEqual([wholeRows(15, 4), wholeRows(16, 4), wholeRows(15, 3), wholeRows(1, 4), wholeRows(15, 1)], [16, 16, 15, 4, 15]);
+  assert.deepEqual([wholeRows(15, NaN), wholeRows(15, 0), wholeRows(15, 1e9)], [15, 15, 15], "an edited cookie cannot break the page");
+  for (const f of ["IngredientsClient", "LibraryClient", "InspiredOilsClient", "ShoppingClient", "ProductionClient", "EvaluationsList"])
+    assert.match(fs.readFileSync(`src/components/${f}.tsx`, "utf8"), /ref=\{(cardG|g)rid\} className=("|\{cards \? ")m-cards"/, f);
 });

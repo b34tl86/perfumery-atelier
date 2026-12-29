@@ -43,7 +43,7 @@ import { InternalNameField } from "./InternalNameField";
 import Link from "next/link";
 import { Modal } from "./Modal";
 import { LIST_VIEWS, useCompactRows, useLastView } from "./compact-rows-store";
-import { useTableRows } from "./show-count";
+import { usePageSize } from "./paging";
 import { useCan } from "./bench-prefs";
 
 type IngredientLike = {
@@ -231,7 +231,7 @@ export function InspiredOilsClient({
   const [supplierFilter, setSupplierFilter] = useState("");
   const [sort, setSort] = useState<OilSort>("name");
   const [desc, setDesc] = useState(false);
-  const [page, setPage] = useState(1);
+  const [wantedPage, setPage] = useState(1);
   const [selecting, setSelecting] = useState(false);
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [deleteIds, setDeleteIds] = useState<string[] | null>(null);
@@ -243,7 +243,7 @@ export function InspiredOilsClient({
   const lastSelectedId = useRef<string | null>(null);
   const cascadeTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const nextUndoId = useRef(0);
-  const PAGE_SIZE = useTableRows("oils", settings?.tableRowsPerPage || 25);
+  const { size: PAGE_SIZE, grid: cardGrid } = usePageSize("oils", settings?.tableRowsPerPage || 25, view === "cards");
 
   const handleSearchChange = (value: string) => {
     setSearch(value);
@@ -285,6 +285,8 @@ export function InspiredOilsClient({
     setPage(1);
   };
   const totalPages = Math.ceil(filtered.length / PAGE_SIZE);
+  /** Fuller pages can mean fewer of them, so never stay past the last one. */
+  const page = Math.min(wantedPage, Math.max(1, totalPages));
   const paginatedRows = filtered.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE);
   const displayedIds = paginatedRows.flatMap((oil) => oil.id ? [oil.id] : []);
   const allDisplayedSelected = displayedIds.length > 0 && displayedIds.every((id) => selected.has(id));
@@ -443,7 +445,7 @@ export function InspiredOilsClient({
           </div>
           <PinBar title="Inspired oils" search={search} onSearch={handleSearchChange} placeholder="Search by name, internal name or supplier…">
           {view === "cards" ? (
-          <div className="m-cards">
+          <div ref={cardGrid} className="m-cards">
             {paginatedRows.map((oil) => {
               const counted = !!oil.id && canBottle({ id: oil.id, concentrateOnly: oil.concentrateOnly });
               const left = remainingOilMl(oil);
@@ -648,9 +650,9 @@ export function InspiredOilsClient({
                 Showing {(page - 1) * PAGE_SIZE + 1} to {Math.min(page * PAGE_SIZE, filtered.length)} of {filtered.length}
               </div>
               <div className="flex gap-1">
-                <Button variant="default" onClick={() => setPage((current) => Math.max(1, current - 1))} disabled={page === 1}>Prev</Button>
+                <Button variant="default" onClick={() => setPage(Math.max(1, page - 1))} disabled={page === 1}>Prev</Button>
                 <div className="px-2 py-1.5 text-bright">Page {page} of {totalPages}</div>
-                <Button variant="default" onClick={() => setPage((current) => Math.min(totalPages, current + 1))} disabled={page === totalPages}>Next</Button>
+                <Button variant="default" onClick={() => setPage(Math.min(totalPages, page + 1))} disabled={page === totalPages}>Next</Button>
               </div>
             </div>
           )}

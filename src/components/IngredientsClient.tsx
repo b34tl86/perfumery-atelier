@@ -1,8 +1,8 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useRef, useState, useTransition } from "react";
+import { useEffect, useMemo, useRef, useState, useTransition } from "react";
 import { LIST_VIEWS, useCompactRows, useLastView } from "./compact-rows-store";
-import { useTableRows } from "./show-count";
+import { usePageSize } from "./paging";
 import { useBenchPrefs, useCan } from "./bench-prefs";
 import type { Ingredient } from "@/db/schema";
 import { MaterialModal } from "./MaterialModal";
@@ -205,19 +205,7 @@ export function IngredientsClient({
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [view, setView] = useLastView<ViewMode>("materials", LIST_VIEWS, "list");
   const [wantedPage, setPage] = useState(1);
-  /** Cards in one row right now; the grid decides it from its width. */
-  const [cardsPerRow, setCardsPerRow] = useState(1);
-  const cardGrid = useCallback((grid: HTMLDivElement | null) => {
-    if (!grid) return;
-    const count = () => setCardsPerRow(getComputedStyle(grid).gridTemplateColumns.split(" ").length);
-    count();
-    const watch = new ResizeObserver(count);
-    watch.observe(grid);
-    return () => watch.disconnect();
-  }, []);
-  /** Cards round the page up to whole rows, so only the last page can end with a gap. */
-  const perPage = useTableRows("materials", tableRowsPerPage);
-  const PAGE_SIZE = view === "cards" ? Math.ceil(perPage / cardsPerRow) * cardsPerRow : perPage;
+  const { size: PAGE_SIZE, grid: cardGrid } = usePageSize("materials", tableRowsPerPage, view === "cards");
   const [importing, setImporting] = useState(false);
   const [diluting, setDiluting] = useState(false);
   const [sort, setSort] = useState<SortKey>("name");

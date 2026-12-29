@@ -214,7 +214,7 @@ export function ProductionClient({
   // The Bench links to one batch: open on the page it is on.
   const hash = useSyncExternalStore(onHashChange, () => location.hash, () => "");
   const linked = shown.findIndex((x) => `#batch-${x.batch.id}` === hash);
-  const { size, paged, pager, setPage } = usePaged("production", shown, (at) => Math.floor(Math.max(0, linked) / at) + 1);
+  const { size, grid, paged, pager, setPage } = usePaged("production", shown, { cards, first: (at) => Math.floor(Math.max(0, linked) / at) + 1 });
   const onLaterPage = linked >= size;
   useEffect(() => {
     if (onLaterPage) document.getElementById(hash.slice(1))?.scrollIntoView();
@@ -291,7 +291,7 @@ export function ProductionClient({
         {shown.length === 0 ? (
           <Empty>{rows.length === 0 ? "No batches recorded yet." : "No matching batches."}</Empty>
         ) : (
-          <ul className={cards ? "m-cards" : "flex flex-col gap-3"}>
+          <ul ref={grid} className={cards ? "m-cards" : "flex flex-col gap-3"}>
             {paged.map(({ batch: b, formula: f, costing: c, unpriced, ready, day, status }) => {
               const on = { rates: b.made?.rates };
               const resting = day < restDays;
