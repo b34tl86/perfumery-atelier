@@ -84,8 +84,8 @@ export function BenchOverview({ onHand, lowCount, outCount, ledger, near, over, 
     <div className="space-y-4">
       <PageHeader
         title="Bench"
-        // A space until the browser knows the day, so nothing moves when it appears.
-        middle={clock ? clock.toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long" }) : "\u00a0"}
+        // A long date, unseen, keeps the room until the browser knows the day, so nothing moves when it appears.
+        middle={clock ? clock.toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long" }) : <span className="invisible">Wednesday 30 September</span>}
         actions={
           <>
             {/* None is lit until the browser knows which one opens. */}
