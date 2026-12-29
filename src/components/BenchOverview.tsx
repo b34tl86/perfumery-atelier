@@ -83,7 +83,8 @@ export function BenchOverview({ onHand, lowCount, outCount, ledger, near, over, 
       <PageHeader
         title="Overview"
         hideTitle
-        meta={`${clock ? `${clock.toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long" })} · ${clock.toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" })}` : ""}${clock && seesFormulas ? " · " : ""}${seesFormulas ? `${formulas.length} live ${formulas.length === 1 ? "formula" : "formulas"}` : ""}`}
+        // A space until the browser knows the day, so nothing moves when it appears.
+        meta={clock ? clock.toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long" }) : "\u00a0"}
         actions={
           <>
             <Segmented label="Activity period" options={PERIODS} value={period} onChange={setPeriod} />

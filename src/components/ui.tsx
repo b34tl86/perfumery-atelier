@@ -179,7 +179,7 @@ export function PageHeader({
   actions,
 }: {
   title: ReactNode;
-  /** Leaves the title to screen readers, to save its height. */
+  /** Leaves the title to screen readers, to save its height, and puts `meta` in the middle of the row. */
   hideTitle?: boolean;
   /** A short line under the title, e.g. "360 of 538". */
   meta?: ReactNode;
@@ -188,13 +188,14 @@ export function PageHeader({
   const { houseName } = useBenchPrefs();
   const section = SECTIONS[(usePathname() ?? "/").split("/")[1]];
   return (
-    <header className="flex flex-wrap items-end justify-between gap-4">
+    <header className={`flex flex-wrap justify-between ${hideTitle ? "items-center gap-x-4 gap-y-2 xl:grid xl:grid-cols-[1fr_auto_1fr]" : "items-end gap-4"}`}>
       <div className="min-w-0">
         {section && <p className={`m-cap text-[11px] text-mute ${hideTitle ? "" : "mb-2.5"}`}>{houseName ? `${houseName} / ${section}` : section}</p>}
         <h1 className={hideTitle ? "sr-only" : "font-display text-[36px] font-normal leading-none tracking-[-0.025em] text-bright sm:text-[44px]"}>{title}</h1>
-        {meta != null && <p className={`text-[15px] text-dim ${hideTitle ? "mt-1" : "mt-2"}`}>{meta}</p>}
+        {meta != null && !hideTitle && <p className="mt-2 text-[15px] text-dim">{meta}</p>}
       </div>
-      {actions != null && <div className="page-actions flex flex-wrap items-center gap-2">{actions}</div>}
+      {hideTitle && <p className="font-display text-[22px] leading-tight text-bright max-sm:w-full">{meta}</p>}
+      {actions != null && <div className={`page-actions flex flex-wrap items-center gap-2 ${hideTitle ? "xl:justify-self-end" : ""}`}>{actions}</div>}
     </header>
   );
 }
