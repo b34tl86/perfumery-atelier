@@ -35,7 +35,7 @@ import { calculateMaterialPurchase, calculatePlannedShortfall, compareCas, compa
 import { levelOf, live, needsBuying, toBuyList } from "@/lib/benchCounts";
 import { liveCopyOf } from "@/lib/formulaHealth";
 import { useBenchPrefs, useCan } from "./bench-prefs";
-import { useCompactRows } from "./compact-rows-store";
+import { LIST_VIEWS, useCompactRows, useLastView } from "./compact-rows-store";
 import { TONE_COLOUR, shoppingTone, toneUrgency } from "@/lib/tone";
 import { toCsv, type Column } from "@/lib/export";
 import { MaterialModal } from "./MaterialModal";
@@ -344,7 +344,7 @@ export function ShoppingClient({
   const [showOrderModal, setShowOrderModal] = useState(false);
   const [importing, setImporting] = useState(false);
   const [batchSearch, setBatchSearch] = useState("");
-  const [view, setView] = useState<ViewMode>("list");
+  const [view, setView] = useLastView<ViewMode>("shopping", LIST_VIEWS, "list");
   const [compactRows, setCompactRows] = useCompactRows("shopping", false);
   const cards = view === "cards";
   const compact = compactRows && !cards;

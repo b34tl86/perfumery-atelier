@@ -44,3 +44,32 @@ export function useCompactRows(page: RowsPage, start: boolean): [boolean, (compa
   const compact = useSyncExternalStore(subscribe, () => readCompact(page, start), () => start);
   return [compact, (next) => setCompact(page, next)];
 }
+
+const unsavedViews = new Map<string, string>();
+const viewKey = (page: RowsPage | "bench") => `atelier:${page}-view`;
+
+/** The layout a page was last left in, or `start`. A saved one the page no longer has is ignored. */
+export function readView<T extends string>(page: RowsPage | "bench", options: readonly T[], start: T): T {
+  let saved = unsavedViews.get(page) ?? null;
+  try {
+    saved = localStorage.getItem(viewKey(page));
+  } catch {}
+  return options.find((o) => o === saved) ?? start;
+}
+
+export function setView(page: RowsPage | "bench", view: string) {
+  try {
+    localStorage.setItem(viewKey(page), view);
+  } catch {
+    unsavedViews.set(page, view);
+  }
+  listeners.forEach((l) => l());
+}
+
+/** Like useState, but the page opens the way it was last used on this device. */
+export function useLastView<T extends string>(page: RowsPage | "bench", options: readonly T[], start: T): [T, (view: T) => void] {
+  const view = useSyncExternalStore(subscribe, () => readView(page, options, start), () => start);
+  return [view, (next) => setView(page, next)];
+}
+
+export const LIST_VIEWS = ["list", "cards"] as const;

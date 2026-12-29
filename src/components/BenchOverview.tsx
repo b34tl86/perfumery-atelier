@@ -6,6 +6,7 @@ import { FamilyTile, Icon } from "@/components/icons";
 import { Button, IfraChip, LinkButton, MaybeLink, NoteTag, PageHeader, SearchInput, Segmented, SortTh, TableWrap, Td, Tr } from "@/components/ui";
 import { PinBar } from "./PinBar";
 import { useShowCount } from "./show-count";
+import { useLastView } from "./compact-rows-store";
 import { bucketActivity, PERIODS, type ActivityEvent, type Period } from "@/lib/activity";
 import { shownAmount, shownCode } from "@/lib/currency";
 import { useCan, type Can } from "@/components/bench-prefs";
@@ -215,13 +216,14 @@ const VIEWS = {
   line: <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" role="img" aria-label="Line"><path d="M3 18c3 0 4-8 7-8s4 5 7 5 3-7 4-7" /></svg>,
   bars: <svg width="15" height="15" viewBox="0 0 24 24" fill="currentColor" role="img" aria-label="Bars"><rect x="4" y="12" width="4" height="8" rx="1" /><rect x="10" y="6" width="4" height="14" rx="1" /><rect x="16" y="10" width="4" height="10" rx="1" /></svg>,
 };
+const CHARTS = Object.keys(VIEWS) as (keyof typeof VIEWS)[];
 const KINDS = { stock: "Stock moves", formula: "Formula edits", work: "Batches and evaluations" } as const;
 const ROWS = 11;
 
 function Activity({ events, period, now, figures, ledger, side }: {
   events: ActivityEvent[]; period: Period; now: number | null; figures: ReactNode; ledger: [string, string][]; side: ReactNode;
 }) {
-  const [view, setView] = useState<keyof typeof VIEWS>("dots");
+  const [view, setView] = useLastView("bench", CHARTS, "dots");
   const can = useCan();
   const work = [can("production", "view") && "batches", can("evaluations", "view") && "evaluations"].filter(Boolean).join(" and ");
   const kinds = { stock: seesShelf(can) && KINDS.stock, formula: can("formulas", "view") && KINDS.formula, work: work && work[0].toUpperCase() + work.slice(1) };

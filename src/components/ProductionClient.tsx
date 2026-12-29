@@ -1,7 +1,7 @@
 "use client";
 
 import { useBenchPrefs, useCan } from "./bench-prefs";
-import { useCompactRows } from "./compact-rows-store";
+import { LIST_VIEWS, useCompactRows, useLastView } from "./compact-rows-store";
 import { printBrand } from "@/lib/brandAssets";
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { unstable_rethrow } from "next/navigation";
@@ -112,7 +112,7 @@ export function ProductionClient({
   const can = useCan();
   const [open, setOpen] = useState(startOpen);
   const [query, setQuery] = useState("");
-  const [view, setView] = useState<ViewMode>("list");
+  const [view, setView] = useLastView<ViewMode>("production", LIST_VIEWS, "list");
   const [compactRows, setCompactRows] = useCompactRows("production", false);
   const cards = view === "cards";
   const compact = compactRows && !cards;

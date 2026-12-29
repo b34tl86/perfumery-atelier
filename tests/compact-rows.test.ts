@@ -26,6 +26,20 @@ test("each page remembers its own row size, starts at its own, and tells its lis
   assert.equal(calls, 1, "no calls after unsubscribing");
 });
 
+test("each page opens in the layout it was last left in", async () => {
+  const store = await import("../src/components/compact-rows-store");
+  const read = (page: "materials" | "accords", start: "list" | "cards") => store.readView(page, store.LIST_VIEWS, start);
+  assert.deepEqual([read("materials", "list"), read("accords", "cards")], ["list", "cards"], "each starts at its own");
+  store.setView("materials", "cards");
+  store.setView("accords", "list");
+  assert.deepEqual([read("materials", "list"), read("accords", "cards")], ["cards", "list"]);
+  memory.set("atelier:materials-view", "gone");
+  assert.equal(read("materials", "list"), "list", "a layout the page does not have is ignored");
+  for (const f of ["IngredientsClient", "LibraryClient", "InspiredOilsClient", "ShoppingClient", "ProductionClient"]) {
+    assert.match(fs.readFileSync(path.join(__dirname, "..", "src", "components", `${f}.tsx`), "utf8"), /useLastView<ViewMode>\(/, f);
+  }
+});
+
 test("a browser that blocks storage still works, just without remembering", async () => {
   const store = await import("../src/components/compact-rows-store");
   const real = (globalThis as Record<string, unknown>).localStorage;

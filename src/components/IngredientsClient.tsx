@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState, useTransition } from "react";
-import { useCompactRows } from "./compact-rows-store";
+import { LIST_VIEWS, useCompactRows, useLastView } from "./compact-rows-store";
 import { useBenchPrefs, useCan } from "./bench-prefs";
 import type { Ingredient } from "@/db/schema";
 import { MaterialModal } from "./MaterialModal";
@@ -202,7 +202,7 @@ export function IngredientsClient({
   /** One line per material instead of three; remembered on this device. */
   const [compact, setCompactRows] = useCompactRows("materials", true);
   const [selected, setSelected] = useState<Set<string>>(new Set());
-  const [view, setView] = useState<ViewMode>("list");
+  const [view, setView] = useLastView<ViewMode>("materials", LIST_VIEWS, "list");
   const [wantedPage, setPage] = useState(1);
   /** Cards in one row right now; the grid decides it from its width. */
   const [cardsPerRow, setCardsPerRow] = useState(1);
