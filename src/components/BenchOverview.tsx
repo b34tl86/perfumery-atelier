@@ -278,12 +278,16 @@ function Activity({ events, period, now, figures, ledger, side }: {
 
 function Chart({ data, view, name }: { data: ReturnType<typeof bucketActivity>; view: keyof typeof VIEWS; name: (t: number) => string }) {
   const { buckets, max, nowIndex, total } = data;
+  // Plays once, as the chart arrives; another period or style is simply shown.
+  const [arriving, setArriving] = useState(true);
   // One dot is one change until a column would pass the top.
   const per = Math.max(1, Math.ceil(max / ROWS));
   const n = buckets.length;
   // A label every 4 hours, every day (four buckets), or every 5 days.
   const step = n === 30 ? 5 : 4;
   const centre = (i: number) => ((i + 0.5) / n) * 100;
+  // When the Now line passes a column: the inverse of its cubic ease-out.
+  const passed = (i: number) => 1 - Math.cbrt(1 - Math.min(1, centre(i) / centre(nowIndex)));
   const y = (v: number) => 100 - (v / Math.max(max, 1)) * 94;
   const pts = buckets.map((b, i) => [view === "line" ? (i / Math.max(n - 1, 1)) * 100 : centre(i), y(b.total)] as const);
   const line = pts
@@ -298,13 +302,19 @@ function Chart({ data, view, name }: { data: ReturnType<typeof bucketActivity>; 
     `${name(b.start)}: ${b.total ? (Object.keys(KINDS) as (keyof typeof KINDS)[]).filter((k) => b.counts[k]).map((k) => `${b.counts[k]} ${KINDS[k].toLowerCase()}`).join(", ") : "nothing"}`;
   return (
     <>
-      <div className="bench-plot relative min-h-0 flex-1" role="img" aria-label={total ? `${total} changes. ${buckets.filter((b) => b.total).map(about).join(". ")}` : "No changes recorded"}>
-        <span className="absolute inset-y-0 w-px bg-mute/60" style={{ left: `${centre(nowIndex)}%` }}>
-          <span className="m-btn-pill-primary num absolute -top-7 -translate-x-1/2 whitespace-nowrap rounded-full px-2.5 py-0.5 text-[11px]" style={{ left: 0 }}>Now</span>
-          <span className="m-glow-pip absolute -bottom-1 -left-1 h-2 w-2 rounded-full" />
+      <div
+        className={`bench-plot relative min-h-0 flex-1 ${arriving ? "is-arriving" : ""}`}
+        style={{ "--now": `${centre(nowIndex)}%` } as CSSProperties}
+        onAnimationEnd={(e) => e.animationName === "bench-now" && setArriving(false)}
+        role="img" aria-label={total ? `${total} changes. ${buckets.filter((b) => b.total).map(about).join(". ")}` : "No changes recorded"}>
+        <span className="bench-now pointer-events-none absolute inset-0">
+          <span className="absolute inset-y-0 left-(--now) w-px bg-mute/60">
+            <span className="m-btn-pill-primary num absolute -top-7 -translate-x-1/2 whitespace-nowrap rounded-full px-2.5 py-0.5 text-[11px]" style={{ left: 0 }}>Now</span>
+            <span className="m-glow-pip absolute -bottom-1 -left-1 h-2 w-2 rounded-full" />
+          </span>
         </span>
         {view === "line" && (
-          <svg className="absolute inset-0 h-full w-full" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden>
+          <svg className="bench-ridge absolute inset-0 h-full w-full" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden>
             <defs>
               <linearGradient id="benchRidgeGrad" x1="0" y1="0" x2="0" y2="1">
                 <stop offset="0%" stopColor="var(--m-accent)" stopOpacity="0.42" />
@@ -316,8 +326,8 @@ function Chart({ data, view, name }: { data: ReturnType<typeof bucketActivity>; 
           </svg>
         )}
         <div className="absolute inset-0 grid" style={{ gridTemplateColumns: `repeat(${n}, minmax(0, 1fr))` }}>
-          {buckets.map((b) => (
-            <span key={b.start} title={about(b)} className="flex h-full flex-col-reverse items-center gap-[3%] hover:bg-bright/5">
+          {buckets.map((b, i) => (
+            <span key={b.start} title={about(b)} style={{ "--at": passed(i).toFixed(3) } as CSSProperties} className="bench-col flex h-full flex-col-reverse items-center gap-[3%] hover:bg-bright/5">
               {view === "dots" && dots(b.counts, per).map((k, i) => <i key={i} className="bench-key bench-dot" data-k={k} />)}
               {view === "bars" && b.total > 0 && <i className="w-3/5 max-w-4 rounded-t-[3px] bg-bright" style={{ height: `${100 - y(b.total)}%` } as CSSProperties} />}
             </span>

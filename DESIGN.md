@@ -244,6 +244,7 @@ Depth is machined: each layer is an opaque vertical gradient with a one-pixel ri
 ### Motion
 - **Timing:** 120ms for feedback, 200ms for a change of state, 420ms for something that travels. Ease with `--m-ease`, or `--m-ease-spring` for an arrival. Nothing bounces.
 - **You are here:** in the icon strip's lower panel, the glowing line slides along a ruler with one line for each menu page, and the page's name travels the same way: down for a page further down the menu, up for one above. It runs only when the page changes.
+- **The week records itself:** when the Bench loads, the chart's Now line travels through the days to its place and each column rises as it passes, 840ms in all. It runs once per load; another period or chart style is simply shown.
 - **Reduced motion:** entry animations and travel stop. The new state is simply shown.
 
 ## Shapes

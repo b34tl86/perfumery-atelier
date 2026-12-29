@@ -1146,6 +1146,27 @@ a.m-tile:hover { background: var(--m-raised); }
   background-image: radial-gradient(var(--m-line) 1px, transparent 1.2px);
   background-size: 20px 20px;
 }
+/* As the page loads, the Now line travels through the days to its place and each
+ * column rises as it passes. The line and the ridge share one curve, a cubic
+ * ease-out; passed() in BenchOverview is its inverse, so change them together. */
+.is-arriving { --travel: 620ms; }
+.is-arriving > .bench-now { animation: bench-now 840ms both; }
+.is-arriving > .bench-ridge { animation: bench-ridge 840ms both; }
+.is-arriving .bench-col { animation: bench-col 220ms var(--m-ease) calc(var(--at) * var(--travel)) both; }
+/* 73.8% of 840ms is the 620ms of travel; the rest lets the last column finish. */
+@keyframes bench-now {
+  from { transform: translateX(calc(-1 * var(--now))); animation-timing-function: cubic-bezier(0.215, 0.61, 0.355, 1); }
+  73.8%, to { transform: none; }
+}
+@keyframes bench-ridge {
+  from { clip-path: inset(-2px 100% -2px 0); animation-timing-function: cubic-bezier(0.215, 0.61, 0.355, 1); }
+  73.8% { clip-path: inset(-2px calc(100% - var(--now)) -2px 0); }
+  to { clip-path: inset(-2px 0 -2px 0); }
+}
+@keyframes bench-col { from { clip-path: inset(100% -8px -8px); } to { clip-path: inset(-8px); } }
+@media (prefers-reduced-motion: reduce) {
+  .is-arriving :is(.bench-now, .bench-ridge, .bench-col) { animation: none; }
+}
 .m-seg { display: inline-flex; gap: 2px; padding: 4px; border-radius: 14px; background: var(--m-well); }
 .m-seg :is(button, label) {
   display: inline-flex;
