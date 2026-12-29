@@ -1,6 +1,7 @@
 import Link from "next/link";
 import type { CSSProperties } from "react";
 import { BenchOverview, CardHead, type BenchAlert } from "@/components/BenchOverview";
+import { ShowCount, ShownItems } from "@/components/show-count";
 import { LinkButton, PyramidBar } from "@/components/ui";
 import { analyseFormula } from "@/lib/calc";
 import type { ActivityEvent } from "@/lib/activity";
@@ -10,6 +11,7 @@ import { costMoney, money } from "@/lib/currency";
 import { n1 } from "@/lib/format";
 import { leftOf, lookalike } from "@/lib/lookalike";
 import { isPriced } from "@/lib/material-costing";
+import { MOST_SHOWN } from "@/lib/showCounts";
 import { allows, type Permissions } from "@/lib/permissions";
 import type { Accord, FormulaSummary, Ingredient } from "@/db/schema";
 
@@ -159,7 +161,7 @@ export function BenchDashboard({ permissions: p, ingredients, accords, formulas,
     : "Every material on the shelf is above its reorder point.";
 
   // ── Jump back in ─────────────────────────────────────────────────
-  const recent = [...analysed].sort((x, y) => +new Date(y.f.updatedAt) - +new Date(x.f.updatedAt)).slice(0, 5);
+  const recent = [...analysed].sort((x, y) => +new Date(y.f.updatedAt) - +new Date(x.f.updatedAt)).slice(0, MOST_SHOWN);
   // Only formulas priced in full: one with unpriced materials would pull the average down.
   const costs = analysed.filter(({ a }) => !a.unpriced).map(({ a }) => a.costPerGCompound).filter((v) => v > 0);
   const avgCost = costs.length ? costs.reduce((s, v) => s + v, 0) / costs.length : 0;
@@ -232,9 +234,9 @@ export function BenchDashboard({ permissions: p, ingredients, accords, formulas,
               id="jump-back"
               title="Jump back in"
               sub={avgCost > 0 && <>Average fully priced: <span className="num text-bright">{money(avgCost)}/g</span></>}
-              right={<LinkButton href="/formulas">All formulas →</LinkButton>}
+              right={<ShowCount list="recent"><LinkButton href="/formulas">All formulas →</LinkButton></ShowCount>}
             />
-            <ul>
+            <ShownItems list="recent">
               {recent.map(({ f, a }) => (
                 <li key={f.id} className="border-b border-ink-700 last:border-0">
                   <Link href={`/formulas/${f.id}`} className="group grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-1 py-2.5 sm:grid-cols-[minmax(0,1fr)_120px_auto]">
@@ -244,7 +246,7 @@ export function BenchDashboard({ permissions: p, ingredients, accords, formulas,
                   </Link>
                 </li>
               ))}
-            </ul>
+            </ShownItems>
           </section>}
         </>
       }

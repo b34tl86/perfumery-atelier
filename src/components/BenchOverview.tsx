@@ -5,6 +5,7 @@ import { useMemo, useState, useSyncExternalStore, type CSSProperties, type React
 import { FamilyTile, Icon } from "@/components/icons";
 import { Button, IfraChip, LinkButton, MaybeLink, NoteTag, PageHeader, SearchInput, Segmented, SortTh, TableWrap, Td, Tr } from "@/components/ui";
 import { PinBar } from "./PinBar";
+import { ShowCount, useShowCount } from "./show-count";
 import { bucketActivity, PERIODS, type ActivityEvent, type Period } from "@/lib/activity";
 import { shownAmount, shownCode } from "@/lib/currency";
 import { useCan, type Can } from "@/components/bench-prefs";
@@ -341,6 +342,7 @@ const stageOf = (status: string): keyof typeof STAGES => (status === "trial" || 
 
 function Formulas({ rows }: { rows: BenchFormula[] }) {
   const count = (s: keyof typeof STAGES) => rows.filter((f) => stageOf(f.status) === s).length;
+  const most = useShowCount("formulas");
   const keys = Object.keys(STAGES) as (keyof typeof STAGES)[];
   const [stage, setStage] = useState(() => keys.find((s) => count(s) > 0) ?? "active");
   const [q, setQ] = useState("");
@@ -352,7 +354,7 @@ function Formulas({ rows }: { rows: BenchFormula[] }) {
     .sort((a, b) => compare(value(a), value(b)) * (sort.desc ? -1 : 1));
   return (
     <section className={`${CARD} bench-formulas`} aria-labelledby="bench-formulas">
-      <CardHead id="bench-formulas" title="Formulas" right={<LinkButton href="/formulas">All {rows.length} →</LinkButton>} />
+      <CardHead id="bench-formulas" title="Formulas" right={<ShowCount list="formulas"><LinkButton href="/formulas">All {rows.length} →</LinkButton></ShowCount>} />
       <div className="mb-3 flex gap-5 border-b border-ink-700" role="group" aria-label="Formula stage">
         {keys.map((s) => (
           <button key={s} type="button" aria-pressed={s === stage} onClick={() => setStage(s)} className={`-mb-px border-b-2 py-2 text-[14px] ${s === stage ? "border-bright font-medium text-bright" : "border-transparent text-dim hover:text-bright"}`}>
@@ -374,7 +376,7 @@ function Formulas({ rows }: { rows: BenchFormula[] }) {
           <SortTh k="ifra" sort={sort.key} desc={sort.desc} onSort={onSort} align="right">IFRA</SortTh>
         </tr></thead>
         <tbody>
-          {found.slice(0, 5).map((f) => (
+          {found.slice(0, most).map((f) => (
             <Tr key={f.id}>
               <Td dense className="w-full max-w-0 !py-2.5">
                 <Link href={`/formulas/${f.id}`} className="flex items-center gap-3">
@@ -418,13 +420,13 @@ function Materials({ rows }: { rows: BenchMaterial[] }) {
   const found = rows
     .filter((m) => (note === "all" || m.note === note) && `${m.name} ${m.cas ?? ""} ${m.maker ?? ""} ${m.family}`.toLowerCase().includes(needle))
     .sort((a, b) => compare(a[sort.key], b[sort.key]) * (sort.desc ? -1 : 1));
-  const shown = found.slice(0, 10);
+  const shown = found.slice(0, useShowCount("materials"));
   return (
     <section className={`${CARD} bench-materials`} aria-labelledby="bench-materials">
       <CardHead
         id="bench-materials"
         title={<span className="inline-flex items-center gap-2.5">Materials <span className="num rounded-[8px] border border-ink-700 bg-ink-850 px-2 py-0.5 text-[11px] font-normal text-dim">{shown.length} of {found.length}</span></span>}
-        right={<LinkButton href="/ingredients">All {rows.length} →</LinkButton>}
+        right={<ShowCount list="materials"><LinkButton href="/ingredients">All {rows.length} →</LinkButton></ShowCount>}
       />
       <div className="m-toolbar mb-2" style={{ padding: "8px 10px" }}>
         <SearchInput value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search materials, CAS, maker…" aria-label="Search materials" containerClassName="min-w-40 flex-1" />
@@ -470,31 +472,31 @@ function Materials({ rows }: { rows: BenchMaterial[] }) {
 
 /* ── Needs you ─────────────────────────────────────────────────────── */
 
-const QUEUE_SHOWN = 3;
 const keyOf = (a: BenchAlert) => `${a.kind}-${a.name}-${a.sub}-${a.href}`;
 
 function NeedsYou({ alerts }: { alerts: BenchAlert[] }) {
   // Put off for this visit only: the item goes to the back and is still counted.
   const [later, setLater] = useState<string[]>([]);
   const [picked, setPage] = useState(1);
+  const perPage = useShowCount("needs");
   const can = useCan();
   const queue = [...alerts.filter((a) => !later.includes(keyOf(a))), ...later.flatMap((k) => alerts.filter((a) => keyOf(a) === k))];
-  const pages = Math.max(1, Math.ceil(queue.length / QUEUE_SHOWN));
+  const pages = Math.max(1, Math.ceil(queue.length / perPage));
   // The list can get shorter while a later page is open.
   const page = Math.min(picked, pages);
-  const shown = queue.slice((page - 1) * QUEUE_SHOWN, page * QUEUE_SHOWN);
+  const shown = queue.slice((page - 1) * perPage, page * perPage);
   return (
     <section className={`${CARD} scroll-mt-20`} aria-labelledby="needs-you">
       <CardHead
         id="needs-you"
         title={<span className="inline-flex items-center gap-2.5">Needs you <span className="m-glow-badge num inline-flex h-[22px] min-w-[22px] items-center justify-center rounded-full px-1.5 text-[11px]">{alerts.length}</span></span>}
-        right={can("shopping", "view") && <LinkButton href="/shopping">Open shopping →</LinkButton>}
+        right={<ShowCount list="needs">{can("shopping", "view") && <LinkButton href="/shopping">Open shopping →</LinkButton>}</ShowCount>}
       />
       {alerts.length === 0 && <p className="py-8 text-center text-dim">{allWell(can)}</p>}
       {/* One height for every page, so the buttons stay put. A rare longer page scrolls. */}
-      <ol className={`flex flex-col gap-3 ${pages > 1 ? "h-[27rem] overflow-y-auto" : ""}`}>
+      <ol className={`flex flex-col gap-3 ${pages > 1 ? "overflow-y-auto" : ""}`} style={pages > 1 ? { height: `${perPage * 9}rem` } : undefined}>
         {shown.map((a, i) => (
-          <li key={keyOf(a)} className={`shrink-0 ${shown.length === QUEUE_SHOWN ? "grow" : ""} ${i === 0 ? "m-bevel-raised rounded-[20px]" : "m-queued m-hatch"}`}>
+          <li key={keyOf(a)} className={`shrink-0 ${shown.length === perPage ? "grow" : ""} ${i === 0 ? "m-bevel-raised rounded-[20px]" : "m-queued m-hatch"}`}>
             <div className="px-4 py-3.5">
               <div className="flex items-center justify-between gap-2">
                 <span className="num rounded-[8px] border border-ink-700 bg-ink-850 px-2 py-0.5 text-[11px] text-dim">{a.tag}</span>
