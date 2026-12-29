@@ -174,10 +174,13 @@ const SECTIONS: Record<string, string> = {
  */
 export function PageHeader({
   title,
+  hideTitle = false,
   meta,
   actions,
 }: {
   title: ReactNode;
+  /** Leaves the title to screen readers, to save its height. */
+  hideTitle?: boolean;
   /** A short line under the title, e.g. "360 of 538". */
   meta?: ReactNode;
   actions?: ReactNode;
@@ -187,9 +190,9 @@ export function PageHeader({
   return (
     <header className="flex flex-wrap items-end justify-between gap-4">
       <div className="min-w-0">
-        {section && <p className="m-cap mb-2.5 text-[11px] text-mute">{houseName ? `${houseName} / ${section}` : section}</p>}
-        <h1 className="font-display text-[36px] font-normal leading-none tracking-[-0.025em] text-bright sm:text-[44px]">{title}</h1>
-        {meta != null && <p className="mt-2 text-[15px] text-dim">{meta}</p>}
+        {section && <p className={`m-cap text-[11px] text-mute ${hideTitle ? "" : "mb-2.5"}`}>{houseName ? `${houseName} / ${section}` : section}</p>}
+        <h1 className={hideTitle ? "sr-only" : "font-display text-[36px] font-normal leading-none tracking-[-0.025em] text-bright sm:text-[44px]"}>{title}</h1>
+        {meta != null && <p className={`text-[15px] text-dim ${hideTitle ? "mt-1" : "mt-2"}`}>{meta}</p>}
       </div>
       {actions != null && <div className="page-actions flex flex-wrap items-center gap-2">{actions}</div>}
     </header>

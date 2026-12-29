@@ -82,6 +82,7 @@ export function BenchOverview({ onHand, lowCount, outCount, ledger, near, over, 
     <div className="space-y-4">
       <PageHeader
         title="Overview"
+        hideTitle
         meta={`${clock ? `${clock.toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long" })} · ${clock.toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" })}` : ""}${clock && seesFormulas ? " · " : ""}${seesFormulas ? `${formulas.length} live ${formulas.length === 1 ? "formula" : "formulas"}` : ""}`}
         actions={
           <>
