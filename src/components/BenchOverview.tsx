@@ -519,7 +519,7 @@ function NeedsYou({ alerts }: { alerts: BenchAlert[] }) {
         ))}
       </ol>
       {pages > 1 && (
-        <nav aria-label="Needs you pages" className="mt-3 flex items-center justify-between gap-2 text-xs">
+        <nav aria-label="Needs you pages" className="mt-3 flex items-center justify-center gap-3 text-xs">
           <Button disabled={page <= 1} onClick={() => setPage(page - 1)}>Prev</Button>
           <span aria-live="polite" className="text-bright">Page {page} of {pages}</span>
           <Button disabled={page >= pages} onClick={() => setPage(page + 1)}>Next</Button>
