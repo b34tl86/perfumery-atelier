@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState, useTransition } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, useTransition } from "react";
 import { useCompactRows } from "./compact-rows-store";
 import { useBenchPrefs, useCan } from "./bench-prefs";
 import type { Ingredient } from "@/db/schema";
@@ -201,10 +201,21 @@ export function IngredientsClient({
   const SEGMENTS = useMemo(() => segmentsFor(lowStockFloorG, retestWindowDays), [lowStockFloorG, retestWindowDays]);
   /** One line per material instead of three; remembered on this device. */
   const [compact, setCompactRows] = useCompactRows("materials", true);
-  const [page, setPage] = useState(1);
-  const PAGE_SIZE = tableRowsPerPage;
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [view, setView] = useState<ViewMode>("list");
+  const [wantedPage, setPage] = useState(1);
+  /** Cards in one row right now; the grid decides it from its width. */
+  const [cardsPerRow, setCardsPerRow] = useState(1);
+  const cardGrid = useCallback((grid: HTMLDivElement | null) => {
+    if (!grid) return;
+    const count = () => setCardsPerRow(getComputedStyle(grid).gridTemplateColumns.split(" ").length);
+    count();
+    const watch = new ResizeObserver(count);
+    watch.observe(grid);
+    return () => watch.disconnect();
+  }, []);
+  /** Cards round the page up to whole rows, so only the last page can end with a gap. */
+  const PAGE_SIZE = view === "cards" ? Math.ceil(tableRowsPerPage / cardsPerRow) * cardsPerRow : tableRowsPerPage;
   const [importing, setImporting] = useState(false);
   const [diluting, setDiluting] = useState(false);
   const [sort, setSort] = useState<SortKey>("name");
@@ -415,6 +426,8 @@ export function IngredientsClient({
   const allShown = rows.length > 0 && picked.length === rows.length;
 
   const totalPages = Math.ceil(rows.length / PAGE_SIZE);
+  /** Bigger pages can mean fewer of them, so never stay past the last one. */
+  const page = Math.min(wantedPage, Math.max(1, totalPages));
   const paginatedRows = rows.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE);
 
   /** Ticks one row, or with Shift every row from the last one ticked, across pages and in the order shown. */
@@ -560,7 +573,7 @@ export function IngredientsClient({
         {rows.length === 0 ? (
           <Empty>No materials match. Adjust the filters{canEdit && ", or add one"}.</Empty>
         ) : view === "cards" ? (
-          <div className="m-cards">
+          <div ref={cardGrid} className="m-cards">
             {paginatedRows.map((i) => {
               const level = levelOf(i, lowStockFloorG);
               return (
@@ -751,9 +764,9 @@ export function IngredientsClient({
               Showing {(page - 1) * PAGE_SIZE + 1} to {Math.min(page * PAGE_SIZE, rows.length)} of {rows.length}
             </div>
             <div className="flex gap-1">
-              <Button variant="default" onClick={() => setPage(p => Math.max(1, p - 1))} disabled={page === 1}>Prev</Button>
+              <Button variant="default" onClick={() => setPage(Math.max(1, page - 1))} disabled={page === 1}>Prev</Button>
               <div className="px-2 py-1.5 text-bright">Page {page} of {totalPages}</div>
-              <Button variant="default" onClick={() => setPage(p => Math.min(totalPages, p + 1))} disabled={page === totalPages}>Next</Button>
+              <Button variant="default" onClick={() => setPage(Math.min(totalPages, page + 1))} disabled={page === totalPages}>Next</Button>
             </div>
           </div>
         )}
