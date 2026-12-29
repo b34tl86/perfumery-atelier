@@ -88,7 +88,8 @@ export function BenchOverview({ onHand, lowCount, outCount, ledger, near, over, 
         middle={clock ? clock.toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long" }) : "\u00a0"}
         actions={
           <>
-            <Segmented label="Activity period" options={PERIODS} value={period} onChange={setPeriod} />
+            {/* None is lit until the browser knows which one opens. */}
+            <Segmented label="Activity period" options={PERIODS} value={now || picked ? period : null} onChange={setPeriod} />
             {needs && <a href="#needs-you" aria-label={`${alerts.length} things need you`} className="m-bevel-raised relative inline-grid h-9 w-9 place-items-center rounded-full text-bright">
               <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.7} strokeLinecap="round" strokeLinejoin="round" aria-hidden>
                 <path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9M13.73 21a2 2 0 0 1-3.46 0" />

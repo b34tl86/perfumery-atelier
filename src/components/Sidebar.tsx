@@ -2,12 +2,10 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useState, useSyncExternalStore, type CSSProperties } from "react";
+import { useState, type CSSProperties } from "react";
 import { Icon, type IconName } from "./icons";
 import {
-  getServerSnapshot,
-  getSnapshot,
-  subscribe,
+  useCollapsed,
   toggleCollapsed,
 } from "./nav-store";
 import { useBenchPrefs, useCan, type Can } from "./bench-prefs";
@@ -189,7 +187,7 @@ export function Sidebar({ counts, user, note }: { counts: NavCounts; /** The sig
   const { houseName } = useBenchPrefs();
   const groups = menuFor(useCan());
   const pathname = usePathname();
-  const collapsed = useSyncExternalStore(subscribe, getSnapshot, getServerSnapshot);
+  const collapsed = useCollapsed();
   const [drawer, setDrawer] = useState(false);
 
   const userCard = user && (

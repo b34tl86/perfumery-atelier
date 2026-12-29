@@ -1,8 +1,11 @@
 "use client";
 
+import { useSyncExternalStore } from "react";
+import { copyLayout, useFromLayout } from "./saved-layout";
+
 /**
- * Sidebar collapse, kept in localStorage and read through an external store so
- * the server render and the first client render agree without an effect.
+ * Sidebar collapse, kept in localStorage. The first render uses the copy the
+ * server had, so a folded menu does not open and close while loading.
  */
 const KEY = "atelier:sidebar-collapsed";
 /** Below this the page needs the room, so the strip is the default until someone chooses. */
@@ -22,13 +25,14 @@ function read(): boolean {
 export function toggleCollapsed() {
   try {
     localStorage.setItem(KEY, read() ? "0" : "1");
+    copyLayout();
   } catch {
     /* ignore — the toggle simply will not persist */
   }
   listeners.forEach((l) => l());
 }
 
-export function subscribe(l: () => void) {
+function subscribe(l: () => void) {
   const narrow = window.matchMedia(NARROW);
   listeners.add(l);
   narrow.addEventListener("change", l);
@@ -38,5 +42,7 @@ export function subscribe(l: () => void) {
   };
 }
 
-export const getSnapshot = read;
-export const getServerSnapshot = () => false;
+export function useCollapsed() {
+  const first = useFromLayout(KEY) === "1";
+  return useSyncExternalStore(subscribe, read, () => first);
+}

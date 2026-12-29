@@ -740,7 +740,7 @@ export function SelectionBar({ count, onClear, onDelete, deleteLabel = "Delete",
 }
 
 /** A few choices, one of them on. */
-export function Segmented<K extends string>({ label, options, value, onChange }: { label: string; options: Record<K, ReactNode>; value: K; onChange: (k: K) => void }) {
+export function Segmented<K extends string>({ label, options, value, onChange }: { label: string; options: Record<K, ReactNode>; value: K | null; onChange: (k: K) => void }) {
   return (
     <div className="m-seg flex-wrap" role="group" aria-label={label}>
       {(Object.keys(options) as K[]).map((k) => (

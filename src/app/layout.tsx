@@ -8,6 +8,8 @@ import { getNavCounts, getSettings, loadListNames } from "@/db/queries";
 import type { Lists } from "@/lib/materialLists";
 import { DEFAULT_BENCH_PREFS, toBenchPrefs } from "@/lib/benchPrefs";
 import { BenchPrefsProvider } from "@/components/bench-prefs";
+import { LayoutProvider } from "@/components/saved-layout";
+import { LAYOUT_COOKIE, readLayout } from "@/lib/layoutCookie";
 import { currentUser, isOwner, permissionsOf } from "@/lib/auth";
 import { mayName, parsePermissions } from "@/lib/permissions";
 import { visibleCounts } from "@/lib/visibleData";
@@ -114,8 +116,10 @@ export default async function RootLayout({ children }: { children: React.ReactNo
         <BenchPrefsProvider value={prefs} permissions={p}>
           <ShownCurrency {...currency} />
           <SupplierList saved={suppliers} names={names} />
-          <Sidebar counts={counts} user={userName} note={userNote} />
-          <Shell>{children}</Shell>
+          <LayoutProvider value={readLayout(jar.get(LAYOUT_COOKIE)?.value)}>
+            <Sidebar counts={counts} user={userName} note={userNote} />
+            <Shell>{children}</Shell>
+          </LayoutProvider>
           <PaletteProvider />
           <PWARegister />
           <PrivacyProvider />

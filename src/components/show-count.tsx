@@ -1,6 +1,7 @@
 "use client";
 
 import { Children, useSyncExternalStore, type ReactNode } from "react";
+import { copyLayout, useFromLayout } from "./saved-layout";
 
 /**
  * How many items each list on the Bench shows. A preference of the device in
@@ -15,17 +16,20 @@ const listeners = new Set<() => void>();
 const unsaved = new Map<BenchList, number>();
 const keyOf = (list: BenchList) => `atelier:bench-${list}-count`;
 
+const countOf = (saved: number | undefined, list: BenchList) => (saved && Number.isInteger(saved) && saved > 0 ? saved : START[list]);
+
 export function readCount(list: BenchList): number {
   let saved = unsaved.get(list);
   try {
     saved = Number(localStorage.getItem(keyOf(list)));
   } catch {}
-  return saved && Number.isInteger(saved) && saved > 0 ? saved : START[list];
+  return countOf(saved, list);
 }
 
 export function setCount(list: BenchList, count: number) {
   try {
     localStorage.setItem(keyOf(list), String(count));
+    copyLayout();
   } catch {
     unsaved.set(list, count);
   }
@@ -37,7 +41,10 @@ function subscribe(l: () => void) {
   return () => listeners.delete(l);
 }
 
-export const useShowCount = (list: BenchList) => useSyncExternalStore(subscribe, () => readCount(list), () => START[list]);
+export function useShowCount(list: BenchList) {
+  const first = countOf(Number(useFromLayout(keyOf(list))), list);
+  return useSyncExternalStore(subscribe, () => readCount(list), () => first);
+}
 
 /** The first items of a list drawn on the server, as many as chosen. */
 export function ShownItems({ list, children }: { list: BenchList; children: ReactNode }) {
