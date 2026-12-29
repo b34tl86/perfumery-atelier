@@ -50,3 +50,11 @@ test("a batch to bottle is listed, also for somebody with Production alone", () 
   assert.match(html, /Ready in 1 day<[\s\S]*Iris/);
   assert.match(needsYou(only("production")), /No batch is waiting to be bottled/);
 });
+
+test("a long list comes three to a page", () => {
+  const lots = [1, 2, 3, 4].map((n) => ({ id: `b${n}`, code: `B-${n}`, name: `P${n}`, ready: "2026-12-20", days: -9 }));
+  const html = needsYou(only("production"), lots);
+  assert.match(html, /Page 1 of 2/);
+  assert.ok(html.includes("B-3") && !html.includes("B-4"));
+  assert.ok(!needsYou(only("production"), lots.slice(0, 3)).includes("Page 1"), "one page needs no buttons");
+});

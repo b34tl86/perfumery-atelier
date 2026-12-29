@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useMemo, useState, useSyncExternalStore, type CSSProperties, type ReactNode } from "react";
 import { FamilyTile, Icon } from "@/components/icons";
-import { IfraChip, LinkButton, MaybeLink, NoteTag, PageHeader, SearchInput, Segmented, SortTh, TableWrap, Td, Tr } from "@/components/ui";
+import { Button, IfraChip, LinkButton, MaybeLink, NoteTag, PageHeader, SearchInput, Segmented, SortTh, TableWrap, Td, Tr } from "@/components/ui";
 import { PinBar } from "./PinBar";
 import { bucketActivity, PERIODS, type ActivityEvent, type Period } from "@/lib/activity";
 import { shownAmount, shownCode } from "@/lib/currency";
@@ -475,9 +475,12 @@ const keyOf = (a: BenchAlert) => `${a.kind}-${a.name}-${a.sub}-${a.href}`;
 function NeedsYou({ alerts }: { alerts: BenchAlert[] }) {
   // Put off for this visit only: the item goes to the back and is still counted.
   const [later, setLater] = useState<string[]>([]);
-  const [all, setAll] = useState(false);
+  const [picked, setPage] = useState(1);
   const can = useCan();
   const queue = [...alerts.filter((a) => !later.includes(keyOf(a))), ...later.flatMap((k) => alerts.filter((a) => keyOf(a) === k))];
+  const pages = Math.max(1, Math.ceil(queue.length / QUEUE_SHOWN));
+  // The list can get shorter while a later page is open.
+  const page = Math.min(picked, pages);
   return (
     <section className={`${CARD} scroll-mt-20`} aria-labelledby="needs-you">
       <CardHead
@@ -486,8 +489,8 @@ function NeedsYou({ alerts }: { alerts: BenchAlert[] }) {
         right={can("shopping", "view") && <LinkButton href="/shopping">Open shopping →</LinkButton>}
       />
       {alerts.length === 0 && <p className="py-8 text-center text-dim">{allWell(can)}</p>}
-      <ol className={`space-y-3 ${all ? "max-h-[640px] overflow-y-auto pr-1" : ""}`}>
-        {(all ? queue : queue.slice(0, QUEUE_SHOWN)).map((a, i) => (
+      <ol className="space-y-3">
+        {queue.slice((page - 1) * QUEUE_SHOWN, page * QUEUE_SHOWN).map((a, i) => (
           <li key={keyOf(a)} className={i === 0 ? "m-bevel-raised rounded-[20px]" : "m-queued m-hatch"}>
             <div className="px-4 py-3.5">
               <div className="flex items-center justify-between gap-2">
@@ -515,8 +518,12 @@ function NeedsYou({ alerts }: { alerts: BenchAlert[] }) {
           </li>
         ))}
       </ol>
-      {alerts.length > QUEUE_SHOWN && (
-        <button type="button" onClick={() => setAll((v) => !v)} aria-expanded={all} className="mt-3 text-[12px] font-medium text-dim hover:text-bright">{all ? "Show fewer" : `Show all ${alerts.length}`}</button>
+      {pages > 1 && (
+        <nav aria-label="Needs you pages" className="mt-3 flex items-center justify-between gap-2 text-xs">
+          <Button disabled={page <= 1} onClick={() => setPage(page - 1)}>Prev</Button>
+          <span aria-live="polite" className="text-bright">Page {page} of {pages}</span>
+          <Button disabled={page >= pages} onClick={() => setPage(page + 1)}>Next</Button>
+        </nav>
       )}
     </section>
   );
