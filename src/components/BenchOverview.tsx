@@ -481,6 +481,7 @@ function NeedsYou({ alerts }: { alerts: BenchAlert[] }) {
   const pages = Math.max(1, Math.ceil(queue.length / QUEUE_SHOWN));
   // The list can get shorter while a later page is open.
   const page = Math.min(picked, pages);
+  const shown = queue.slice((page - 1) * QUEUE_SHOWN, page * QUEUE_SHOWN);
   return (
     <section className={`${CARD} scroll-mt-20`} aria-labelledby="needs-you">
       <CardHead
@@ -489,9 +490,10 @@ function NeedsYou({ alerts }: { alerts: BenchAlert[] }) {
         right={can("shopping", "view") && <LinkButton href="/shopping">Open shopping →</LinkButton>}
       />
       {alerts.length === 0 && <p className="py-8 text-center text-dim">{allWell(can)}</p>}
-      <ol className="space-y-3">
-        {queue.slice((page - 1) * QUEUE_SHOWN, page * QUEUE_SHOWN).map((a, i) => (
-          <li key={keyOf(a)} className={i === 0 ? "m-bevel-raised rounded-[20px]" : "m-queued m-hatch"}>
+      {/* One height for every page, so the buttons stay put. A rare longer page scrolls. */}
+      <ol className={`flex flex-col gap-3 ${pages > 1 ? "h-[27rem] overflow-y-auto" : ""}`}>
+        {shown.map((a, i) => (
+          <li key={keyOf(a)} className={`shrink-0 ${shown.length === QUEUE_SHOWN ? "grow" : ""} ${i === 0 ? "m-bevel-raised rounded-[20px]" : "m-queued m-hatch"}`}>
             <div className="px-4 py-3.5">
               <div className="flex items-center justify-between gap-2">
                 <span className="num rounded-[8px] border border-ink-700 bg-ink-850 px-2 py-0.5 text-[11px] text-dim">{a.tag}</span>
