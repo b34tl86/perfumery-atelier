@@ -4,10 +4,10 @@ import { Children, useSyncExternalStore, type ReactNode } from "react";
 
 /**
  * How many items each list on the Bench shows. A preference of the device in
- * hand, like the short rows in compact-rows-store, so it
- * lives in localStorage. Any whole number from 1 up; chosen in Settings.
+ * hand, like the short rows in compact-rows-store, so it lives in localStorage.
+ * Any whole number from 1 up, chosen in Settings.
  */
-const START = { formulas: 5, materials: 10, needs: 3, recent: 5 } as const;
+const START = { formulas: 5, materials: 10, needs: 3, recent: 5, families: 20 } as const;
 export type BenchList = keyof typeof START;
 
 const listeners = new Set<() => void>();

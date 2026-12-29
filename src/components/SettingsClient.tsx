@@ -1015,6 +1015,7 @@ function BenchLists({ onSaved }: { onSaved: () => void }) {
     ["materials", "Materials", useShowCount("materials")],
     ["needs", "Needs you, per page", useShowCount("needs")],
     ["recent", "Jump back in", useShowCount("recent")],
+    ["families", "Olfactory Shelf, families", useShowCount("families")],
   ];
   return (
     <Panel title="Bench lists">
@@ -1027,8 +1028,8 @@ function BenchLists({ onSaved }: { onSaved: () => void }) {
           onSaved();
         }}
       >
-        <p className="text-[12px] text-dim">How many items each box on the Bench shows. Type any number. Saved on this device only.</p>
-        <div className="grid grid-cols-2 gap-4 md:grid-cols-4">
+        <p className="text-[12px] text-dim">How many items each box on the Bench shows. Type any number. On the Olfactory Shelf, the families past your number are grouped as Others. Saved on this device only.</p>
+        <div className="grid grid-cols-2 gap-4 md:grid-cols-3">
           {lists.map(([list, label, count]) => (
             <Field key={list} label={label}>
               {/* The key redraws the box once the saved number is read. */}

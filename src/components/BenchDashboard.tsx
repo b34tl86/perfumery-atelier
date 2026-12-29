@@ -1,6 +1,7 @@
 import Link from "next/link";
 import type { CSSProperties } from "react";
 import { BenchOverview, CardHead, type BenchAlert } from "@/components/BenchOverview";
+import { OlfactoryShelf, type CellState } from "@/components/OlfactoryShelf";
 import { ShownItems } from "@/components/show-count";
 import { LinkButton, PyramidBar } from "@/components/ui";
 import { analyseFormula } from "@/lib/calc";
@@ -202,25 +203,8 @@ export function BenchDashboard({ permissions: p, ingredients, accords, formulas,
       aside={
         <>
           {seesShelf && <section className="ov-card min-w-0 p-5 sm:p-6" aria-labelledby="shelf-map">
-            <CardHead id="shelf-map" title="The shelf, by family" sub={shelfLine} right={<span className="num rounded-[8px] border border-ink-700 bg-ink-850 px-2 py-0.5 text-[11px] text-dim">{shelf.length} materials</span>} />
-            <ul className="space-y-[3px]">
-              {rows.map((r, k) => (
-                <li key={r.family} className="grid grid-cols-[80px_minmax(0,1fr)_28px] items-center gap-2">
-                  <span className="truncate text-[13px] font-medium text-bright">{cap(r.family)}</span>
-                  <span
-                    className="atlas-in flex flex-wrap gap-px"
-                    style={{ "--c": famColor(r.family), animationDelay: `${120 + k * 45}ms` } as CSSProperties}
-                    role="img"
-                    aria-label={`${cap(r.family)}: ${r.items.length} materials, ${r.low} below reorder`}
-                  >
-                    {r.items.map((i) => (
-                      <span key={i.id} className="atlas-cell" data-s={stateOf(i)} title={`${i.name} · ${n1(i.stockG)} g`} />
-                    ))}
-                  </span>
-                  <span className="num text-right text-[11px] text-mute">{r.items.length}</span>
-                </li>
-              ))}
-            </ul>
+            <CardHead id="shelf-map" title="Olfactory Shelf" sub={shelfLine} right={<span className="num rounded-[8px] border border-ink-700 bg-ink-850 px-2 py-0.5 text-[11px] text-dim">{shelf.length} materials</span>} />
+            <OlfactoryShelf rows={rows.map((r) => ({ family: r.family, low: r.low, items: r.items.map((i) => ({ id: i.id, state: stateOf(i), title: `${i.name} · ${n1(i.stockG)} g` })) }))} />
             <div className="mt-3 flex flex-wrap gap-x-4 gap-y-1 text-[11px] text-dim" style={{ "--c": "var(--color-bright)" } as CSSProperties}>
               <span className="flex items-center gap-1.5"><span className="atlas-swatch !h-2.5 !w-2.5" /> stocked</span>
               <span className="flex items-center gap-1.5"><span className="atlas-swatch !h-2.5 !w-2.5" data-s="low" /> below reorder</span>
@@ -255,7 +239,4 @@ export function BenchDashboard({ permissions: p, ingredients, accords, formulas,
 
 /* ── Pieces ────────────────────────────────────────────────────────── */
 
-type CellState = "ok" | "low" | "out";
-
 const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
-const famColor = (family: string) => `var(--color-fam-${family}, var(--color-mute))`;
