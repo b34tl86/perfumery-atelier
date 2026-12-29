@@ -43,6 +43,7 @@ import { InternalNameField } from "./InternalNameField";
 import Link from "next/link";
 import { Modal } from "./Modal";
 import { LIST_VIEWS, useCompactRows, useLastView } from "./compact-rows-store";
+import { useTableRows } from "./show-count";
 import { useCan } from "./bench-prefs";
 
 type IngredientLike = {
@@ -242,7 +243,7 @@ export function InspiredOilsClient({
   const lastSelectedId = useRef<string | null>(null);
   const cascadeTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const nextUndoId = useRef(0);
-  const PAGE_SIZE = settings?.tableRowsPerPage || 25;
+  const PAGE_SIZE = useTableRows("oils", settings?.tableRowsPerPage || 25);
 
   const handleSearchChange = (value: string) => {
     setSearch(value);

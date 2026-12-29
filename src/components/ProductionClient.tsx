@@ -2,8 +2,9 @@
 
 import { useBenchPrefs, useCan } from "./bench-prefs";
 import { LIST_VIEWS, useCompactRows, useLastView } from "./compact-rows-store";
+import { usePaged } from "./paging";
 import { printBrand } from "@/lib/brandAssets";
-import { useEffect, useMemo, useState, type ReactNode } from "react";
+import { useEffect, useMemo, useState, useSyncExternalStore, type ReactNode } from "react";
 import { unstable_rethrow } from "next/navigation";
 import type { Accord, Batch, Ingredient, FormulaSummary } from "@/db/schema";
 import type { PageSettings } from "@/lib/visibleData";
@@ -78,6 +79,11 @@ function MadeFrom({ made, compoundG }: { made: BatchRecord; compoundG: number })
 
 /** What a batch shows in Compact rows. */
 const SHORT_FACTS = new Set(["Compound", "Units", "Vol", "Batch cost", "Costs", "Ready"]);
+
+const onHashChange = (changed: () => void) => {
+  window.addEventListener("hashchange", changed);
+  return () => window.removeEventListener("hashchange", changed);
+};
 
 export function ProductionClient({
   batches,
@@ -205,6 +211,16 @@ export function ProductionClient({
       return desc ? -by : by;
     });
 
+  // The Bench links to one batch: open on the page it is on.
+  const hash = useSyncExternalStore(onHashChange, () => location.hash, () => "");
+  const linked = shown.findIndex((x) => `#batch-${x.batch.id}` === hash);
+  const { size, paged, pager, setPage } = usePaged("production", shown, (at) => Math.floor(Math.max(0, linked) / at) + 1);
+  const onLaterPage = linked >= size;
+  useEffect(() => {
+    if (onLaterPage) document.getElementById(hash.slice(1))?.scrollIntoView();
+  }, [hash, onLaterPage]);
+  const search = (text: string) => { setQuery(text); setPage(1); };
+
   const totalUnits = rows.reduce((s, r) => s + r.batch.units, 0);
   // Added up as shown: each batch at the rate of its own day.
   const totalCost = fromShown(rows.reduce((s, r) => s + toShown(r.costing.totalCost, r.batch.made?.rates), 0));
@@ -260,23 +276,23 @@ export function ProductionClient({
       <section className="ov-card m-section min-w-0" aria-label="Batches">
         <div className="m-toolbar">
           <ToolField label="Search" className="min-w-[180px] flex-1">
-            <SearchInput showIcon={false} value={query} onChange={(e) => setQuery(e.target.value)} onClear={() => setQuery("")} placeholder="Search batch code, formula, status…" />
+            <SearchInput showIcon={false} value={query} onChange={(e) => search(e.target.value)} onClear={() => search("")} placeholder="Search batch code, formula, status…" />
           </ToolField>
           <SortField
             options={{ date: "Date", code: "Batch code", name: "Formula", progress: "Progress", cost: "Batch cost" }}
-            sort={sort} desc={desc} onSort={(k) => setSort(k)} onFlip={() => setDesc(!desc)}
+            sort={sort} desc={desc} onSort={(k) => { setSort(k); setPage(1); }} onFlip={() => { setDesc(!desc); setPage(1); }}
           />
           <div className="m-view">
             <ViewSwitch view={view} onChange={setView} compact={compact} onCompact={setCompactRows} />
           </div>
         </div>
 
-        <PinBar title="Production" search={query} onSearch={setQuery} placeholder="Search batch code, formula, status…">
+        <PinBar title="Production" search={query} onSearch={search} placeholder="Search batch code, formula, status…">
         {shown.length === 0 ? (
           <Empty>{rows.length === 0 ? "No batches recorded yet." : "No matching batches."}</Empty>
         ) : (
           <ul className={cards ? "m-cards" : "flex flex-col gap-3"}>
-            {shown.map(({ batch: b, formula: f, costing: c, unpriced, ready, day, status }) => {
+            {paged.map(({ batch: b, formula: f, costing: c, unpriced, ready, day, status }) => {
               const on = { rates: b.made?.rates };
               const resting = day < restDays;
               const facts: [string, ReactNode][] = [
@@ -346,6 +362,7 @@ export function ProductionClient({
           </ul>
         )}
         </PinBar>
+        {pager}
       </section>
 
       <details className="ov-card px-6 py-4">

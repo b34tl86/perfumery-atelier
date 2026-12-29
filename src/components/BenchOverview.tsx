@@ -278,8 +278,10 @@ function Activity({ events, period, now, figures, ledger, side }: {
 
 function Chart({ data, view, name }: { data: ReturnType<typeof bucketActivity>; view: keyof typeof VIEWS; name: (t: number) => string }) {
   const { buckets, max, nowIndex, total } = data;
-  // Plays once, as the chart arrives; another period or style is simply shown.
-  const [arriving, setArriving] = useState(true);
+  // Plays once, as the chart arrives; another period or style is simply shown, also while it plays.
+  const shape = `${view} ${buckets.length}`;
+  const [arriving, setArriving] = useState<string | null>(shape);
+  if (arriving && arriving !== shape) setArriving(null);
   // One dot is one change until a column would pass the top.
   const per = Math.max(1, Math.ceil(max / ROWS));
   const n = buckets.length;
@@ -288,6 +290,12 @@ function Chart({ data, view, name }: { data: ReturnType<typeof bucketActivity>; 
   const centre = (i: number) => ((i + 0.5) / n) * 100;
   // When the Now line passes a column: the inverse of its cubic ease-out.
   const passed = (i: number) => 1 - Math.cbrt(1 - Math.min(1, centre(i) / centre(nowIndex)));
+  /** How tall a column's marks stand, so a short one takes as long to rise as a tall one. */
+  const rise = (b: (typeof buckets)[number]) => {
+    const marks = dots(b.counts, per).length;
+    if (!b.total) return "0px";
+    return view === "bars" ? `${100 - y(b.total)}%` : `calc(${marks * 8}px + ${(marks - 1) * 3}%)`;
+  };
   const y = (v: number) => 100 - (v / Math.max(max, 1)) * 94;
   const pts = buckets.map((b, i) => [view === "line" ? (i / Math.max(n - 1, 1)) * 100 : centre(i), y(b.total)] as const);
   const line = pts
@@ -305,7 +313,7 @@ function Chart({ data, view, name }: { data: ReturnType<typeof bucketActivity>; 
       <div
         className={`bench-plot relative min-h-0 flex-1 ${arriving ? "is-arriving" : ""}`}
         style={{ "--now": `${centre(nowIndex)}%` } as CSSProperties}
-        onAnimationEnd={(e) => e.animationName === "bench-now" && setArriving(false)}
+        onAnimationEnd={(e) => e.animationName === "bench-now" && setArriving(null)}
         role="img" aria-label={total ? `${total} changes. ${buckets.filter((b) => b.total).map(about).join(". ")}` : "No changes recorded"}>
         <span className="bench-now pointer-events-none absolute inset-0">
           <span className="absolute inset-y-0 left-(--now) w-px bg-mute/60">
@@ -327,7 +335,7 @@ function Chart({ data, view, name }: { data: ReturnType<typeof bucketActivity>; 
         )}
         <div className="absolute inset-0 grid" style={{ gridTemplateColumns: `repeat(${n}, minmax(0, 1fr))` }}>
           {buckets.map((b, i) => (
-            <span key={b.start} title={about(b)} style={{ "--at": passed(i).toFixed(3) } as CSSProperties} className="bench-col flex h-full flex-col-reverse items-center gap-[3%] hover:bg-bright/5">
+            <span key={b.start} title={about(b)} style={{ "--at": passed(i).toFixed(3), "--rise": rise(b) } as CSSProperties} className="bench-col flex h-full flex-col-reverse items-center gap-[3%] hover:bg-bright/5">
               {view === "dots" && dots(b.counts, per).map((k, i) => <i key={i} className="bench-key bench-dot" data-k={k} />)}
               {view === "bars" && b.total > 0 && <i className="w-3/5 max-w-4 rounded-t-[3px] bg-bright" style={{ height: `${100 - y(b.total)}%` } as CSSProperties} />}
             </span>

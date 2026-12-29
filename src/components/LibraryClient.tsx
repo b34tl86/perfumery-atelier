@@ -38,6 +38,7 @@ import {
 } from "./ui";
 import { PinBar } from "./PinBar";
 import { LIST_VIEWS, useCompactRows, useLastView } from "./compact-rows-store";
+import { useTableRows } from "./show-count";
 import { CLASSIFICATIONS, STATUSES, ago, labelize, n1 } from "@/lib/format";
 import { familyNames } from "@/lib/materialLists";
 import { costMoney, rateNote, shownAmount, shownCode, toShown } from "@/lib/currency";
@@ -167,7 +168,7 @@ export function LibraryClient({
   const [tab] = useState<Tab>(initialTab);
   const [search, setSearch] = useState("");
   const [page, setPage] = useState(1);
-  const PAGE_SIZE = tableRowsPerPage;
+  const PAGE_SIZE = useTableRows(initialTab === "accords" ? "accords" : "formulas", tableRowsPerPage);
   const [classification, setClassification] = useState("");
   const [family, setFamily] = useState("");
   const [status, setStatus] = useState("");

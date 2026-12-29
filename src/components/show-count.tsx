@@ -4,29 +4,40 @@ import { Children, useSyncExternalStore, type ReactNode } from "react";
 import { copyLayout, useFromLayout } from "./saved-layout";
 
 /**
- * How many items each list on the Bench shows. A preference of the device in
+ * How many items each list on the Bench, and each page of a table, shows. A preference of the device in
  * hand, like the short rows in compact-rows-store, so it lives in localStorage.
  * Any whole number from 1 up, chosen in Settings.
  */
 const START = { formulas: 5, materials: 10, needs: 3, recent: 5, families: 20 } as const;
 export type BenchList = keyof typeof START;
 
+/** The menus with a table, by their name in Settings. */
+export const TABLE_PAGES = {
+  materials: "Materials", shopping: "Shopping", oils: "Inspired Oils", formulas: "Formulas", accords: "Accords",
+  evaluations: "Evaluations", production: "Production", feeds: "Feeds", deleted: "Deleted",
+} as const;
+export type TablePage = keyof typeof TABLE_PAGES;
+/** Rows on a page until someone chooses, where the saved settings have no say. */
+export const START_ROWS = 25;
+export type CountedList = BenchList | `${TablePage}-rows`;
+
 const listeners = new Set<() => void>();
 /** The choice where storage is blocked: kept until the page is closed. */
-const unsaved = new Map<BenchList, number>();
-const keyOf = (list: BenchList) => `atelier:bench-${list}-count`;
+const unsaved = new Map<CountedList, number>();
+const keyOf = (list: CountedList) => (list in START ? `atelier:bench-${list}-count` : `atelier:${list}-count`);
+const startOf = (list: CountedList): number => START[list as BenchList] ?? START_ROWS;
 
-const countOf = (saved: number | undefined, list: BenchList) => (saved && Number.isInteger(saved) && saved > 0 ? saved : START[list]);
+const countOf = (saved: number | undefined, start: number) => (saved && Number.isInteger(saved) && saved > 0 ? saved : start);
 
-export function readCount(list: BenchList): number {
+export function readCount(list: CountedList, start = startOf(list)): number {
   let saved = unsaved.get(list);
   try {
     saved = Number(localStorage.getItem(keyOf(list)));
   } catch {}
-  return countOf(saved, list);
+  return countOf(saved, start);
 }
 
-export function setCount(list: BenchList, count: number) {
+export function setCount(list: CountedList, count: number) {
   try {
     localStorage.setItem(keyOf(list), String(count));
     copyLayout();
@@ -41,10 +52,12 @@ function subscribe(l: () => void) {
   return () => listeners.delete(l);
 }
 
-export function useShowCount(list: BenchList) {
-  const first = countOf(Number(useFromLayout(keyOf(list))), list);
-  return useSyncExternalStore(subscribe, () => readCount(list), () => first);
+export function useShowCount(list: CountedList, start = startOf(list)) {
+  const first = countOf(Number(useFromLayout(keyOf(list))), start);
+  return useSyncExternalStore(subscribe, () => readCount(list, start), () => first);
 }
+
+export const useTableRows = (page: TablePage, start: number) => useShowCount(`${page}-rows`, start);
 
 /** The first items of a list drawn on the server, as many as chosen. */
 export function ShownItems({ list, children }: { list: BenchList; children: ReactNode }) {

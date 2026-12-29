@@ -36,6 +36,7 @@ import { levelOf, live, needsBuying, toBuyList } from "@/lib/benchCounts";
 import { liveCopyOf } from "@/lib/formulaHealth";
 import { useBenchPrefs, useCan } from "./bench-prefs";
 import { LIST_VIEWS, useCompactRows, useLastView } from "./compact-rows-store";
+import { useTableRows } from "./show-count";
 import { TONE_COLOUR, shoppingTone, toneUrgency } from "@/lib/tone";
 import { toCsv, type Column } from "@/lib/export";
 import { MaterialModal } from "./MaterialModal";
@@ -696,7 +697,7 @@ export function ShoppingClient({
     return list;
   }, [needs, supplierFilter, materialSearch, reasonFilter, familyFilter, sortField, sortDir, selectedSuppliers, skippedIds, orderedIds, focusId]);
 
-  const PAGE_SIZE = tableRowsPerPage;
+  const PAGE_SIZE = useTableRows("shopping", tableRowsPerPage);
   const totalPages = Math.ceil(filteredNeeds.length / PAGE_SIZE);
   const paginatedNeeds = filteredNeeds.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE);
 

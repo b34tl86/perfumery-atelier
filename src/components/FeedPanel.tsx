@@ -1,4 +1,5 @@
 import type { FeedItemRow } from "@/db/queries";
+import { PagedList } from "./paging";
 import { Panel } from "./ui";
 
 /** Relative time; a feed reads better in "3h" than a timestamp. */
@@ -13,7 +14,7 @@ function ago(d: Date): string {
 export function FeedPanel({ items }: { items: FeedItemRow[] }) {
   return (
     <Panel title="Latest">
-      <ul className="divide-y divide-ink-800">
+      <PagedList table="feeds" className="divide-y divide-ink-800">
         {items.map((it) => (
           <li key={it.id}>
             <a
@@ -52,7 +53,7 @@ export function FeedPanel({ items }: { items: FeedItemRow[] }) {
             </a>
           </li>
         ))}
-      </ul>
+      </PagedList>
     </Panel>
   );
 }

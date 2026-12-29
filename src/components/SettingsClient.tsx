@@ -22,7 +22,7 @@ import type { SupplierRow } from "@/lib/suppliers";
 import { BASE, PLAIN_LOOK, lookText, shownCode, type MoneyLook } from "@/lib/currency";
 import { ValuationPanel, type MoneyExample } from "./ValuationPanel";
 import { useCan } from "@/components/bench-prefs";
-import { setCount, useShowCount, type BenchList } from "@/components/show-count";
+import { setCount, START_ROWS, TABLE_PAGES, useShowCount, useTableRows, type CountedList, type TablePage } from "@/components/show-count";
 import { getPrivacyServerSnapshot, getPrivacySnapshot, setPrivacy, subscribePrivacy } from "@/components/privacy-store";
 import { BackupPanel } from "@/components/BackupPanel";
 import { TwoStepPanel } from "@/components/TwoStepPanel";
@@ -269,6 +269,7 @@ export function SettingsClient({
               <div>
               <ThemePicker scheme={scheme} accent={accent} />
               <BenchLists onSaved={() => showToast("Settings saved successfully")} />
+              <TableRows start={Number(settings.tableRowsPerPage) || START_ROWS} onSaved={() => showToast("Settings saved successfully")} />
               <Panel title="Compounding & Laboratory Precision">
                 <SettingsForm action={handleSave} className="flex flex-col gap-5 p-4">
                   <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
@@ -610,28 +611,6 @@ export function SettingsClient({
               <Panel title="Tables">
                 <SettingsForm action={handleSave} className="flex flex-col gap-5 p-4">
                   <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                    <Field label="Rows per page" help="Number of items displayed per page in Materials, Formulas, Accords, and Shopping registries.">
-                      <select
-                        name="tableRowsPerPage"
-                        defaultValue={String(settings.tableRowsPerPage ?? 25)}
-                        className="w-full bg-ink-950 border border-ink-700 rounded px-3 py-2 text-[11px] text-bright focus:border-jade outline-none"
-                      >
-                        <option value="10">10 rows per page (Compact)</option>
-                        <option value="15">15 rows per page</option>
-                        <option value="20">20 rows per page</option>
-                        <option value="25">25 rows per page (Standard Default)</option>
-                        <option value="50">50 rows per page (Comfortable)</option>
-                        <option value="100">100 rows per page (Extended)</option>
-                        <option value="250">250 rows per page (Broad)</option>
-                        <option value="500">500 rows per page (Maximum / Unpaged)</option>
-                        {![10, 15, 20, 25, 50, 100, 250, 500].includes(Number(settings.tableRowsPerPage)) && (
-                          <option value={String(settings.tableRowsPerPage)}>
-                            {settings.tableRowsPerPage} rows per page (Custom)
-                          </option>
-                        )}
-                      </select>
-                    </Field>
-
                     <Field label="Materials page opens on" help="The stock view the Materials page starts with. You can still switch view there.">
                       <select
                         name="materialsDefaultView"
@@ -1008,17 +987,10 @@ export const keep = (name: string, value: string) => {
   document.cookie = `${name}=${value}; path=/; max-age=31536000; samesite=lax`;
 };
 
-/** How many items each list on the Bench shows. Kept on this device, so it needs no Edit. */
-function BenchLists({ onSaved }: { onSaved: () => void }) {
-  const lists: [BenchList, string, number][] = [
-    ["formulas", "Formulas", useShowCount("formulas")],
-    ["materials", "Materials", useShowCount("materials")],
-    ["needs", "Needs you, per page", useShowCount("needs")],
-    ["recent", "Jump back in", useShowCount("recent")],
-    ["families", "Olfactory Shelf, families", useShowCount("families")],
-  ];
+/** Boxes for how many items lists show, any number. Kept on this device, so it needs no Edit. */
+function CountsForm({ title, help, save, lists, onSaved }: { title: string; help: string; save: string; lists: [CountedList, string, number][]; onSaved: () => void }) {
   return (
-    <Panel title="Bench lists">
+    <Panel title={title}>
       <form
         className="flex flex-col gap-5 p-4"
         onSubmit={(e) => {
@@ -1028,18 +1000,58 @@ function BenchLists({ onSaved }: { onSaved: () => void }) {
           onSaved();
         }}
       >
-        <p className="text-[12px] text-dim">How many items each box on the Bench shows. Type any number. On the Olfactory Shelf, the families past your number are grouped as Others. Saved on this device only.</p>
+        <p className="text-[12px] text-dim">{help} Saved on this device only.</p>
         <div className="grid grid-cols-2 gap-4 md:grid-cols-3">
           {lists.map(([list, label, count]) => (
             <Field key={list} label={label}>
-              {/* The key redraws the box once the saved number is read. */}
-              <input key={count} type="number" name={list} min="1" step="1" required defaultValue={count} aria-label={label} className="num w-full" />
+              {/* The key redraws the box when the saved number changes. */}
+              <input key={count} type="number" name={list} min="1" step="1" required defaultValue={count} aria-label={`${title}: ${label}`} className="num w-full" />
             </Field>
           ))}
         </div>
-        <div className="flex justify-end border-t border-ink-800 pt-4"><Button type="submit">Save Bench lists</Button></div>
+        <div className="flex justify-end border-t border-ink-800 pt-4"><Button type="submit">{save}</Button></div>
       </form>
     </Panel>
+  );
+}
+
+function BenchLists({ onSaved }: { onSaved: () => void }) {
+  return (
+    <CountsForm
+      title="Bench lists"
+      help="How many items each box on the Bench shows. Type any number. On the Olfactory Shelf, the families past your number are grouped as Others."
+      save="Save Bench lists"
+      onSaved={onSaved}
+      lists={[
+        ["formulas", "Formulas", useShowCount("formulas")],
+        ["materials", "Materials", useShowCount("materials")],
+        ["needs", "Needs you, per page", useShowCount("needs")],
+        ["recent", "Jump back in", useShowCount("recent")],
+        ["families", "Olfactory Shelf, families", useShowCount("families")],
+      ]}
+    />
+  );
+}
+
+/** `start` is the number saved for everybody, used by the five oldest tables until this device chooses. */
+function TableRows({ start, onSaved }: { start: number; onSaved: () => void }) {
+  const shared = {
+    materials: useTableRows("materials", start), shopping: useTableRows("shopping", start), oils: useTableRows("oils", start),
+    formulas: useTableRows("formulas", start), accords: useTableRows("accords", start),
+  };
+  const rows: Record<TablePage, number> = {
+    ...shared,
+    evaluations: useTableRows("evaluations", START_ROWS), production: useTableRows("production", START_ROWS),
+    feeds: useTableRows("feeds", START_ROWS), deleted: useTableRows("deleted", START_ROWS),
+  };
+  return (
+    <CountsForm
+      title="Rows per page"
+      help="How many items each menu shows on one page. Type any number. Cards on Materials may show a few more, to fill the last row."
+      save="Save rows per page"
+      onSaved={onSaved}
+      lists={(Object.keys(TABLE_PAGES) as TablePage[]).map((page) => [`${page}-rows`, TABLE_PAGES[page], rows[page]])}
+    />
   );
 }
 

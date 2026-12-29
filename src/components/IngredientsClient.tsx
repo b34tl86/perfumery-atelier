@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState, useTransition } from "react";
 import { LIST_VIEWS, useCompactRows, useLastView } from "./compact-rows-store";
+import { useTableRows } from "./show-count";
 import { useBenchPrefs, useCan } from "./bench-prefs";
 import type { Ingredient } from "@/db/schema";
 import { MaterialModal } from "./MaterialModal";
@@ -215,7 +216,8 @@ export function IngredientsClient({
     return () => watch.disconnect();
   }, []);
   /** Cards round the page up to whole rows, so only the last page can end with a gap. */
-  const PAGE_SIZE = view === "cards" ? Math.ceil(tableRowsPerPage / cardsPerRow) * cardsPerRow : tableRowsPerPage;
+  const perPage = useTableRows("materials", tableRowsPerPage);
+  const PAGE_SIZE = view === "cards" ? Math.ceil(perPage / cardsPerRow) * cardsPerRow : perPage;
   const [importing, setImporting] = useState(false);
   const [diluting, setDiluting] = useState(false);
   const [sort, setSort] = useState<SortKey>("name");
