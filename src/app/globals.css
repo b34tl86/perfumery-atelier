@@ -1265,6 +1265,6 @@ a.m-tile:hover { background: var(--m-raised); }
 @keyframes rail-name-out { from { opacity: 1; } to { opacity: 0; translate: 0 calc(var(--way) * 18px); } }
 @keyframes rail-name-in { from { opacity: 0; translate: 0 calc(var(--way) * -36px); } }
 @media (prefers-reduced-motion: reduce) {
-  .rail-names[data-moved] > span { animation: none; }
+  .rail-names[data-moved] > .rail-name-out, .rail-names[data-moved] > .rail-name-in { animation: none; }
   .rail-marker { transition: none; }
 }
