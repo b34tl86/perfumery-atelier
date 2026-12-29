@@ -5,7 +5,7 @@ import { useMemo, useState, useSyncExternalStore, type CSSProperties, type React
 import { FamilyTile, Icon } from "@/components/icons";
 import { Button, IfraChip, LinkButton, MaybeLink, NoteTag, PageHeader, SearchInput, Segmented, SortTh, TableWrap, Td, Tr } from "@/components/ui";
 import { PinBar } from "./PinBar";
-import { ShowCount, useShowCount } from "./show-count";
+import { useShowCount } from "./show-count";
 import { bucketActivity, PERIODS, type ActivityEvent, type Period } from "@/lib/activity";
 import { shownAmount, shownCode } from "@/lib/currency";
 import { useCan, type Can } from "@/components/bench-prefs";
@@ -354,7 +354,7 @@ function Formulas({ rows }: { rows: BenchFormula[] }) {
     .sort((a, b) => compare(value(a), value(b)) * (sort.desc ? -1 : 1));
   return (
     <section className={`${CARD} bench-formulas`} aria-labelledby="bench-formulas">
-      <CardHead id="bench-formulas" title="Formulas" right={<ShowCount list="formulas"><LinkButton href="/formulas">All {rows.length} →</LinkButton></ShowCount>} />
+      <CardHead id="bench-formulas" title="Formulas" right={<LinkButton href="/formulas">All {rows.length} →</LinkButton>} />
       <div className="mb-3 flex gap-5 border-b border-ink-700" role="group" aria-label="Formula stage">
         {keys.map((s) => (
           <button key={s} type="button" aria-pressed={s === stage} onClick={() => setStage(s)} className={`-mb-px border-b-2 py-2 text-[14px] ${s === stage ? "border-bright font-medium text-bright" : "border-transparent text-dim hover:text-bright"}`}>
@@ -426,7 +426,7 @@ function Materials({ rows }: { rows: BenchMaterial[] }) {
       <CardHead
         id="bench-materials"
         title={<span className="inline-flex items-center gap-2.5">Materials <span className="num rounded-[8px] border border-ink-700 bg-ink-850 px-2 py-0.5 text-[11px] font-normal text-dim">{shown.length} of {found.length}</span></span>}
-        right={<ShowCount list="materials"><LinkButton href="/ingredients">All {rows.length} →</LinkButton></ShowCount>}
+        right={<LinkButton href="/ingredients">All {rows.length} →</LinkButton>}
       />
       <div className="m-toolbar mb-2" style={{ padding: "8px 10px" }}>
         <SearchInput value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search materials, CAS, maker…" aria-label="Search materials" containerClassName="min-w-40 flex-1" />
@@ -490,11 +490,12 @@ function NeedsYou({ alerts }: { alerts: BenchAlert[] }) {
       <CardHead
         id="needs-you"
         title={<span className="inline-flex items-center gap-2.5">Needs you <span className="m-glow-badge num inline-flex h-[22px] min-w-[22px] items-center justify-center rounded-full px-1.5 text-[11px]">{alerts.length}</span></span>}
-        right={<ShowCount list="needs">{can("shopping", "view") && <LinkButton href="/shopping">Open shopping →</LinkButton>}</ShowCount>}
+        right={can("shopping", "view") && <LinkButton href="/shopping">Open shopping →</LinkButton>}
       />
       {alerts.length === 0 && <p className="py-8 text-center text-dim">{allWell(can)}</p>}
-      {/* One height for every page, so the buttons stay put. A rare longer page scrolls. */}
-      <ol className={`flex flex-col gap-3 ${pages > 1 ? "overflow-y-auto" : ""}`} style={pages > 1 ? { height: `${perPage * 9}rem` } : undefined}>
+      {/* One height for every page, so the buttons stay put. A rare longer page scrolls.
+          The first item has buttons, so one or two items need a little more each. */}
+      <ol className={`flex flex-col gap-3 ${pages > 1 ? "overflow-y-auto" : ""}`} style={pages > 1 ? { height: `${Math.max(perPage * 9, perPage * 6 + 7)}rem` } : undefined}>
         {shown.map((a, i) => (
           <li key={keyOf(a)} className={`shrink-0 ${shown.length === perPage ? "grow" : ""} ${i === 0 ? "m-bevel-raised rounded-[20px]" : "m-queued m-hatch"}`}>
             <div className="px-4 py-3.5">

@@ -22,6 +22,7 @@ import type { SupplierRow } from "@/lib/suppliers";
 import { BASE, PLAIN_LOOK, lookText, shownCode, type MoneyLook } from "@/lib/currency";
 import { ValuationPanel, type MoneyExample } from "./ValuationPanel";
 import { useCan } from "@/components/bench-prefs";
+import { setCount, useShowCount, type BenchList } from "@/components/show-count";
 import { getPrivacyServerSnapshot, getPrivacySnapshot, setPrivacy, subscribePrivacy } from "@/components/privacy-store";
 import { BackupPanel } from "@/components/BackupPanel";
 import { TwoStepPanel } from "@/components/TwoStepPanel";
@@ -267,6 +268,7 @@ export function SettingsClient({
             <div className="m-settings">
               <div>
               <ThemePicker scheme={scheme} accent={accent} />
+              <BenchLists onSaved={() => showToast("Settings saved successfully")} />
               <Panel title="Compounding & Laboratory Precision">
                 <SettingsForm action={handleSave} className="flex flex-col gap-5 p-4">
                   <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
@@ -1005,6 +1007,40 @@ export function SettingsClient({
 export const keep = (name: string, value: string) => {
   document.cookie = `${name}=${value}; path=/; max-age=31536000; samesite=lax`;
 };
+
+/** How many items each list on the Bench shows. Kept on this device, so it needs no Edit. */
+function BenchLists({ onSaved }: { onSaved: () => void }) {
+  const lists: [BenchList, string, number][] = [
+    ["formulas", "Formulas", useShowCount("formulas")],
+    ["materials", "Materials", useShowCount("materials")],
+    ["needs", "Needs you, per page", useShowCount("needs")],
+    ["recent", "Jump back in", useShowCount("recent")],
+  ];
+  return (
+    <Panel title="Bench lists">
+      <form
+        className="flex flex-col gap-5 p-4"
+        onSubmit={(e) => {
+          e.preventDefault();
+          const data = new FormData(e.currentTarget);
+          for (const [list] of lists) setCount(list, Number(data.get(list)));
+          onSaved();
+        }}
+      >
+        <p className="text-[12px] text-dim">How many items each box on the Bench shows. Type any number. Saved on this device only.</p>
+        <div className="grid grid-cols-2 gap-4 md:grid-cols-4">
+          {lists.map(([list, label, count]) => (
+            <Field key={list} label={label}>
+              {/* The key redraws the box once the saved number is read. */}
+              <input key={count} type="number" name={list} min="1" step="1" required defaultValue={count} aria-label={label} className="num w-full" />
+            </Field>
+          ))}
+        </div>
+        <div className="flex justify-end border-t border-ink-800 pt-4"><Button type="submit">Save Bench lists</Button></div>
+      </form>
+    </Panel>
+  );
+}
 
 /** Colour scheme and signal accent. A choice applies at once and is kept in a cookie for a year. */
 function ThemePicker({ scheme: savedScheme, accent: savedAccent }: { scheme: Scheme; accent: Accent }) {
