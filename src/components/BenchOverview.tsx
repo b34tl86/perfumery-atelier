@@ -253,13 +253,12 @@ function Activity({ events, period, now, figures, ledger, side }: {
         <div className="flex flex-col justify-between gap-4">
           <div>
             {figures}
-            {data && (
-              <p className="mt-3">
-                <span className="m-glow-badge num inline-flex h-6 items-center rounded-full px-2.5 text-[11px] font-medium">
-                  {data.total} {data.total === 1 ? "change" : "changes"} {period === "today" ? "today" : `in ${PERIODS[period]}`}
-                </span>
-              </p>
-            )}
+            {/* Its room is kept until the browser has counted, so the card does not grow while loading. */}
+            <p className={`mt-3 ${data ? "" : "invisible"}`}>
+              <span className="m-glow-badge num inline-flex h-6 items-center rounded-full px-2.5 text-[11px] font-medium">
+                {data?.total ?? 0} {data?.total === 1 ? "change" : "changes"} {period === "today" ? "today" : `in ${PERIODS[period]}`}
+              </span>
+            </p>
           </div>
           <dl>
             {[...ledger, ["Busiest", data?.peak ? name(data.peak.start) : "—"] as const].map(([k, v]) => (
