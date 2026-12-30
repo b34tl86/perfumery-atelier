@@ -467,7 +467,7 @@ function MaterialView({
               <Line label="Kept in">{i.organLocation}</Line>
               <Line label="Lot">{i.lotNumber && <span className="num">{i.lotNumber}</span>}</Line>
               <Line label="Expires">{i.expiryDate && <span className={`num ${isExpired ? "text-danger" : ""}`}>{i.expiryDate}</span>}</Line>
-              <Line label="Last used">{i.lastUsedAt && <span className="num">{new Date(i.lastUsedAt).toISOString().slice(0, 10)}</span>}</Line>
+              <Line label="Last used">{used?.lastUsed && <span className="num">{used.lastUsed}</span>}</Line>
             </div>
             {audit && <p className="mt-2 text-[11px] text-mute">{audit}</p>}
           </section>

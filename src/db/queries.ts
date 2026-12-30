@@ -5,6 +5,7 @@ import { cache } from "react";
 import { asc, desc, eq, gte, sql, isNull, isNotNull, and, like, getTableColumns } from "drizzle-orm";
 import type { AnyPgTable } from "drizzle-orm/pg-core";
 import { getDb } from "./index";
+import { lastUsedSql } from "@/lib/lastUsed";
 import { needsBuying } from "@/lib/benchCounts";
 import { accordVersion, formulaVersion, materialVersion } from "@/lib/recordVersion";
 import type { ShoppingList } from "@/lib/shoppingList";
@@ -207,7 +208,7 @@ export type WhereUsed = {
   formulas: { id: string; name: string; version: number; direct: boolean; via: string[] }[];
   /** Production batches whose recorded draw included this material. */
   batches: { id: string; code: string; date: string; grams: number }[];
-  /** Most recent batch date, or null if it has never been produced with. */
+  /** The latest batch, bottling or dilution it went into, or null: see lib/lastUsed. */
   lastUsed: string | null;
 };
 
@@ -220,7 +221,7 @@ export async function whereUsed(ingredientId: string): Promise<WhereUsed> {
   const db = getDb();
   const match = JSON.stringify([{ refId: ingredientId }]);
 
-  const [directFormulas, inAccords] = await Promise.all([
+  const [directFormulas, inAccords, lastUse] = await Promise.all([
     db
       .select({ id: formulas.id, name: formulas.name, version: formulas.version })
       .from(formulas)
@@ -229,6 +230,7 @@ export async function whereUsed(ingredientId: string): Promise<WhereUsed> {
       .select({ id: accords.id, name: accords.name })
       .from(accords)
       .where(and(sql`${accords.components} @> ${match}::jsonb`, isNull(accords.deletedAt))),
+    db.execute<{ day: string | null }>(lastUsedSql(ingredientId)),
   ]);
 
   // Formulas that reach the material through one of those accords.
@@ -271,7 +273,7 @@ export async function whereUsed(ingredientId: string): Promise<WhereUsed> {
     accords: inAccords,
     formulas: [...merged.values()].sort((a, b) => a.name.localeCompare(b.name)),
     batches: used,
-    lastUsed: used[0]?.date ?? null,
+    lastUsed: lastUse.rows[0]?.day ?? null,
   };
 }
 
