@@ -7,7 +7,7 @@ import type { AnyPgTable } from "drizzle-orm/pg-core";
 import { getDb } from "./index";
 import { lastUsedSql } from "@/lib/lastUsed";
 import { needsBuying } from "@/lib/benchCounts";
-import { accordVersion, formulaVersion, materialVersion } from "@/lib/recordVersion";
+import { accordVersion, batchVersion, formulaVersion, materialVersion } from "@/lib/recordVersion";
 import type { ShoppingList } from "@/lib/shoppingList";
 import { parseLayout, parsePaper, type LabelTemplate } from "@/lib/labelTemplate";
 import {
@@ -200,7 +200,7 @@ export async function getShoppingList(): Promise<ShoppingList> {
 }
 
 export async function listBatches() {
-  return getDb().select().from(batches).orderBy(desc(batches.date));
+  return getDb().select({ ...getTableColumns(batches), rev: batchVersion }).from(batches).orderBy(desc(batches.date));
 }
 
 export type WhereUsed = {

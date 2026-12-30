@@ -2,7 +2,7 @@ import { eq, sql, type SQL } from "drizzle-orm";
 import { getDb } from "@/db";
 import { accords, batches, dilutionBottles, formulas, ingredients, stockTransactions } from "@/db/schema";
 import { analyseFormula, scaleToMass } from "./calc";
-import { bottleId, bottlesAfterReturn, splitDraw, type Dose } from "./dilutionBottles";
+import { bottleId, splitDraw, type Dose } from "./dilutionBottles";
 import { findAlcoholIngredient, type StockIngredientLike } from "./inspiredOilStock";
 
 /**
@@ -36,10 +36,10 @@ export const realAmounts = (...amounts: unknown[]): boolean => amounts.every((n)
 /** The one refusal of `drawFor`, in the words the person reads. */
 export const BAD_LINE = "A line has an amount or a strength below 0. Correct the formula first.";
 
-/** What a batch's doses take, from diluted bottles first, with its cost. `returned` is what goes back to stock just before. */
-export async function drawFor(doses: Dose[], library: readonly { id: string; pricePerG: number }[], returned: Movement[] = []): Promise<Movement[]> {
+/** What a batch's doses take, from diluted bottles first, with its cost. */
+export async function drawFor(doses: Dose[], library: readonly { id: string; pricePerG: number }[]): Promise<Movement[]> {
   if (!doses.every((d) => realAmounts(d.grams, d.dilution))) throw new Error(BAD_LINE);
-  const bottles = bottlesAfterReturn(await getDb().select().from(dilutionBottles), returned);
+  const bottles = await getDb().select().from(dilutionBottles);
   const price = new Map(library.map((i) => [i.id, i.pricePerG]));
   return splitDraw(doses, bottles).map((m) => ({ ...m, cost: m.grams * (price.get(m.ingredientId) ?? 0) }));
 }
@@ -50,7 +50,6 @@ export async function computeBatchDraw(
   compoundG: number,
   alcoholPricePerG: number,
   alcoholG = 0,
-  returned: Movement[] = [],
 ): Promise<Movement[]> {
   const db = getDb();
   const [[formula], allIngredients, allAccords] = await Promise.all([
@@ -66,7 +65,7 @@ export async function computeBatchDraw(
   });
 
   const doses = scaleToMass(analysis, compoundG).map(({ line, grams }) => ({ ingredientId: line.ingredient.id, dilution: line.dilution, grams }));
-  const moves = await drawFor(doses, allIngredients, returned);
+  const moves = await drawFor(doses, allIngredients);
   return withAlcohol(moves, alcoholG, allIngredients);
 }
 

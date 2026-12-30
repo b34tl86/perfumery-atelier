@@ -14,6 +14,10 @@ export const sizeChanged = (a: BatchSize, b: BatchSize) =>
 /** A weighed batch holds what went on the scale: more units only share it out. Not rounded, or the grams would drift. */
 export const splitWeighed = (prior: BatchSize, units: number): BatchSize => ({ ...prior, units, volumeMl: (prior.volumeMl * prior.units) / units });
 
+/** Weighed on the bench: the oil it made says so, or its notes when it is older than that mark. */
+export const isWeighed = (batch: { concentration: number; notes: string | null }, oil?: { concentrateOnly?: boolean | null } | null): boolean =>
+  !!oil?.concentrateOnly || (batch.concentration === 100 && !!batch.notes?.startsWith("Weighed on bench scale"));
+
 const masses = ({ volumeMl, density, units, concentration }: BatchSize) => {
   const total = volumeMl * density * units;
   const compound = (total * concentration) / 100;
