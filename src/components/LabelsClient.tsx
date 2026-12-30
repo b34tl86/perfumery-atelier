@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useEffect, useMemo, useRef, useState, useTransition } from "react";
 import { deleteLabelTemplate, duplicateLabelTemplate, renameLabelTemplate, saveLabelTemplate } from "@/app/actions/labels";
+import { asToast } from "@/lib/motion";
 import { SAMPLE_VALUES } from "@/lib/labelFields";
 import { NO_HISTORY, recordEdit, redo, undo, type LabelHistory } from "@/lib/labelHistory";
 import { NAME_GROUPS, type NameChoice } from "@/lib/labelNames";
@@ -297,7 +298,7 @@ export function LabelsClient({
             <Button size="md" onClick={() => setPrinting(true)}>Print</Button>
             {canEdit && (
               <Button variant="primary" size="md" onClick={save} disabled={pending || !dirty}>
-                {pending ? "Saving..." : "Save"}
+                {pending ? "Saving..." : toast?.msg === "Template saved" && !dirty ? "Saved" : "Save"}
               </Button>
             )}
           </div>
@@ -411,8 +412,9 @@ export function LabelsClient({
 
       {toast && (
         <div
+          ref={asToast}
           role={toast.error ? "alert" : "status"}
-          className={`fixed bottom-5 right-5 z-50 rounded px-4 py-2.5 text-[11px] font-semibold shadow-xl animate-in fade-in slide-in-from-bottom-3 ${
+          className={`fixed bottom-5 right-5 z-50 rounded px-4 py-2.5 text-[11px] font-semibold shadow-xl ${
             toast.error ? "border border-danger/40 bg-ink-900 text-danger" : "bg-jade text-ink-950"
           }`}
         >

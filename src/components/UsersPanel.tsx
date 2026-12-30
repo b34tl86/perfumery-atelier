@@ -175,7 +175,7 @@ function LinkWindow({ link, onClose }: { link: NewLink; onClose: () => void }) {
       <div className="flex flex-col gap-3 px-4 pb-5 pt-2 sm:px-6">
         <div className="flex flex-wrap gap-2">
           <input ref={field} readOnly aria-label="Link" value={link.url} onFocus={(e) => e.target.select()} className={`${box} num min-w-0 flex-1 basis-56`} />
-          <Button type="button" variant="primary" onClick={copy}>Copy link</Button>
+          <Button type="button" variant="primary" onClick={copy}>{copied?.ok ? "Copied" : "Copy link"}</Button>
         </div>
         <Said result={copied} />
         <div className="space-y-1 text-[13px] leading-relaxed text-dim">

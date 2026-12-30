@@ -35,8 +35,8 @@ export function Tooltip({
         id={id}
         role="tooltip"
         hidden={!shown}
-        className={`pointer-events-none absolute left-1/2 z-50 w-max max-w-[220px] -translate-x-1/2 whitespace-normal rounded border border-ink-600 bg-ink-800 px-2 py-1 text-[11px] leading-snug text-dim shadow-lg ${
-          side === "top" ? "bottom-full mb-1.5" : "top-full mt-1.5"
+        className={`m-tip pointer-events-none absolute left-1/2 z-50 w-max max-w-[220px] -translate-x-1/2 whitespace-normal rounded border border-ink-600 bg-ink-800 px-2 py-1 text-[11px] leading-snug text-dim shadow-lg ${
+          side === "top" ? "bottom-full mb-1.5 origin-bottom" : "top-full mt-1.5 origin-top"
         }`}
       >
         {label}

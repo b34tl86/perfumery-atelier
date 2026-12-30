@@ -2,6 +2,7 @@
 
 import { FamilyTile, Icon } from "@/components/icons";
 import { useState, useMemo, useEffect, useRef } from "react";
+import { asDrawer } from "@/lib/motion";
 import { clickRow } from "@/lib/deletedItems";
 import Link from "next/link";
 import { OdourProfile, TemporalArcCard } from "./FormulaVisuals";
@@ -615,7 +616,7 @@ export function LibraryClient({
         {filtered.length === 0 ? (
           <Empty>No items match your criteria.</Empty>
         ) : viewMode === "cards" ? (
-          <div ref={cardGrid} className="m-cards">
+          <div ref={cardGrid} data-arriving="" className="m-cards">
             {paginatedRows.map((r) => {
               const breaches = r.analysis.ifra.filter((x) => x.ratio > 1).length;
               // The materials that make up most of it, by share.
@@ -843,7 +844,7 @@ export function LibraryClient({
       )}
 
       {previewItem && (
-        <div className="fixed inset-y-0 right-0 w-[400px] bg-ink-950 border-l border-ink-800 shadow-2xl flex flex-col z-50 animate-in slide-in-from-right-8 duration-200">
+        <div ref={asDrawer} className="fixed inset-y-0 right-0 w-[400px] bg-ink-950 border-l border-ink-800 shadow-2xl flex flex-col z-50">
           <div className="px-5 py-4 border-b border-ink-800 flex items-center justify-between bg-ink-950">
             <div className="flex items-center gap-3">
               <span className={`inline-flex items-center justify-center w-8 h-8 rounded text-[11px] font-bold ${

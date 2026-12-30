@@ -1,6 +1,7 @@
 "use client";
 
 import { useId } from "react";
+import { sliding } from "@/lib/motion";
 import { MODULES, SHOWS, parsePermissions, type Level, type ModuleKey, type Permissions } from "@/lib/permissions";
 import { Button } from "./ui";
 
@@ -13,7 +14,7 @@ export function Choice<K extends string>({ label, options, value, onChange }: { 
   return (
     <div role="radiogroup" aria-label={label} className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1.5 py-2">
       <span aria-hidden className="text-[13px] text-bright">{label}</span>
-      <div className="m-seg w-full sm:w-auto">
+      <div ref={sliding} className="m-seg w-full sm:w-auto">
         {(Object.keys(options) as K[]).map((k) => (
           <label
             key={k}

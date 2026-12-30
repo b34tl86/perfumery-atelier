@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useId, useRef, useSyncExternalStore } from "react";
 import { createPortal } from "react-dom";
+import { asWindow } from "@/lib/motion";
 import { Icon } from "./icons";
 
 const FOCUSABLE =
@@ -124,6 +125,7 @@ export function Modal({
 
   return createPortal(
     <div
+      ref={asWindow}
       className="fixed inset-0 z-[60] flex items-start justify-center overflow-y-auto p-3 sm:p-6"
       role="presentation"
       onMouseDown={(e) => {
@@ -133,7 +135,8 @@ export function Modal({
       }}
     >
       <div
-        className="fixed inset-0 bg-ink-950/75 backdrop-blur-sm motion-safe:animate-[fade_120ms_ease-out]"
+        data-veil
+        className="fixed inset-0 bg-ink-950/75 backdrop-blur-sm"
         onMouseDown={(e) => {
           if (!requireExplicitClose) onClose();
         }}
@@ -141,11 +144,12 @@ export function Modal({
       />
       <div
         ref={panel}
+        data-panel
         role="dialog"
         aria-modal="true"
         aria-labelledby={titleId}
         tabIndex={-1}
-        className={`relative my-auto w-full ${max} m-window overflow-hidden rounded-[24px] border border-ink-700 bg-ink-900 shadow-2xl outline-none motion-safe:animate-[pop_140ms_ease-out] ${steady ? "flex h-[calc(100dvh-1.5rem)] flex-col sm:h-[min(820px,calc(100dvh-3rem))]" : ""}`}
+        className={`relative my-auto w-full ${max} m-window overflow-hidden rounded-[24px] border border-ink-700 bg-ink-900 shadow-2xl outline-none ${steady ? "flex h-[calc(100dvh-1.5rem)] flex-col sm:h-[min(820px,calc(100dvh-3rem))]" : ""}`}
       >
         <header className={`flex shrink-0 items-center gap-3 ${steady ? "pb-3 pt-4" : "pb-2 pt-[22px]"} ${pad}`}>
           {icon}
@@ -165,7 +169,7 @@ export function Modal({
           </button>
         </header>
 
-        <div className={`${steady ? "min-h-0 flex-1" : maxHeight} overflow-y-auto`}>{children}</div>
+        <div data-details className={`${steady ? "min-h-0 flex-1" : maxHeight} overflow-y-auto`}>{children}</div>
 
         {footer && (
           <footer className={`flex shrink-0 flex-wrap items-center gap-2 border-t border-ink-700 py-3.5 ${pad}`}>

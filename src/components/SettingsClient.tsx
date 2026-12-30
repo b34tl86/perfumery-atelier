@@ -1,5 +1,6 @@
 "use client";
 
+import { asToast, pulsed, sliding, stretch, wiping } from "@/lib/motion";
 import { AI_MODELS, currentModel } from "@/lib/aiModels";
 import { useState, useSyncExternalStore, useTransition } from "react";
 import {
@@ -75,11 +76,14 @@ function SettingsForm({ action, className, children }: { action: (data: FormData
   );
 }
 
-function SaveRow({ pending, className = "", children }: { pending: boolean; className?: string; children: string }) {
+/** Tells handleSave which button was pressed. It is taken out before the settings are sent. */
+const PRESSED = "_pressed";
+
+function SaveRow({ pending, saved, className = "", children }: { pending: boolean; /** The words on the button that saved last, while its message shows. */ saved: string | null; className?: string; children: string }) {
   if (!useCan()("settings", "edit")) return null;
   return (
     <div className={`${className} border-t border-ink-800 pt-4 flex justify-end`}>
-      <Button type="submit" disabled={pending}>{pending ? "Saving..." : children}</Button>
+      <Button type="submit" name={PRESSED} value={children} disabled={pending}>{pending ? "Saving..." : saved === children ? "Saved" : children}</Button>
     </div>
   );
 }
@@ -145,6 +149,7 @@ export function SettingsClient({
 }) {
   const [isPending, startTransition] = useTransition();
   const [toast, setToast] = useState<string | null>(null);
+  const [pressed, setPressed] = useState<string | null>(null);
   const can = useCan();
   const canView = can("settings", "view");
   const canEdit = can("settings", "edit");
@@ -167,14 +172,18 @@ export function SettingsClient({
     value == null ? fallback : String(value);
 
   const showToast = (msg: string) => {
+    setPressed(null);
     setToast(msg);
     setTimeout(() => setToast(null), 3000);
   };
 
   const handleSave = (formData: FormData) => {
+    const by = String(formData.get(PRESSED) ?? "");
+    formData.delete(PRESSED);
     startTransition(async () => {
       await saveSettings(formData);
       showToast("Settings saved successfully");
+      setPressed(by);
     });
   };
 
@@ -240,7 +249,7 @@ export function SettingsClient({
         title="Settings"
         meta={canEdit ? "Appearance, accent signal & laboratory bench defaults" : canView ? "You can read these settings, not change them" : "Your account and privacy"}
         actions={
-          <nav aria-label="Settings sections" className="m-seg max-w-full overflow-x-auto">
+          <nav ref={sliding} aria-label="Settings sections" className="m-seg max-w-full overflow-x-auto">
             {tabs.map((tab) => {
             const isActive = activeTab === tab.id;
             return (
@@ -261,7 +270,7 @@ export function SettingsClient({
 
       <div>
         {/* Workspace Panes */}
-        <div className="min-w-0">
+        <div ref={wiping} className="min-w-0">
           
           {/* TAB 1: ATELIER & BENCH */}
           {activeTab === "bench" && (
@@ -331,7 +340,7 @@ export function SettingsClient({
                     </Field>
                   </div>
 
-                  <SaveRow pending={isPending}>Save Compounding Defaults</SaveRow>
+                  <SaveRow pending={isPending} saved={toast && pressed}>Save Compounding Defaults</SaveRow>
                 </SettingsForm>
               </Panel>
 
@@ -361,7 +370,7 @@ export function SettingsClient({
                     </Field>
                   </div>
 
-                  <SaveRow pending={isPending}>Save Maturation Schedules</SaveRow>
+                  <SaveRow pending={isPending} saved={toast && pressed}>Save Maturation Schedules</SaveRow>
                 </SettingsForm>
               </Panel>
 
@@ -414,7 +423,7 @@ export function SettingsClient({
                     </span>
                   </div>
 
-                  <SaveRow pending={isPending}>Save Lot Configuration</SaveRow>
+                  <SaveRow pending={isPending} saved={toast && pressed}>Save Lot Configuration</SaveRow>
                 </SettingsForm>
               </Panel>
 
@@ -472,7 +481,7 @@ export function SettingsClient({
                         ))}
                       </select>
                     </Field>
-                    <SaveRow pending={isPending} className="md:col-span-2">Save Brand</SaveRow>
+                    <SaveRow pending={isPending} saved={toast && pressed} className="md:col-span-2">Save Brand</SaveRow>
                   </SettingsForm>
                 </div>
               </Panel>
@@ -555,7 +564,7 @@ export function SettingsClient({
                     )}
                   </Field>
 
-                  <SaveRow pending={isPending}>Save Fixatives List</SaveRow>
+                  <SaveRow pending={isPending} saved={toast && pressed}>Save Fixatives List</SaveRow>
                 </SettingsForm>
               </Panel>
               </div>
@@ -604,7 +613,7 @@ export function SettingsClient({
                     </Field>
                   </div>
 
-                  <SaveRow pending={isPending}>Save alerts</SaveRow>
+                  <SaveRow pending={isPending} saved={toast && pressed}>Save alerts</SaveRow>
                 </SettingsForm>
               </Panel>
 
@@ -626,7 +635,7 @@ export function SettingsClient({
                     </Field>
                   </div>
 
-                  <SaveRow pending={isPending}>Save table settings</SaveRow>
+                  <SaveRow pending={isPending} saved={toast && pressed}>Save table settings</SaveRow>
                 </SettingsForm>
               </Panel>
               </div>
@@ -719,7 +728,7 @@ export function SettingsClient({
                     </Field>
                   </div>
 
-                  <SaveRow pending={isPending}>Save Costing Defaults</SaveRow>
+                  <SaveRow pending={isPending} saved={toast && pressed}>Save Costing Defaults</SaveRow>
                 </SettingsForm>
               </Panel>
 
@@ -866,7 +875,7 @@ export function SettingsClient({
                     </Field>
                   </div>
 
-                  <SaveRow pending={isPending}>Save AI Configuration</SaveRow>
+                  <SaveRow pending={isPending} saved={toast && pressed}>Save AI Configuration</SaveRow>
                 </SettingsForm>
               </Panel>
 
@@ -913,13 +922,13 @@ export function SettingsClient({
                     role="switch"
                     aria-checked={privacy}
                     aria-label="Privacy Mode"
-                    onClick={togglePrivacy}
-                    className={`tap relative inline-flex h-6 w-11 shrink-0 items-center rounded-full transition-colors ${
+                    onClick={(e) => { togglePrivacy(); stretch(e.currentTarget.firstElementChild); }}
+                    className={`tap relative inline-flex h-6 w-11 shrink-0 items-center rounded-full transition-colors duration-(--m-dur) ${
                       privacy ? "bg-jade" : "bg-ink-700"
                     }`}
                   >
                     <span
-                      className={`inline-block h-4 w-4 transform rounded-full bg-ink-950 transition-transform ${
+                      className={`inline-block h-4 w-4 transform rounded-full bg-ink-950 transition-transform duration-(--m-dur) ease-(--m-ease-move) ${
                         privacy ? "translate-x-6" : "translate-x-1"
                       }`}
                     />
@@ -976,8 +985,8 @@ export function SettingsClient({
       </div>
 
       {toast && (
-        <div className="fixed bottom-5 right-5 z-50 rounded bg-jade px-4 py-2.5 text-[11px] font-semibold text-ink-950 shadow-xl animate-in fade-in slide-in-from-bottom-3">
-          {toast}
+        <div ref={asToast} className="fixed bottom-5 right-5 z-50 rounded bg-jade px-4 py-2.5 text-[11px] font-semibold text-ink-950 shadow-xl">
+          <span ref={/^(Settings saved|Uploaded|Currency rate pinned)/.test(toast) ? pulsed : undefined} className="inline-block">{toast}</span>
         </div>
       )}
     </div>
@@ -1074,7 +1083,7 @@ function ThemePicker({ scheme: savedScheme, accent: savedAccent }: { scheme: Sch
       <div className="flex flex-col gap-[18px] pb-[22px] pt-2">
         <div role="group" aria-labelledby="scheme-label">
           <div id="scheme-label" className="m-cap mb-2 text-[11px]">Surface theme</div>
-          <div className="m-seg is-wide max-w-full overflow-x-auto">
+          <div ref={sliding} className="m-seg is-wide max-w-full overflow-x-auto">
             {SCHEMES.map((s) => (
               <button
                 key={s.id}

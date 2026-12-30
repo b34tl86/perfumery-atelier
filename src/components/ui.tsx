@@ -5,6 +5,7 @@ import React, { useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { boxFigure, fromShown } from "@/lib/currency";
 import { shownNumber } from "@/lib/format";
+import { asToast, asWindow, blend, settle, sliding, wiping } from "@/lib/motion";
 import { usePin } from "@/lib/usePin";
 import { useBenchPrefs } from "./bench-prefs";
 
@@ -361,7 +362,7 @@ export function InspectorTabs({
   };
   return (
     <div className="min-w-0 space-y-3">
-      <div role="tablist" aria-label={label} className="flex gap-1 border-b border-ink-700">
+      <div ref={sliding} role="tablist" aria-label={label} className="relative flex gap-1 border-b border-ink-700">
         {tabs.map((t, i) => {
           const on = t.id === current?.id;
           return (
@@ -384,8 +385,8 @@ export function InspectorTabs({
           );
         })}
       </div>
-      <div role="tabpanel" id={`${base}-panel`} aria-labelledby={`${base}-tab-${current?.id}`} className="min-w-0 space-y-3">
-        {current?.content}
+      <div ref={wiping} role="tabpanel" id={`${base}-panel`} aria-labelledby={`${base}-tab-${current?.id}`} className="min-w-0 space-y-3">
+        <div key={current?.id} className="min-w-0 space-y-3">{current?.content}</div>
       </div>
     </div>
   );
@@ -419,7 +420,7 @@ export function MoreMenu({ label = "More", about, side = "right", children }: { 
     };
   }, []);
   return (
-    <details ref={ref} className="relative">
+    <details ref={ref} className="m-more relative">
       {about ? (
         <summary aria-label={about} title={about} className="tap m-btn m-bevel-raised m-btn-sec relative flex h-[30px] w-[34px] !p-0 cursor-pointer list-none items-center justify-center rounded-full text-bright hover:brightness-105 [&::-webkit-details-marker]:hidden">
           <svg width="14" height="14" viewBox="0 0 14 14" fill="currentColor" aria-hidden="true">
@@ -435,7 +436,7 @@ export function MoreMenu({ label = "More", about, side = "right", children }: { 
       </summary>
       )}
       <div
-        className={`absolute ${side === "left" ? "left-0" : "right-0"} z-30 mt-1 flex min-w-44 flex-col gap-0.5 rounded-lg border border-ink-700 bg-ink-900 p-1 shadow-lg`}
+        className={`absolute ${side === "left" ? "left-0 origin-top-left" : "right-0 origin-top-right"} z-30 mt-1 flex min-w-44 flex-col gap-0.5 rounded-lg border border-ink-700 bg-ink-900 p-1 shadow-lg`}
         onClick={() => {
           if (ref.current) ref.current.open = false;
         }}
@@ -625,6 +626,17 @@ const BUTTON_SIZE = {
   sm: "px-2 py-1 text-[11px]",
 } as const;
 
+/** Words that blend into the next ones when they change, as Save does into Saving… and Saved. */
+export function Blend({ children }: { children: string }) {
+  const el = useRef<HTMLSpanElement>(null);
+  const was = useRef(children);
+  React.useLayoutEffect(() => {
+    if (was.current !== children && el.current) blend(el.current, was.current);
+    was.current = children;
+  }, [children]);
+  return <span className="relative inline-block"><span ref={el} className="inline-block">{children}</span></span>;
+}
+
 export function Button({
   children,
   variant = "default",
@@ -651,11 +663,11 @@ export function Button({
     <button
       ref={ref}
       {...props}
-      className={`m-btn rounded-full border transition-all duration-150 active:translate-y-px active:scale-[0.985] disabled:opacity-40 ${sizeCls} ${v} ${
+      className={`m-btn rounded-full border press disabled:opacity-40 ${sizeCls} ${v} ${
         props.className ?? ""
       }`}
     >
-      {children}
+      {typeof children === "string" ? <Blend>{children}</Blend> : children}
     </button>
   );
 }
@@ -673,7 +685,7 @@ export function LinkButton({
   return (
     <Link
       href={href}
-      className={`tap m-btn inline-flex items-center rounded-full border px-3.5 py-1.5 text-[12px] font-medium transition-all duration-150 active:translate-y-px active:scale-[0.985] ${
+      className={`tap m-btn inline-flex items-center rounded-full border px-3.5 py-1.5 text-[12px] font-medium press ${
         variant === "primary"
           ? "m-btn-pill-primary border-transparent"
           : "m-bevel-raised m-btn-sec border-transparent text-bright hover:brightness-105"
@@ -724,7 +736,7 @@ export function SortField<T extends string>({ options, sort, desc, onSort, onFli
 /** What can be done with the ticked rows. Delete stands apart from the rest. */
 export function SelectionBar({ count, onClear, onDelete, deleteLabel = "Delete", children }: { count: number; onClear: () => void; /** Left out when nothing selected can be deleted. */ onDelete?: () => void; deleteLabel?: string; children?: ReactNode }) {
   return (
-    <div role="group" aria-label="Selected rows" className="fixed bottom-6 left-1/2 z-50 flex w-max max-w-[calc(100vw-1.5rem)] -translate-x-1/2 flex-wrap items-center justify-center gap-x-2 gap-y-2 rounded-[26px] sm:gap-x-4 border border-ink-700 bg-ink-900 px-5 py-3 shadow-xl">
+    <div ref={asToast} role="group" aria-label="Selected rows" className="fixed bottom-6 left-1/2 z-50 flex w-max max-w-[calc(100vw-1.5rem)] -translate-x-1/2 flex-wrap items-center justify-center gap-x-2 gap-y-2 rounded-[26px] sm:gap-x-4 border border-ink-700 bg-ink-900 px-5 py-3 shadow-xl">
       <span className="text-sm font-medium text-bright">{count} selected</span>
       <div className="contents items-center gap-2 sm:flex">
         {children}
@@ -742,7 +754,7 @@ export function SelectionBar({ count, onClear, onDelete, deleteLabel = "Delete",
 /** A few choices, one of them on. */
 export function Segmented<K extends string>({ label, options, value, onChange }: { label: string; options: Record<K, ReactNode>; value: K | null; onChange: (k: K) => void }) {
   return (
-    <div className="m-seg flex-wrap" role="group" aria-label={label}>
+    <div ref={sliding} className="m-seg flex-wrap" role="group" aria-label={label}>
       {(Object.keys(options) as K[]).map((k) => (
         <button key={k} type="button" aria-pressed={k === value} onClick={() => onChange(k)} className={k === value ? "m-bevel-raised font-medium !text-bright" : ""}>
           {options[k]}
@@ -771,7 +783,7 @@ export function ViewSwitch({ view = "list", onChange, compact, onCompact }: { vi
       : [{ label: "List", on: list, choose: () => onChange?.("list") }]),
   ] as { label: string; title?: string; on: boolean; choose: () => void }[];
   return (
-    <div className="m-seg" role="group" aria-label="View mode">
+    <div ref={sliding} className="m-seg" role="group" aria-label="View mode">
       {options.map((o) => (
         <button key={o.label} type="button" title={o.title} aria-pressed={o.on} onClick={o.choose} className={o.on ? "m-bevel-raised font-medium !text-bright" : ""}>
           {o.label}
@@ -824,6 +836,7 @@ export function TableWrap({
   tableClassName?: string;
 }) {
   const outer = useRef<HTMLDivElement>(null);
+  React.useEffect(() => settle(outer.current), []);
   usePin(outer, (el, line) => {
     const table = el.querySelector("table")!;
     const head = table.tHead?.offsetHeight ?? 0;
@@ -837,7 +850,7 @@ export function TableWrap({
     el.style.setProperty("--pin-y", `${Math.min(Math.max(0, line - top), Math.max(0, height - head))}px`);
   });
   return (
-    <div ref={outer} className="pin-table min-w-0 max-w-full">
+    <div ref={outer} data-arriving="" className="pin-table min-w-0 max-w-full">
       <div data-table-box className={`relative max-w-full overflow-x-auto ${className}`}>
         <table className={`w-full border-collapse text-xs ${fit ? "min-w-0" : "min-w-max"} ${tableClassName}`}>{children}</table>
       </div>
@@ -1036,7 +1049,7 @@ export function SelectionCheck({
             strokeLinejoin="round"
             style={{ transitionDelay: `${delayMs}ms` }}
             className={`h-3 w-3 transition-all duration-200 ease-out ${
-              checked ? "scale-100 opacity-100" : "scale-0 opacity-0"
+              checked ? "scale-100 opacity-100 blur-[0px]" : "scale-50 opacity-0 blur-[2px]"
             }`}
           >
             <polyline points="2.5 6 4.8 8.5 9.5 3.5" />
@@ -1066,8 +1079,9 @@ export function UndoToastBottom({
   return (
     <div className="fixed bottom-6 left-1/2 -translate-x-1/2 z-50 flex w-[min(28rem,calc(100vw-2rem))] flex-col items-center gap-2 pointer-events-none">
       <div
+        ref={asToast}
         role="status"
-        className="pointer-events-auto relative w-full overflow-hidden rounded-xl border border-ink-600 bg-ink-900 px-4 py-3 shadow-lg motion-safe:animate-in motion-safe:fade-in motion-safe:slide-in-from-bottom-4 motion-safe:duration-200"
+        className="pointer-events-auto relative w-full overflow-hidden rounded-xl border border-ink-600 bg-ink-900 px-4 py-3 shadow-lg"
       >
         <div className="flex items-center justify-between gap-3">
           <div className="flex items-center gap-2.5 min-w-0">
@@ -1093,7 +1107,7 @@ export function UndoToastBottom({
                 type="button"
                 onClick={onUndo}
                 disabled={undoing}
-                className="flex items-center gap-1.5 rounded-md bg-jade/15 hover:bg-jade/25 text-jade px-2.5 py-1 text-xs font-semibold border border-jade/30 transition-all active:scale-95 disabled:opacity-50"
+                className="flex items-center gap-1.5 rounded-md bg-jade/15 hover:bg-jade/25 text-jade px-2.5 py-1 text-xs font-semibold border border-jade/30 press disabled:opacity-50"
               >
                 <svg xmlns="http://www.w3.org/2000/svg" width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
                   <path d="M3 7v6h6"/>
@@ -1150,6 +1164,14 @@ export function DeleteConfirmModal({
 }) {
   const id = React.useId();
   const box = React.useRef<HTMLDivElement>(null);
+  const hold = React.useCallback((el: HTMLDivElement | null) => {
+    box.current = el;
+    const leave = asWindow(el);
+    return () => {
+      box.current = null;
+      leave?.();
+    };
+  }, []);
   const opener = React.useRef<HTMLElement | null>(null);
   React.useEffect(() => {
     if (!open) return;
@@ -1169,7 +1191,7 @@ export function DeleteConfirmModal({
   // Over everything, a window that asked for it included.
   return createPortal(
     <div
-      ref={box}
+      ref={hold}
       // Takes the focus after a click beside the buttons, so the keys still arrive here.
       tabIndex={-1}
       className="fixed inset-0 z-[70] flex items-center justify-center bg-scrim/40 p-4 outline-none"
@@ -1182,7 +1204,7 @@ export function DeleteConfirmModal({
         else if (!loading) onCancel();
       }}
     >
-      <div role="alertdialog" aria-modal="true" aria-labelledby={id} aria-describedby={`${id}-text`} className="relative w-full max-w-sm rounded-xl border border-ink-700 bg-ink-900 p-5 shadow-2xl space-y-4 animate-in fade-in zoom-in-95 duration-150">
+      <div data-panel role="alertdialog" aria-modal="true" aria-labelledby={id} aria-describedby={`${id}-text`} className="relative w-full max-w-sm rounded-xl border border-ink-700 bg-ink-900 p-5 shadow-2xl space-y-4">
         <div className="flex items-start gap-3">
           {danger && <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-danger/10 text-danger border border-danger/25">
             <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">

@@ -4,6 +4,7 @@ import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { importComposition } from "@/app/actions";
 import type { Ingredient } from "@/db/schema";
+import { sliding } from "@/lib/motion";
 import { NEW, fileKind, isReady, lineState, mergePages, toImportLine, totalAgrees, type ImportLine } from "@/lib/formulaImport";
 import { parseFormulaText, type ParsedDoc } from "@/lib/parseFormula";
 import { Icon } from "./icons";
@@ -322,7 +323,7 @@ export function ImportClient({ ingredients, onClose, initialTarget = "formula" }
             <input value={name} onChange={(e) => setName(e.target.value)} placeholder="Imported composition" className="mt-1 w-full" />
           </label>
           {targets.length > 1 && (
-            <div className="m-seg" role="group" aria-label="Create as">
+            <div ref={sliding} className="m-seg" role="group" aria-label="Create as">
               {targets.map((t) => (
                 <button key={t} type="button" aria-pressed={t === target} onClick={() => setTarget(t)} className={t === target ? "m-bevel-raised font-medium !text-bright" : ""}>
                   {t === "formula" ? "Formula" : "Accord"}

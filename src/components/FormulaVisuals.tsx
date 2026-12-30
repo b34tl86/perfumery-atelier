@@ -2,6 +2,7 @@
 
 import { useMemo, useState, useId, useEffect } from "react";
 import { createPortal } from "react-dom";
+import { sliding, wiping } from "@/lib/motion";
 import type { FormulaAnalysis } from "@/lib/calc";
 import { temporalArc } from "@/lib/calc";
 import { Panel } from "./ui";
@@ -530,7 +531,7 @@ export function TemporalArcCard({ analysis, narrow = false }: { analysis: Formul
         </button>
 
         <div className="flex items-center gap-3">
-          <div className="m-seg is-mini">
+          <div ref={sliding} className="m-seg is-mini">
             <button
               type="button"
               onClick={(e) => { e.stopPropagation(); setViewMode("chart"); setCollapsed(false); }}
@@ -565,7 +566,7 @@ export function TemporalArcCard({ analysis, narrow = false }: { analysis: Formul
             No materials dosed yet. Add materials to see the temporal arc.
           </div>
         ) : (
-          <div className="flex flex-col relative flex-1 min-h-0">
+          <div ref={wiping} className="flex flex-col relative flex-1 min-h-0">
             
             {/* Left: Wave Chart Canvas + Single-line Legend */}
             {viewMode === "chart" && (<div className="flex flex-1 flex-col h-full min-w-0 z-10">
@@ -913,7 +914,7 @@ export function FormulaVisuals({
           className="flex flex-col min-w-0 h-full"
           right={
             rightPanel === "pyramid" && (
-              <div className="m-seg is-mini">
+              <div ref={sliding} className="m-seg is-mini">
                 <button
                   type="button"
                   onClick={() => setBalanceMode("mass")}

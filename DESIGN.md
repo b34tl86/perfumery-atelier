@@ -242,10 +242,17 @@ Depth is machined: each layer is an opaque vertical gradient with a one-pixel ri
 **The Hatch Means Waiting Rule.** Diagonal hatching (`m-hatch`) marks what is queued or waiting. It is never background texture.
 
 ### Motion
-- **Timing:** 120ms for feedback, 200ms for a change of state, 420ms for something that travels. Ease with `--m-ease`, or `--m-ease-spring` for an arrival. Nothing bounces.
+- **Timing:** 150ms for feedback, 200ms for a menu or a change of state, 250ms for a window arriving, 300ms for something that travels. The way out is a fifth shorter than the way in. Ease with `--m-ease`, or `--m-ease-move` for travel. Nothing bounces. Use the `--m-dur-*` tokens, never a number.
+- **From its trigger:** a window or menu grows from 95% with a fade, out of the control that opened it, and goes back there. What is leaving never takes a click. The refs in `src/lib/motion.ts` do this: `asWindow`, `asMenu`, `asToast`, `asDrawer`.
+- **One highlight:** in a row of choices (`m-seg`, or tabs) the highlight slides to the new choice and the text changes colour under its edge. Give the row `ref={sliding}`.
+- **Lists arrive once:** the first ten rows or cards come in 30ms apart. Sorting, filtering and paging are never animated.
+- **Content follows the highlight:** what a row of choices changes is wiped across the same way, old on one side of the edge and new on the other. Give the box `ref={wiping}`, and each choice's content its own `key`.
+- **The window leads:** what is in it follows 60ms later, 30ms apart, for the first six parts.
+- **Press:** every button goes to 97%, except a switch and a line of a menu.
+- **Words that change:** a `Button`'s label blends into the next one with a slight blur. It pulses once when that is Saved or Copied.
 - **You are here:** in the icon strip's lower panel, the glowing line slides along a ruler with one line for each menu page, and the page's name travels the same way: down for a page further down the menu, up for one above. It runs only when the page changes.
 - **The week records itself:** when the Bench loads, the chart's Now line travels through the days to its place and each column rises as it passes, 840ms in all. It runs once per load; another period or chart style is simply shown.
-- **Reduced motion:** entry animations and travel stop. The new state is simply shown.
+- **Reduced motion:** entry animations and travel stop. The new state is simply shown; windows, menus and messages keep a 100ms fade.
 
 ## Shapes
 

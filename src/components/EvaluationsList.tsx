@@ -43,7 +43,7 @@ export function EvaluationsList({ rows }: { rows: Row[] }) {
           <Empty>{rows.length ? "No matching evaluations." : `No assessments yet.${canOpen && can("evaluations", "edit") ? " Log them from a formula's page as it develops on the blotter." : ""}`}</Empty>
         </section>
       )}
-      <div ref={grid} className="m-cards">
+      <div ref={grid} data-arriving="" className="m-cards">
         {paged.map((e) => (
           <article key={e.id} className="ov-card m-section min-w-0">
             <div className="flex flex-wrap items-center justify-between gap-3">

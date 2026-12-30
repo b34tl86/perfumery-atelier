@@ -395,7 +395,7 @@ export function MaterialEditor({
                 aria-controls={`material-panel-${s.key}`}
                 tabIndex={active ? 0 : -1}
                 onClick={() => setSection(s.key)}
-                className={`group flex h-10 shrink-0 items-center gap-2.5 whitespace-nowrap rounded-[14px] border border-transparent px-3 text-left text-[13.5px] font-medium transition-all duration-150 active:scale-[0.985] md:w-full ${
+                className={`group flex h-10 shrink-0 items-center gap-2.5 whitespace-nowrap rounded-[14px] border border-transparent px-3 text-left text-[13.5px] font-medium press md:w-full ${
                   active ? "m-bevel-raised text-bright" : "text-dim hover:bg-ink-800/60 hover:text-bright"
                 }`}
               >

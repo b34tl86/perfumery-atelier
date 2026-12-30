@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { useBenchPrefs } from "./bench-prefs";
 import { printBrand } from "@/lib/brandAssets";
+import { asMenu } from "@/lib/motion";
 import { exportRows, type Column, type ExportFormat } from "@/lib/export";
 
 const FORMATS: { key: ExportFormat; label: string }[] = [
@@ -91,7 +92,9 @@ export function ExportMenu<T>({
 
       {open && (
         <div
+          ref={asMenu}
           role="menu"
+          style={{ transformOrigin: `${up ? "bottom" : "top"} ${side === "left-0" ? "left" : "right"}` }}
           className={`absolute ${side} z-40 flex w-48 flex-col ${up ? "bottom-full mb-1" : "top-full mt-1"} rounded-md border border-ink-700 bg-ink-900 py-1 shadow-xl`}
         >
           {onImport && (

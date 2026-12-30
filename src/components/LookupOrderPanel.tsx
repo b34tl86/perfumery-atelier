@@ -79,7 +79,7 @@ export function LookupOrderPanel({ saved }: { saved: LookupSettings }) {
               disabled={busy || none || !changed}
               onClick={() => startTransition(async () => setResult(await saveLookupOrder(set).catch(() => ({ ok: false, message: "The app could not be reached. Try again." }))))}
             >
-              {busy ? "Saving…" : "Save order"}
+              {busy ? "Saving…" : result?.ok && !changed ? "Saved" : "Save order"}
             </Button>
           </div>
         )}

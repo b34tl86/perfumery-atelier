@@ -291,7 +291,7 @@ export function ProductionClient({
         {shown.length === 0 ? (
           <Empty>{rows.length === 0 ? "No batches recorded yet." : "No matching batches."}</Empty>
         ) : (
-          <ul ref={grid} className={cards ? "m-cards" : "flex flex-col gap-3"}>
+          <ul ref={grid} data-arriving="" className={cards ? "m-cards" : "flex flex-col gap-3"}>
             {paged.map(({ batch: b, formula: f, costing: c, unpriced, ready, day, status }) => {
               const on = { rates: b.made?.rates };
               const resting = day < restDays;
