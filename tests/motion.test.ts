@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { readFileSync, readdirSync } from "node:fs";
 import { test } from "node:test";
+import { toMs } from "../src/lib/motion";
 
 const files = readdirSync("src/components").filter((f) => f.endsWith(".tsx"));
 const read = (f: string) => readFileSync(`src/components/${f}`, "utf8");
@@ -29,4 +30,8 @@ test("reduced motion sets every shared time to nothing", () => {
 test("each choice's content is its own box, or there is no old one to wipe away", () => {
   assert.match(read("MaterialModal.tsx"), /ref=\{wiping\}>\s*<div key=\{viewTab\}/);
   assert.match(read("ui.tsx"), /ref=\{wiping\}[^>]*>\s*<div key=\{current\?\.id\}/);
+});
+
+test("a time is as long in the live build, which writes 250ms as .25s", () => {
+  for (const [time, want] of [["250ms", 250], [".25s", 250], ["0.3s", 300], ["0ms", 0], ["0s", 0], ["", 0]] as const) assert.equal(toMs(time), want, time);
 });
