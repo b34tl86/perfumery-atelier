@@ -32,3 +32,7 @@ test("fillFields replaces known fields and reports unknown ones", () => {
   assert.deepEqual(fillFields("{volume} | {floz} {nope}", SAMPLE_VALUES), { text: "50 ml | 1.7 fl oz {nope}", unknown: ["nope"] });
   assert.deepEqual(fillFields("{x}{x}{y}", SAMPLE_VALUES).unknown, ["x", "y"]);
 });
+test("a weighed batch shared over three units prints a short volume", () => {
+  const v = labelValues({ batch: { code: "W", date: "2026-12-19", volumeMl: 115 / 3, concentration: 100 }, formula: { name: "Tonka", version: 2 }, title: "T", maturationDays: 14, macerationDays: 28 });
+  assert.equal(v.volume, "38.33 ml");
+});

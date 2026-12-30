@@ -72,7 +72,7 @@ export function labelValues(o: {
     code: o.batch.code,
     made: o.batch.date,
     ready: readyOn(o.batch.date, o.maturationDays, o.macerationDays),
-    volume: `${o.batch.volumeMl} ml`,
+    volume: `${Number(o.batch.volumeMl.toFixed(2))} ml`,
     floz: `${(Math.round((o.batch.volumeMl / 29.5735) * 10) / 10).toFixed(1)} fl oz`,
     strength: strengthName(o.batch.concentration),
     concentration: `${o.batch.concentration}%`,

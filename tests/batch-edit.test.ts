@@ -13,10 +13,13 @@ const deductions: Movement[] = [
 ];
 const prior = { ...size, deductions };
 const bottles = [{ ingredientId: "m", percent: 10, stockG: 3 }];
+const ethanol = { id: "eth", name: "Ethanol 96", type: "solvent", owned: true, stockG: 460 };
+/** Another one, that new batches would take now. */
+const newer = { ...ethanol, id: "other", stockG: 900 };
 const round = (n: number) => Number(n.toFixed(9));
 /** Grams by material, and by material:strength for a diluted bottle. */
 const drawn = (moves: Movement[]) => Object.fromEntries(moves.map((m) => [m.dilution ? `${m.ingredientId}:${m.dilution}` : m.ingredientId, round(m.grams)]));
-const resize = (over: Partial<typeof size>, from = prior, alcohol: string | undefined = "eth") => resizeDraw(from, { ...size, ...over }, alcohol, bottles);
+const resize = (over: Partial<typeof size>, from = prior, library = [ethanol]) => resizeDraw(from, { ...size, ...over }, library, bottles);
 
 test("twice the volume takes twice as much, the bottle first", () => {
   const moves = resize({ volumeMl: 100 });
@@ -45,7 +48,20 @@ test("a strength of 100% needs no alcohol, and leaves no empty line for it", () 
 });
 
 test("an alcohol that was replaced is still resized with the batch", () => {
-  assert.deepEqual(drawn(resize({ volumeMl: 100 }, prior, "other")), { m: 0.2, s: 10, eth: 80, "m:10": 0.8 });
+  for (const old of [ethanol, { ...ethanol, owned: false }, { ...ethanol, deletedAt: new Date() }]) {
+    assert.deepEqual(drawn(resize({ volumeMl: 100 }, prior, [old, newer])), { m: 0.2, s: 10, eth: 80, "m:10": 0.8 });
+    assert.deepEqual(drawn(resize({ concentration: 10 }, prior, [old, newer])), { s: 2.5, eth: 45, "m:10": 0.25 }, "also at another strength");
+  }
+});
+
+test("a strength put to 100% by mistake and back takes its alcohol again", () => {
+  const neat = { ...size, concentration: 100, deductions: resize({ concentration: 100 }) };
+  assert.equal(drawn(resizeDraw(neat, size, [ethanol], bottles)).eth, 40);
+});
+
+test("a formula's own ethanol keeps its price, and bottling alcohol has none", () => {
+  const own = { ...prior, deductions: deductions.map((d) => (d.ingredientId === "eth" ? { ...d, grams: 42, cost: 4 } : d)) };
+  assert.equal(round(resize({ concentration: 10 }, own).find((m) => m.ingredientId === "eth")!.cost!), 2);
 });
 
 test("a batch that took nothing takes nothing", () => {

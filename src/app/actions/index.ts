@@ -167,7 +167,6 @@ import { labelFormat } from "@/lib/labels";
 import { batchOilRecord, isBatchOil } from "@/lib/inspiredOils";
 import { clearManualRate, getRates, savedRates, setManualRate } from "@/lib/fx";
 import { batchIfra } from "@/lib/batchIfra";
-import { findAlcoholIngredient } from "@/lib/inspiredOilStock";
 import { isWeighed, resizeDraw, sizeChanged, splitWeighed, type BatchSize } from "@/lib/batchEdit";
 import { BatchRecordShape, batchRecord, weighedComponents, type Reading } from "@/lib/batchRecord";
 
@@ -1015,6 +1014,7 @@ export async function updateBatch(formData: FormData): Promise<{ ok: true } | { 
   if (!Object.values(size).every((n) => n > 0) || !Number.isInteger(size.units)) {
     return { ok: false, error: "Volume, concentration and density must be above 0, and units a whole number of 1 or more." };
   }
+  if (size.concentration > 100) return { ok: false, error: "The strength cannot be above 100%." };
   const oilId = `batch-${id}`;
   const [[prior], [oilNow]] = await Promise.all([
     db.select().from(batches).where(eq(batches.id, id)),
@@ -1036,7 +1036,7 @@ export async function updateBatch(formData: FormData): Promise<{ ok: true } | { 
   if (resized && deductions.length > 0) {
     if (batchCompoundMass(prior) > 0) {
       const [library, bottles] = await Promise.all([db.select().from(ingredients), db.select().from(dilutionBottles)]);
-      deductions = resizeDraw(prior, size, findAlcoholIngredient(library)?.id, bottles);
+      deductions = resizeDraw(prior, size, library, bottles);
     } else {
       // Recorded at no size at all, so there is nothing to make larger.
       try {

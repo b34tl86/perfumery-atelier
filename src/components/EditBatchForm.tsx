@@ -9,7 +9,6 @@ import { analyseFormula } from "@/lib/calc";
 import { shownCode } from "@/lib/currency";
 import type { Bottle } from "@/lib/dilutionBottles";
 import { grams, n1 } from "@/lib/format";
-import { findAlcoholIngredient } from "@/lib/inspiredOilStock";
 import type { PageSettings } from "@/lib/visibleData";
 import { useCan } from "./bench-prefs";
 import { IfraCheck } from "./IfraCheck";
@@ -43,7 +42,7 @@ export function EditBatchForm({
   /** The strength the server refused as over a limit, when this screen had not seen it. */
   const [askedFor, setAskedFor] = useState<number | null>(null);
 
-  const real = Object.values(typed).every((n) => n > 0) && Number.isInteger(typed.units);
+  const real = Object.values(typed).every((n) => n > 0) && typed.concentration <= 100 && Number.isInteger(typed.units);
   const size = weighed && real ? splitWeighed(batch, typed.units) : typed;
   const { volumeMl, concentration, density, units } = size;
   const resized = real && !weighed && sizeChanged(batch, size);
@@ -51,7 +50,7 @@ export function EditBatchForm({
 
   const changes = useMemo(() => {
     if (!resized || !drew || masses(batch).compound <= 0) return [];
-    const next = resizeDraw(batch, { volumeMl, concentration, density, units }, findAlcoholIngredient(ingredients)?.id, bottles);
+    const next = resizeDraw(batch, { volumeMl, concentration, density, units }, ingredients, bottles);
     return stockChanges(batch.deductions, next, ingredients, bottles);
   }, [resized, drew, batch, volumeMl, concentration, density, units, ingredients, bottles]);
   const names = useMemo(() => new Map(ingredients.map((i) => [i.id, i.name])), [ingredients]);
@@ -71,6 +70,7 @@ export function EditBatchForm({
         name={name}
         step={step}
         min={name === "units" ? 1 : 0}
+        max={name === "concentration" ? 100 : undefined}
         required
         readOnly={fixed}
         className={fixed ? "opacity-60" : undefined}
@@ -138,7 +138,7 @@ export function EditBatchForm({
           {weighed
             ? `Stock stays as it is. This batch was weighed on the scale, so its ${grams(masses(batch).compound)} of compound do not change; more units share them out.`
             : !real
-              ? "Enter a volume, strength and density above 0, and whole units."
+              ? "Enter a volume and density above 0, a strength up to 100%, and whole units."
               : !drew
                 ? "This batch was recorded without touching stock, so nothing changes."
                 : !resized

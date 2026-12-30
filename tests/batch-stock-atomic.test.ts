@@ -230,7 +230,7 @@ test("create, edit, delete, weigh and put back move what they always did", async
   // The bottle holds 3 g now and 8 g once the first draw is back, so 10 g needs only 2 g made from neat.
   assert.deepEqual(await change(id, { volumeMl: "100" }), { ok: true });
   assert.deepEqual(stock(), { m: 99.8, s: 0, eth: 420, "m:10": 0 });
-  assert.deepEqual(taken(id), [["s", 10, 3], ["eth", 80, 80], ["m", 0.2, 0.2], ["m:10", 0.8, 0.8]]);
+  assert.deepEqual(taken(id), [["s", 10, 3], ["m", 0.2, 0.2], ["eth", 80, 80], ["m:10", 0.8, 0.8]]);
   assert.equal(db.inspired_oils.get(`batch-${id}`)!.internalName, "Mine", "its own name stays");
 
   assert.deepEqual(await change(id), { ok: true });
@@ -245,21 +245,21 @@ test("create, edit, delete, weigh and put back move what they always did", async
     ["eth", "reversal", 40, "Reversal for updated batch B"],
     ["m:10", "batch_draw", -8, "Production draw for batch B"],
     ["s", "batch_draw", -3, "Production draw for batch B"],
-    ["eth", "batch_draw", -80, "Production draw for batch B"],
     ["m", "batch_draw", -0.2, "Production draw for batch B"],
+    ["eth", "batch_draw", -80, "Production draw for batch B"],
     ["m:10", "reversal", 8, "Reversal for updated batch B"],
     ["s", "reversal", 3, "Reversal for updated batch B"],
-    ["eth", "reversal", 80, "Reversal for updated batch B"],
     ["m", "reversal", 0.2, "Reversal for updated batch B"],
+    ["eth", "reversal", 80, "Reversal for updated batch B"],
     // Half of what the larger size took: some of the m stays neat, and the same grams of it leave in all.
     ["m:10", "batch_draw", -4, "Production draw for batch B"],
     ["s", "batch_draw", -3, "Production draw for batch B"],
-    ["eth", "batch_draw", -40, "Production draw for batch B"],
     ["m", "batch_draw", -0.1, "Production draw for batch B"],
+    ["eth", "batch_draw", -40, "Production draw for batch B"],
     ["m:10", "reversal", 4, "Reversal on deleted batch B"],
     ["s", "reversal", 3, "Reversal on deleted batch B"],
-    ["eth", "reversal", 40, "Reversal on deleted batch B"],
     ["m", "reversal", 0.1, "Reversal on deleted batch B"],
+    ["eth", "reversal", 40, "Reversal on deleted batch B"],
   ]);
 
   db.history = [];
@@ -315,7 +315,7 @@ test("a formula changed since does not change the batch", async () => {
   lines = [["s", 100, 90]];
   assert.deepEqual(await change(id, { volumeMl: "100" }), { ok: true });
   assert.deepEqual(stock(), { m: 99.8, s: 0, eth: 420, "m:10": 0 });
-  assert.deepEqual((db.batches.get(id)!.deductions as Move[]).map((d) => d.cost && round(d.cost)), [20, undefined, 0.4, 1.6]);
+  assert.deepEqual((db.batches.get(id)!.deductions as Move[]).map((d) => d.cost && round(d.cost)), [20, 0.4, undefined, 1.6]);
 });
 
 test("a batch recorded without touching stock stays that way at any size", async () => {
@@ -362,6 +362,7 @@ test("a blank or zero size is refused in words", async () => {
   const id = await recorded();
   const before = structuredClone(db);
   const bad = ["volumeMl", "concentration", "density", "units"].flatMap((k) => ["", "0", "-1"].map((v) => ({ [k]: v })));
+  assert.deepEqual(await change(id, { concentration: "200" }), { ok: false, error: "The strength cannot be above 100%." });
   for (const over of [...bad, { units: "1.5" }] as Record<string, string>[]) {
     assert.deepEqual(await change(id, over), { ok: false, error: "Volume, concentration and density must be above 0, and units a whole number of 1 or more." }, JSON.stringify(over));
   }
