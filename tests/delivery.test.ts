@@ -21,6 +21,21 @@ const offers: SupplierOffer[] = [
 ];
 const priced = { suppliers: offers, supplier: "X", pricePerG: 2, priceCurrency: "USD", priceOriginal: 13.6 };
 
+test("one lot never gets another lot's expiry", () => {
+  const after = (stockG: number, lotNumber: string | null, expiryDate: string | null, lot: string | null, expiry: string | null) => Object.values(lotAfter({ stockG, lotNumber, expiryDate }, { lot, expiry }));
+  assert.deepEqual(after(5, "LOT-12", null, "B7", "2027-06-01"), ["LOT-12", null], "what is left keeps its lot, dated or not");
+  assert.deepEqual(after(5, null, "2026-01-01", "B7", "2028-01-01"), [null, "2026-01-01"]);
+  assert.deepEqual(after(0, "A", "2026-01-01", "B7", null), ["B7", null], "a fresh bottle does not show the old date");
+  assert.deepEqual(after(0, "A", "2026-01-01", null, "2028-01-01"), ["A", "2028-01-01"]);
+});
+
+test("Ctrl+Z in a box or an open window is not an undo of the list", () => {
+  const src = readFileSync("src/components/ShoppingClient.tsx", "utf8");
+  const keys = src.slice(src.indexOf("const handleKeyDown"), src.indexOf('addEventListener("keydown", handleKeyDown)'));
+  assert.match(keys, /closest\?\.\("input:not\(\[type=checkbox\]\), textarea"\)/);
+  assert.match(keys, /querySelector\("\[role=dialog\]"\)/);
+});
+
 test("the price paid becomes the preferred supplier's", () => {
   const y = priceAfter(priced, { supplier: "y", pricePerG: 1.5 });
   assert.deepEqual([y.supplier, y.pricePerG, y.priceCurrency, y.priceOriginal], ["Y", 1.5, "AED", 1.5]);

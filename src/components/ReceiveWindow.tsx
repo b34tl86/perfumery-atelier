@@ -55,7 +55,7 @@ export function ReceiveWindow({ items, onReceived, onClose }: { items: Arriving[
           else left.push({ ...r, error: res.error, unsure: false });
         } catch (err) {
           unstable_rethrow(err);
-          left.push({ ...r, error: "No answer from the app. Press Confirm again: it will not be counted twice.", unsure: true });
+          left.push({ ...r, error: "No answer from the app. Press Confirm again: it will not be counted twice. If you close this instead, check the stock first: it may already be in.", unsure: true });
         }
       }
     } finally {

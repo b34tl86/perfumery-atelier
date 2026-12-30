@@ -450,6 +450,8 @@ export function ShoppingClient({
 
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
+      // In a box these keys take back what was typed, and under an open window nobody would see the list change.
+      if ((e.target as Element | null)?.closest?.("input:not([type=checkbox]), textarea") || document.querySelector("[role=dialog]")) return;
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "z" && !e.shiftKey) {
         if (history.length > 0) {
           e.preventDefault();

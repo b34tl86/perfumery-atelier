@@ -211,6 +211,14 @@ test("undo leaves alone what was changed since", async () => {
   assert.deepEqual([db.m.supplier, db.m.pricePerG, db.m.suppliers], ["Y", 9, edited.suppliers]);
 });
 
+test("undo keeps a lot and its expiry together", async () => {
+  db.m.stockG = 0;
+  await actions.receiveOrder(delivery());
+  db.m.expiryDate = "2027-07-01";
+  await actions.undoDelivery(T);
+  assert.deepEqual([db.m.lotNumber, db.m.expiryDate], ["B7", "2027-07-01"]);
+});
+
 test("a wishlist material with other stock since stays owned", async () => {
   Object.assign(db.m, { owned: false, stockG: 0 });
   await actions.receiveOrder(delivery());

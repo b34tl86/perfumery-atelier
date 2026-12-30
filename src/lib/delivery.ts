@@ -40,10 +40,12 @@ export type DeliveryRecord = {
 export const deliveryWords = (d: DeliveryRecord | null) =>
   d ? [d.supplier, d.lot && `lot ${d.lot}`, d.expiry && `expires ${d.expiry}`, d.paid != null && `${money(d.paid)} paid`, d.undone && "undone"].filter(Boolean).join(" · ") : "";
 
-/** A material holds one lot: it takes the delivery's when its bottle was empty, or it had none. */
+/** A material holds one lot, with its own expiry: it takes the delivery's when its bottle was empty, or it had neither. */
 export function lotAfter(m: { stockG: number; lotNumber: string | null; expiryDate: string | null }, d: { lot: string | null; expiry: string | null }) {
-  const take = (own: string | null, came: string | null) => (m.stockG <= 0 || !own ? (came ?? own) : own);
-  return { lotNumber: take(m.lotNumber, d.lot), expiryDate: take(m.expiryDate, d.expiry) };
+  const own = { lotNumber: m.lotNumber, expiryDate: m.expiryDate };
+  if (m.stockG > 0 && (m.lotNumber || m.expiryDate)) return own;
+  if (d.lot) return { lotNumber: d.lot, expiryDate: d.expiry };
+  return d.expiry ? { ...own, expiryDate: d.expiry } : own;
 }
 
 /** The price paid as the material's own: its supplier becomes the preferred one, at that price. */

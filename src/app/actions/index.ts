@@ -469,8 +469,8 @@ export async function adjustStock(formData: FormData) {
   return { ok: true, stockG: newStock, movedG, wasOwned: rows[0].owned };
 }
 
-/** The figures of a price, which are one thing: a supplier's name beside another's price would be wrong. */
-const PRICE_FIELDS = ["suppliers", "supplier", "pricePerG", "priceCurrency", "priceOriginal"];
+/** What only makes sense together: a supplier's name beside another's price would be wrong, and so would a lot beside another's expiry. */
+const TOGETHER = [["suppliers", "supplier", "pricePerG", "priceCurrency", "priceOriginal"], ["lotNumber", "expiryDate"]];
 
 /** Adds what arrived to stock, and keeps its price, supplier, lot and expiry with it. Sent again, it counts once. */
 export async function receiveOrder(input: unknown): Promise<{ ok: true; newStock: number } | { ok: false; error: string }> {
@@ -536,10 +536,9 @@ export async function undoDelivery(transactionId: string): Promise<{ ok: true } 
   const changed = delivery.changed ?? {};
   const column = (k: string) => ingredients[k as "supplier"];
   const still = (keys: string[]) => sql.join(keys.map((k) => sql`to_jsonb(${column(k)}) = ${JSON.stringify(changed[k].now)}::jsonb`), sql` AND `);
-  const prices = Object.keys(changed).filter((k) => PRICE_FIELDS.includes(k));
   const back = Object.fromEntries(
     Object.keys(changed).map((k) => {
-      const untouched = still(prices.includes(k) ? prices : [k]);
+      const untouched = still((TOGETHER.find((g) => g.includes(k)) ?? [k]).filter((g) => g in changed));
       // Back on the wishlist only when nothing else is in the bottle.
       const when = k === "owned" ? sql`${untouched} AND ${ingredients.stockG} <= ${deltaG}::double precision` : untouched;
       return [k, sql`CASE WHEN ${when} THEN ${sql.param(changed[k].was, column(k))} ELSE ${column(k)} END`];
