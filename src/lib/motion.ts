@@ -7,7 +7,9 @@
  */
 
 const token = (name: string) => getComputedStyle(document.documentElement).getPropertyValue(name).trim();
-const ms = (name: string) => parseFloat(token(name)) || 0;
+/** A CSS time in milliseconds. The live build shortens 250ms to .25s, so the unit counts. */
+export const toMs = (time: string) => (parseFloat(time) || 0) * (/\dms$/.test(time) ? 1 : 1000);
+const ms = (name: string) => toMs(token(name));
 const still = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
 /** With reduced motion only a short fade is left. */
 const STILL_MS = 100;
