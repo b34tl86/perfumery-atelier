@@ -9,6 +9,7 @@ import { unstable_rethrow } from "next/navigation";
 import type { Accord, Batch, Ingredient, FormulaSummary } from "@/db/schema";
 import type { PageSettings } from "@/lib/visibleData";
 import { batchCosting, type BatchRecord } from "@/lib/batchRecord";
+import { isWeighed } from "@/lib/batchEdit";
 import { analyseFormula, stockDraw } from "@/lib/calc";
 import type { Bottle } from "@/lib/dilutionBottles";
 import { findAlcoholIngredient } from "@/lib/inspiredOilStock";
@@ -37,6 +38,8 @@ import {
   MoneyField,
   NumberInput,
 } from "./ui";
+import { EditBatchForm } from "./EditBatchForm";
+import { Modal } from "./Modal";
 import { PinBar } from "./PinBar";
 import { grams, n1 } from "@/lib/format";
 import { ExportMenu } from "./ExportMenu";
@@ -125,6 +128,7 @@ export function ProductionClient({
   const [sort, setSort] = useState<"date" | "code" | "name" | "progress" | "cost">("date");
   const [desc, setDesc] = useState(true);
   const [deleteTarget, setDeleteTarget] = useState<Batch | null>(null);
+  const [editTarget, setEditTarget] = useState<Batch | null>(null);
   const [labelTarget, setLabelTarget] = useState<{ batch: Batch; formula: FormulaSummary } | null>(null);
   const [isDeleting, setIsDeleting] = useState(false);
   const [undoToast, setUndoToast] = useState<{ batch: Batch; message: string; expiresAt: number } | null>(null);
@@ -339,6 +343,9 @@ export function ProductionClient({
                       >
                         Label
                       </Button>
+                      {can("production", "edit") && (
+                        <Button type="button" onClick={() => setEditTarget(b)} aria-label={`Edit batch ${b.code}`}>Edit</Button>
+                      )}
                       {can("production", "full") && (
                         <MoreMenu about={`More for batch ${b.code}`}>
                           <button type="button" className={`${menuItem} !text-danger`} onClick={() => setDeleteTarget(b)}>Delete batch</button>
@@ -388,6 +395,7 @@ export function ProductionClient({
             <span className="text-dim">Stock.</span> Recording a batch draws its materials
             from inventory and remembers exactly what it took, so deleting the batch puts
             back that same amount even if the formula has changed since.
+            Editing one moves stock only when its size changes.
           </p>
         </div>
       </details>
@@ -402,6 +410,30 @@ export function ProductionClient({
         onCancel={() => setDeleteTarget(null)}
         onConfirm={handleConfirmDelete}
       />
+
+      {editTarget && (
+        <Modal
+          open
+          width="md"
+          title={`Edit batch ${editTarget.code}`}
+          subtitle={(() => {
+            const f = rows.find((r) => r.batch.id === editTarget.id)?.formula;
+            return f && `${f.name} v${f.version}`;
+          })()}
+          onClose={() => setEditTarget(null)}
+        >
+          <EditBatchForm
+            batch={editTarget}
+            formula={formulas.find((f) => f.id === editTarget.formulaId)}
+            weighed={isWeighed(editTarget, oils.find((o) => o.id === `batch-${editTarget.id}`))}
+            ingredients={ingredients}
+            accords={accords}
+            settings={settings}
+            bottles={bottles}
+            onDone={() => setEditTarget(null)}
+          />
+        </Modal>
+      )}
 
       {labelTarget && (
         <LabelDialog

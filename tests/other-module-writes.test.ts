@@ -42,9 +42,10 @@ const row = (table: PgTable, values: Record<string, unknown>) =>
 function answer(query: string, params: string[]): unknown[][] {
   const from = /^select [\s\S]* from "(\w+)"/.exec(query)?.[1];
   if (from === "ingredients") return /^select "id" from/.test(query) ? [["x"]] : [row(schema.ingredients, { id: "m", name: "M", owned: true, stockG: stock, pricePerG: 1, dilution: 100, ifraLimit })];
-  if (from === "inspired_oils") return [["x"]];
-  if (from === "formulas") return params.includes("f") ? [row(schema.formulas, { id: "f", name: "F", version: 1, concentration: 20, components: [{ kind: "ingredient", refId: "m", ...line }] })] : [];
-  if (from === "batches") return [row(schema.batches, { id: "b", formulaId: "f", code: "B", date: "2026-01-01", volumeMl: 50, concentration: 20, density: 0.87, packagingCost: 0, units: 1, deductions })];
+  if (from === "inspired_oils") return [[/"concentrate_only"/.test(query) ? "f" : "x"]];
+  // The batch says "f1": a lone "f" reads as false in this stand-in.
+  if (from === "formulas") return params.includes("f") || params.includes("f1") ? [row(schema.formulas, { id: "f", name: "F", version: 1, concentration: 20, components: [{ kind: "ingredient", refId: "m", ...line }] })] : [];
+  if (from === "batches") return [row(schema.batches, { id: "b", formulaId: "f1", code: "B", date: "2026-01-01", volumeMl: 50, concentration: 20, density: 0.87, packagingCost: 0, units: 1, deductions })];
   if (from) return [];
 
   writes.push(query);
@@ -155,11 +156,12 @@ const batch = (over: Record<string, string> = {}) => {
 };
 
 test("a batch cannot add stock, and a refused change to one gives nothing back", async () => {
-  for (const id of ["", "b"]) {
-    for (const over of <Record<string, string>[]>[{ volumeMl: "-50" }, { concentration: "-20" }, { density: "-1" }, { units: "-1" }, { volumeMl: "-50", units: "-1" }, { units: "1.5" }, { formulaId: "gone" }]) {
-      assert.equal((await actions.saveBatch(batch({ id, ...over }))).ok, false, JSON.stringify(over));
+  for (const send of [actions.saveBatch, actions.updateBatch]) {
+    for (const over of <Record<string, string>[]>[{ volumeMl: "-50" }, { concentration: "-20" }, { density: "-1" }, { units: "-1" }, { volumeMl: "-50", units: "-1" }, { units: "1.5" }]) {
+      assert.equal((await send(batch({ id: "b", ...over }))).ok, false, JSON.stringify(over));
     }
   }
+  assert.equal((await actions.saveBatch(batch({ formulaId: "gone" }))).ok, false);
   assert.deepEqual([writes, stock], [[], 100]);
   assert.deepEqual(await actions.saveBatch(batch()), { ok: true });
   assert.equal(stock, 90);
@@ -168,7 +170,7 @@ test("a batch cannot add stock, and a refused change to one gives nothing back",
 test("a formula's own lines cannot add stock", async () => {
   line = { parts: 10, dilution: -100 };
   // Said in the form: thrown, the words would be lost and the form with them.
-  for (const id of ["", "b"]) assert.match(((await actions.saveBatch(batch({ id }))) as { error: string }).error, /below 0/);
+  assert.match(((await actions.saveBatch(batch())) as { error: string }).error, /below 0/);
   await assert.rejects(actions.recordWeighBatch({ formulaId: "f", targetG: 2, actualG: 2 }), /below 0/);
   assert.deepEqual([writes, stock], [[], 100]);
   // A line of no parts, or fewer, is left out of every calculation, here too.
@@ -202,4 +204,15 @@ test("a batch over an IFRA limit is written only once somebody confirmed it", as
   assert.deepEqual(await actions.saveBatch(form({ concentration: "30", overLimitOk: "1" })), { ok: true });
   assert.ok((await weighed(true)).ok);
   assert.ok((writes as string[]).some((q) => q.startsWith('insert into "batches"')));
+});
+
+test("the limit is asked only when the strength changes", async () => {
+  ifraLimit = 10;
+  const change = (over: Record<string, string> = {}) => actions.updateBatch(batch({ id: "b", rev: "r", density: "0.87", ...over }));
+  assert.deepEqual(await change({ notes: "Fixed" }), { ok: true }, "20% as it was, over the limit or not");
+  writes = [];
+  const refused = await change({ concentration: "30" });
+  assert.ok(!refused.ok && refused.overLimit);
+  assert.deepEqual(writes, []);
+  assert.deepEqual(await change({ concentration: "30", overLimitOk: "1" }), { ok: true });
 });

@@ -27,12 +27,17 @@ type Statement = { query: string; params: string[] };
 let db: { stock: Record<string, number>; batches: Map<string, Row>; inspired_oils: Map<string, Row>; history: { key: string; type: string; ref: string; note: string; moved: number; request: number }[] };
 /** The statement that fails, by its text and values. */
 let failAt: RegExp | null;
+/** The formula's lines now, as material, strength and parts. */
+let lines: [string, number, number][];
 let request = 0;
 const start = { m: 100, s: 3, eth: 500, "m:10": 8 };
 beforeEach(() => {
   db = { stock: { ...start }, batches: new Map(), inspired_oils: new Map(), history: [] };
   failAt = null;
+  lines = [["m", 10, 10], ["s", 100, 10]];
 });
+/** What a page was given with the batch, and sends back with its correction. */
+const revOf = (id: string) => JSON.stringify({ ...db.batches.get(id), doneOn: null });
 
 const row = (table: PgTable, values: Row) =>
   Object.keys(getTableColumns(table)).map((k) => {
@@ -49,11 +54,18 @@ function answer({ query, params }: Statement): { rows: unknown[][]; names?: stri
   const from = /^select [\s\S]* from "(\w+)"/.exec(query)?.[1];
   if (from === "ingredients") return { rows: [material("m", "M", "aroma-chemical"), material("s", "S", "aroma-chemical"), material("eth", "Ethanol 96", "solvent")] };
   if (from === "dilution_bottles") return { rows: [row(schema.dilutionBottles, { id: "m:10", ingredientId: "m", percent: 10, stockG: db.stock["m:10"] })] };
-  const line = (refId: string, dilution: number) => ({ kind: "ingredient", refId, parts: 10, dilution });
-  if (from === "formulas") return { rows: [row(schema.formulas, { id: "f", name: "F", version: 1, concentration: 20, components: [line("m", 10), line("s", 100)] })] };
+  if (from === "formulas") return { rows: [row(schema.formulas, { id: "f", name: "F", version: 1, concentration: 20, components: lines.map(([refId, dilution, parts]) => ({ kind: "ingredient", refId, parts, dilution })) })] };
   if (from === "batches") {
     const b = db.batches.get(params[0]);
     return { rows: b ? [/for update$/.test(query) ? [String(b.id)] : row(schema.batches, b)] : [] };
+  }
+  if (from === "inspired_oils") {
+    const oil = db.inspired_oils.get(params[0]);
+    return { rows: oil ? [[String(oil.concentrateOnly) === "true" ? "t" : "f"]] : [] };
+  }
+  if (/count\(\*\)/.test(query)) {
+    if (!db.batches.has(params[0]) || revOf(params[0]) !== params[1]) throw new Error("division by zero");
+    return { rows: [["1"]] };
   }
   if (from) return { rows: [] };
 
@@ -75,7 +87,8 @@ function answer({ query, params }: Statement): { rows: unknown[][]; names?: stri
   }
   if (/^delete from "batches"/.test(query)) return { rows: db.batches.delete(params[0]) ? [[params[0]]] : [] };
   if (/^update "batches"/.test(query)) {
-    db.batches.get(params[1])!.deductions = JSON.parse(params[0]);
+    const b = db.batches.get(params.at(-1)!)!;
+    for (const [, c, n] of query.matchAll(/"(\w+)" = \$(\d+)(?!.*where.*\$\2$)/g)) b[propOf(schema.batches, c)] = c === "deductions" ? JSON.parse(params[Number(n) - 1]) : params[Number(n) - 1];
     return { rows: [] };
   }
   if (/jsonb_array_elements/.test(query)) {
@@ -130,6 +143,8 @@ const form = (over: Record<string, string> = {}) => {
   for (const [k, v] of Object.entries({ formulaId: "f", code: "B", volumeMl: "50", concentration: "20", density: "1", units: "1", ...over })) fd.set(k, v);
   return fd;
 };
+/** A correction to a recorded batch, sent from a page that has it as it is now. */
+const change = (id: string, over: Record<string, string> = {}) => actions.updateBatch(form({ id, rev: revOf(id), date: "2026-01-02", ...over }));
 const weigh = () => actions.recordWeighBatch({ formulaId: "f", batchCode: "W", targetG: 4, actualG: 4 });
 const restored = { id: "r", formulaId: "f", code: "R", date: "2026-01-01", volumeMl: 50, concentration: 20, notes: null, deductions: [{ ingredientId: "s", grams: 5, takenG: 5 }, { ingredientId: "m", grams: 0.5, takenG: 0.5, dilution: 10 }, { ingredientId: "gone", grams: 1, takenG: 1 }] };
 /** One recorded batch, by its id. */
@@ -174,10 +189,10 @@ for (const [step, at] of Object.entries(steps)) {
   test(`a weighed batch that fails at ${step}`, () => failsThenWorks("weigh", at, weigh));
   if (step !== "the oil row") test(`putting a batch back that fails at ${step}`, () => failsThenWorks("put back", at, () => actions.restoreBatch(restored)));
 }
-for (const [step, at] of Object.entries({ ...steps, ...giving })) {
+for (const [step, at] of Object.entries({ ...steps, "the batch row": /^update "batches"/, ...giving })) {
   test(`a change to a batch that fails at ${step}`, async () => {
     const id = await recorded();
-    await failsThenWorks("edit", at, () => actions.saveBatch(form({ id, volumeMl: "30" })));
+    await failsThenWorks("edit", at, () => change(id, { volumeMl: "30" }));
   });
 }
 for (const [step, at] of Object.entries({ ...giving, "the delete": /^delete from "batches"/ })) {
@@ -193,7 +208,7 @@ for (const [step, at] of Object.entries({ ...giving, "the delete": /^delete from
 test("a name the database refuses leaves the batch and stock as they were, however often it is sent", async () => {
   const id = await recorded();
   const before = structuredClone(db);
-  for (let i = 0; i < 4; i++) await assert.rejects(actions.saveBatch(form({ id, volumeMl: "30", internalName: "a\0b" })));
+  for (let i = 0; i < 4; i++) await assert.rejects(change(id, { volumeMl: "30", notes: "a\0b" }));
   assert.deepEqual(db, before);
   await assert.rejects(actions.saveBatch(form({ internalName: "a\0b" })));
   assert.deepEqual(db, before);
@@ -213,14 +228,12 @@ test("create, edit, delete, weigh and put back move what they always did", async
   assert.deepEqual((db.batches.get(id)!.deductions as Move[]).map((d) => d.cost), [10, undefined, 1]);
 
   // The bottle holds 3 g now and 8 g once the first draw is back, so 10 g needs only 2 g made from neat.
-  await actions.saveBatch(form({ id, volumeMl: "100" }));
+  assert.deepEqual(await change(id, { volumeMl: "100" }), { ok: true });
   assert.deepEqual(stock(), { m: 99.8, s: 0, eth: 420, "m:10": 0 });
-  assert.deepEqual(taken(id), [["m", 0.2, 0.2], ["s", 10, 3], ["eth", 80, 80], ["m:10", 0.8, 0.8]]);
-  assert.equal(db.inspired_oils.get(`batch-${id}`)!.internalName, "Mine", "a blank name keeps the one there");
+  assert.deepEqual(taken(id), [["s", 10, 3], ["m", 0.2, 0.2], ["eth", 80, 80], ["m:10", 0.8, 0.8]]);
+  assert.equal(db.inspired_oils.get(`batch-${id}`)!.internalName, "Mine", "its own name stays");
 
-  await actions.saveBatch(form({ id, skipStock: "1" }));
-  assert.deepEqual([stock(), taken(id)], [start, []]);
-  await actions.saveBatch(form({ id }));
+  assert.deepEqual(await change(id), { ok: true });
   assert.deepEqual(await actions.deleteBatchDirect(id), { ok: true });
   assert.deepEqual([stock(), db.batches.size], [start, 0]);
   assert.deepEqual(notes(), [
@@ -231,18 +244,21 @@ test("create, edit, delete, weigh and put back move what they always did", async
     ["s", "reversal", 3, "Reversal for updated batch B"],
     ["eth", "reversal", 40, "Reversal for updated batch B"],
     ["m:10", "batch_draw", -8, "Production draw for batch B"],
-    ["m", "batch_draw", -0.2, "Production draw for batch B"],
     ["s", "batch_draw", -3, "Production draw for batch B"],
+    ["m", "batch_draw", -0.2, "Production draw for batch B"],
     ["eth", "batch_draw", -80, "Production draw for batch B"],
     ["m:10", "reversal", 8, "Reversal for updated batch B"],
-    ["m", "reversal", 0.2, "Reversal for updated batch B"],
     ["s", "reversal", 3, "Reversal for updated batch B"],
+    ["m", "reversal", 0.2, "Reversal for updated batch B"],
     ["eth", "reversal", 80, "Reversal for updated batch B"],
-    ["m:10", "batch_draw", -5, "Production draw for batch B"],
+    // Half of what the larger size took: some of the m stays neat, and the same grams of it leave in all.
+    ["m:10", "batch_draw", -4, "Production draw for batch B"],
     ["s", "batch_draw", -3, "Production draw for batch B"],
+    ["m", "batch_draw", -0.1, "Production draw for batch B"],
     ["eth", "batch_draw", -40, "Production draw for batch B"],
-    ["m:10", "reversal", 5, "Reversal on deleted batch B"],
+    ["m:10", "reversal", 4, "Reversal on deleted batch B"],
     ["s", "reversal", 3, "Reversal on deleted batch B"],
+    ["m", "reversal", 0.1, "Reversal on deleted batch B"],
     ["eth", "reversal", 40, "Reversal on deleted batch B"],
   ]);
 
@@ -271,4 +287,85 @@ test("a weighed batch is all concentrate: its weight is what was weighed, with n
     assert.equal(Number(b.concentration), 100);
     assert.ok(Math.abs(Number(b.volumeMl) * Number(b.density) * Number(b.units) - actualG) < 0.0005, `${actualG} g`);
   }
+});
+
+/** What a correction that moves no stock must leave as it was. */
+const still = (id: string) => structuredClone([db.stock, db.history, db.batches.get(id)!.deductions, db.batches.get(id)!.made]);
+
+test("correcting the code, date, notes or packaging sends no stock movement", async () => {
+  for (const noRecord of [false, true]) {
+    const id = await recorded();
+    const b = db.batches.get(id)!;
+    if (noRecord) b.made = undefined;
+    b.doneOn = "2026-01-09";
+    const oil = db.inspired_oils.get(`batch-${id}`)!;
+    Object.assign(oil, { price: "77", quantity: "9" });
+    const before = still(id);
+    assert.deepEqual(await change(id, { code: "B2", date: "2026-02-03", notes: "Fixed", packagingCost: "4" }), { ok: true });
+    assert.deepEqual(still(id), before);
+    assert.deepEqual([b.code, b.date, b.notes, Number(b.packagingCost), b.doneOn, b.formulaId], ["B2", "2026-02-03", "Fixed", 4, "2026-01-09", "f"]);
+    assert.deepEqual([oil.price, oil.quantity], ["77", "9"], "the oil keeps its figures");
+    assert.match(String(oil.name), /Batch B2$/);
+    await actions.deleteBatchDirect(id);
+  }
+});
+
+test("a formula changed since does not change the batch", async () => {
+  const id = await recorded();
+  lines = [["s", 100, 90]];
+  assert.deepEqual(await change(id, { volumeMl: "100" }), { ok: true });
+  assert.deepEqual(stock(), { m: 99.8, s: 0, eth: 420, "m:10": 0 });
+  assert.deepEqual((db.batches.get(id)!.deductions as Move[]).map((d) => d.cost && round(d.cost)), [20, 0.4, undefined, 1.6]);
+});
+
+test("a batch recorded without touching stock stays that way at any size", async () => {
+  const id = await recorded({ skipStock: "1" });
+  const oil = db.inspired_oils.get(`batch-${id}`)!;
+  oil.price = "30";
+  assert.deepEqual(await change(id, { units: "3" }), { ok: true });
+  assert.deepEqual([stock(), taken(id), db.history], [start, [], []]);
+  assert.deepEqual([Number(oil.quantity), oil.price], [30, "30"], "a price typed on the oil is not wiped");
+});
+
+test("a weighed batch split into 10 units keeps its grams and its oil's strength", async () => {
+  const w = await weigh();
+  assert.ok(w.ok);
+  const id = w.batchId!;
+  const b = db.batches.get(id)!;
+  const oil = db.inspired_oils.get(`batch-${id}`)!;
+  for (const marked of [true, false]) {
+    // One weighed before the mark existed is known by its notes, and gets the mark.
+    if (!marked) oil.concentrateOnly = "false";
+    const total = Number(b.volumeMl) * Number(b.units);
+    const [before, was] = [still(id), [oil.concentratePercent, oil.quantity]];
+    assert.deepEqual(await change(id, { units: marked ? "10" : "7", volumeMl: "500", concentration: "20", packagingCost: "3", notes: marked ? String(b.notes) : "Bottled" }), { ok: true });
+    assert.deepEqual(still(id), before);
+    assert.equal(round(Number(b.volumeMl) * Number(b.units)), round(total));
+    assert.deepEqual([Number(b.units), Number(b.concentration)], [marked ? 10 : 7, 100]);
+    assert.deepEqual([oil.concentratePercent, oil.quantity], was);
+    assert.equal(String(oil.concentrateOnly), "true");
+  }
+});
+
+test("the same save sent twice moves stock once", async () => {
+  const id = await recorded();
+  const fd = () => form({ id, rev, volumeMl: "100" });
+  const rev = revOf(id);
+  assert.deepEqual(await actions.updateBatch(fd()), { ok: true });
+  const before = structuredClone(db);
+  assert.deepEqual(await actions.updateBatch(fd()), { ok: false, error: "Somebody changed this batch while you had it open. Copy what you need, then reload to see their version." });
+  assert.deepEqual(db, before);
+  assert.deepEqual(await actions.updateBatch(form({ id: "gone", rev })), { ok: false, error: "This batch no longer exists." });
+});
+
+test("a blank or zero size is refused in words", async () => {
+  const id = await recorded();
+  const before = structuredClone(db);
+  const bad = ["volumeMl", "concentration", "density", "units"].flatMap((k) => ["", "0", "-1"].map((v) => ({ [k]: v })));
+  assert.deepEqual(await change(id, { concentration: "200" }), { ok: false, error: "The strength cannot be above 100%." });
+  for (const over of [...bad, { units: "1.5" }] as Record<string, string>[]) {
+    assert.deepEqual(await change(id, over), { ok: false, error: "Volume, concentration and density must be above 0, and units a whole number of 1 or more." }, JSON.stringify(over));
+  }
+  assert.deepEqual(await change(id, { code: " " }), { ok: false, error: "Enter a batch code." });
+  assert.deepEqual(db, before);
 });

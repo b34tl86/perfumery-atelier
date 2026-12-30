@@ -44,14 +44,18 @@ export const remainingOilMl = (oil: { quantity: number; usedQuantity?: number | 
 export const canBottle = (oil: { id: string; concentrateOnly?: boolean | null }) =>
   !oil.id.startsWith("batch-") || !!oil.concentrateOnly;
 
+type AlcoholLike = Omit<StockIngredientLike, "pricePerG">;
+const ALCOHOL_NAME = /\bethanol\b|\bperfumer'?s'?\s+alcohol\b|(?<!phenyl\s+)\bethyl\s+alcohol\b/i;
+/** A solvent named as ethanol, whether or not it is still owned: an older batch may have used it. */
+export const isAlcohol = (i: Pick<AlcoholLike, "name" | "type">) => i.type === "solvent" && ALCOHOL_NAME.test(i.name);
+
 /**
  * The owned solvent named as ethanol, or null: nothing is guessed, since a
  * wrong match would take stock from another material. The most stock wins.
  */
-export function findAlcoholIngredient<T extends StockIngredientLike>(ingredients: readonly T[]): T | null {
-  const named = /\bethanol\b|\bperfumer'?s'?\s+alcohol\b|(?<!phenyl\s+)\bethyl\s+alcohol\b/i;
+export function findAlcoholIngredient<T extends AlcoholLike>(ingredients: readonly T[]): T | null {
   return ingredients
-    .filter((i) => !i.deletedAt && i.owned !== false && i.type === "solvent" && named.test(i.name))
+    .filter((i) => !i.deletedAt && i.owned !== false && isAlcohol(i))
     .reduce<T | null>((best, i) => (best && best.stockG >= i.stockG ? best : i), null);
 }
 

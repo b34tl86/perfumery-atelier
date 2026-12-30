@@ -34,8 +34,8 @@ export default async function ProductionPage({
       bottles={bottles}
       templates={templates}
       assets={assets.map(({ id, kind, name }) => ({ id, kind, name }))}
-      // Only what the title rule reads: an oil row carries far more.
-      oils={oils.map(({ id, name, formulaId, internalName, deletedAt, updatedAt }) => ({ id, name, formulaId, internalName, deletedAt, updatedAt }))}
+      // Only what the title rule and Edit read: an oil row carries far more.
+      oils={oils.map(({ id, name, formulaId, internalName, deletedAt, updatedAt, concentrateOnly }) => ({ id, name, formulaId, internalName, deletedAt, updatedAt, concentrateOnly }))}
     />
   );
 }

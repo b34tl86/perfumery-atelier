@@ -1,3 +1,5 @@
+import type { Movement } from "./stock";
+
 /**
  * A bottle of made-up solution, one for each material and strength. Its stock
  * is grams of solution; a batch's draw is always counted in neat grams, so
@@ -23,6 +25,13 @@ export const bottleId = (ingredientId: string, percent: number) => `${ingredient
 export const isDiluted = (percent: number) => percent > 0 && roundPercent(percent) < 100;
 /** Below this a bottle is empty: it is what rounding leaves, not something to weigh. */
 const EMPTY_G = 1e-6;
+
+/** The bottles once these moves are given back to them. */
+export const bottlesAfterReturn = <T extends Bottle>(bottles: readonly T[], returned: readonly Movement[]): T[] =>
+  bottles.map((b) => {
+    const back = returned.find((m) => m.dilution && bottleId(m.ingredientId, m.dilution) === bottleId(b.ingredientId, b.percent));
+    return back ? { ...b, stockG: b.stockG + ((back.takenG ?? back.grams) * 100) / back.dilution! } : b;
+  });
 
 /** Neat grams to take from the material and from its diluted bottles. A bottle goes first; what it lacks is taken neat. */
 export function splitDraw(doses: readonly Dose[], bottles: readonly Bottle[]): { ingredientId: string; grams: number; dilution?: number }[] {

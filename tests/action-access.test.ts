@@ -82,6 +82,7 @@ const EXPECTED: Record<string, Record<string, string>> = {
     restoreEvaluation: "evaluations full",
     restoreAccordEvaluation: "evaluations full",
     saveBatch: "production edit",
+    updateBatch: "production edit",
     saveBatchInternalName: "production edit",
     setBatchDone: "production edit",
     recordWeighBatch: "production edit",

@@ -1,5 +1,5 @@
 import { sql } from "drizzle-orm";
-import { accords, formulas, ingredients } from "@/db/schema";
+import { accords, batches, formulas, ingredients } from "@/db/schema";
 
 /*
  * What a page is given with a record and sends back with its save. The save is
@@ -19,3 +19,6 @@ export const accordVersion = sql<string>`md5((to_jsonb(${accords}) - '{created_a
  * they change is left out, and the editor sends those boxes only when they were touched.
  */
 export const materialVersion = sql<string>`md5((to_jsonb(${ingredients}) - '{stock_g,owned,dilutions,last_used_at,created_at,updated_at,deleted_at}'::text[])::text)`;
+
+/** A batch marked done meanwhile can still be corrected. */
+export const batchVersion = sql<string>`md5((to_jsonb(${batches}) - '{done_on,created_at}'::text[])::text)`;
