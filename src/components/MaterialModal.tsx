@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import type { Ingredient, StockTransaction, SupplierOffer } from "@/db/schema";
+import { sliding, wiping } from "@/lib/motion";
 import type { VisibleUse } from "@/lib/permissions";
 import { deleteIngredient, lookupWhereUsed, saveIngredient, receiveOrder, adjustStock, lookupStockTransactions } from "@/app/actions";
 import { Modal } from "./Modal";
@@ -156,7 +157,7 @@ function MaterialView({
     <div className="flex flex-col gap-3 px-4 pb-4 pt-2 sm:px-6">
       {/* ----------------- SUB-VIEW TABS ----------------- */}
       <div className="flex flex-wrap items-center gap-2">
-        <div className="m-seg flex-1">
+        <div ref={sliding} className="m-seg flex-1">
           <button
             type="button"
             onClick={() => setViewTab("profile")}
@@ -208,6 +209,8 @@ function MaterialView({
         )}
       </div>
 
+      <div ref={wiping}>
+      <div key={viewTab} className="flex flex-col gap-3">
       {viewTab === "profile" ? (
         <>
           <div className="grid gap-3 sm:grid-cols-[248px_minmax(0,1fr)]">
@@ -688,6 +691,8 @@ function MaterialView({
       <AttachmentPanel parentType="ingredient" parentId={i.id} title={`Documents & Certificates for ${i.name}`} />
     </div>
   )}
+      </div>
+      </div>
     </div>
   );
 }
@@ -969,7 +974,7 @@ export function MaterialModal({
               variant="primary"
               disabled={saving || (!!i && dirtyCount === 0)}
             >
-              {saving ? "Saving…" : i ? "Save changes" : "Create material"}
+              {saving ? "Saving…" : saved && dirtyCount === 0 && !saveError ? "Saved" : i ? "Save changes" : "Create material"}
             </Button>
           </div>
         )

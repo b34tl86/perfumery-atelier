@@ -59,5 +59,5 @@ test("a page of cards is whole rows", () => {
   assert.deepEqual([wholeRows(15, 4), wholeRows(16, 4), wholeRows(15, 3), wholeRows(1, 4), wholeRows(15, 1)], [16, 16, 15, 4, 15]);
   assert.deepEqual([wholeRows(15, NaN), wholeRows(15, 0), wholeRows(15, 1e9)], [15, 15, 15], "an edited cookie cannot break the page");
   for (const f of ["IngredientsClient", "LibraryClient", "InspiredOilsClient", "ShoppingClient", "ProductionClient", "EvaluationsList"])
-    assert.match(fs.readFileSync(`src/components/${f}.tsx`, "utf8"), /ref=\{(cardG|g)rid\} className=("|\{cards \? ")m-cards"/, f);
+    assert.match(fs.readFileSync(`src/components/${f}.tsx`, "utf8"), /ref=\{(cardG|g)rid\} data-arriving="" className=("|\{cards \? ")m-cards"/, f);
 });

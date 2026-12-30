@@ -226,7 +226,7 @@ export function Sidebar({ counts, user, note }: { counts: NavCounts; /** The sig
                 href={it.href}
                 onClick={() => setDrawer(false)}
                 aria-current={active ? "page" : undefined}
-                className={`group relative flex h-10 items-center gap-2.5 rounded-[14px] border border-transparent px-3 text-[13.5px] font-medium transition-all duration-150 active:scale-[0.985] ${
+                className={`group relative flex h-10 items-center gap-2.5 rounded-[14px] border border-transparent px-3 text-[13.5px] font-medium press ${
                   active
                     ? "m-bevel-raised text-bright"
                     : "text-dim hover:bg-ink-800/60 hover:text-bright"
@@ -328,7 +328,7 @@ export function Sidebar({ counts, user, note }: { counts: NavCounts; /** The sig
               onClick={toggleCollapsed}
               title="Expand sidebar"
               aria-label="Expand sidebar"
-              className="group relative mb-1.5 flex h-9 w-9 [@media(max-height:740px)]:h-7 items-center justify-center rounded-[12px] text-[#f4f5f6] transition-all hover:bg-white/10 active:scale-95"
+              className="group relative mb-1.5 flex h-9 w-9 [@media(max-height:740px)]:h-7 items-center justify-center rounded-[12px] text-[#f4f5f6] press hover:bg-white/10"
             >
               <FlaskMark size={18} />
               <span className="pointer-events-none absolute left-[calc(100%+20px)] z-50 whitespace-nowrap rounded-[10px] bg-(--m-graphite-mid) px-2.5 py-1 text-[11px] font-medium text-white opacity-0 shadow-lg transition-all duration-150 -translate-x-1 group-hover:translate-x-0 group-hover:opacity-100">
@@ -349,7 +349,7 @@ export function Sidebar({ counts, user, note }: { counts: NavCounts; /** The sig
                       title={it.label}
                       aria-label={it.label}
                       aria-current={active ? "page" : undefined}
-                      className={`group relative flex h-9 w-9 [@media(max-height:740px)]:h-7 items-center justify-center rounded-[11px] transition-all duration-150 active:scale-95 ${
+                      className={`group relative flex h-9 w-9 [@media(max-height:740px)]:h-7 items-center justify-center rounded-[11px] press ${
                         active
                           ? "m-rail-item-active text-white"
                           : "text-[#a3a8af] hover:bg-white/10 hover:text-white"
@@ -381,7 +381,7 @@ export function Sidebar({ counts, user, note }: { counts: NavCounts; /** The sig
             onClick={toggleFrostGraphite}
             title="Switch Frost / Graphite theme"
             aria-label="Switch Frost or Graphite theme"
-            className="m-rail-capsule mt-auto flex h-[54px] w-[76px] shrink-0 items-center justify-center text-[#c9cdd2] transition-all hover:text-white active:scale-95"
+            className="m-rail-capsule mt-auto flex h-[54px] w-[76px] shrink-0 items-center justify-center text-[#c9cdd2] press hover:text-white"
           >
             <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.7} strokeLinecap="round" strokeLinejoin="round" aria-hidden>
               <circle cx="12" cy="12" r="4" />

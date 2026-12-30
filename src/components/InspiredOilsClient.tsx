@@ -2,6 +2,7 @@
 
 import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { saveInspiredOil, saveOilInternalName, bulkDelete, restoreItems } from "@/app/actions";
+import { asToast } from "@/lib/motion";
 import { canBottle, remainingOilMl } from "@/lib/inspiredOilStock";
 import { OilBottling, type OilRun } from "./OilBottling";
 import {
@@ -158,7 +159,7 @@ function SelectionCheck({
             strokeLinejoin="round"
             style={{ transitionDelay: `${delayMs}ms` }}
             className={`h-3 w-3 transition-all duration-200 ease-out ${
-              checked ? "scale-100 opacity-100" : "scale-0 opacity-0"
+              checked ? "scale-100 opacity-100 blur-[0px]" : "scale-50 opacity-0 blur-[2px]"
             }`}
           >
             <polyline points="2.5 6 4.8 8.5 9.5 3.5" />
@@ -445,7 +446,7 @@ export function InspiredOilsClient({
           </div>
           <PinBar title="Inspired oils" search={search} onSearch={handleSearchChange} placeholder="Search by name, internal name or supplier…">
           {view === "cards" ? (
-          <div ref={cardGrid} className="m-cards">
+          <div ref={cardGrid} data-arriving="" className="m-cards">
             {paginatedRows.map((oil) => {
               const counted = !!oil.id && canBottle({ id: oil.id, concentrateOnly: oil.concentrateOnly });
               const left = remainingOilMl(oil);
@@ -678,8 +679,9 @@ export function InspiredOilsClient({
           return (
             <div
               key={toast.id}
+              ref={asToast}
               role="status"
-              className="pointer-events-auto relative w-full overflow-hidden rounded-xl border border-ink-600 bg-ink-900/95 backdrop-blur-md px-4 py-3 shadow-2xl shadow-black/80 motion-safe:animate-in motion-safe:fade-in motion-safe:slide-in-from-bottom-4 motion-safe:duration-200"
+              className="pointer-events-auto relative w-full overflow-hidden rounded-xl border border-ink-600 bg-ink-900/95 backdrop-blur-md px-4 py-3 shadow-2xl shadow-black/80"
             >
               <div className="flex items-center justify-between gap-3">
                 <div className="flex items-center gap-2.5 min-w-0">
@@ -705,7 +707,7 @@ export function InspiredOilsClient({
                     type="button"
                     onClick={() => handleUndoDelete(toast)}
                     disabled={undoing}
-                    className="flex items-center gap-1.5 rounded-md bg-jade/15 hover:bg-jade/25 text-jade px-2.5 py-1 text-xs font-semibold border border-jade/30 transition-all active:scale-95 disabled:opacity-50"
+                    className="flex items-center gap-1.5 rounded-md bg-jade/15 hover:bg-jade/25 text-jade px-2.5 py-1 text-xs font-semibold border border-jade/30 press disabled:opacity-50"
                   >
                     <svg xmlns="http://www.w3.org/2000/svg" width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
                       <path d="M3 7v6h6"/>
@@ -1076,7 +1078,7 @@ function CostingDashboard({
             <ExportMenu rows={sheetRows} columns={sheetColumns} title={`${name} costing`} up />
             {can("labels", "view") && <Button variant="default" onClick={() => leave(onPrintLabel)} title={canEdit ? "Prints what is saved on this oil: save changes first" : undefined}>Print label</Button>}
             <Button variant="default" onClick={() => leave(onClose)}>Close</Button>
-            {canEdit && <Button variant="primary" size="md" onClick={saveConfiguration} disabled={saving}>{saving ? "Saving…" : "Save Configuration"}</Button>}
+            {canEdit && <Button variant="primary" size="md" onClick={saveConfiguration} disabled={saving}>{saving ? "Saving…" : saveNote && !saveNote.error && !unsaved ? "Saved" : "Save Configuration"}</Button>}
           </div>
         </div>
       }

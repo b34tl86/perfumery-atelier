@@ -563,7 +563,7 @@ export function IngredientsClient({
         {rows.length === 0 ? (
           <Empty>No materials match. Adjust the filters{canEdit && ", or add one"}.</Empty>
         ) : view === "cards" ? (
-          <div ref={cardGrid} className="m-cards">
+          <div ref={cardGrid} data-arriving="" className="m-cards">
             {paginatedRows.map((i) => {
               const level = levelOf(i, lowStockFloorG);
               return (

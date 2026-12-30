@@ -57,7 +57,7 @@ export function InternalNameField({
           className="min-w-0 flex-1 border border-ink-700 bg-ink-950 px-3 py-2 text-bright outline-none focus:border-jade"
         />
         <Button type="button" onClick={submit} disabled={state === "saving" || value.trim() === current.trim()}>
-          {state === "saving" ? "Saving…" : "Save"}
+          {state === "saving" ? "Saving…" : state === "saved" ? "Saved" : "Save"}
         </Button>
       </div>
       <span className="mt-1 block text-[11px] text-mute" role="status">

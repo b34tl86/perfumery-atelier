@@ -15,6 +15,7 @@ const FIELD = "w-full rounded border border-ink-700 bg-ink-950 px-3 py-2 text-xs
 export function ValuationPanel({ currency, look, entries, examples }: { currency: string; look: MoneyLook; entries: RateEntry[]; examples: MoneyExample[] }) {
   const router = useRouter();
   const [saving, start] = useTransition();
+  const [done, setDone] = useState(false);
   const [code, setCode] = useState(currency);
   const [draft, setDraft] = useState(look);
   const entry = entries.find((e) => e.code === code);
@@ -30,6 +31,7 @@ export function ValuationPanel({ currency, look, entries, examples }: { currency
           e.preventDefault();
           keep(CURRENCY_COOKIE, code);
           keep(LOOK_COOKIE, lookText(draft));
+          setDone(true);
           start(() => router.refresh());
         }}
       >
@@ -83,7 +85,7 @@ export function ValuationPanel({ currency, look, entries, examples }: { currency
         <p className="text-[11px] leading-relaxed text-mute">
           Used on this device for every price, cost box and export. Your records stay in {BASE}, so changing it never alters a saved price. A batch is converted at the rate of the day it was recorded.
         </p>
-        <Button type="submit" disabled={!changed || saving} className="self-end">{saving ? "Saving..." : "Save currency"}</Button>
+        <Button type="submit" disabled={!changed || saving} className="self-end">{saving ? "Saving..." : done && !changed ? "Saved" : "Save currency"}</Button>
       </form>
     </Panel>
   );

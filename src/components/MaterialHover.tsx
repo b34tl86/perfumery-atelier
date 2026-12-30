@@ -134,7 +134,7 @@ export function MaterialHover({
               left: `${coords.left}px`,
               zIndex: 99999,
             }}
-            className="pointer-events-none w-72 whitespace-normal rounded-md border border-ink-600 bg-ink-850 p-2.5 text-left shadow-2xl animate-in fade-in-50 duration-100"
+            className="pointer-events-none w-72 whitespace-normal rounded-md border border-ink-600 bg-ink-850 p-2.5 text-left shadow-2xl m-pop origin-top-left"
           >
             <span className="block text-[11px] font-medium text-bright">{material.name}</span>
             <span className="mt-0.5 block text-[11px] font-medium text-mute">

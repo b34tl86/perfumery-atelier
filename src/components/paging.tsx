@@ -1,6 +1,7 @@
 "use client";
 
 import { Children, useCallback, useState, type ReactNode } from "react";
+import { settle } from "@/lib/motion";
 import { copyLayout, useFromLayout } from "./saved-layout";
 import { START_ROWS, useTableRows, type TablePage } from "./show-count";
 import { Button } from "./ui";
@@ -31,7 +32,11 @@ export function usePageSize(table: TablePage, start: number, cards: boolean) {
     count();
     const watch = new ResizeObserver(count);
     watch.observe(el);
-    return () => watch.disconnect();
+    const stop = settle(el);
+    return () => {
+      watch.disconnect();
+      stop?.();
+    };
   }, [key]);
   return { size: cards ? wholeRows(rows, columns) : rows, grid: cards ? grid : undefined };
 }

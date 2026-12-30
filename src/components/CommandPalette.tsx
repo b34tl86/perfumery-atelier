@@ -2,6 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import { mayLeave } from "@/lib/leaveGuard";
+import { asWindow } from "@/lib/motion";
 import { useCallback, useEffect, useMemo, useState } from "react";
 
 export interface PaletteItem {
@@ -92,11 +93,13 @@ export function CommandPalette({ items }: { items: PaletteItem[] }) {
 
   return (
     <div
+      ref={asWindow}
       className="fixed inset-0 z-50 flex items-start justify-center bg-ink-950/70 p-4 pt-[12vh] backdrop-blur-sm"
       onClick={close}
       role="presentation"
     >
       <div
+        data-panel
         className="w-full max-w-xl overflow-hidden rounded-lg border border-ink-600 bg-ink-900 shadow-2xl"
         onClick={(e) => e.stopPropagation()}
       >

@@ -238,7 +238,7 @@ export function ImportMaterialPicker({
 
       {/* Dropdown Menu */}
       {open && (
-        <div ref={showWhole} className="absolute left-0 top-full z-50 mt-1 max-h-60 w-80 max-w-full sm:max-w-none overflow-y-auto rounded-md border border-ink-600 bg-ink-900 shadow-2xl animate-in fade-in zoom-in-95 duration-100">
+        <div ref={showWhole} className="absolute left-0 top-full z-50 mt-1 max-h-60 w-80 max-w-full sm:max-w-none overflow-y-auto rounded-md border border-ink-600 bg-ink-900 shadow-2xl m-pop origin-top-left">
           {!needle ? (
             <div className="border-b border-ink-800 bg-ink-950/80 px-3 py-1.5 text-[11px] text-mute flex items-center justify-between">
               <span>Type in search box to filter library…</span>

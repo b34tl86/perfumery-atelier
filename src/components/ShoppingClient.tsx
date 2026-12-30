@@ -2,10 +2,11 @@
 
 import Link from "next/link";
 import { useMemo, useState, useRef, useEffect } from "react";
+import { asWindow, sliding } from "@/lib/motion";
 import { clickRow } from "@/lib/deletedItems";
 import type { Accord, Ingredient, FormulaSummary } from "@/db/schema";
 import { analyseFormula, scaleToMass } from "@/lib/calc";
-import {
+import { Blend,
   Button,
   DeleteConfirmModal,
   Empty,
@@ -141,8 +142,9 @@ function OrderListModal({
   const text = format === "csv" ? csvText : format === "markdown" ? markdownText : plainText;
   const filename = format === "csv" ? "purchase-order.csv" : format === "markdown" ? "purchase-order.md" : "purchase-order.txt";
 
+  const [copied, setCopied] = useState("");
   const handleCopy = () => {
-    navigator.clipboard.writeText(text);
+    navigator.clipboard.writeText(text).then(() => setCopied(text), () => setCopied(""));
   };
 
   const handleDownload = () => {
@@ -156,9 +158,9 @@ function OrderListModal({
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
-      <div className="absolute inset-0 bg-black/60 backdrop-blur-sm" onClick={onClose} />
-      <div className="relative z-10 w-full max-w-2xl rounded border border-ink-700 bg-ink-950 shadow-2xl flex flex-col max-h-[85vh]">
+    <div ref={asWindow} className="fixed inset-0 z-50 flex items-center justify-center p-4">
+      <div data-veil className="absolute inset-0 bg-black/60 backdrop-blur-sm" onClick={onClose} />
+      <div data-panel className="relative z-10 w-full max-w-2xl rounded border border-ink-700 bg-ink-950 shadow-2xl flex flex-col max-h-[85vh]">
         {/* Modal header */}
         <div className="flex items-center justify-between px-4 py-3 border-b border-ink-800 shrink-0">
           <h2 className="text-[12px] font-semibold text-bright">Export order list</h2>
@@ -215,7 +217,7 @@ function OrderListModal({
               onClick={handleCopy}
               className="flex items-center gap-1.5 rounded border border-ink-700 bg-ink-800 px-3 py-1.5 text-[11px] font-medium text-bright hover:border-jade hover:text-jade transition-colors"
             >
-              Copy
+              <Blend>{copied === text ? "Copied" : "Copy"}</Blend>
             </button>
             <button
               type="button"
@@ -1277,7 +1279,7 @@ export function ShoppingClient({
 
       {/* ── Materials order list ── */}
       <section className="ov-card m-section min-w-0" aria-label="Materials to buy">
-        <div className="m-seg max-w-full self-start overflow-x-auto" role="group" aria-label="What to list besides the plan">
+        <div ref={sliding} className="m-seg max-w-full self-start overflow-x-auto" role="group" aria-label="What to list besides the plan">
           {([["restock", "Restock", restockCount], ["wishlist", "Wishlist", wishlistCount], ["both", "All", restockCount + wishlistCount], ["plan", "Plan only", null]] as const).map(([k, label, count]) => (
             <button
               key={k}
@@ -1398,7 +1400,7 @@ export function ShoppingClient({
               : "No materials match the current filter."}
           </Empty>
         ) : cards ? (
-          <ul ref={cardGrid} className="m-cards">
+          <ul ref={cardGrid} data-arriving="" className="m-cards">
             {lines.map(({ n, m, isSkipped, isOrdered, buyG, packs, cost, perGram, addPrice, chip, order, supplier, buttons, skip }, index) => (
                 <li
                   key={m.id}

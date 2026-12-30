@@ -110,9 +110,12 @@
   --m-ember-halo: rgba(229, 72, 42, 0.14);
   --m-ease: cubic-bezier(0.2, 0, 0, 1);
   --m-ease-spring: cubic-bezier(0.16, 1, 0.3, 1);
-  --m-dur-fast: 120ms;
+  --m-ease-move: cubic-bezier(0.65, 0, 0.35, 1);
+  /* Feedback, then a menu or a change of state, a window arriving, and something that travels. */
+  --m-dur-fast: 150ms;
   --m-dur: 200ms;
-  --m-dur-slow: 420ms;
+  --m-dur-in: 250ms;
+  --m-dur-slow: 300ms;
 
   /* Read through var() only, so they live outside @theme, which
    * emits only the variables a utility class uses. */
@@ -141,14 +144,77 @@
 }
 
 /* ── Entry animations ─────────────────────────────────────────────── */
-@keyframes fade {
-  from { opacity: 0; }
-  to   { opacity: 1; }
+@keyframes pop { from { opacity: 0; transform: scale(0.95); } }
+@keyframes row-in { from { opacity: 0; transform: translateY(6px); } }
+
+/* Something small that opens in place. Windows, menus and messages that also
+ * animate on the way out are in src/lib/motion.ts. */
+.m-pop { animation: pop var(--m-dur) var(--m-ease); }
+
+/* A press, the same for every button. A switch has its knob, and a line of a menu is not a button to look at. */
+@layer base {
+  button { transition: scale var(--m-dur-fast) var(--m-ease); }
+}
+@utility transition-colors {
+  transition-property: color, background-color, border-color, outline-color, text-decoration-color, fill, stroke, scale;
+}
+.press {
+  transition-property: scale, color, background-color, border-color, box-shadow, filter, opacity;
+  transition-duration: var(--m-dur-fast);
+  transition-timing-function: var(--m-ease);
+}
+:is(button, .press):active:not(:disabled, [role="switch"], [role="menuitem"], .w-full.text-left) { scale: 0.97; }
+
+/* MoreMenu opens from its button and goes back to it. */
+.m-more::details-content {
+  opacity: 0;
+  transition: opacity calc(var(--m-dur) * 0.8) var(--m-ease), content-visibility calc(var(--m-dur) * 0.8) allow-discrete;
+}
+.m-more[open]::details-content { opacity: 1; transition-duration: var(--m-dur); }
+.m-more > div { scale: 0.95; transition: scale calc(var(--m-dur) * 0.8) var(--m-ease); }
+.m-more[open] > div { scale: 1; transition-duration: var(--m-dur); }
+.m-more:not([open]) > div { pointer-events: none; }
+@starting-style {
+  .m-more[open]::details-content { opacity: 0; }
+  .m-more[open] > div { scale: 0.95; }
 }
 
-@keyframes pop {
-  from { opacity: 0; transform: translateY(5px) scale(0.988); }
-  to   { opacity: 1; transform: none; }
+.m-tip {
+  transition: opacity var(--m-dur-fast) var(--m-ease), scale var(--m-dur-fast) var(--m-ease), display var(--m-dur-fast) allow-discrete;
+}
+.m-tip[hidden] { opacity: 0; scale: 0.95; }
+@starting-style { .m-tip:not([hidden]) { opacity: 0; scale: 0.95; } }
+
+/* The first rows of a list come in one after another; the rest come with the tenth. */
+[data-arriving] :is(tbody > tr), .m-cards[data-arriving] > * { animation: row-in var(--m-dur) var(--m-ease) 270ms backwards; }
+[data-arriving] :is(tbody > tr):nth-child(1), .m-cards[data-arriving] > :nth-child(1) { animation-delay: 0ms; }
+[data-arriving] :is(tbody > tr):nth-child(2), .m-cards[data-arriving] > :nth-child(2) { animation-delay: 30ms; }
+[data-arriving] :is(tbody > tr):nth-child(3), .m-cards[data-arriving] > :nth-child(3) { animation-delay: 60ms; }
+[data-arriving] :is(tbody > tr):nth-child(4), .m-cards[data-arriving] > :nth-child(4) { animation-delay: 90ms; }
+[data-arriving] :is(tbody > tr):nth-child(5), .m-cards[data-arriving] > :nth-child(5) { animation-delay: 120ms; }
+[data-arriving] :is(tbody > tr):nth-child(6), .m-cards[data-arriving] > :nth-child(6) { animation-delay: 150ms; }
+[data-arriving] :is(tbody > tr):nth-child(7), .m-cards[data-arriving] > :nth-child(7) { animation-delay: 180ms; }
+[data-arriving] :is(tbody > tr):nth-child(8), .m-cards[data-arriving] > :nth-child(8) { animation-delay: 210ms; }
+[data-arriving] :is(tbody > tr):nth-child(9), .m-cards[data-arriving] > :nth-child(9) { animation-delay: 240ms; }
+
+/* While the highlight travels, the row underneath is drawn with nothing chosen (motion.ts). */
+[data-sliding] { position: relative; }
+[data-slide] { position: absolute !important; inset: 0 auto auto 0; margin: 0; max-width: none !important; overflow: hidden !important; pointer-events: none; border-color: transparent !important; }
+.m-seg > [data-slide] { background: linear-gradient(180deg, var(--m-raised), var(--m-raised-end)); }
+@layer base {
+  [data-sliding] > :not([data-slide]) { color: var(--color-dim) !important; background: none !important; box-shadow: none !important; border-color: transparent !important; }
+  .m-seg > [data-slide] > * { background: none !important; box-shadow: none !important; }
+}
+[data-wiped] { position: absolute !important; inset: 0; z-index: 1; margin: 0; overflow: hidden; pointer-events: none; }
+:has(> [data-wiped]) { position: relative; }
+[data-was] { position: absolute; left: 50%; top: 0; translate: -50% 0; white-space: nowrap; pointer-events: none; }
+/* The countdown would start again on a message that is leaving. */
+[data-leaving] [class*="countdown"] { visibility: hidden; }
+
+@media (prefers-reduced-motion: reduce) {
+  [data-arriving] :is(tbody > tr), .m-cards[data-arriving] > * { animation: none; }
+  .m-pop { animation: none; }
+  :is(button, .press):active:not(:disabled, [role="switch"], [role="menuitem"], .w-full.text-left), .m-more > div, .m-tip[hidden] { scale: none; }
 }
 
 @keyframes undo-countdown-10s {
@@ -1167,7 +1233,7 @@ a.m-tile:hover { background: var(--m-raised); }
 @media (prefers-reduced-motion: reduce) {
   .is-arriving :is(.bench-now, .bench-ridge, .bench-col) { animation: none; }
 }
-.m-seg { display: inline-flex; gap: 2px; padding: 4px; border-radius: 14px; background: var(--m-well); }
+.m-seg { position: relative; display: inline-flex; gap: 2px; padding: 4px; border-radius: 14px; background: var(--m-well); }
 .m-seg :is(button, label) {
   display: inline-flex;
   align-items: center;
@@ -1229,7 +1295,7 @@ a.m-tile:hover { background: var(--m-raised); }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  :root { --m-dur-fast: 0ms; --m-dur: 0ms; --m-dur-slow: 0ms; }
+  :root { --m-dur-fast: 0ms; --m-dur: 0ms; --m-dur-in: 0ms; --m-dur-slow: 0ms; }
 }
 
 /* The shelf map: one cell per material in its family's colour. Its state

@@ -64,7 +64,7 @@ export function CopyCodes({ codes }: { codes: string[] }) {
   return (
     <div className="flex items-center gap-3">
       <Button type="button" onClick={copy} className="min-h-11">
-        Copy codes
+        {said === "Copied" ? "Copied" : "Copy codes"}
       </Button>
       <span role="status" className="text-[12px] text-dim">
         {said}
