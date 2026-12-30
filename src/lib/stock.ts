@@ -2,7 +2,7 @@ import { eq, sql, type SQL } from "drizzle-orm";
 import { getDb } from "@/db";
 import { accords, batches, dilutionBottles, formulas, ingredients, stockTransactions } from "@/db/schema";
 import { analyseFormula, scaleToMass } from "./calc";
-import { bottleId, splitDraw, type Dose } from "./dilutionBottles";
+import { bottleId, bottlesAfterReturn, splitDraw, type Dose } from "./dilutionBottles";
 import { findAlcoholIngredient, type StockIngredientLike } from "./inspiredOilStock";
 
 /**
@@ -39,10 +39,7 @@ export const BAD_LINE = "A line has an amount or a strength below 0. Correct the
 /** What a batch's doses take, from diluted bottles first, with its cost. `returned` is what goes back to stock just before. */
 export async function drawFor(doses: Dose[], library: readonly { id: string; pricePerG: number }[], returned: Movement[] = []): Promise<Movement[]> {
   if (!doses.every((d) => realAmounts(d.grams, d.dilution))) throw new Error(BAD_LINE);
-  const bottles = (await getDb().select().from(dilutionBottles)).map((b) => {
-    const back = returned.find((m) => m.dilution && bottleId(m.ingredientId, m.dilution) === b.id);
-    return back ? { ...b, stockG: b.stockG + ((back.takenG ?? back.grams) * 100) / back.dilution! } : b;
-  });
+  const bottles = bottlesAfterReturn(await getDb().select().from(dilutionBottles), returned);
   const price = new Map(library.map((i) => [i.id, i.pricePerG]));
   return splitDraw(doses, bottles).map((m) => ({ ...m, cost: m.grams * (price.get(m.ingredientId) ?? 0) }));
 }
