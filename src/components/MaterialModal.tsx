@@ -333,7 +333,7 @@ function MaterialView({
                 onClick={async () => {
                   setSubmittingDelivery(true);
                   try {
-                    const res = await receiveOrder(i.id, deliveryG);
+                    const res = await receiveOrder({ transactionId: crypto.randomUUID(), ingredientId: i.id, grams: deliveryG, paid: null, supplier: null, lot: null, expiry: null, updatePrice: false });
                     if (res.ok) {
                       setStockNow(res.newStock ?? effectiveStock + deliveryG);
                       setDeliveryFeedback(`Received ${grams(deliveryG)}. You now have ${grams(res.newStock ?? (effectiveStock + deliveryG))}.`);

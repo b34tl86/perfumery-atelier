@@ -12,6 +12,7 @@ import { materialUse } from "@/lib/deletedItems";
 import { attachments, inspiredOilRuns, inspiredOils } from "@/db/schema";
 import { recordOilRun, setOilLeft, undoOilRun, type OilRunInput } from "@/lib/oilRuns";
 import { randomUUID as uuid } from "node:crypto";
+import { isDeepStrictEqual } from "node:util";
 import { z } from "zod";
 
 /** What an update may write. Without Production an in-house oil's name and description are stand-ins, so the stored ones stay. */
@@ -167,6 +168,7 @@ import { labelFormat } from "@/lib/labels";
 import { batchOilRecord, isBatchOil } from "@/lib/inspiredOils";
 import { clearManualRate, getRates, savedRates, setManualRate } from "@/lib/fx";
 import { batchIfra } from "@/lib/batchIfra";
+import { DeliveryInput, lotAfter, priceAfter } from "@/lib/delivery";
 import { isWeighed, resizeDraw, sizeChanged, splitWeighed, type BatchSize } from "@/lib/batchEdit";
 import { BatchRecordShape, batchRecord, weighedComponents, type Reading } from "@/lib/batchRecord";
 
@@ -467,36 +469,108 @@ export async function adjustStock(formData: FormData) {
   return { ok: true, stockG: newStock, movedG, wasOwned: rows[0].owned };
 }
 
-/** Receives an order delivery for a material, adding the ordered grams to stock. */
-export async function receiveOrder(id: string, gramsToAdd: number) {
-  await requireAny(["materials", "edit"], ["shopping", "edit"]);
-  if (!id || !Number.isFinite(gramsToAdd) || gramsToAdd <= 0) return { ok: false };
+/** The figures of a price, which are one thing: a supplier's name beside another's price would be wrong. */
+const PRICE_FIELDS = ["suppliers", "supplier", "pricePerG", "priceCurrency", "priceOriginal"];
+
+/** Adds what arrived to stock, and keeps its price, supplier, lot and expiry with it. Sent again, it counts once. */
+export async function receiveOrder(input: unknown): Promise<{ ok: true; newStock: number } | { ok: false; error: string }> {
+  const user = await requireAny(["materials", "edit"], ["shopping", "edit"]);
+  const parsed = DeliveryInput.safeParse(input);
+  if (!parsed.success) return { ok: false, error: "Enter the grams that arrived, and check the price and date." };
+  const { transactionId, ingredientId, grams, paid, supplier, lot, expiry, updatePrice } = parsed.data;
   const db = getDb();
-  const rows = await db.select().from(ingredients).where(eq(ingredients.id, id));
-  if (!rows[0]) return { ok: false };
-  const newStock = rows[0].stockG + gramsToAdd;
-  await db
-    .update(ingredients)
-    .set({
-      stockG: newStock,
-      owned: true,
-      updatedAt: new Date(),
-    })
-    .where(eq(ingredients.id, id));
+  const read = () =>
+    Promise.all([
+      db.select().from(ingredients).where(and(eq(ingredients.id, ingredientId), isNull(ingredients.deletedAt))),
+      db.select().from(stockTransactions).where(eq(stockTransactions.id, transactionId)),
+    ]);
+  const [[material], [there]] = await read();
+  if (!material) return { ok: false, error: "This material no longer exists." };
+  if (there) return { ok: true, newStock: material.stockG };
+  if (updatePrice && !allows(permissionsOf(user), "materials", "edit")) return { ok: false, error: "You can receive this, but not change its price." };
+  if (updatePrice && !paid) return { ok: false, error: "Enter the price paid to use it as the material's price." };
 
-  await db.insert(stockTransactions).values({
-    id: uid(),
-    ingredientId: id,
-    type: "delivery",
-    deltaG: gramsToAdd,
-    balanceAfterG: newStock,
-    refType: "order",
-    refId: null,
-    note: "Supplier order received",
-  });
+  const next: Partial<typeof material> = { owned: true, ...lotAfter(material, { lot, expiry }), ...(updatePrice ? priceAfter(material, { supplier, pricePerG: paid! / grams }) : {}) };
+  const changed = Object.fromEntries(
+    Object.entries(next).flatMap(([k, now]) => {
+      const was = material[k as keyof typeof material];
+      return isDeepStrictEqual(was, now) ? [] : [[k, { was, now }]];
+    }),
+  );
+  try {
+    const [[saved]] = await db.batch([
+      db
+        .update(ingredients)
+        .set({ ...Object.fromEntries(Object.keys(changed).map((k) => [k, changed[k].now])), stockG: sql`${ingredients.stockG} + ${grams}::double precision`, updatedAt: new Date() })
+        .where(eq(ingredients.id, ingredientId))
+        .returning({ stockG: ingredients.stockG }),
+      db.insert(stockTransactions).values({
+        id: transactionId,
+        ingredientId,
+        type: "delivery",
+        deltaG: grams,
+        balanceAfterG: sql`(SELECT ${ingredients.stockG} FROM ${ingredients} WHERE ${ingredients.id} = ${ingredientId})`,
+        refType: "order",
+        note: "Supplier order received",
+        delivery: { paid, supplier, lot, expiry, changed },
+      }),
+    ]);
+    revalidateAll();
+    return { ok: true, newStock: saved.stockG };
+  } catch (err) {
+    // The same delivery, sent twice at once: the line's key let only one through.
+    const [[now], [line]] = await read();
+    if (now && line) return { ok: true, newStock: now.stockG };
+    throw err;
+  }
+}
 
+/** Takes one delivery back: its grams, and what it changed on the material where nobody changed it since. */
+export async function undoDelivery(transactionId: string): Promise<{ ok: true } | { ok: false; error: string }> {
+  await requireAny(["materials", "edit"], ["shopping", "edit"]);
+  const already = { ok: false as const, error: "This delivery was already undone." };
+  const db = getDb();
+  const [line] = await db.select().from(stockTransactions).where(eq(stockTransactions.id, String(transactionId)));
+  if (line?.type !== "delivery" || !line.delivery || line.delivery.undone) return already;
+  const { ingredientId, deltaG, delivery } = line;
+  const changed = delivery.changed ?? {};
+  const column = (k: string) => ingredients[k as "supplier"];
+  const still = (keys: string[]) => sql.join(keys.map((k) => sql`to_jsonb(${column(k)}) = ${JSON.stringify(changed[k].now)}::jsonb`), sql` AND `);
+  const prices = Object.keys(changed).filter((k) => PRICE_FIELDS.includes(k));
+  const back = Object.fromEntries(
+    Object.keys(changed).map((k) => {
+      const untouched = still(prices.includes(k) ? prices : [k]);
+      // Back on the wishlist only when nothing else is in the bottle.
+      const when = k === "owned" ? sql`${untouched} AND ${ingredients.stockG} <= ${deltaG}::double precision` : untouched;
+      return [k, sql`CASE WHEN ${when} THEN ${sql.param(changed[k].was, column(k))} ELSE ${column(k)} END`];
+    }),
+  );
+  const left = sql`GREATEST(0, ${ingredients.stockG} - ${deltaG}::double precision)`;
+  const ofStock = (what: SQL) => sql<number>`(SELECT ${what} FROM ${ingredients} WHERE ${ingredients.id} = ${ingredientId})`;
+  try {
+    await db.batch([
+      db.select({ id: stockTransactions.id }).from(stockTransactions).innerJoin(ingredients, eq(ingredients.id, stockTransactions.ingredientId)).where(eq(stockTransactions.id, line.id)).for("update"),
+      // Undone meanwhile divides by zero, which undoes the whole request.
+      db.execute(sql`SELECT 1 / count(*)::int FROM ${stockTransactions} WHERE ${stockTransactions.id} = ${line.id} AND ${stockTransactions.delivery}->>'undone' IS NULL`),
+      db.insert(stockTransactions).values({
+        id: uid(),
+        ingredientId,
+        type: "correction",
+        deltaG: ofStock(sql`${left} - ${ingredients.stockG}`),
+        balanceAfterG: ofStock(left),
+        refType: "order",
+        refId: line.id,
+        note: "Delivery undone",
+      }),
+      db.update(ingredients).set({ ...back, stockG: left, updatedAt: new Date() }).where(eq(ingredients.id, ingredientId)),
+      db.update(stockTransactions).set({ delivery: { ...delivery, undone: true } }).where(eq(stockTransactions.id, line.id)),
+    ]);
+  } catch (err) {
+    if (/division by zero/.test(`${err} ${(err as Error).cause ?? ""}`)) return already;
+    throw err;
+  }
   revalidateAll();
-  return { ok: true, newStock };
+  return { ok: true };
 }
 
 /**

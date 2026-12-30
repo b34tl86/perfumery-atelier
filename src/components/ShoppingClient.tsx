@@ -425,7 +425,7 @@ export function ShoppingClient({
     if (receivingIds.has(id) || buyG <= 0) return;
     setReceivingIds((prev) => new Set(prev).add(id));
     try {
-      const res = await receiveOrder(id, buyG);
+      const res = await receiveOrder({ transactionId: crypto.randomUUID(), ingredientId: id, grams: buyG, paid: null, supplier: null, lot: null, expiry: null, updatePrice: false });
       if (res.ok) {
         const changes = { [id]: arrived(id) };
         const before = undoOf(list, changes);
@@ -776,7 +776,7 @@ export function ShoppingClient({
       for (const n of chosen) {
         const { id, owned } = n.ingredient;
         const buyG = arrivingG(n);
-        if (buyG > 0 && (await receiveOrder(id, buyG)).ok) received.push({ id, buyG, owned });
+        if (buyG > 0 && (await receiveOrder({ transactionId: crypto.randomUUID(), ingredientId: id, grams: buyG, paid: null, supplier: null, lot: null, expiry: null, updatePrice: false })).ok) received.push({ id, buyG, owned });
       }
       if (received.length > 0) {
         const changes = Object.fromEntries(received.map(({ id }) => [id, arrived(id)]));
