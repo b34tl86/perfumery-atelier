@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
 import type { Ingredient, SupplierOffer } from "../src/db/schema";
-import { DeliveryInput, lotAfter, priceAfter } from "../src/lib/delivery";
+import { DeliveryInput, deliveryWords, lotAfter, priceAfter } from "../src/lib/delivery";
 import { toDraft } from "../src/lib/materialDraft";
 import { afterDelivery, NOT_ORDERED, NOT_PLANNED, type ShoppingLine } from "../src/lib/shoppingList";
 
@@ -67,4 +67,23 @@ test("a delivery needs real figures", () => {
 test("the script only adds the column", () => {
   const sql = readFileSync("scripts/add-delivery-details.sql", "utf8").replace(/^--.*$/gm, "").trim();
   assert.equal(sql, 'ALTER TABLE "stock_transactions" ADD COLUMN IF NOT EXISTS "delivery" jsonb;');
+});
+
+test("the stock history says what came with a delivery", () => {
+  const d = { paid: 60, supplier: "X", lot: "B7", expiry: "2027-06-01" };
+  assert.equal(deliveryWords(d), "X · lot B7 · expires 2027-06-01 · AED 60.00 paid");
+  assert.equal(deliveryWords({ paid: null, supplier: null, lot: "B7", expiry: null, undone: true }), "lot B7 · undone");
+  assert.equal(deliveryWords({ paid: 0, supplier: null, lot: null, expiry: null }), "AED 0.00 paid", "a free sample");
+  assert.equal(deliveryWords(null), "");
+});
+
+test("every Receive button opens the one window", () => {
+  const src = (f: string) => readFileSync(`src/components/${f}.tsx`, "utf8");
+  for (const f of ["ShoppingClient", "MaterialModal"]) {
+    assert.match(src(f), /<ReceiveWindow/, f);
+    assert.doesNotMatch(src(f), /receiveOrder/, f);
+  }
+  assert.doesNotMatch(src("ShoppingClient"), /takeBack|receivingIds/);
+  assert.match(src("ReceiveWindow"), /can\("materials", "edit"\)/);
+  assert.match(src("MaterialModal"), /deliveryWords\(t\.delivery\)/);
 });

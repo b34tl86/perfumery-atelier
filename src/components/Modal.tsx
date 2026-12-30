@@ -65,6 +65,8 @@ export function Modal({
 
   const onKeyDown = useCallback(
     (e: KeyboardEvent) => {
+      // A window opened from this one is on top, and the keys are its own.
+      if ([...document.querySelectorAll("[data-panel][role=dialog]")].at(-1) !== panel.current) return;
       if (e.key === "Escape") {
         e.preventDefault();
         if (!explicitRef.current) {
@@ -105,7 +107,7 @@ export function Modal({
 
     // Focus the first control rather than the panel, so typing starts working.
     const t = window.setTimeout(() => {
-      const first = panel.current?.querySelector<HTMLElement>(FOCUSABLE);
+      const first = panel.current?.querySelector<HTMLElement>("[data-autofocus]") ?? panel.current?.querySelector<HTMLElement>(FOCUSABLE);
       (first ?? panel.current)?.focus();
     }, 40);
 

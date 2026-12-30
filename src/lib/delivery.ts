@@ -1,5 +1,6 @@
 import { z } from "zod";
 import type { Ingredient, SupplierOffer } from "@/db/schema";
+import { money } from "./currency";
 
 /*
  * What arrives with an order, beyond its grams. Kept on the delivery's own line
@@ -34,6 +35,10 @@ export type DeliveryRecord = {
   changed?: { [field: string]: { was: unknown; now: unknown } };
   undone?: true;
 };
+
+/** What is known of a delivery, in one line of the stock history. */
+export const deliveryWords = (d: DeliveryRecord | null) =>
+  d ? [d.supplier, d.lot && `lot ${d.lot}`, d.expiry && `expires ${d.expiry}`, d.paid != null && `${money(d.paid)} paid`, d.undone && "undone"].filter(Boolean).join(" · ") : "";
 
 /** A material holds one lot: it takes the delivery's when its bottle was empty, or it had none. */
 export function lotAfter(m: { stockG: number; lotNumber: string | null; expiryDate: string | null }, d: { lot: string | null; expiry: string | null }) {
