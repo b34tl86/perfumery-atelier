@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import { test } from "node:test";
-import { resizeDraw, sizeChanged, splitWeighed, stockChanges } from "../src/lib/batchEdit";
+import { isWeighed, resizeDraw, sizeChanged, splitWeighed, stockChanges } from "../src/lib/batchEdit";
 import type { Movement } from "../src/lib/stock";
 
 /** 50 ml at 20%, density 1: 10 g of compound and 40 g of alcohol. The s ran out at 3 g. */
@@ -72,4 +73,27 @@ test("a weighed batch is shared over more units", () => {
 test("only a figure that sets the size changes the size", () => {
   assert.equal(sizeChanged(prior, { ...size }), false);
   for (const k of ["volumeMl", "concentration", "density", "units"] as const) assert.equal(sizeChanged(prior, { ...size, [k]: size[k] + 1 }), true, k);
+});
+
+test("a batch is known as weighed by its oil, or by its notes when it is older than the mark", () => {
+  const b = { concentration: 100, notes: null };
+  assert.equal(isWeighed(b, { concentrateOnly: true }), true);
+  assert.equal(isWeighed({ ...b, notes: "Weighed on bench scale. Target: 4.000g, Actual: 4.000g" }), true);
+  assert.equal(isWeighed(b), false, "a batch recorded at 100% was not weighed");
+});
+
+const source = (f: string) => readFileSync(`src/${f}`, "utf8");
+
+test("every batch row has Edit, for people who may record one", () => {
+  const list = source("components/ProductionClient.tsx");
+  assert.match(list, /can\("production", "edit"\) && \(\s*<Button[^>]*onClick=\{\(\) => setEditTarget\(b\)\}[^>]*aria-label=\{`Edit batch \$\{b\.code\}`\}/);
+  assert.match(source("app/production/page.tsx"), /concentrateOnly/, "the page says which were weighed");
+});
+
+test("the window sends its copy's version, and previews with the maths the save uses", () => {
+  const form = source("components/EditBatchForm.tsx");
+  assert.match(form, /await updateBatch\(/);
+  assert.doesNotMatch(form, /saveBatch/);
+  assert.match(form, /name="rev" value=\{batch\.rev/);
+  assert.match(form, /import \{[^}]*resizeDraw[^}]*stockChanges[^}]*\} from "@\/lib\/batchEdit"/);
 });

@@ -18,7 +18,8 @@ export const splitWeighed = (prior: BatchSize, units: number): BatchSize => ({ .
 export const isWeighed = (batch: { concentration: number; notes: string | null }, oil?: { concentrateOnly?: boolean | null } | null): boolean =>
   !!oil?.concentrateOnly || (batch.concentration === 100 && !!batch.notes?.startsWith("Weighed on bench scale"));
 
-const masses = ({ volumeMl, density, units, concentration }: BatchSize) => {
+/** Grams of compound in the whole batch, and of the alcohol that fills its bottles. */
+export const masses = ({ volumeMl, density, units, concentration }: BatchSize) => {
   const total = volumeMl * density * units;
   const compound = (total * concentration) / 100;
   return { compound, alcohol: Math.max(0, total - compound) };
