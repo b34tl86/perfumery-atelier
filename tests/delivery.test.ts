@@ -49,6 +49,12 @@ test("the price paid becomes the preferred supplier's", () => {
   assert.deepEqual(priceAfter({ ...priced, suppliers: [], supplier: null }, { supplier: null, pricePerG: 1.5 }), { suppliers: [], supplier: null, pricePerG: 1.5, priceCurrency: "AED", priceOriginal: 1.5 });
 });
 
+test("a supplier listed twice, for two packs, keeps the preferred one", () => {
+  const two = [{ name: "X", pricePerG: 3, packSizeG: 10, preferred: false }, { name: "X", pricePerG: 2, packSizeG: 100, preferred: true }];
+  const after = priceAfter({ ...priced, suppliers: two }, { supplier: "X", pricePerG: 1.5 });
+  assert.deepEqual(after.suppliers.map((o) => [o.packSizeG, o.pricePerG, o.preferred]), [[10, 3, false], [100, 1.5, true]]);
+});
+
 test("a price paid reads the same in the material editor", () => {
   for (const supplier of ["X", "Y"]) {
     const material = { name: "M", tags: [], descriptors: [], dilutions: [], ...priceAfter(priced, { supplier, pricePerG: 1.5 }) } as unknown as Ingredient;

@@ -52,7 +52,9 @@ export function lotAfter(m: { stockG: number; lotNumber: string | null; expiryDa
 export function priceAfter(m: Pick<Ingredient, "suppliers" | "supplier" | "pricePerG" | "priceCurrency" | "priceOriginal">, d: { supplier: string | null; pricePerG: number }) {
   const { pricePerG } = d;
   const name = d.supplier?.toLowerCase();
-  const from = name ? m.suppliers.find((o) => o.name.trim().toLowerCase() === name) : (m.suppliers.find((o) => o.preferred) ?? m.suppliers[0]);
+  // One supplier can be listed twice, for two pack sizes: the preferred one is meant.
+  const named = name ? m.suppliers.filter((o) => o.name.trim().toLowerCase() === name) : m.suppliers;
+  const from = named.find((o) => o.preferred) ?? named[0];
   if (!from && !d.supplier) return { suppliers: m.suppliers, supplier: m.supplier, pricePerG, priceCurrency: "AED", priceOriginal: pricePerG };
   // A supplier's amount is for its pack; without a pack size it is for one gram.
   const offer: SupplierOffer = { ...(from ?? { name: d.supplier! }), pricePerG, sourceCurrency: "AED", sourceAmount: pricePerG * (from?.packSizeG || 1), preferred: true };
