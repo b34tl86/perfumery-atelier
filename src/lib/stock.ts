@@ -95,8 +95,6 @@ export function moveStockSql(moves: Movement[], sign: 1 | -1, meta?: MoveMeta, w
     WITH moved AS (
       UPDATE ${ingredients} AS i
          SET stock_g   = GREATEST(0, b.stock_g + b.delta),
-             -- A draw is a use; a reversal gives stock back but the use still happened.
-             last_used_at = CASE WHEN b.delta < 0 THEN now() ELSE i.last_used_at END,
              updated_at = now()
         FROM (SELECT o.id, o.stock_g, v.delta
                 FROM ${ingredients} AS o

@@ -128,7 +128,7 @@ export const ingredients = pgTable(
      * instants, and a timezone would only misplace them.
      */
     expiryDate: text("expiry_date"),
-    /** Last time this material appeared in a batch. */
+    /** Not written or read any more: lib/lastUsed works it out from the batches. */
     lastUsedAt: timestamp("last_used_at", { withTimezone: true }),
     /**
      * False for a material you want but have never bought. It stays in the
