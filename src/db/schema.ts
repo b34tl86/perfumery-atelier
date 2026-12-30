@@ -12,6 +12,7 @@ import {
 } from "drizzle-orm/pg-core";
 import { sql } from "drizzle-orm";
 import type { BatchRecord } from "@/lib/batchRecord";
+import type { DeliveryRecord } from "@/lib/delivery";
 
 /**
  * A component line inside an accord or a formula.
@@ -306,6 +307,8 @@ export const stockTransactions = pgTable(
     refType: text("ref_type"),
     refId: text("ref_id"),
     note: text("note"),
+    /** What came with a delivery. Those from before this was kept have none. */
+    delivery: jsonb("delivery").$type<DeliveryRecord>(),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   },
   (t) => [

@@ -47,6 +47,14 @@ export const joinChanges = (first: ShoppingChanges, later: ShoppingChanges): Sho
   ...Object.fromEntries(Object.entries(later).map(([id, c]) => [id, { ...first[id], ...c }])),
 });
 
+/** The line once a delivery is in: off the order when all of it came, else on order for what is missing. */
+export function afterDelivery(line: ShoppingLine | undefined, d: { expectedG: number; grams: number; keepRest: boolean; supplier: string | null }): Partial<ShoppingLine> {
+  const { planType, orderedOn, orderedFrom } = line ?? NOTHING;
+  const rest = Number((d.expectedG - d.grams).toFixed(3));
+  if (!d.keepRest || rest < 0.005) return { ...NOT_ORDERED, ...(planType === "material" ? NOT_PLANNED : {}) };
+  return { ordered: true, orderedG: rest, orderedOn, orderedFrom: orderedFrom ?? d.supplier, ...(planType === "material" ? { planG: rest } : {}) };
+}
+
 /** The day an order should arrive, or null when its day or the supplier's lead time is not known. */
 export function dueOn(line: Pick<ShoppingLine, "orderedOn" | "orderedFrom">, suppliers: SupplierOffer[]): string | null {
   const days = suppliers.find((s) => s.name === line.orderedFrom)?.leadTimeDays;
