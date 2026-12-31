@@ -8,9 +8,8 @@ import { CHANNELS, houseToday, isSale, isUnpaid, monthName, orderedOf, orderNumb
 import type { OrderRow } from "@/lib/orderStore";
 import { BottleStock, RecordBottles } from "./BottleStock";
 import { CustomersPanel } from "./CustomersPanel";
-import { OrderTable } from "./OrderTable";
+import { OrderTable, useOrderTable } from "./OrderTable";
 import { OrderWindow } from "./OrderWindow";
-import { usePaged } from "./paging";
 import { PinBar } from "./PinBar";
 import { PriceList } from "./PriceList";
 import { SalesSummary } from "./SalesSummary";
@@ -80,8 +79,8 @@ function OrderList({ orders, open, today, onOpen }: { orders: OrderRow[]; open: 
     (payment === "all" || (payment === "unpaid" ? isUnpaid(o) : !!o.paidOn)) &&
     (channel === "all" || o.channel === channel) &&
     `${o.customer?.name ?? "no name"} ${orderedOf(o)} ${orderNumber(o.number)}`.toLowerCase().includes(needle));
-  const { paged, pager, setPage } = usePaged("orders", shown);
-  const pick = <T,>(set: (v: T) => void) => (v: T) => { set(v); setPage(1); };
+  const table = useOrderTable(shown);
+  const pick = <T,>(set: (v: T) => void) => (v: T) => { set(v); table.setPage(1); };
   const search = pick(setQuery);
   const tab = (label: string, n: number) => <>{label} <span className="num ml-1 text-[11px] text-mute">{n}</span></>;
   const count = (s: OrderRow["status"]) => orders.filter((o) => o.status === s).length;
@@ -111,9 +110,8 @@ function OrderList({ orders, open, today, onOpen }: { orders: OrderRow[]; open: 
           </ToolField>
         </div>
         <PinBar title="Orders" search={query} onSearch={search} placeholder={SEARCH}>
-          {shown.length === 0 ? <Empty>{orders.length === 0 ? "No orders yet. Press New order to write the first one." : "No matching orders."}</Empty> : <OrderTable orders={paged} onOpen={onOpen} />}
+          {shown.length === 0 ? <Empty>{orders.length === 0 ? "No orders yet. Press New order to write the first one." : "No matching orders."}</Empty> : <OrderTable table={table} onOpen={onOpen} />}
         </PinBar>
-        {pager}
       </section>
     </>
   );

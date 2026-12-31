@@ -5,10 +5,15 @@ import { useState } from "react";
 import { deleteCustomer, saveCustomer } from "@/app/actions/orders";
 import type { Customer } from "@/db/schema";
 import { dayName, groupBy, type OrderFull } from "@/lib/orders";
+import { NameCell, useListTable } from "./ListTable";
 import { Modal } from "./Modal";
 import { Field, Refusal } from "./OrderFields";
+import { PinBar } from "./PinBar";
 import { Button, DeleteConfirmModal, Empty, menuItem, MoreMenu, SearchInput, TableWrap, Td, Th, ToolField, Tr } from "./ui";
 import { useAct } from "./useAct";
+
+const SEARCH = "Name, phone or email";
+const initials = (name: string) => name.split(/\s+/).filter(Boolean).slice(0, 2).map((w) => [...w][0].toUpperCase()).join("");
 
 export function CustomersPanel({ customers, orders, adding, onAdded }: { customers: Customer[]; orders: OrderFull[]; /** The page's own button was pressed. */ adding: boolean; onAdded: () => void }) {
   const [query, setQuery] = useState("");
@@ -18,25 +23,27 @@ export function CustomersPanel({ customers, orders, adding, onAdded }: { custome
   const needle = query.trim().toLowerCase();
   const shown = customers.filter((c) => [c.name, c.phone, c.email].join(" ").toLowerCase().includes(needle));
   const of = groupBy(orders.filter((o) => o.status !== "cancelled"), (o) => o.customerId);
+  const last = (c: Customer) => (of.get(c.id) ?? []).map((o) => o.date).sort().at(-1);
+  const { rows, th, pager, setPage } = useListTable("orders", shown, { name: (c) => c.name, orders: (c) => of.get(c.id)?.length ?? 0, last }, "name");
+  const search = (text: string) => { setQuery(text); setPage(1); };
   return (
     <section className="ov-card m-section min-w-0" aria-label="Customers">
       <div className="m-toolbar">
-        <ToolField label="Search" className="min-w-[180px] flex-1"><SearchInput showIcon={false} value={query} onChange={(e) => setQuery(e.target.value)} onClear={() => setQuery("")} placeholder="Name, phone or email" /></ToolField>
+        <ToolField label="Search" className="min-w-[180px] flex-1"><SearchInput showIcon={false} value={query} onChange={(e) => search(e.target.value)} onClear={() => search("")} placeholder={SEARCH} /></ToolField>
       </div>
       <Refusal>{error}</Refusal>
+      <PinBar title="Customers" search={query} onSearch={search} placeholder={SEARCH}>
       {shown.length === 0 ? <Empty>{customers.length ? "No matching customers." : "No customers yet. Add one here, or while you write an order."}</Empty> : (
         <TableWrap>
-          <thead><tr><Th>Name</Th><Th className="max-sm:hidden">Contact</Th><Th align="right">Orders</Th><Th className="!pl-6 max-sm:hidden">Last order</Th><Th align="right"><span className="sr-only">Actions</span></Th></tr></thead>
+          <thead><tr>{th("name", "Customer")}{th("orders", "Orders", { align: "right" })}{th("last", "Last order", { align: "right", className: "max-sm:hidden" })}<Th align="right"><span className="sr-only">Actions</span></Th></tr></thead>
           <tbody>
-            {shown.map((c) => {
-              const theirs = of.get(c.id) ?? [];
-              const last = theirs.map((o) => o.date).sort().at(-1);
+            {rows.map((c) => {
+              const on = last(c);
               return (
                 <Tr key={c.id}>
-                  <Td className="max-w-[240px] truncate"><Link href={`/orders/customers/${c.id}`} className="font-medium text-bright hover:text-jade">{c.name}</Link></Td>
-                  <Td className="max-w-[240px] truncate max-sm:hidden">{c.phone ?? c.email ?? "—"}</Td>
-                  <Td align="right" mono>{theirs.length}</Td>
-                  <Td className="!pl-6 max-sm:hidden">{last ? dayName(last) : "—"}</Td>
+                  <Td className="max-w-[320px]"><NameCell initials={initials(c.name)} name={<Link href={`/orders/customers/${c.id}`} className="transition-colors hover:text-jade">{c.name}</Link>} sub={[c.phone, c.email].filter(Boolean).join(" · ")} /></Td>
+                  <Td align="right" mono className="text-[12.5px] text-bright">{of.get(c.id)?.length ?? 0}</Td>
+                  <Td align="right" mono className="text-[12px] text-mute max-sm:hidden">{on ? dayName(on) : "—"}</Td>
                   <Td align="right">
                     <span className="flex justify-end gap-2">
                       <Button type="button" aria-label={`Edit ${c.name}`} onClick={() => setEditing(c)}>Edit</Button>
@@ -49,6 +56,8 @@ export function CustomersPanel({ customers, orders, adding, onAdded }: { custome
           </tbody>
         </TableWrap>
       )}
+      </PinBar>
+      {pager}
       {(adding || editing) && <CustomerWindow key={editing?.id ?? "new"} customer={editing} onClose={() => { setEditing(null); onAdded(); }} />}
       <DeleteConfirmModal
         open={!!deleting}

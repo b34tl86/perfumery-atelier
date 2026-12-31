@@ -18,6 +18,7 @@ stub("../src/app/actions/index", {});
 const { OrdersClient } = require("../src/components/OrdersClient") as typeof import("../src/components/OrdersClient");
 const { OrderView } = require("../src/components/OrderWindow") as typeof import("../src/components/OrderWindow");
 const { BottleStock } = require("../src/components/BottleStock") as typeof import("../src/components/BottleStock");
+const { PriceList } = require("../src/components/PriceList") as typeof import("../src/components/PriceList");
 const { SalesSummary } = require("../src/components/SalesSummary") as typeof import("../src/components/SalesSummary");
 const { CustomersPanel } = require("../src/components/CustomersPanel") as typeof import("../src/components/CustomersPanel");
 const { CustomerOrders } = require("../src/components/CustomerOrders") as typeof import("../src/components/CustomerOrders");
@@ -85,9 +86,9 @@ test("bottles are listed by batch: sold, on orders, other and left", () => {
   const sold = order({ id: "o2", status: "delivered", deliveredOn: "2026-12-29" }, [move(6)]);
   const gift = { ...move(1), id: "g", reason: "gift" as const, orderItemId: null, note: "For a friend" };
   const text = words(renderToStaticMarkup(h(BottleStock, { lots: [lot(), lot({ id: "b9", code: "GONE-1", left: 0 })], orders: [order({}, [move(1)]), sold], otherMoves: [gift], today: "2026-12-31" })));
-  assert.match(text, /LOT-1001 50 ml 12 6 1 1 4 Ready AED 240\.00/);
+  assert.match(text, /Fougère Study LOT-1001 · 50 ml 12 6 1 1 4 Ready AED 240\.00/);
   assert.match(text, /18 Dec|30 Dec/);
-  assert.match(text, /Gift For a friend 1/);
+  assert.match(text, /LOT-1001 · 50 ml 30 Dec Gift For a friend 1/);
   assert.doesNotMatch(text, /GONE-1/, "used-up batches wait behind All");
 });
 
@@ -100,7 +101,7 @@ test("sales are by month and by perfume, from delivered orders only", () => {
 test("customers show how often they ordered, and a customer's page everything they bought", () => {
   const theirs = [order({ id: "o3", number: 9, status: "cancelled" }), order({ id: "o2", number: 8, status: "delivered", deliveredOn: "2026-12-29" }, [move(2)]), order()];
   const list = words(renderToStaticMarkup(h(CustomersPanel, { customers: [person, { ...person, id: "d", name: "Omar" }], orders: theirs, adding: false, onAdded() {} })));
-  assert.match(list, /Noura 050 111 2 30 Dec/, "a cancelled order is not counted");
+  assert.match(list, /N Noura 050 111 2 30 Dec/, "a cancelled order is not counted");
   assert.match(list, /Omar/);
   const all = words(renderToStaticMarkup(h(CustomerOrders, { orders: theirs })));
   assert.match(all, /Cancelled/);
@@ -130,4 +131,21 @@ test("every batch and bottling run can be corrected or deleted from the bottles 
   assert.match(html, /href="\/production\?edit=b1"/);
   assert.match(html, /<button[^>]*aria-label="Edit Fougère Study, OIL-1"/);
   assert.equal(html.match(/>Delete bottles</g)?.length, 2);
+});
+
+test("the tables of Orders are made like the other lists: sorted by their headings, a name over a small line", () => {
+  const customers = [person, { ...person, id: "d", name: "Omar" }];
+  const sold = [order({ id: "o2", status: "delivered", deliveredOn: "2026-12-29" }, [move(2)])];
+  const tables = {
+    orders: h(CustomerOrders, { orders: sold }),
+    bottles: h(BottleStock, { lots: [lot()], orders: [], otherMoves: [{ ...move(1), reason: "gift" as const }], today: "2026-12-31" }),
+    customers: h(CustomersPanel, { customers, orders: sold, adding: false, onAdded() {} }),
+    prices: h(PriceList, { perfumes: [{ kind: "formula" as const, id: "f1", name: "Fougère Study", title: "Fougère Study" }], lots: [lot()], prices: {}, adding: false, onAdded() {} }),
+    sales: h(SalesSummary, { orders: sold }),
+  };
+  for (const [name, table] of Object.entries(tables)) {
+    const html = renderToStaticMarkup(table);
+    for (const [head] of html.matchAll(/<thead>.*?<\/thead>/g)) assert.match(head, /aria-sort="(ascending|descending)"/, name);
+    for (const [body] of html.matchAll(/<tbody>.*?<\/tbody>/g)) assert.match(body, /text-\[14\.5px\]/, name);
+  }
 });

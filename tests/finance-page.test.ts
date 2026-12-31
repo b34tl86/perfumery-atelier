@@ -50,8 +50,16 @@ test("money back, the shelf and the months say what was spent, came back and is 
   assert.match(text, /December 2026 AED 920\.00 AED 240\.00 AED 680\.00 73\.9% AED 200\.00 AED 480\.00/);
   assert.match(text, /Fougère Study, 50 ml In-house formula 10 4 AED 680\.00 1\.53×/);
   assert.match(text, /Instagram 4 AED 920\.00 AED 680\.00/);
-  assert.match(text, /Scale shop — USD 500\.00 AED 1,836\.25/);
+  assert.match(text, /Scale shop 12 Dec Equipment USD 500\.00 AED 1,836\.25/);
   assert.match(text, /2 expenses, AED 2,036\.25/);
+});
+
+test("the tables of Finance are made like the other lists: sorted by their headings, a name over a small line", () => {
+  const html = full();
+  const heads = [...html.matchAll(/<thead>.*?<\/thead>/g)];
+  assert.equal(heads.length, 4);
+  for (const [head] of heads) assert.match(head, /aria-sort="(ascending|descending)"/);
+  for (const [body] of html.matchAll(/<tbody>.*?<\/tbody>/g)) assert.match(body, /text-\[14\.5px\]/);
 });
 
 test("more collected than spent is said as such", () => {

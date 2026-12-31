@@ -7,12 +7,15 @@ import type { BottleMove } from "@/db/schema";
 import type { Lot } from "@/lib/bottleLots";
 import { costMoney } from "@/lib/currency";
 import { dayName, REASONS, type OrderFull } from "@/lib/orders";
+import { NameCell, perfumeIcon, useListTable } from "./ListTable";
 import { Modal } from "./Modal";
 import { Field, localToday, Refusal } from "./OrderFields";
-import { Button, Chip, DeleteConfirmModal, Empty, LinkButton, menuItem, MoreMenu, NumberInput, Segmented, Stat, TableWrap, Td, Th, Tr } from "./ui";
+import { PinBar } from "./PinBar";
+import { Button, Chip, DeleteConfirmModal, Empty, IdTag, LinkButton, menuItem, MoreMenu, NumberInput, SearchInput, Segmented, Stat, TableWrap, Td, Th, ToolField, Tr } from "./ui";
 import { useAct } from "./useAct";
 
 const keyOf = (l: { kind: Lot["kind"]; id: string }) => `${l.kind}:${l.id}`;
+const SEARCH = "Perfume or batch code";
 const heading = "text-[18px] font-medium tracking-[-0.01em] text-bright";
 
 /** Bottles by the batch they are from, and the ones that left without an order. */
@@ -28,13 +31,23 @@ export function BottleStock({ lots, orders, otherMoves, today }: { lots: Lot[]; 
   for (const m of otherMoves) add(count.other, m);
 
   const stocked = lots.filter((l) => l.left > 0);
-  const shown = show === "stock" ? stocked : lots;
+  const [query, setQuery] = useState("");
+  const needle = query.trim().toLowerCase();
+  const shown = (show === "stock" ? stocked : lots).filter((l) => `${l.name} ${l.code}`.toLowerCase().includes(needle));
   const waits = (l: Lot) => l.readyOn !== null && l.readyOn > today;
   const sum = (all: Lot[], of: (l: Lot) => number) => all.reduce((s, l) => s + of(l), 0);
   const resting = stocked.filter(waits);
   const ready = stocked.filter((l) => !waits(l));
   const next = resting.map((l) => l.readyOn!).sort()[0];
   const byKey = new Map(lots.map((l) => [keyOf(l), l]));
+  const right = { align: "right" } as const;
+  const bottles = useListTable("orders", shown, {
+    name: (l) => l.name, made: (l) => l.made, sold: (l) => count.sold.get(keyOf(l)) ?? 0, waiting: (l) => count.waiting.get(keyOf(l)) ?? 0, other: (l) => count.other.get(keyOf(l)) ?? 0,
+    left: (l) => l.left, ready: (l) => (waits(l) ? l.readyOn : ""), value: (l) => l.left * l.unitCostAed,
+  }, "name");
+  const lotOf = (m: BottleMove) => byKey.get(`${m.lotKind}:${m.lotId}`);
+  const others = useListTable("orders", otherMoves, { name: (m) => lotOf(m)?.name, date: (m) => m.date, reason: (m) => REASONS[m.reason], note: (m) => m.note, units: (m) => m.units }, "date", true);
+  const search = (text: string) => { setQuery(text); bottles.setPage(1); };
   return (
     <div className="space-y-[18px]">
       <div className="m-kpis">
@@ -44,27 +57,27 @@ export function BottleStock({ lots, orders, otherMoves, today }: { lots: Lot[]; 
         <Stat label="Value at cost" value={costMoney(sum(stocked, (l) => l.left * l.unitCostAed), Math.max(0, ...stocked.map((l) => l.unpriced)))} sub="what they cost to make" />
       </div>
       <section className="ov-card m-section min-w-0" aria-label="Bottles by batch">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <h2 className={heading}>Bottles by batch</h2>
-          <Segmented label="Which batches" options={{ stock: "In stock", all: "All" }} value={show} onChange={setShow} />
+        <h2 className={heading}>Bottles by batch</h2>
+        <div className="m-toolbar">
+          <ToolField label="Search" className="min-w-[180px] flex-1"><SearchInput showIcon={false} value={query} onChange={(e) => search(e.target.value)} onClear={() => search("")} placeholder={SEARCH} /></ToolField>
+          <div className="m-view"><Segmented label="Which batches" options={{ stock: "In stock", all: "All" }} value={show} onChange={(s) => { setShow(s); bottles.setPage(1); }} /></div>
         </div>
         <Refusal>{removal.error}</Refusal>
-        {shown.length === 0 ? <Empty>{lots.length ? "No bottles left." : "No bottles yet. Record a batch in Production first."}</Empty> : (
+        <PinBar title="Bottles by batch" search={query} onSearch={search} placeholder={SEARCH}>
+        {shown.length === 0 ? <Empty>{needle ? "No matching bottles." : lots.length ? "No bottles left." : "No bottles yet. Record a batch in Production first."}</Empty> : (
           <TableWrap>
-            <thead><tr><Th>Perfume</Th><Th>Batch</Th><Th align="right">Size</Th><Th align="right">Made</Th><Th align="right">Sold</Th><Th align="right">On orders</Th><Th align="right">Other</Th><Th align="right">Left</Th><Th className="!pl-6">Ready</Th><Th align="right">Value</Th><Th align="right"><span className="sr-only">Actions</span></Th></tr></thead>
+            <thead><tr>{bottles.th("name", "Perfume")}{bottles.th("made", "Made", right)}{bottles.th("sold", "Sold", right)}{bottles.th("waiting", "On orders", right)}{bottles.th("other", "Other", right)}{bottles.th("left", "Left", right)}{bottles.th("ready", "Ready", { className: "!pl-6" })}{bottles.th("value", "Value", right)}<Th align="right"><span className="sr-only">Actions</span></Th></tr></thead>
             <tbody>
-              {shown.map((l) => (
+              {bottles.rows.map((l) => (
                 <Tr key={keyOf(l)}>
-                  <Td className="max-w-[220px] truncate font-medium text-bright">{l.name}</Td>
-                  <Td>{l.code}</Td>
-                  <Td align="right" mono>{l.volumeMl} ml</Td>
-                  <Td align="right" mono>{l.made}</Td>
-                  <Td align="right" mono>{count.sold.get(keyOf(l)) ?? 0}</Td>
-                  <Td align="right" mono>{count.waiting.get(keyOf(l)) ?? 0}</Td>
-                  <Td align="right" mono>{count.other.get(keyOf(l)) ?? 0}</Td>
-                  <Td align="right" mono className="font-medium text-bright">{l.left}</Td>
+                  <Td className="max-w-[300px]"><NameCell icon={perfumeIcon(l.perfumeKind)} name={l.name} sub={`${l.code} · ${l.volumeMl} ml`} /></Td>
+                  <Td align="right" mono className="text-[12.5px]">{l.made}</Td>
+                  <Td align="right" mono className="text-[12.5px]">{count.sold.get(keyOf(l)) ?? 0}</Td>
+                  <Td align="right" mono className="text-[12.5px]">{count.waiting.get(keyOf(l)) ?? 0}</Td>
+                  <Td align="right" mono className="text-[12.5px]">{count.other.get(keyOf(l)) ?? 0}</Td>
+                  <Td align="right" mono className="text-[12.5px] font-medium text-bright">{l.left}</Td>
                   <Td className="!pl-6">{waits(l) ? <Chip dot="bg-warn">{dayName(l.readyOn!, today)}</Chip> : <Chip>Ready</Chip>}</Td>
-                  <Td align="right" mono className="text-bright">{costMoney(l.left * l.unitCostAed, l.unpriced)}</Td>
+                  <Td align="right" mono className="text-[12.5px] text-bright">{costMoney(l.left * l.unitCostAed, l.unpriced)}</Td>
                   <Td align="right">
                     <span className="flex justify-end gap-2">
                       {l.kind === "batch"
@@ -78,24 +91,25 @@ export function BottleStock({ lots, orders, otherMoves, today }: { lots: Lot[]; 
             </tbody>
           </TableWrap>
         )}
+        </PinBar>
+        {bottles.pager}
       </section>
       <section className="ov-card m-section min-w-0" aria-label="Gifts, testers and other">
         <h2 className={heading}>Gifts, testers and other</h2>
         <Refusal>{error}</Refusal>
         {otherMoves.length === 0 ? <Empty>Bottles that were given away, used as testers, damaged, or sold before you kept orders here are listed in this place.</Empty> : (
           <TableWrap>
-            <thead><tr><Th>Date</Th><Th>Perfume</Th><Th>Batch</Th><Th>Reason</Th><Th>Note</Th><Th align="right">Bottles</Th><Th align="right"><span className="sr-only">Undo</span></Th></tr></thead>
+            <thead><tr>{others.th("name", "Perfume")}{others.th("date", "Date")}{others.th("reason", "Reason")}{others.th("note", "Note")}{others.th("units", "Bottles", right)}<Th align="right"><span className="sr-only">Undo</span></Th></tr></thead>
             <tbody>
-              {otherMoves.map((m) => {
-                const l = byKey.get(`${m.lotKind}:${m.lotId}`);
+              {others.rows.map((m) => {
+                const l = lotOf(m);
                 return (
                   <Tr key={m.id}>
-                    <Td className="text-bright">{dayName(m.date, today)}</Td>
-                    <Td>{l ? `${l.name}, ${l.volumeMl} ml` : "—"}</Td>
-                    <Td>{l?.code ?? "—"}</Td>
-                    <Td>{REASONS[m.reason]}</Td>
-                    <Td className="max-w-[240px] truncate">{m.note}</Td>
-                    <Td align="right" mono>{m.units}</Td>
+                    <Td className="max-w-[300px]"><NameCell icon={perfumeIcon(l?.perfumeKind ?? "formula")} name={l?.name ?? "—"} sub={l && `${l.code} · ${l.volumeMl} ml`} /></Td>
+                    <Td className="num text-[12px] text-mute">{dayName(m.date, today)}</Td>
+                    <Td><IdTag>{REASONS[m.reason]}</IdTag></Td>
+                    <Td className="max-w-[240px] truncate text-[13px] text-dim">{m.note}</Td>
+                    <Td align="right" mono className="text-[12.5px] text-bright">{m.units}</Td>
                     <Td align="right"><Button type="button" disabled={busy} aria-label={`Undo ${REASONS[m.reason]} of ${dayName(m.date, today)}`} onClick={() => act(() => undoBottles(m.id))}>Undo</Button></Td>
                   </Tr>
                 );
@@ -103,6 +117,7 @@ export function BottleStock({ lots, orders, otherMoves, today }: { lots: Lot[]; 
             </tbody>
           </TableWrap>
         )}
+        {others.pager}
       </section>
       {editing && <EditRun lot={editing} onClose={() => setEditing(null)} />}
       <DeleteConfirmModal

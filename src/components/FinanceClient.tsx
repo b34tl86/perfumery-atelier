@@ -10,9 +10,10 @@ import { byCategory, CATEGORIES, moneyBack, monthlyProfit, returnByPerfume, type
 import { CHANNELS, dayName, isSale, monthName, orderedOf, orderNumber, orderTotals, salesBy, type OrderFull } from "@/lib/orders";
 import { ExpenseWindow } from "./ExpenseWindow";
 import { Return } from "./LotBack";
+import { NameCell, perfumeIcon, useListTable } from "./ListTable";
 import { localToday, Refusal } from "./OrderFields";
-import { usePaged } from "./paging";
-import { Button, DeleteConfirmModal, Empty, menuItem, MoreMenu, PageHeader, SearchInput, Stat, TableWrap, Td, Th, ToolField, Tr } from "./ui";
+import { PinBar } from "./PinBar";
+import { Button, DeleteConfirmModal, Empty, IdTag, menuItem, MoreMenu, PageHeader, SearchInput, Stat, TableWrap, Td, Th, ToolField, Tr } from "./ui";
 import { useAct } from "./useAct";
 
 const percent = (v: number | null) => (v === null ? "—" : <span data-money>{`${amount(v, 1)}%`}</span>);
@@ -86,6 +87,11 @@ export function FinanceClient({ expenses, orders, lots, shelf }: { expenses: Exp
   const months = monthlyProfit(expenses, orders);
   const perfumes = returnByPerfume(orders, lots);
   const channels = salesBy(orders, "channel");
+  const right = { align: "right" } as const;
+  const wide = { align: "right", className: "max-sm:hidden" } as const;
+  const byMonth = useListTable("expenses", months, { month: (m) => m.month, sales: (m) => m.revenue, cost: (m) => m.cogs, gross: (m) => m.gross, margin: (m) => m.marginPct, running: (m) => m.running, net: (m) => m.net }, "month", true);
+  const byPerfume = useListTable("expenses", perfumes, { name: (p) => p.label, made: (p) => p.made, sold: (p) => p.sold, profit: (p) => (p.bottles ? p.profit : null), roi: (p) => p.roi }, "profit", true);
+  const byChannel = useListTable("expenses", channels, { name: (c) => c.label, bottles: (c) => c.bottles, sales: (c) => c.revenue, profit: (c) => c.profit }, "profit", true);
   const sales = orders.filter(isSale);
   const left = lots.reduce((n, l) => n + l.left, 0);
   const file = <T,>(name: string, rows: T[], columns: Column<T>[]) => (
@@ -140,11 +146,11 @@ export function FinanceClient({ expenses, orders, lots, shelf }: { expenses: Exp
       <Part title="Monthly profit" note="Delivered orders only. Materials, packaging and equipment you buy are not counted as a loss here.">
         {months.length === 0 ? <Empty>No delivered orders or running costs yet.</Empty> : (
           <TableWrap>
-            <thead><tr><Th>Month</Th><Th align="right">Sales</Th><Th align="right" className="max-sm:hidden">Bottle cost</Th><Th align="right" className="max-sm:hidden">Before expenses</Th><Th align="right" className="max-sm:hidden">Margin</Th><Th align="right" className="max-sm:hidden">Expenses</Th><Th align="right">Profit</Th></tr></thead>
+            <thead><tr>{byMonth.th("month", "Month")}{byMonth.th("sales", "Sales", right)}{byMonth.th("cost", "Bottle cost", wide)}{byMonth.th("gross", "Before expenses", wide)}{byMonth.th("margin", "Margin", wide)}{byMonth.th("running", "Expenses", wide)}{byMonth.th("net", "Profit", right)}</tr></thead>
             <tbody>
-              {months.map((m) => (
+              {byMonth.rows.map((m) => (
                 <Tr key={m.month}>
-                  <Td className="font-medium text-bright">{monthName(m.month)}</Td>
+                  <Td><NameCell name={monthName(m.month)} /></Td>
                   <Td align="right" mono>{money(m.revenue)}</Td>
                   <Td align="right" mono className="max-sm:hidden">{costMoney(m.cogs, m.unpriced)}</Td>
                   <Td align="right" mono className="max-sm:hidden">{profitMoney(m.gross, m.unpriced)}</Td>
@@ -156,17 +162,17 @@ export function FinanceClient({ expenses, orders, lots, shelf }: { expenses: Exp
             </tbody>
           </TableWrap>
         )}
+        {byMonth.pager}
       </Part>
 
       <Part title="By perfume" note="Return compares what the sold bottles brought in with what all the bottles made cost. A return of 1 means it has paid for itself. Bottles sold before Atelier are left out of it.">
         {perfumes.length === 0 ? <Empty>No bottles made or sold yet.</Empty> : (
           <TableWrap>
-            <thead><tr><Th>Perfume</Th><Th className="max-sm:hidden">Type</Th><Th align="right" className="max-sm:hidden">Made</Th><Th align="right" className="max-sm:hidden">Sold</Th><Th align="right">Profit</Th><Th align="right">Return</Th></tr></thead>
+            <thead><tr>{byPerfume.th("name", "Perfume")}{byPerfume.th("made", "Made", wide)}{byPerfume.th("sold", "Sold", wide)}{byPerfume.th("profit", "Profit", right)}{byPerfume.th("roi", "Return", right)}</tr></thead>
             <tbody>
-              {perfumes.map((p) => (
+              {byPerfume.rows.map((p) => (
                 <Tr key={p.key}>
-                  <Td className="max-w-[260px] truncate font-medium text-bright max-sm:!whitespace-normal">{p.label}</Td>
-                  <Td className="max-sm:hidden">{p.source === "oil" ? "Inspired oil" : "In-house formula"}</Td>
+                  <Td className="max-w-[320px]"><NameCell icon={perfumeIcon(p.source)} name={p.label} sub={p.source === "oil" ? "Inspired oil" : "In-house formula"} /></Td>
                   <Td align="right" mono className="max-sm:hidden">{p.made}</Td>
                   <Td align="right" mono className="max-sm:hidden">{p.sold}</Td>
                   <Td align="right" mono>{p.bottles ? profitMoney(p.profit, p.unpriced) : "—"}</Td>
@@ -176,15 +182,16 @@ export function FinanceClient({ expenses, orders, lots, shelf }: { expenses: Exp
             </tbody>
           </TableWrap>
         )}
+        {byPerfume.pager}
         {channels.length > 0 && (
           <>
             <h2 className="pt-3 text-[18px] font-medium tracking-[-0.01em] text-bright">By channel</h2>
             <TableWrap>
-              <thead><tr><Th>Channel</Th><Th align="right">Bottles</Th><Th align="right" className="max-sm:hidden">Sales</Th><Th align="right">Profit before fees</Th></tr></thead>
+              <thead><tr>{byChannel.th("name", "Channel")}{byChannel.th("bottles", "Bottles", right)}{byChannel.th("sales", "Sales", wide)}{byChannel.th("profit", "Profit before fees", right)}</tr></thead>
               <tbody>
-                {channels.map((c) => (
+                {byChannel.rows.map((c) => (
                   <Tr key={c.key}>
-                    <Td className="font-medium text-bright">{c.label}</Td>
+                    <Td><NameCell name={c.label} /></Td>
                     <Td align="right" mono>{c.bottles}</Td>
                     <Td align="right" mono className="max-sm:hidden">{money(c.revenue)}</Td>
                     <Td align="right" mono>{profitMoney(c.profit, c.unpriced)}</Td>
@@ -215,6 +222,8 @@ const Figure = ({ name, children }: { name: string; children: ReactNode }) => (
   <div><dt className="text-[12px] text-dim">{name}</dt><dd className="num mt-0.5 text-[15px] text-bright">{children}</dd></div>
 );
 
+const SEARCH = "Vendor or note";
+
 function ExpenseList({ expenses, onEdit }: { expenses: Expense[]; onEdit: (e: Expense) => void }) {
   const [query, setQuery] = useState("");
   const [category, setCategory] = useState<Category | "all">("all");
@@ -224,7 +233,7 @@ function ExpenseList({ expenses, onEdit }: { expenses: Expense[]; onEdit: (e: Ex
   const { busy, error, act } = useAct();
   const needle = query.trim().toLowerCase();
   const shown = expenses.filter((e) => (category === "all" || e.category === category) && (!from || e.date >= from) && (!to || e.date <= to) && `${e.vendor ?? ""} ${e.notes ?? ""}`.toLowerCase().includes(needle));
-  const { paged, pager, setPage } = usePaged("expenses", shown);
+  const { rows, th, pager, setPage } = useListTable("expenses", shown, { name: (e) => e.vendor ?? CATEGORIES[e.category], date: (e) => e.date, category: (e) => CATEGORIES[e.category], aed: (e) => e.amountAed }, "date", true);
   const pick = <T,>(set: (v: T) => void) => (v: T) => { set(v); setPage(1); };
   const search = pick(setQuery);
   const range = pick(setRange);
@@ -238,7 +247,7 @@ function ExpenseList({ expenses, onEdit }: { expenses: Expense[]; onEdit: (e: Ex
   return (
     <Part title="Expenses">
       <div className="m-toolbar">
-        <ToolField label="Search" className="min-w-[180px] flex-1"><SearchInput showIcon={false} value={query} onChange={(e) => search(e.target.value)} onClear={() => search("")} placeholder="Vendor or note" /></ToolField>
+        <ToolField label="Search" className="min-w-[180px] flex-1"><SearchInput showIcon={false} value={query} onChange={(e) => search(e.target.value)} onClear={() => search("")} placeholder={SEARCH} /></ToolField>
         <ToolField label="Category">
           <select value={category} onChange={(e) => pick(setCategory)(e.target.value as typeof category)}><option value="all">All</option>{Object.entries(CATEGORIES).map(([k, label]) => <option key={k} value={k}>{label}</option>)}</select>
         </ToolField>
@@ -253,24 +262,24 @@ function ExpenseList({ expenses, onEdit }: { expenses: Expense[]; onEdit: (e: Ex
         )}
       </div>
       <Refusal>{error}</Refusal>
+      <PinBar title="Expenses" search={query} onSearch={search} placeholder={SEARCH}>
       {shown.length === 0 ? <Empty>{expenses.length === 0 ? "No expenses yet. Press Add expense to write the first one." : "No matching expenses."}</Empty> : (
         <>
-          <p className="text-[13px] text-dim">
+          <p className="pb-3 text-[13px] text-dim">
             <span className="text-bright">{`${shown.length} ${shown.length === 1 ? "expense" : "expenses"}, ${money(totals.reduce((n, t) => n + t.total, 0))}`}</span>
             {totals.length > 1 && totals.map((t) => <span key={t.category}>{` · ${CATEGORIES[t.category]} ${money(t.total)}`}</span>)}
           </p>
           <div className="max-sm:hidden">
             <TableWrap>
-              <thead><tr><Th>Date</Th><Th>Category</Th><Th>Vendor</Th><Th>Note</Th><Th align="right">Paid</Th><Th align="right">{`In ${shownCode()}`}</Th><Th align="right"><span className="sr-only">Actions</span></Th></tr></thead>
+              <thead><tr>{th("name", "Expense")}{th("date", "Date")}{th("category", "Category")}<Th align="right">Paid</Th>{th("aed", `In ${shownCode()}`, { align: "right" })}<Th align="right"><span className="sr-only">Actions</span></Th></tr></thead>
               <tbody>
-                {paged.map((e) => (
+                {rows.map((e) => (
                   <Tr key={e.id}>
-                    <Td className="text-bright">{dayName(e.date)}</Td>
-                    <Td>{CATEGORIES[e.category]}</Td>
-                    <Td className="max-w-[180px] truncate">{e.vendor ?? "—"}</Td>
-                    <Td className="max-w-[240px] truncate">{e.notes ?? "—"}</Td>
-                    <Td align="right" mono>{typed(e)}</Td>
-                    <Td align="right" mono className="text-bright">{money(e.amountAed)}</Td>
+                    <Td className="max-w-[300px]"><NameCell icon="finance" name={e.vendor ?? CATEGORIES[e.category]} sub={e.notes} /></Td>
+                    <Td className="num text-[12px] text-mute">{dayName(e.date)}</Td>
+                    <Td><IdTag>{CATEGORIES[e.category]}</IdTag></Td>
+                    <Td align="right" mono className="text-[12.5px]">{typed(e)}</Td>
+                    <Td align="right" mono className="text-[12.5px] text-bright">{money(e.amountAed)}</Td>
                     <Td align="right">{actions(e)}</Td>
                   </Tr>
                 ))}
@@ -278,7 +287,7 @@ function ExpenseList({ expenses, onEdit }: { expenses: Expense[]; onEdit: (e: Ex
             </TableWrap>
           </div>
           <ul className="flex flex-col gap-3 sm:hidden">
-            {paged.map((e) => (
+            {rows.map((e) => (
               <li key={e.id} className="m-lot m-bevel-raised">
                 <div className="flex items-baseline justify-between gap-3">
                   <span className="min-w-0 font-medium text-bright [overflow-wrap:anywhere]">{e.vendor ?? CATEGORIES[e.category]}</span>
@@ -292,6 +301,7 @@ function ExpenseList({ expenses, onEdit }: { expenses: Expense[]; onEdit: (e: Ex
           {pager}
         </>
       )}
+      </PinBar>
       <DeleteConfirmModal
         open={!!deleting}
         title="Delete this expense?"

@@ -5,23 +5,38 @@ import { saveSellingPrice } from "@/app/actions/orders";
 import type { Lot, Perfume } from "@/lib/bottleLots";
 import { shownCode } from "@/lib/currency";
 import { priceId, sizesOf } from "@/lib/orders";
+import { NameCell, perfumeIcon, useListTable } from "./ListTable";
 import { Modal } from "./Modal";
 import { Field, PerfumeOptions, Refusal } from "./OrderFields";
-import { Button, Empty, MoneyInput, NumberInput, TableWrap, Td, Th, Tr } from "./ui";
+import { PinBar } from "./PinBar";
+import { Button, Empty, MoneyInput, NumberInput, SearchInput, TableWrap, Td, ToolField, Tr } from "./ui";
 import { useAct } from "./useAct";
+
+const SEARCH = "Perfume";
 
 /** What each perfume sells for, by size. A new order starts from it; saved orders keep their own price. */
 export function PriceList({ perfumes, lots, prices, adding, onAdded }: { perfumes: Perfume[]; lots: Lot[]; prices: Record<string, number>; adding: boolean; onAdded: () => void }) {
-  const rows = perfumes.flatMap((p) => sizesOf(p.kind, p.id, prices, lots).map((ml) => ({ p, ml, key: priceId(p.kind, p.id, ml) })));
+  const [query, setQuery] = useState("");
+  const all = perfumes.flatMap((p) => sizesOf(p.kind, p.id, prices, lots).map((ml) => ({ p, ml, key: priceId(p.kind, p.id, ml) })));
+  const needle = query.trim().toLowerCase();
+  const shown = all.filter(({ p }) => `${p.title} ${p.name}`.toLowerCase().includes(needle));
+  const { rows, th, pager, setPage } = useListTable("orders", shown, { name: (r) => r.p.title, size: (r) => r.ml, price: (r) => prices[r.key] }, "name");
+  const search = (text: string) => { setQuery(text); setPage(1); };
   return (
     <section className="ov-card m-section min-w-0" aria-label="Prices">
       <p className="text-[12px] text-dim">New orders start from these. An order you already saved keeps the price it has. Empty a box to take a price away.</p>
-      {rows.length === 0 ? <Empty>No sizes yet. Add a price for a perfume, or record a batch first.</Empty> : (
+      <div className="m-toolbar">
+        <ToolField label="Search" className="min-w-[180px] flex-1"><SearchInput showIcon={false} value={query} onChange={(e) => search(e.target.value)} onClear={() => search("")} placeholder={SEARCH} /></ToolField>
+      </div>
+      <PinBar title="Prices" search={query} onSearch={search} placeholder={SEARCH}>
+      {shown.length === 0 ? <Empty>{all.length ? "No matching perfumes." : "No sizes yet. Add a price for a perfume, or record a batch first."}</Empty> : (
         <TableWrap fit>
-          <thead><tr><Th>Perfume</Th><Th align="right">Size</Th><Th align="right">{`Price (${shownCode()})`}</Th></tr></thead>
+          <thead><tr>{th("name", "Perfume")}{th("size", "Size", { align: "right" })}{th("price", `Price (${shownCode()})`, { align: "right" })}</tr></thead>
           <tbody>{rows.map(({ p, ml, key }) => <PriceRow key={`${key}=${prices[key] ?? ""}`} perfume={p} ml={ml} price={prices[key]} />)}</tbody>
         </TableWrap>
       )}
+      </PinBar>
+      {pager}
       {adding && <PriceWindow perfumes={perfumes} onClose={onAdded} />}
     </section>
   );
@@ -33,8 +48,8 @@ function PriceRow({ perfume, ml, price }: { perfume: Perfume; ml: number; price:
   const changed = value !== (price ?? "");
   return (
     <Tr>
-      <Td className="!whitespace-normal font-medium text-bright">{perfume.title}{error && <span role="alert" className="block text-[12px] font-normal text-danger">{error}</span>}</Td>
-      <Td align="right" mono>{ml} ml</Td>
+      <Td className="max-w-[320px]"><NameCell icon={perfumeIcon(perfume.kind)} name={perfume.title} sub={perfume.kind === "oil" ? "Inspired oil" : "In-house formula"} />{error && <span role="alert" className="block whitespace-normal text-[12px] text-danger">{error}</span>}</Td>
+      <Td align="right" mono className="text-[12.5px] text-bright">{ml} ml</Td>
       <Td align="right">
         <form className="flex flex-wrap items-center justify-end gap-2" onSubmit={(e) => { e.preventDefault(); void act(() => saveSellingPrice({ kind: perfume.kind, id: perfume.id, volumeMl: ml, priceAed: value === "" ? null : value })); }}>
           {changed && <Button type="submit" disabled={busy}>{busy ? "Saving…" : "Save"}</Button>}
