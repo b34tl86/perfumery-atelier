@@ -25,14 +25,14 @@ stub("../src/lib/auth", { requireAccess: allowed, requireAny: allowed, requireOw
 type Row = Record<string, unknown>;
 type Statement = { query: string; params: string[] };
 /** Stands in for the database: one material, m, and its stock history. */
-let db: { m: Row; history: Row[] };
+let db: { m: Row; history: Row[]; /** The delivery each was logged for. */ expenses: string[] };
 /** Runs once, right after the material was read. */
 let meanwhile: (() => void) | null;
 /** The answer to the next writing request is lost on the way back. */
 let loseAnswer: boolean;
 const offers = [{ name: "X", pricePerG: 2, preferred: true }, { name: "Y", pricePerG: 3, preferred: false }];
 beforeEach(() => {
-  db = { m: { id: "m", name: "M", owned: true, stockG: 5, pricePerG: 2, supplier: "X", suppliers: offers, priceCurrency: "AED", priceOriginal: 2, lotNumber: "A", expiryDate: "2027-01-01" }, history: [] };
+  db = { m: { id: "m", name: "M", owned: true, stockG: 5, pricePerG: 2, supplier: "X", suppliers: offers, priceCurrency: "AED", priceOriginal: 2, lotNumber: "A", expiryDate: "2027-01-01" }, history: [], expenses: [] };
   [meanwhile, loseAnswer, rights] = [null, false, { materials: "edit", shopping: "edit" }];
 });
 
@@ -93,6 +93,11 @@ function answer({ query, params }: Statement): unknown[][] {
     return [];
   }
 
+  if (/^delete from "expenses" where \("expenses"\."ref_type" = \$1 and "expenses"\."ref_id" = \$2\)$/.test(query)) {
+    assert.equal(params[0], "delivery");
+    db.expenses = db.expenses.filter((ref) => ref !== params[1]);
+    return [];
+  }
   const update = /^update "(ingredients|stock_transactions)" set ([\s\S]*?) where "\w+"\."id" = \$(\d+)(?: returning .*)?$/.exec(query);
   assert.ok(update, `a statement this stand-in does not know: ${query}`);
   if (update[1] === "stock_transactions") {
@@ -192,6 +197,13 @@ test("undo puts back stock, lot, price and the wishlist mark", async () => {
   db.m.stockG = 50;
   assert.deepEqual(await actions.undoDelivery(T), ALREADY);
   assert.deepEqual([db.m.stockG, db.history.length], [50, 2]);
+});
+
+test("undoing the delivery takes its expenses out, and no others", async () => {
+  await actions.receiveOrder(delivery());
+  db.expenses = [T, T, "another"];
+  assert.deepEqual(await actions.undoDelivery(T), { ok: true });
+  assert.deepEqual(db.expenses, ["another"]);
 });
 
 test("two undos at once take it off once", async () => {

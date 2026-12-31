@@ -98,7 +98,7 @@ const EXPECTED: Record<string, Record<string, string>> = {
     bulkDelete: "type of type full",
     restoreItems: "type of type full",
   },
-  "finance.ts": { saveExpense: "owner", deleteExpense: "owner" },
+  "finance.ts": { saveExpense: "owner", deleteExpense: "owner", logDelivery: "owner" },
   "labels.ts": {
     uploadBrandAsset: "labels edit | settings edit",
     deleteBrandAsset: "labels full | settings full",

@@ -1,11 +1,12 @@
 "use server";
 
-import { eq } from "drizzle-orm";
+import { eq, sql } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
 import { getDb } from "@/db";
-import { expenses } from "@/db/schema";
+import { expenses, ingredients, stockTransactions } from "@/db/schema";
 import { requireOwner } from "@/lib/auth";
-import { convertToAed } from "@/lib/currency";
+import { failedCheck, must } from "@/lib/bottleGuards";
+import { BASE, convertToAed } from "@/lib/currency";
 import { ExpenseInput } from "@/lib/finance";
 import { getRates } from "@/lib/fx";
 import type { Done } from "@/lib/orderStore";
@@ -31,6 +32,35 @@ export async function saveExpense(input: unknown): Promise<Done> {
 export async function deleteExpense(id: string): Promise<Done> {
   await requireOwner();
   await getDb().delete(expenses).where(eq(expenses.id, String(id)));
+  revalidatePath("/finance");
+  return { ok: true };
+}
+
+/** Logs what a delivery cost, and its shipping when there was some. Undoing the delivery takes both out again. */
+export async function logDelivery({ transactionId, shippingAed }: { transactionId: string; shippingAed: number | null }): Promise<Done> {
+  await requireOwner();
+  if (shippingAed !== null && !(typeof shippingAed === "number" && shippingAed >= 0 && shippingAed <= 100_000_000)) return { ok: false, error: "Check the shipping amount." };
+  const db = getDb();
+  const [line] = await db.select().from(stockTransactions).where(eq(stockTransactions.id, String(transactionId)));
+  const undone = { ok: false as const, error: "This delivery was undone." };
+  if (line?.type !== "delivery" || !line.delivery) return { ok: false, error: "This delivery is no longer there." };
+  if (line.delivery.undone) return undone;
+  if (!line.delivery.paid) return { ok: false, error: "This delivery has no price." };
+  const [material] = await db.select({ name: ingredients.name }).from(ingredients).where(eq(ingredients.id, line.ingredientId));
+  const row = { date: new Date().toISOString().slice(0, 10), vendor: line.delivery.supplier, currency: BASE, refType: "delivery", refId: line.id, notes: material?.name ?? null };
+  const rows: (typeof expenses.$inferInsert)[] = [{ ...row, id: `delivery-${line.id}`, category: "materials", amount: line.delivery.paid, amountAed: line.delivery.paid }];
+  if (shippingAed) rows.push({ ...row, id: `delivery-${line.id}-shipping`, category: "shipping_customs", amount: shippingAed, amountAed: shippingAed });
+  try {
+    await db.batch([
+      // An undo at the same moment holds the same line, so it comes wholly before or after.
+      db.select({ id: stockTransactions.id }).from(stockTransactions).where(eq(stockTransactions.id, line.id)).for("update"),
+      must(sql`EXISTS (SELECT 1 FROM ${stockTransactions} AS t WHERE t.id = ${line.id} AND t.delivery->>'undone' IS NULL)`),
+      db.insert(expenses).values(rows).onConflictDoNothing(),
+    ]);
+  } catch (err) {
+    if (failedCheck(err)) return undone;
+    throw err;
+  }
   revalidatePath("/finance");
   return { ok: true };
 }

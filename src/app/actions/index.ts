@@ -141,6 +141,7 @@ import {
   formulas,
   ingredients,
   settings,
+  expenses,
   stockTransactions,
   type Component,
   type SupplierOffer,
@@ -564,6 +565,7 @@ export async function undoDelivery(transactionId: string): Promise<{ ok: true } 
       }),
       db.update(ingredients).set({ ...back, stockG: left, updatedAt: new Date() }).where(eq(ingredients.id, ingredientId)),
       db.update(stockTransactions).set({ delivery: { ...delivery, undone: true } }).where(eq(stockTransactions.id, line.id)),
+      db.delete(expenses).where(and(eq(expenses.refType, "delivery"), eq(expenses.refId, line.id))),
     ]);
   } catch (err) {
     if (/division by zero/.test(`${err} ${(err as Error).cause ?? ""}`)) return already;
