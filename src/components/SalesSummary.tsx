@@ -30,7 +30,7 @@ function SalesTable({ orders, by, title, first, note }: { orders: OrderFull[]; b
         <p className="mt-1 text-[12px] text-dim">{note}</p>
       </div>
       {sales.length === 0 ? <Empty>No delivered orders yet.</Empty> : (
-        <TableWrap>
+        <TableWrap columns={`sales-${by}`}>
           <thead><tr>{th("name", first)}{th("bottles", "Bottles", wide)}{th("sales", "Sales", right)}{th("cost", "Bottle cost", wide)}{th("profit", "Profit", right)}</tr></thead>
           <tbody>
             {rows.map((r) => (

@@ -71,7 +71,7 @@ export function BottleStock({ lots, orders, otherMoves, today }: { lots: Lot[]; 
         <Refusal>{removal.error}</Refusal>
         <PinBar title="Bottles by batch" search={query} onSearch={search} placeholder={SEARCH}>
         {shown.length === 0 ? <Empty>{needle ? "No matching bottles." : lots.length ? "No bottles left." : "No bottles yet. Record a batch in Production first."}</Empty> : (
-          <TableWrap>
+          <TableWrap columns="bottles">
             <thead><tr>{bottles.th("name", "Perfume")}{bottles.th("made", "Made", right)}{bottles.th("sold", "Sold", right)}{bottles.th("waiting", "On orders", right)}{bottles.th("other", "Other", right)}{bottles.th("left", "Left", right)}{bottles.th("ready", "Ready", { className: "!pl-6" })}{bottles.th("value", "Value", right)}<Th align="right"><span className="sr-only">Actions</span></Th></tr></thead>
             <tbody>
               {bottles.rows.map((l) => (
@@ -104,7 +104,7 @@ export function BottleStock({ lots, orders, otherMoves, today }: { lots: Lot[]; 
         <h2 className={heading}>Gifts, testers and other</h2>
         <Refusal>{error}</Refusal>
         {otherMoves.length === 0 ? <Empty>Bottles that were given away, used as testers, damaged, or sold before you kept orders here are listed in this place.</Empty> : (
-          <TableWrap>
+          <TableWrap columns="gifts">
             <thead><tr>{others.th("name", "Perfume")}{others.th("date", "Date")}{others.th("reason", "Reason")}{others.th("note", "Note")}{others.th("units", "Bottles", right)}<Th align="right"><span className="sr-only">Undo</span></Th></tr></thead>
             <tbody>
               {others.rows.map((m) => {

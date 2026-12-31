@@ -36,7 +36,7 @@ export function CustomersPanel({ customers, orders, adding, onAdded }: { custome
       <Refusal>{error}</Refusal>
       <PinBar title="Customers" search={query} onSearch={search} placeholder={SEARCH}>
       {shown.length === 0 ? <Empty>{customers.length ? "No matching customers." : `No customers yet.${can("orders", "edit") ? " Add one here, or while you write an order." : ""}`}</Empty> : (
-        <TableWrap>
+        <TableWrap columns="customers">
           <thead><tr>{th("name", "Customer")}{th("orders", "Orders", { align: "right" })}{th("last", "Last order", { align: "right", className: "max-sm:hidden" })}<Th align="right"><span className="sr-only">Actions</span></Th></tr></thead>
           <tbody>
             {rows.map((c) => {

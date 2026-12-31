@@ -664,7 +664,7 @@ export function LibraryClient({
             })}
           </div>
         ) : (
-          <TableWrap fit tableClassName="!min-w-[760px]">
+          <TableWrap columns="library" fit tableClassName="!min-w-[760px]">
             <thead>
               <tr>
                 {selecting && (

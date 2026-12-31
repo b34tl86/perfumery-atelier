@@ -1,13 +1,15 @@
 "use client";
 
 import Link from "next/link";
-import React, { useRef, useState, type ReactNode } from "react";
+import React, { useId, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
-import { boxFigure, fromShown } from "@/lib/currency";
+import { boxFigure, fromShown, shownCode } from "@/lib/currency";
 import { shownNumber } from "@/lib/format";
 import { asToast, asWindow, blend, settle, sliding, wiping } from "@/lib/motion";
+import { headingsOf, type Heading } from "@/lib/tableColumns";
 import { usePin } from "@/lib/usePin";
 import { useBenchPrefs } from "./bench-prefs";
+import { setHidden, useHidden } from "./column-store";
 
 /** A link, or the same text without one for somebody who may not open the page. */
 export function MaybeLink({ href, ...rest }: Omit<React.ComponentProps<typeof Link>, "href"> & { href: string | undefined }) {
@@ -820,25 +822,61 @@ export function Empty({ children }: { children: ReactNode }) {
   return <div className="px-3 py-8 text-center text-xs text-mute">{children}</div>;
 }
 
+/** A column a narrow screen has no room for is not offered there either. */
+const roomFor = (className: string) =>
+  className.includes("max-sm:hidden") ? "max-sm:hidden" : className.includes("lg:table-cell") ? "max-lg:hidden" : className.includes("sm:table-cell") ? "max-sm:hidden" : "";
+
+/** The button above a table to choose its columns. */
+function ColumnMenu({ table, headings, hidden }: { table: string; headings: Heading[]; hidden: string[] }) {
+  const off = headings.filter(({ id }) => hidden.includes(id)).length;
+  return (
+    <div className={`mb-2 flex justify-end print:hidden ${table === "sheet" ? "px-[18px]" : ""}`}>
+      <MoreMenu label={off ? `Columns, ${off} hidden` : "Columns"}>
+        {/* Several can be ticked before the menu closes. */}
+        <div role="group" aria-label="Columns to show" className="max-h-[50vh] overflow-y-auto" onClick={(e) => e.stopPropagation()}>
+          {headings.map(({ id, label, className }) => (
+            <label key={id} className={`${menuItem} mb-0 flex cursor-pointer items-center gap-2.5 pointer-coarse:min-h-11 ${roomFor(className)}`}>
+              <input type="checkbox" className="!w-4 shrink-0" checked={!hidden.includes(id)} onChange={(e) => setHidden(table, e.target.checked ? hidden.filter((h) => h !== id) : [...hidden, id])} />
+              <span className="flex-1 whitespace-nowrap">{label}</span>
+            </label>
+          ))}
+        </div>
+        {off > 0 && <button type="button" className={`${menuItem} border-t border-ink-700`} onClick={() => setHidden(table, [])}>Show all columns</button>}
+      </MoreMenu>
+    </div>
+  );
+}
+
 /**
  * Table primitives — dense rows, headings that stay in view while the page
  * scrolls, and sideways scroll when a table is wider than its place. A box that
  * scrolls sideways also catches sticky headings, so it is one only when it has
  * to be; the headings are then moved along by globals.css. See PinBar for lists.
+ *
+ * With `columns`, a name of its own, a table lets people choose its columns. Each
+ * row must have a cell for every heading, or one cell with a colSpan.
  */
 export function TableWrap({
   children,
   fit = false,
   className = "",
   tableClassName = "",
+  // Formula and accord sheets are one kind of table, so they share a choice.
+  columns = tableClassName === "sheet" ? "sheet" : undefined,
 }: {
   children: ReactNode;
+  columns?: string;
   fit?: boolean;
   className?: string;
   /** For the table itself; className is for the scrolling box around it. */
   tableClassName?: string;
 }) {
   const outer = useRef<HTMLDivElement>(null);
+  const id = useId();
+  const hidden = useHidden(columns ?? "");
+  const headings = columns ? headingsOf(children, shownCode()) : [];
+  // The least width a table asks for is for all its columns.
+  const off = headings.filter((h) => hidden.includes(h.id));
   React.useEffect(() => settle(outer.current), []);
   usePin(outer, (el, line) => {
     const table = el.querySelector("table")!;
@@ -853,11 +891,15 @@ export function TableWrap({
     el.style.setProperty("--pin-y", `${Math.min(Math.max(0, line - top), Math.max(0, height - head))}px`);
   });
   return (
+    <>
+    {columns && headings.length > 0 && <ColumnMenu table={columns} headings={headings} hidden={hidden} />}
+    {off.length > 0 && <style>{`${off.map(({ at }) => `[data-columns="${id}"]>*>tr>:nth-child(${at}):not([colspan])`).join()}{display:none!important}`}</style>}
     <div ref={outer} data-arriving="" className="pin-table min-w-0 max-w-full">
       <div data-table-box className={`relative max-w-full overflow-x-auto ${className}`}>
-        <table className={`w-full border-collapse text-xs ${fit ? "min-w-0" : "min-w-max"} ${tableClassName}`}>{children}</table>
+        <table data-columns={columns && id} className={`w-full border-collapse text-xs ${fit ? "min-w-0" : "min-w-max"} ${off.length ? tableClassName.replace(/!min-w-\S+/, "") : tableClassName}`}>{children}</table>
       </div>
     </div>
+    </>
   );
 }
 

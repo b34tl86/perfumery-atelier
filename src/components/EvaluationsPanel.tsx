@@ -142,7 +142,7 @@ export function EvaluationsPanel({
       {evaluations.length === 0 ? (
         <Empty>No assessments logged.</Empty>
       ) : (
-        <TableWrap>
+        <TableWrap columns="evaluations">
           <thead>
             <tr>
               <Th>Date</Th>

@@ -5,7 +5,7 @@
  */
 export const LAYOUT_COOKIE = "layout";
 const PREFIX = "atelier:";
-const LAYOUT_KEY = /^atelier:([a-z-]+-(?:view|count|compact-rows|collapsed))$/;
+const LAYOUT_KEY = /^atelier:([a-z-]+-(?:view|count|columns|compact-rows|collapsed))$/;
 
 export type SavedLayout = Record<string, string>;
 

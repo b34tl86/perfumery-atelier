@@ -294,6 +294,7 @@ Every list is made the same way, and a new one starts from `useListTable` and `N
 - **Headings** sort, with an arrow on the one in use. Only a column that has no order, such as actions, has a plain heading.
 - **First column:** a 34px plate with an icon, the name at 14.5px, and one small mono line under it for the code, size or type.
 - **Other columns:** figures at 12.5px in Geist Mono to the right, dates at 12px in Mute, categories in an ID tag and states in a chip.
+- **Columns:** give `TableWrap` a `columns` name of its own, and people can choose which columns to see. The first stays.
 - **Around it:** one `.ov-card`, with the search bar in `m-toolbar`, a `PinBar` around the table and the page buttons under it. A short summary has no search.
 
 ### Navigation

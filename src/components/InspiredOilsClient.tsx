@@ -517,7 +517,7 @@ export function InspiredOilsClient({
             })}
           </div>
           ) : (
-          <TableWrap fit tableClassName="!min-w-[680px]">
+          <TableWrap columns="oils" fit tableClassName="!min-w-[680px]">
             <thead>
               <tr>
                 {selecting && (
