@@ -151,7 +151,12 @@ export function ProductionClient({
     const batch = deleteTarget;
     setIsDeleting(true);
     try {
-      await deleteBatchDirect(batch.id);
+      const res = await deleteBatchDirect(batch.id);
+      if (!res.ok) {
+        setDeleteTarget(null);
+        setMarkError({ id: batch.id, text: res.error });
+        return;
+      }
       setUndoToast({
         batch,
         message: `Deleted batch ${batch.code}`,

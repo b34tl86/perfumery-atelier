@@ -108,6 +108,18 @@ const EXPECTED: Record<string, Record<string, string>> = {
   },
   "lookupOrder.ts": { saveLookupOrder: "settings edit" },
   "materialLists.ts": { addListName: "settings edit", keepListNames: "settings edit", changeListName: "settings edit", removeListName: "settings full" },
+  "orders.ts": {
+    connectBottles: "owner",
+    recordBottles: "owner",
+    undoBottles: "owner",
+    saveOrder: "owner",
+    setDelivered: "owner",
+    setPaid: "owner",
+    cancelOrder: "owner",
+    saveCustomer: "owner",
+    deleteCustomer: "owner",
+    saveSellingPrice: "owner",
+  },
   "perfume.ts": { findPerfume: "formulas edit | oils edit", findPerfumePhotos: "formulas edit | oils edit" },
   "photo.ts": {
     findShopPhoto: "materials edit",
