@@ -100,7 +100,9 @@ Settings → **Users**, which only the superadmin sees:
 - **Invite someone:** type an email, choose what they may do, and send them the
   link yourself; the app sends no email. The link is shown once, works once, and
   lasts 72 hours. A new link for the same email stops the older one.
-- **Manage** a person: name, email, permissions, the two-step rule, a password
+- **Edit permissions** of a person: a level for each module, below. It counts from
+  their next click.
+- **Manage** a person: name, email, the two-step rule, a password
   reset link, reset two-step, sign out everywhere, switch off and on, delete.
   Deleting an account keeps the person's work.
 

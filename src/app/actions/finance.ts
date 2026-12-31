@@ -4,7 +4,7 @@ import { eq, sql } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
 import { getDb } from "@/db";
 import { expenses, ingredients, stockTransactions } from "@/db/schema";
-import { requireOwner } from "@/lib/auth";
+import { requireAccess } from "@/lib/auth";
 import { failedCheck, must } from "@/lib/bottleGuards";
 import { BASE, convertToAed } from "@/lib/currency";
 import { ExpenseInput } from "@/lib/finance";
@@ -12,11 +12,11 @@ import { getRates } from "@/lib/fx";
 import { houseToday } from "@/lib/orders";
 import type { Done } from "@/lib/orderStore";
 
-/* What the business spends is the owner's alone. */
+/* What the business spends. */
 
 /** Adds an expense, or saves one again. The amount becomes AED here, at today's rate, and stays that until the amount is changed. */
 export async function saveExpense(input: unknown): Promise<Done> {
-  await requireOwner();
+  await requireAccess("finance", "edit");
   const read = ExpenseInput.safeParse(input);
   if (!read.success) return { ok: false, error: "Check the date, and enter an amount above 0." };
   const { id, isNew, ...e } = read.data;
@@ -31,7 +31,7 @@ export async function saveExpense(input: unknown): Promise<Done> {
 }
 
 export async function deleteExpense(id: string): Promise<Done> {
-  await requireOwner();
+  await requireAccess("finance", "full");
   await getDb().delete(expenses).where(eq(expenses.id, String(id)));
   revalidatePath("/finance");
   return { ok: true };
@@ -39,7 +39,7 @@ export async function deleteExpense(id: string): Promise<Done> {
 
 /** Logs what a delivery cost, and its shipping when there was some. Undoing the delivery takes both out again. */
 export async function logDelivery({ transactionId, shippingAed }: { transactionId: string; shippingAed: number | null }): Promise<Done> {
-  await requireOwner();
+  await requireAccess("finance", "edit");
   if (shippingAed !== null && !(typeof shippingAed === "number" && shippingAed >= 0 && shippingAed <= 100_000_000)) return { ok: false, error: "Check the shipping amount." };
   const db = getDb();
   const [line] = await db.select().from(stockTransactions).where(eq(stockTransactions.id, String(transactionId)));

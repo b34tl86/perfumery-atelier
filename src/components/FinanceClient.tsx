@@ -8,6 +8,7 @@ import { amount, costMoney, exportAmount, exportPlaces, money, profitMoney, show
 import { exportRows, type Column } from "@/lib/export";
 import { byCategory, CATEGORIES, moneyBack, monthlyProfit, returnByPerfume, type Category, type MonthRow, type shelfValue } from "@/lib/finance";
 import { CHANNELS, dayName, isSale, monthName, orderedOf, orderNumber, orderTotals, salesBy, type OrderFull } from "@/lib/orders";
+import { useCan } from "./bench-prefs";
 import { ExpenseWindow } from "./ExpenseWindow";
 import { Return } from "./LotBack";
 import { NameCell, perfumeIcon, useListTable } from "./ListTable";
@@ -82,6 +83,7 @@ type Shelf = ReturnType<typeof shelfValue>;
 type Opened = { expense: Expense } | { expense: null; start?: { category: Category; notes: string } };
 
 export function FinanceClient({ expenses, orders, lots, shelf }: { expenses: Expense[]; orders: OrderFull[]; lots: Lot[]; shelf: Shelf }) {
+  const canEdit = useCan()("finance", "edit");
   const [opened, setOpened] = useState<Opened | null>(null);
   const back = moneyBack(expenses, orders);
   const months = monthlyProfit(expenses, orders);
@@ -109,7 +111,7 @@ export function FinanceClient({ expenses, orders, lots, shelf }: { expenses: Exp
               {file("Expenses", expenses, EXPENSE_COLUMNS)}
               {file("Monthly profit", months, MONTH_COLUMNS)}
             </MoreMenu>
-            <Button variant="primary" size="md" onClick={() => setOpened({ expense: null })}>Add expense</Button>
+            {canEdit && <Button variant="primary" size="md" onClick={() => setOpened({ expense: null })}>Add expense</Button>}
           </>
         }
       />
@@ -128,7 +130,7 @@ export function FinanceClient({ expenses, orders, lots, shelf }: { expenses: Exp
             <span className="num shrink-0 text-[14px] font-medium text-bright">{percent(back.percent)}</span>
           </div>
         )}
-        {expenses.length === 0 && (
+        {canEdit && expenses.length === 0 && (
           <div className="flex flex-wrap items-center justify-between gap-3">
             <p className="max-w-[60ch] text-[13px] text-dim">Atelier does not know what you spent before today. Add it first, or this will look better than it is.</p>
             <Button type="button" onClick={() => setOpened({ expense: null, start: { category: "materials", notes: "Spent before Atelier" } })}>Add what you already spent</Button>
@@ -225,6 +227,7 @@ const Figure = ({ name, children }: { name: string; children: ReactNode }) => (
 const SEARCH = "Vendor or note";
 
 function ExpenseList({ expenses, onEdit }: { expenses: Expense[]; onEdit: (e: Expense) => void }) {
+  const can = useCan();
   const [query, setQuery] = useState("");
   const [category, setCategory] = useState<Category | "all">("all");
   const [dates, setDates] = useState<Dates>("all");
@@ -240,8 +243,8 @@ function ExpenseList({ expenses, onEdit }: { expenses: Expense[]; onEdit: (e: Ex
   const totals = byCategory(shown);
   const actions = (e: Expense) => (
     <span className="flex justify-end gap-2">
-      <Button type="button" aria-label={`Edit ${CATEGORIES[e.category]}, ${typed(e)}`} onClick={() => onEdit(e)}>Edit</Button>
-      <MoreMenu about={`More for ${CATEGORIES[e.category]}, ${dayName(e.date)}`}><button type="button" className={`${menuItem} !text-danger`} onClick={() => setDeleting(e)}>Delete expense</button></MoreMenu>
+      {can("finance", "edit") && <Button type="button" aria-label={`Edit ${CATEGORIES[e.category]}, ${typed(e)}`} onClick={() => onEdit(e)}>Edit</Button>}
+      {can("finance", "full") && <MoreMenu about={`More for ${CATEGORIES[e.category]}, ${dayName(e.date)}`}><button type="button" className={`${menuItem} !text-danger`} onClick={() => setDeleting(e)}>Delete expense</button></MoreMenu>}
     </span>
   );
   return (
@@ -263,7 +266,7 @@ function ExpenseList({ expenses, onEdit }: { expenses: Expense[]; onEdit: (e: Ex
       </div>
       <Refusal>{error}</Refusal>
       <PinBar title="Expenses" search={query} onSearch={search} placeholder={SEARCH}>
-      {shown.length === 0 ? <Empty>{expenses.length === 0 ? "No expenses yet. Press Add expense to write the first one." : "No matching expenses."}</Empty> : (
+      {shown.length === 0 ? <Empty>{expenses.length === 0 ? `No expenses yet.${can("finance", "edit") ? " Press Add expense to write the first one." : ""}` : "No matching expenses."}</Empty> : (
         <>
           <p className="pb-3 text-[13px] text-dim">
             <span className="text-bright">{`${shown.length} ${shown.length === 1 ? "expense" : "expenses"}, ${money(totals.reduce((n, t) => n + t.total, 0))}`}</span>

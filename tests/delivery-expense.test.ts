@@ -10,7 +10,7 @@ const stub = (name: string, exports: object) => {
   const file = require.resolve(name);
   require.cache[file] = { id: file, filename: file, loaded: true, exports } as NodeJS.Module;
 };
-stub("../src/lib/auth", { requireOwner: async () => ({}) });
+stub("../src/lib/auth", { requireAccess: async () => ({}) });
 stub("../src/app/actions/index", {});
 stub("../src/components/Modal", { Modal: ({ children }: { children: React.ReactNode }) => children });
 /* eslint-disable @typescript-eslint/no-require-imports */
@@ -77,12 +77,12 @@ test("a shipping amount that is no amount is refused", async () => {
 });
 
 const h = React.createElement;
-const shown = (owner: boolean, paid: number | "") =>
-  renderToStaticMarkup(h(BenchPrefsProvider, { value: DEFAULT_BENCH_PREFS, permissions: parsePermissions(null), owner, children: h(ExpenseChoice, { id: "x", paid, log: true, shipping: "", onChange() {} }) }));
-test("only the owner sees anything about expenses, once there is a price", () => {
-  assert.match(shown(true, 120), /Also log as expense[\s\S]*Shipping and customs/);
-  assert.equal(shown(true, ""), "");
-  assert.equal(shown(false, 120), "");
+const shown = (finance: string, paid: number | "") =>
+  renderToStaticMarkup(h(BenchPrefsProvider, { value: DEFAULT_BENCH_PREFS, permissions: parsePermissions({ finance }), children: h(ExpenseChoice, { id: "x", paid, log: true, shipping: "", onChange() {} }) }));
+test("only somebody who may add expenses sees anything about them, once there is a price", () => {
+  assert.match(shown("edit", 120), /Also log as expense[\s\S]*Shipping and customs/);
+  assert.equal(shown("edit", ""), "");
+  assert.equal(shown("view", 120), "");
   const material = { id: "m", name: "M", stockG: 0, pricePerG: 0, lotNumber: null, expiryDate: null, suppliers: [] } as unknown as Ingredient;
   assert.ok(renderToStaticMarkup(h(ReceiveWindow, { items: [{ material, expectedG: 5, supplier: null, keepsRest: false }], onReceived() {}, onClose() {} })).includes("Grams received"));
 });

@@ -8,7 +8,7 @@ test("anything missing or unreadable is no access", () => {
   }
   const p = parsePermissions('{"formulas":"view","materials":"edit","other":"edit"}');
   assert.deepEqual([allows(p, "formulas", "view"), allows(p, "formulas", "edit"), allows(p, "materials", "view"), allows(p, "shopping", "view")], [true, false, true, false]);
-  assert.equal(Object.keys(p).length, 10, "unknown modules are dropped, missing ones are none");
+  assert.equal(Object.keys(p).length, 12, "unknown modules are dropped, missing ones are none");
 });
 
 test("each level includes the ones before it", () => {
@@ -18,9 +18,10 @@ test("each level includes the ones before it", () => {
 });
 
 test("the modules, and what an invitation starts with", () => {
-  assert.deepEqual(MODULES.map((m) => m.key), ["materials", "shopping", "oils", "formulas", "accords", "evaluations", "production", "labels", "feeds", "settings"]);
-  assert.equal(INVITE_DEFAULT.settings, "none");
-  assert.ok(MODULES.filter((m) => m.key !== "settings").every((m) => INVITE_DEFAULT[m.key] === "view"));
+  assert.deepEqual(MODULES.map((m) => m.key), ["materials", "shopping", "oils", "formulas", "accords", "evaluations", "production", "labels", "orders", "finance", "feeds", "settings"]);
+  const closed = ["settings", "orders", "finance"];
+  assert.ok(MODULES.every((m) => INVITE_DEFAULT[m.key] === (closed.includes(m.key) ? "none" : "view")), "customers and money are given on purpose");
+  assert.equal(allows(parsePermissions('{"materials":"full","settings":"full"}'), "orders", "view"), false, "an account from before Orders does not get it by itself");
 });
 
 test("one module shows only what it needs of another", () => {

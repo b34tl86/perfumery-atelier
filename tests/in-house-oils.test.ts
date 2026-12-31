@@ -71,6 +71,7 @@ stub("../src/db/queries", {
   getBenchData: async () => ({ ingredients: [], accords: [], formulas: [formula], settings: { ...days, alcoholPricePerG: 0, defaultTargetVolume: 50 } }),
   listDeleted: async () => ({ materials: [], formulas: [], accords: [], inspiredOils: oils, bottles: [] }), listMaterialUses: async () => ({ formulas: [], accords: [], oils, made: [] }),
 });
+stub("../src/lib/orderStore", { readReturns: async () => ({}) });
 for (const c of ["InspiredOilsClient", "LabelsClient", "DeletedClient"]) stub(`../src/components/${c}`, { [c]: () => null });
 /* eslint-disable @typescript-eslint/no-require-imports */
 const props = async (page: string) => ((await require(`../src/app/${page}/page`).default()) as ReactElement<Record<string, unknown>>).props;

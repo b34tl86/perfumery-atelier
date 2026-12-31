@@ -7,6 +7,7 @@ import type { BottleMove } from "@/db/schema";
 import type { Lot } from "@/lib/bottleLots";
 import { costMoney } from "@/lib/currency";
 import { dayName, REASONS, type OrderFull } from "@/lib/orders";
+import { useCan } from "./bench-prefs";
 import { NameCell, perfumeIcon, useListTable } from "./ListTable";
 import { Modal } from "./Modal";
 import { Field, localToday, Refusal } from "./OrderFields";
@@ -20,6 +21,9 @@ const heading = "text-[18px] font-medium tracking-[-0.01em] text-bright";
 
 /** Bottles by the batch they are from, and the ones that left without an order. */
 export function BottleStock({ lots, orders, otherMoves, today }: { lots: Lot[]; orders: OrderFull[]; otherMoves: BottleMove[]; today: string }) {
+  const can = useCan();
+  /** Correcting bottles is Production's or Inspired Oils' work, as it is there. */
+  const may = (l: Lot, need: "edit" | "full") => can(l.kind === "batch" ? "production" : "oils", need);
   const [show, setShow] = useState<"stock" | "all">("stock");
   const { busy, error, act } = useAct();
   const removal = useAct();
@@ -82,10 +86,10 @@ export function BottleStock({ lots, orders, otherMoves, today }: { lots: Lot[]; 
                   <Td align="right" mono className="text-[12.5px] text-bright">{costMoney(l.left * l.unitCostAed, l.unpriced)}</Td>
                   <Td align="right">
                     <span className="flex justify-end gap-2">
-                      {l.kind === "batch"
+                      {may(l, "edit") && (l.kind === "batch"
                         ? <LinkButton href={`/production?edit=${l.id}`} aria-label={`Edit ${l.name}, ${l.code}, ${l.volumeMl} ml`}>Edit</LinkButton>
-                        : <Button type="button" aria-label={`Edit ${l.name}, ${l.code}, ${l.volumeMl} ml`} onClick={() => setEditing(l)}>Edit</Button>}
-                      <MoreMenu about={`More for ${l.name}, ${l.code}, ${l.volumeMl} ml`}><button type="button" className={`${menuItem} !text-danger`} onClick={() => setDeleting(l)}>Delete bottles</button></MoreMenu>
+                        : <Button type="button" aria-label={`Edit ${l.name}, ${l.code}, ${l.volumeMl} ml`} onClick={() => setEditing(l)}>Edit</Button>)}
+                      {may(l, "full") && <MoreMenu about={`More for ${l.name}, ${l.code}, ${l.volumeMl} ml`}><button type="button" className={`${menuItem} !text-danger`} onClick={() => setDeleting(l)}>Delete bottles</button></MoreMenu>}
                     </span>
                   </Td>
                 </Tr>
@@ -112,7 +116,7 @@ export function BottleStock({ lots, orders, otherMoves, today }: { lots: Lot[]; 
                     <Td><IdTag>{REASONS[m.reason]}</IdTag></Td>
                     <Td className="max-w-[240px] truncate text-[13px] text-dim">{m.note}</Td>
                     <Td align="right" mono className="text-[12.5px] text-bright">{m.units}</Td>
-                    <Td align="right"><Button type="button" disabled={busy} aria-label={`Undo ${REASONS[m.reason]} of ${dayName(m.date, today)}`} onClick={() => act(() => undoBottles(m.id))}>Undo</Button></Td>
+                    <Td align="right">{can("orders", "edit") && <Button type="button" disabled={busy} aria-label={`Undo ${REASONS[m.reason]} of ${dayName(m.date, today)}`} onClick={() => act(() => undoBottles(m.id))}>Undo</Button>}</Td>
                   </Tr>
                 );
               })}

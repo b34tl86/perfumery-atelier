@@ -29,7 +29,7 @@ test("without returns nothing appears", () => {
   assert.equal(renderToStaticMarkup(React.createElement(LotBack, { back: undefined })), "");
 });
 
-test("only the owner's pages work it out", () => {
-  for (const page of ["production", "inspired-oils"]) assert.match(readFileSync(`src/app/${page}/page.tsx`, "utf8"), /isOwner\(user\) \? readReturns\(\) : undefined/, page);
+test("only who may see Finance gets it", () => {
+  for (const page of ["production", "inspired-oils"]) assert.match(readFileSync(`src/app/${page}/page.tsx`, "utf8"), /allows\(p, "finance", "view"\) \? readReturns\(\) : undefined/, page);
   for (const f of ["ProductionClient", "OilBottling"]) assert.match(readFileSync(`src/components/${f}.tsx`, "utf8"), /<LotBack[^>]* back=\{returns\?\.\[/, f);
 });

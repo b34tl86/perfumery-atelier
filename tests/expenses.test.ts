@@ -7,7 +7,7 @@ import { matches } from "./sql-matches";
 
 /* What the business spends: kept in AED at the rate of the day it was saved. */
 const auth = require.resolve("../src/lib/auth");
-require.cache[auth] = { id: auth, filename: auth, loaded: true, exports: { requireOwner: async () => ({}) } } as unknown as NodeJS.Module;
+require.cache[auth] = { id: auth, filename: auth, loaded: true, exports: { requireAccess: async () => ({}) } } as unknown as NodeJS.Module;
 /* eslint-disable-next-line @typescript-eslint/no-require-imports */
 const { saveExpense, deleteExpense } = require("../src/app/actions/finance") as typeof import("../src/app/actions/finance");
 

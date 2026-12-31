@@ -1,6 +1,7 @@
 "use client";
 
 import { Children, useSyncExternalStore, type ReactNode } from "react";
+import type { ModuleKey } from "@/lib/permissions";
 import { copyLayout, useFromLayout } from "./saved-layout";
 
 /**
@@ -17,8 +18,8 @@ export const TABLE_PAGES = {
   evaluations: "Evaluations", production: "Production", orders: "Orders", expenses: "Finance", feeds: "Feeds", deleted: "Deleted",
 } as const;
 export type TablePage = keyof typeof TABLE_PAGES;
-/** Those only the owner has. */
-export const OWNER_PAGES: readonly TablePage[] = ["orders", "expenses"];
+/** Those offered only to who may open them. */
+export const GIVEN_PAGES: Partial<Record<TablePage, ModuleKey>> = { orders: "orders", expenses: "finance" };
 /** Rows on a page until someone chooses, where the saved settings have no say. */
 export const START_ROWS = 25;
 export type CountedList = BenchList | `${TablePage}-rows`;

@@ -2,12 +2,13 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
 import React from "react";
-import { renderToStaticMarkup } from "react-dom/server";
+import { renderToStaticMarkup as drawBare } from "react-dom/server";
 import type { Expense } from "../src/db/schema";
 import type { Lot } from "../src/lib/bottleLots";
+import type { Permissions } from "../src/lib/permissions";
 import type { OrderFull } from "../src/lib/orders";
 
-/* What the owner sees on Finance, and that nobody else is offered it. */
+/* What the owner sees on Finance, and what somebody with less may do there. */
 const stub = (name: string, exports: object) => {
   const file = require.resolve(name);
   require.cache[file] = { id: file, filename: file, loaded: true, exports } as NodeJS.Module;
@@ -19,11 +20,14 @@ const { FinanceClient, EXPENSE_COLUMNS, datesOf } = require("../src/components/F
 const { Sidebar } = require("../src/components/Sidebar") as typeof import("../src/components/Sidebar");
 const { BenchPrefsProvider } = require("../src/components/bench-prefs") as typeof import("../src/components/bench-prefs");
 const { DEFAULT_BENCH_PREFS } = require("../src/lib/benchPrefs") as typeof import("../src/lib/benchPrefs");
-const { parsePermissions } = require("../src/lib/permissions") as typeof import("../src/lib/permissions");
+const { ALL_FULL, parsePermissions } = require("../src/lib/permissions") as typeof import("../src/lib/permissions");
 const { hasMoney } = require("../src/lib/currency") as typeof import("../src/lib/currency");
 const { toCsv } = require("../src/lib/export") as typeof import("../src/lib/export");
 
 const h = React.createElement;
+/** Drawn for somebody with these permissions; everything, unless said otherwise. */
+const as = (permissions: Permissions, node: React.ReactNode) => drawBare(h(BenchPrefsProvider, { value: DEFAULT_BENCH_PREFS, permissions, children: node }));
+const renderToStaticMarkup = (node: React.ReactNode) => as(ALL_FULL, node);
 const at = new Date("2026-12-30T00:00:00Z");
 const spent = (over: Partial<Expense> = {}): Expense => ({ id: "e1", date: "2026-12-29", category: "marketing", vendor: "Instagram", amount: 200, currency: "AED", amountAed: 200, vatAed: 0, refType: null, refId: null, notes: "Holiday advert", createdAt: at, updatedAt: at, ...over });
 const sale = { id: "o1", number: 7, date: "2026-12-20", customerId: null, channel: "instagram", status: "delivered", deliveredOn: "2026-12-21", paidOn: "2026-12-21", paymentMethod: "Cash", refundedOn: null, discountAed: 0, shippingAed: 0, vatAed: 0, notes: null, createdAt: at, updatedAt: at, customer: null,
@@ -87,10 +91,15 @@ test("dates can be this month, last month, this year or any two days", () => {
   assert.deepEqual(datesOf("all", "2027-01-15"), ["", ""]);
 });
 
-test("only the owner is offered Finance, after Orders", () => {
-  const menu = (owner: boolean) => renderToStaticMarkup(h(BenchPrefsProvider, { value: DEFAULT_BENCH_PREFS, permissions: parsePermissions(null), owner, children: h(Sidebar, { counts: { materials: 0, accords: 0, formulas: 0, inspiredOils: 0, toBuy: 0 }, user: "A", note: null }) }));
-  assert.match(words(menu(true)), /Sell Orders Finance/);
-  assert.doesNotMatch(menu(false), /finance/i);
-  assert.match(readFileSync("src/components/PaletteProvider.tsx", "utf8"), /label: "Finance"[^}]*owner: true/);
-  assert.match(readFileSync("src/components/SettingsClient.tsx", "utf8"), /OWNER_PAGES\.includes\(page\)/);
+test("Finance is offered to who may open it, and changed by who may do so", () => {
+  const menu = (saved: object) => as(parsePermissions(saved), h(Sidebar, { counts: { materials: 0, accords: 0, formulas: 0, inspiredOils: 0, toBuy: 0 }, user: "A", note: null }));
+  assert.match(words(menu({ orders: "view", finance: "view" })), /Sell Orders Finance/);
+  assert.doesNotMatch(menu({ orders: "full" }), /finance/i);
+  assert.match(readFileSync("src/components/PaletteProvider.tsx", "utf8"), /label: "Finance"[^}]*module: "finance"/);
+  const seen = (level: string, expenses = [spent()]) => words(as(parsePermissions({ finance: level }), h(FinanceClient, { expenses, orders: [], lots: [], shelf: { ...NONE, total: 0, unpriced: NONE } })));
+  assert.doesNotMatch(seen("view"), /Add expense| Edit |Delete expense/);
+  assert.doesNotMatch(seen("view", []), /Add what you already spent|Press Add expense/);
+  assert.match(seen("edit"), /Add expense[\s\S]* Edit /);
+  assert.doesNotMatch(seen("edit"), /Delete expense/);
+  assert.match(seen("full"), /Delete expense/);
 });

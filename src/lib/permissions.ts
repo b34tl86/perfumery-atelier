@@ -15,6 +15,8 @@ export const MODULES = [
   { key: "evaluations", label: "Evaluations" },
   { key: "production", label: "Production" },
   { key: "labels", label: "Labels" },
+  { key: "orders", label: "Orders" },
+  { key: "finance", label: "Finance" },
   { key: "feeds", label: "Feeds" },
   { key: "settings", label: "Settings" },
 ] as const satisfies { key: string; label: string }[];
@@ -31,7 +33,8 @@ const each = (level: (key: ModuleKey) => Level) =>
   Object.fromEntries(MODULES.map(({ key }) => [key, level(key)])) as Permissions;
 
 export const ALL_FULL: Permissions = each(() => "full");
-export const INVITE_DEFAULT: Permissions = each((key) => (key === "settings" ? "none" : "view"));
+/** Settings, customers and money are only given on purpose. */
+export const INVITE_DEFAULT: Permissions = each((key) => (["settings", "orders", "finance"].includes(key) ? "none" : "view"));
 
 /** Reads saved permissions, as JSON text or an object. Anything missing or unreadable is no access. */
 export function parsePermissions(saved: unknown): Permissions {
@@ -50,6 +53,14 @@ export function parsePermissions(saved: unknown): Permissions {
 export const allows = (p: Permissions, module: ModuleKey, need: Need): boolean =>
   LEVELS.indexOf(p[module]) >= LEVELS.indexOf(need);
 
+/** Somebody's permissions in a line, for the list of people. */
+export function accessOf(p: Permissions): string {
+  const names = (level: Level) => MODULES.filter(({ key }) => p[key] === level).map(({ label }) => label);
+  if (names("none").length === MODULES.length) return "No access yet.";
+  if (names("full").length === MODULES.length) return "Full access to everything.";
+  return ([["View", "view"], ["Edit", "edit"], ["Full", "full"]] as const).flatMap(([word, level]) => (names(level).length ? `${word}: ${names(level).join(", ")}.` : [])).join(" ");
+}
+
 /** What opening one module also shows of others. Evaluations and Settings show names only. */
 export const SHOWS: Record<ModuleKey, ModuleKey[]> = {
   materials: [],
@@ -60,6 +71,9 @@ export const SHOWS: Record<ModuleKey, ModuleKey[]> = {
   evaluations: ["formulas", "accords"],
   production: ["formulas", "accords", "materials", "oils"],
   labels: [],
+  // Both name perfumes and what they cost, but open nothing else about them. PermissionGrid says so.
+  orders: [],
+  finance: [],
   feeds: [],
   settings: ["materials", "accords"],
 };

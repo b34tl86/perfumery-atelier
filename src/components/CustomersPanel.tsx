@@ -5,6 +5,7 @@ import { useState } from "react";
 import { deleteCustomer, saveCustomer } from "@/app/actions/orders";
 import type { Customer } from "@/db/schema";
 import { dayName, groupBy, type OrderFull } from "@/lib/orders";
+import { useCan } from "./bench-prefs";
 import { NameCell, useListTable } from "./ListTable";
 import { Modal } from "./Modal";
 import { Field, Refusal } from "./OrderFields";
@@ -16,6 +17,7 @@ const SEARCH = "Name, phone or email";
 const initials = (name: string) => name.split(/\s+/).filter(Boolean).slice(0, 2).map((w) => [...w][0].toUpperCase()).join("");
 
 export function CustomersPanel({ customers, orders, adding, onAdded }: { customers: Customer[]; orders: OrderFull[]; /** The page's own button was pressed. */ adding: boolean; onAdded: () => void }) {
+  const can = useCan();
   const [query, setQuery] = useState("");
   const [editing, setEditing] = useState<Customer | null>(null);
   const [deleting, setDeleting] = useState<Customer | null>(null);
@@ -33,7 +35,7 @@ export function CustomersPanel({ customers, orders, adding, onAdded }: { custome
       </div>
       <Refusal>{error}</Refusal>
       <PinBar title="Customers" search={query} onSearch={search} placeholder={SEARCH}>
-      {shown.length === 0 ? <Empty>{customers.length ? "No matching customers." : "No customers yet. Add one here, or while you write an order."}</Empty> : (
+      {shown.length === 0 ? <Empty>{customers.length ? "No matching customers." : `No customers yet.${can("orders", "edit") ? " Add one here, or while you write an order." : ""}`}</Empty> : (
         <TableWrap>
           <thead><tr>{th("name", "Customer")}{th("orders", "Orders", { align: "right" })}{th("last", "Last order", { align: "right", className: "max-sm:hidden" })}<Th align="right"><span className="sr-only">Actions</span></Th></tr></thead>
           <tbody>
@@ -46,8 +48,8 @@ export function CustomersPanel({ customers, orders, adding, onAdded }: { custome
                   <Td align="right" mono className="text-[12px] text-mute max-sm:hidden">{on ? dayName(on) : "—"}</Td>
                   <Td align="right">
                     <span className="flex justify-end gap-2">
-                      <Button type="button" aria-label={`Edit ${c.name}`} onClick={() => setEditing(c)}>Edit</Button>
-                      <MoreMenu about={`More for ${c.name}`}><button type="button" className={`${menuItem} !text-danger`} onClick={() => setDeleting(c)}>Delete customer</button></MoreMenu>
+                      {can("orders", "edit") && <Button type="button" aria-label={`Edit ${c.name}`} onClick={() => setEditing(c)}>Edit</Button>}
+                      {can("orders", "full") && <MoreMenu about={`More for ${c.name}`}><button type="button" className={`${menuItem} !text-danger`} onClick={() => setDeleting(c)}>Delete customer</button></MoreMenu>}
                     </span>
                   </Td>
                 </Tr>
