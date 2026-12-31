@@ -12,7 +12,7 @@ const move = (units: number, over = {}) => ({ id: "m", lotKind: "batch", lotId: 
 const order = (qty: number, price: number, over: Partial<OrderFull> = {}, moves = [move(qty)]) =>
   ({ id: "o", channel: "direct", status: "delivered", deliveredOn: "2026-12-12", paidOn: "2026-12-12", refundedOn: null, discountAed: 0, shippingAed: 0, vatAed: 0,
     items: [{ id: "i1", perfumeKind: "formula", perfumeId: "f1", label: "Fougère", volumeMl: 50, qty, unitPriceAed: price, moves }], ...over }) as unknown as OrderFull;
-const lot = (over: Partial<Lot> = {}) => ({ kind: "batch", id: "b1", perfumeKind: "formula", perfumeId: "f1", name: "Fougère Study", volumeMl: 50, made: 10, left: 6, unitCostAed: 60, unpriced: 0, ...over }) as Lot;
+const lot = (over: Partial<Lot> = {}) => ({ kind: "batch", id: "b1", perfumeKind: "formula", perfumeId: "f1", name: "Fougère Study", volumeMl: 50, made: 10, left: 6, soldBefore: 0, unitCostAed: 60, unpriced: 0, ...over }) as Lot;
 const near = (a: number | null, b: number) => assert.ok(a !== null && Math.abs(a - b) < 1e-9, `${a} is ${b}`);
 
 test("1,000 spent and 400 collected is 40% back with 600 to go", () => {
@@ -82,6 +82,21 @@ test("only delivered bottles of that batch bring something back, less their shar
   assert.deepEqual(lotReturn(lot(), [order(4, 100, { status: "open", deliveredOn: null })]), { sold: 0, revenue: 0, roi: null });
   assert.equal(lotReturn(lot({ unitCostAed: 0 }), [order(4, 100)]).roi, null);
   assert.equal(lotReturn(lot({ kind: "oil_run" }), [order(4, 100)]).sold, 0, "a run with the same id is another lot");
+});
+test("bottles sold before Atelier count as sold, but not as a cost that brought nothing back", () => {
+  const old = lot({ soldBefore: 6, left: 2 });
+  assert.equal(lotReturn(old, [order(2, 230)]).sold, 8);
+  near(lotReturn(old, [order(2, 230)]).roi, 460 / 240);
+  assert.deepEqual(lotReturn(old, []), { sold: 6, revenue: 0, roi: null });
+  const [row] = returnByPerfume([order(2, 230)], [old]);
+  assert.deepEqual([row.made, row.sold], [10, 8]);
+  near(row.roi, 460 / 240);
+});
+test("an order filled from another perfume's batch counts for the batch it came from", () => {
+  const rows = returnByPerfume([order(2, 230)], [lot({ perfumeId: "f2", name: "Other" })]);
+  const [ordered, filled] = [rows.find((r) => r.key.includes("f1"))!, rows.find((r) => r.key.includes("f2"))!];
+  assert.equal(ordered.roi, null);
+  near(filled.roi, 460 / 600);
 });
 test("a perfume's return is on everything made of it, and one not sold yet is listed too", () => {
   const rows = returnByPerfume([order(4, 230)], [lot(), lot({ id: "b2", made: 5, left: 5 }), lot({ id: "r1", kind: "oil_run", perfumeKind: "oil", perfumeId: "x", name: "Elysium", made: 3, left: 3 })]);

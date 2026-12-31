@@ -21,6 +21,11 @@ test("a batch of 10 with 3 sold and 1 gifted has 6 left", () => {
   assert.deepEqual([lot.made, lot.left], [10, 6]);
 });
 
+test("bottles sold before Atelier are known apart, by batch", () => {
+  const [lot] = lots({ batches: [batch()], moves: [move({ units: 6, reason: "sold_before" }), move({ units: 1 }), move({ units: 2, reason: "sold_before", lotId: "b2" })] });
+  assert.deepEqual([lot.left, lot.soldBefore], [3, 6]);
+});
+
 test("bottles with no record all count as left", () => {
   assert.equal(lots({ batches: [batch()] })[0].left, 10);
 });

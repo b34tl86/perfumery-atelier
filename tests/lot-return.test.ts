@@ -9,7 +9,7 @@ import type { OrderFull } from "../src/lib/orders";
 import { LotBack } from "../src/components/LotBack";
 
 /* What a batch or a bottling run sold and brought back, for the owner. */
-const lot = (over: Partial<Lot> = {}) => ({ kind: "batch", id: "b1", made: 10, left: 6, unitCostAed: 60, unpriced: 0, ...over }) as Lot;
+const lot = (over: Partial<Lot> = {}) => ({ kind: "batch", id: "b1", made: 10, left: 6, soldBefore: 0, unitCostAed: 60, unpriced: 0, ...over }) as Lot;
 const sale = { status: "delivered", deliveredOn: "2026-12-21", discountAed: 0, items: [{ id: "i", qty: 4, unitPriceAed: 230, moves: [{ lotKind: "batch", lotId: "b1", units: 4 }] }] } as unknown as OrderFull;
 const shown = (l: Lot, orders: OrderFull[]) => renderToStaticMarkup(React.createElement(LotBack, { back: lotReturns([l], orders)[l.id] }));
 

@@ -77,11 +77,27 @@ export function shelfValue({ ingredients, bottles, oils, lots }: { ingredients: 
   };
 }
 
-/** Return on a cost: 1 when it has paid for itself, null when nothing is sold yet or there is no cost to compare with. */
-const roiOf = (sold: number, revenue: number, cost: number) => (sold > 0 && cost > 0 ? revenue / cost : null);
+/**
+ * What these batches sold. `roi` is what their delivered bottles brought in against what all their bottles cost:
+ * 1 when that is earned back, null when nothing was delivered or there is no cost. Bottles sold before Atelier are
+ * left out of it, because nobody knows what they brought in.
+ */
+function returnOf(lots: Lot[], orders: OrderFull[]): { sold: number; revenue: number; roi: number | null } {
+  const ours = new Set(lots.map((l) => `${l.kind}:${l.id}`));
+  let delivered = 0;
+  let revenue = 0;
+  for (const o of orders.filter(isSale))
+    for (const i of o.items)
+      for (const m of i.moves.filter((m) => ours.has(`${m.lotKind}:${m.lotId}`))) {
+        delivered += m.units;
+        revenue += (lineRevenue(o, i) * m.units) / i.qty;
+      }
+  const cost = sum(lots.map((l) => (l.made - l.soldBefore) * l.unitCostAed));
+  return { sold: delivered + sum(lots.map((l) => l.soldBefore)), revenue, roi: delivered > 0 && cost > 0 ? revenue / cost : null };
+}
 
-export type ReturnRow = SalesRow & { source: Lot["perfumeKind"]; made: number; left: number; roi: number | null };
-/** Every perfume and size that was made or sold, best earner first. The return is on all that was made, not only on what sold. */
+export type ReturnRow = SalesRow & { source: Lot["perfumeKind"]; made: number; /** Those sold before Atelier too, which are not in `bottles`. */ sold: number; left: number; roi: number | null };
+/** Every perfume and size that was made or sold, best earner first. The return is that of the batches it was made in. */
 export function returnByPerfume(orders: OrderFull[], lots: Lot[]): ReturnRow[] {
   const made = groupBy(lots, (l) => priceId(l.perfumeKind, l.perfumeId, l.volumeMl));
   const sold = new Map(salesBy(orders, "perfume").map((r) => [r.key, r]));
@@ -95,24 +111,15 @@ export function returnByPerfume(orders: OrderFull[], lots: Lot[]): ReturnRow[] {
         source: key.startsWith("oil:") ? ("oil" as const) : ("formula" as const),
         made: sum(of.map((l) => l.made)),
         left: sum(of.map((l) => l.left)),
-        roi: roiOf(row.bottles, row.revenue, sum(of.map((l) => l.made * l.unitCostAed))),
+        sold: row.bottles + sum(of.map((l) => l.soldBefore)),
+        roi: returnOf(of, orders).roi,
       };
     })
     .sort((a, b) => b.profit - a.profit);
 }
 
-/** What the delivered bottles of one batch or bottling run brought in, against what the whole of it cost. */
-export function lotReturn(lot: Lot, orders: OrderFull[]): { sold: number; revenue: number; roi: number | null } {
-  let sold = 0;
-  let revenue = 0;
-  for (const o of orders.filter(isSale))
-    for (const i of o.items)
-      for (const m of i.moves.filter((m) => m.lotKind === lot.kind && m.lotId === lot.id)) {
-        sold += m.units;
-        revenue += (lineRevenue(o, i) * m.units) / i.qty;
-      }
-  return { sold, revenue, roi: roiOf(sold, revenue, lot.made * lot.unitCostAed) };
-}
+/** What was sold of one batch or bottling run, and what it brought in against what it cost. */
+export const lotReturn = (lot: Lot, orders: OrderFull[]) => returnOf([lot], orders);
 
 export type LotReturns = Record<string, Pick<Lot, "made" | "left" | "unpriced"> & { sold: number; roi: number | null }>;
 /** Every batch's and run's own return, by its id. */

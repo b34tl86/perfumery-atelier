@@ -36,7 +36,7 @@ const order = (over: Partial<OrderRow> = {}, moves = [] as ReturnType<typeof mov
   items: [{ id: "i1", orderId: "o1", position: 0, perfumeKind: "formula", perfumeId: "f1", label: "Fougère Study", volumeMl: 50, qty: 2, unitPriceAed: 250, moves }],
   ...over,
 });
-const lot = (over: Partial<Lot> = {}): Lot => ({ kind: "batch", id: "b1", code: "LOT-1001", perfumeKind: "formula", perfumeId: "f1", name: "Fougère Study", volumeMl: 50, made: 12, left: 4, readyOn: null, unitCostAed: 60, unpriced: 0, ...over });
+const lot = (over: Partial<Lot> = {}): Lot => ({ kind: "batch", id: "b1", code: "LOT-1001", perfumeKind: "formula", perfumeId: "f1", name: "Fougère Study", volumeMl: 50, made: 12, left: 4, soldBefore: 0, readyOn: null, unitCostAed: 60, unpriced: 0, ...over });
 const words = (html: string) => html.replace(/<!-- -->/g, "").replace(/<[^>]+>/g, " ").replace(/\s+/g, " ");
 const page = (orders: OrderRow[]) => words(renderToStaticMarkup(h(OrdersClient, { orders, lots: [lot()], perfumes: [], customers: [person], otherMoves: [], prices: {} })));
 const view = (o: OrderRow, lots = [lot()]) => words(renderToStaticMarkup(h(OrderView, { order: o, lots, today: "2026-12-31", onEdit() {}, onClose() {} })));

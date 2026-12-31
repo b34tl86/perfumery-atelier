@@ -158,17 +158,17 @@ export function FinanceClient({ expenses, orders, lots, shelf }: { expenses: Exp
         )}
       </Part>
 
-      <Part title="By perfume" note="Return compares what the sold bottles brought in with what all the bottles made cost. A return of 1 means it has paid for itself.">
+      <Part title="By perfume" note="Return compares what the sold bottles brought in with what all the bottles made cost. A return of 1 means it has paid for itself. Bottles sold before Atelier are left out of it.">
         {perfumes.length === 0 ? <Empty>No bottles made or sold yet.</Empty> : (
           <TableWrap>
-            <thead><tr><Th>Perfume</Th><Th className="max-sm:hidden">Type</Th><Th align="right" className="max-sm:hidden">Made</Th><Th align="right">Sold</Th><Th align="right">Profit</Th><Th align="right">Return</Th></tr></thead>
+            <thead><tr><Th>Perfume</Th><Th className="max-sm:hidden">Type</Th><Th align="right" className="max-sm:hidden">Made</Th><Th align="right" className="max-sm:hidden">Sold</Th><Th align="right">Profit</Th><Th align="right">Return</Th></tr></thead>
             <tbody>
               {perfumes.map((p) => (
                 <Tr key={p.key}>
                   <Td className="max-w-[260px] truncate font-medium text-bright max-sm:!whitespace-normal">{p.label}</Td>
                   <Td className="max-sm:hidden">{p.source === "oil" ? "Inspired oil" : "In-house formula"}</Td>
                   <Td align="right" mono className="max-sm:hidden">{p.made}</Td>
-                  <Td align="right" mono>{p.bottles}</Td>
+                  <Td align="right" mono className="max-sm:hidden">{p.sold}</Td>
                   <Td align="right" mono>{p.bottles ? profitMoney(p.profit, p.unpriced) : "—"}</Td>
                   <Td align="right" mono><Return roi={p.roi} unpriced={p.unpriced} /></Td>
                 </Tr>
