@@ -628,6 +628,7 @@ export const inspiredOilRuns = pgTable(
   (t) => [index("inspired_oil_runs_oil_idx").on(t.inspiredOilId)],
 );
 
+export type InspiredOil = typeof inspiredOils.$inferSelect;
 export type InspiredOilRun = typeof inspiredOilRuns.$inferSelect;
 
 /** Who ordered. Deleting one leaves their orders without a name. */
