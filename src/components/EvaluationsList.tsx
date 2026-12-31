@@ -31,7 +31,7 @@ export function EvaluationsList({ rows }: { rows: Row[] }) {
     });
   const { paged, pager, setPage, grid } = usePaged("evaluations", shown, { cards: true });
   return (
-    <>
+    <section className="ov-card m-section min-w-0" aria-label="Evaluations">
       <div className="m-toolbar">
         <ToolField label="Search" className="min-w-[180px] flex-1">
           <SearchInput showIcon={false} value={q} onChange={(e) => { setQ(e.target.value); setPage(1); }} onClear={() => setQ("")} placeholder="Search formula, substrate or note…" />
@@ -39,13 +39,11 @@ export function EvaluationsList({ rows }: { rows: Row[] }) {
         <SortField options={{ date: "Date", rating: "Rating", timepoint: "Hours on skin or blotter", formula: "Formula" }} sort={sort} desc={desc} onSort={setSort} onFlip={() => setDesc(!desc)} />
       </div>
       {shown.length === 0 && (
-        <section className="ov-card m-section">
-          <Empty>{rows.length ? "No matching evaluations." : `No assessments yet.${canOpen && can("evaluations", "edit") ? " Log them from a formula's page as it develops on the blotter." : ""}`}</Empty>
-        </section>
+        <Empty>{rows.length ? "No matching evaluations." : `No assessments yet.${canOpen && can("evaluations", "edit") ? " Log them from a formula's page as it develops on the blotter." : ""}`}</Empty>
       )}
       <div ref={grid} data-arriving="" className="m-cards">
         {paged.map((e) => (
-          <article key={e.id} className="ov-card m-section min-w-0">
+          <article key={e.id} className="m-lot m-bevel-raised min-w-0">
             <div className="flex flex-wrap items-center justify-between gap-3">
               <h2 className="text-[18px] font-medium tracking-[-0.01em]">
                 {e.formula ? <MaybeLink href={canOpen ? `/formulas/${e.formulaId}` : undefined} className="text-bright hover:text-jade">{e.formula}</MaybeLink> : <span className="text-danger">· deleted ·</span>}
@@ -65,6 +63,6 @@ export function EvaluationsList({ rows }: { rows: Row[] }) {
         ))}
       </div>
       {pager}
-    </>
+    </section>
   );
 }

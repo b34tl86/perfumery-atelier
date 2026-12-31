@@ -416,7 +416,7 @@ export function InspiredOilsClient({
             </>
           }
         />
-        <section className={view === "list" ? "ov-card m-section min-w-0" : "min-w-0 space-y-[18px]"} aria-label="Oils">
+        <section className="ov-card m-section min-w-0" aria-label="Oils">
           <div className="m-toolbar">
             <ToolField label="Search" className="min-w-[200px] flex-1">
               <SearchInput
@@ -465,7 +465,7 @@ export function InspiredOilsClient({
                       setSelectedOilId(oil.id ?? null);
                     }
                   }}
-                  className="ov-card m-section min-w-0 cursor-pointer !gap-4 transition-transform duration-150 hover:-translate-y-0.5"
+                  className="m-lot m-bevel-raised min-w-0 cursor-pointer transition-transform duration-150 hover:-translate-y-0.5"
                 >
                   <div className="flex items-center justify-between gap-3">
                     <div className="flex min-w-0 items-center gap-2.5">
