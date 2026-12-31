@@ -1,15 +1,16 @@
+import type { DeletedBottles } from "@/db/schema";
 import { grams } from "./format";
 import { visibleOils } from "./inspiredOils";
 import { allows, mayName, type Permissions } from "./permissions";
 
 /**
  * Deleting on the bench hides a record; it does not erase it. This turns the
- * four kinds of deleted record into one list for the Deleted items page.
+ * kinds of deleted record into one list for the Deleted items page.
  *
  * `kind` is spelled the way the restore action takes it, so a row can be
  * handed straight back.
  */
-export type DeletedKind = "ingredients" | "formulas" | "accords" | "inspiredOils";
+export type DeletedKind = "ingredients" | "formulas" | "accords" | "inspiredOils" | "batches" | "bottlings";
 
 export interface DeletedRow {
   kind: DeletedKind;
@@ -27,7 +28,7 @@ export interface DeletedRow {
 }
 
 type Refs = { id: string; name: string; deletedAt: Date | null; components: { refId: string }[] };
-type Drawn = { code: string; deductions: { ingredientId: string }[] };
+type Drawn = { code: string; deductions: { ingredientId: string }[]; deleted?: boolean };
 
 export interface MaterialUses {
   formulas: Refs[];
@@ -65,7 +66,7 @@ export function materialUse({ formulas, accords, oils, made }: MaterialUses): Ma
   }
   for (const r of recipes) for (const c of r.components) note(c.refId, needed.has(r.id), r.name);
   for (const o of oils) for (const a of o.additives) note(a.ingredientId, !o.deletedAt, o.name);
-  for (const m of made) for (const d of m.deductions) note(d.ingredientId, true, m.code ? `batch ${m.code}` : "a batch");
+  for (const m of made) for (const d of m.deductions) note(d.ingredientId, !m.deleted, m.code ? `batch ${m.code}` : "a batch");
   return use;
 }
 
@@ -74,7 +75,18 @@ export const KIND_LABEL: Record<DeletedKind, string> = {
   formulas: "Formula",
   accords: "Accord",
   inspiredOils: "Inspired oil",
+  batches: "Bottles, Production",
+  bottlings: "Bottles, inspired oil",
 };
+
+/** Deleted batches and bottling runs, called by their perfume as this person may know it. */
+export function bottleRows(deleted: DeletedBottles[], { formulas, oils }: { formulas: { id: string; name: string }[]; oils: { id: string; name: string }[] }) {
+  return deleted.map(({ id, kind, record, deletedAt }) => {
+    const r = record as { formula_id?: string; inspired_oil_id?: string; made?: { name?: string } | null; code: string; units: number; volume_ml: number };
+    const name = kind === "batch" ? (formulas.find((f) => f.id === r.formula_id)?.name ?? r.made?.name ?? "Deleted formula") : (oils.find((o) => o.id === r.inspired_oil_id)?.name ?? "Inspired oil");
+    return { id, kind: kind === "batch" ? ("batches" as const) : ("bottlings" as const), name, deletedAt, detail: `${r.code}, ${r.units} × ${Number(r.volume_ml.toFixed(2))} ml` };
+  });
+}
 
 const lines = (n: number) => `${n} ${n === 1 ? "line" : "lines"}`;
 
@@ -83,6 +95,7 @@ export function toDeletedRows(input: {
   formulas: { id: string; name: string; deletedAt: Date | null; version: number; components: unknown[] }[];
   accords: { id: string; name: string; deletedAt: Date | null; components: unknown[] }[];
   inspiredOils: { id: string; name: string; deletedAt: Date | null; supplier: string | null }[];
+  bottles?: ReturnType<typeof bottleRows>;
 }, use: ReturnType<typeof materialUse> = new Map()): DeletedRow[] {
   const row = (kind: DeletedKind, r: { id: string; name: string; deletedAt: Date | null }, detail: string): DeletedRow => ({
     kind,
@@ -102,6 +115,7 @@ export function toDeletedRows(input: {
     ...input.formulas.map((f) => row("formulas", f, `v${f.version}, ${lines(f.components.length)}`)),
     ...input.accords.map((a) => row("accords", a, lines(a.components.length))),
     ...input.inspiredOils.map((o) => row("inspiredOils", o, o.supplier ?? "")),
+    ...(input.bottles ?? []).map((b) => row(b.kind, b, b.detail)),
   ].sort((a, b) => (b.deletedAt?.getTime() ?? 0) - (a.deletedAt?.getTime() ?? 0));
 }
 

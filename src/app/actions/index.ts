@@ -7,11 +7,12 @@ import { bottlesMoved, failedCheck, LOT_IN_USE, lotHolds, lotTooSmall, lotUnused
 import { isOwner, permissionsOf, requireAccess, requireAny, requireOwner } from "@/lib/auth";
 import { openSecret, sealSecret } from "@/lib/totp";
 import { allows, mayName, moduleOf, visibleUse } from "@/lib/permissions";
-import { materialUse } from "@/lib/deletedItems";
+import { materialUse, type DeletedKind } from "@/lib/deletedItems";
 
 
 import { attachments, inspiredOilRuns, inspiredOils } from "@/db/schema";
-import { editOilRun, recordOilRun, setOilLeft, undoOilRun, type OilRunEdit, type OilRunInput } from "@/lib/oilRuns";
+import { forgetDeleted, keepDeleted, NOT_DELETED, putBack, readDeleted } from "@/lib/deletedBottles";
+import { editOilRun, recordOilRun, restoreOilRun, setOilLeft, undoOilRun, type OilRunEdit, type OilRunInput } from "@/lib/oilRuns";
 import { randomUUID as uuid } from "node:crypto";
 import { isDeepStrictEqual } from "node:util";
 import { z } from "zod";
@@ -1249,12 +1250,12 @@ const lockBatch = (id: string) => getDb().select({ id: batches.id }).from(batche
 const returnMoves = (batch: { id: string; deductions: Movement[] }, note: string) =>
   stockMoves(batch.deductions, 1, { type: "reversal", refType: "batch", refId: batch.id, note }, sql`EXISTS (SELECT 1 FROM ${batches} AS r WHERE r.id = ${batch.id})`);
 
-/** Deleting a batch returns what it consumed. One whose bottles are on orders, or were given away, is kept. */
+/** Deleting a batch returns what it consumed and moves it to Deleted items. One whose bottles are on orders, or were given away, is kept. */
 async function removeBatch(id: string): Promise<{ ok: true } | { ok: false; error: string }> {
   const db = getDb();
   const [batch] = await db.select().from(batches).where(eq(batches.id, id));
   try {
-    if (batch) await db.batch([...returnBatch(batch, `Reversal on deleted batch ${batch.code}`), db.delete(batches).where(eq(batches.id, id)), lotUnused("batch", id)]);
+    if (batch) await db.batch([...returnBatch(batch, `Reversal on deleted batch ${batch.code}`), keepDeleted("batch", id), db.delete(batches).where(eq(batches.id, id)), lotUnused("batch", id)]);
   } catch (err) {
     if (failedCheck(err)) return { ok: false, error: LOT_IN_USE };
     throw err;
@@ -1293,7 +1294,7 @@ export async function restoreBatch(input: unknown) {
     doneOn: batchData.doneOn ?? null,
     notes: batchData.notes,
   });
-  await db.batch([insert, ...batchDraw(batchData.id, batchData.deductions ?? [], `Production draw for restored batch ${batchData.code}`)]);
+  await db.batch([insert, forgetDeleted(batchData.id), ...batchDraw(batchData.id, batchData.deductions ?? [], `Production draw for restored batch ${batchData.code}`)]);
   revalidateAll();
   return { ok: true };
 }
@@ -1707,7 +1708,21 @@ export async function eraseMaterials(ids: string[]): Promise<{ erased: number }>
   return { erased: gone.length };
 }
 
-export async function restoreItems(type: "ingredients" | "formulas" | "accords" | "inspiredOils", ids: string[]) {
+/** Puts a deleted batch back and takes its materials from stock again, as one transaction. */
+async function putBatchBack(id: string): Promise<{ ok: true } | { ok: false; error: string }> {
+  const kept = await readDeleted("batch", id);
+  if (!kept) return { ok: false, error: NOT_DELETED };
+  const { code, deductions } = kept.record as { code: string; deductions: Movement[] };
+  try {
+    await getDb().batch([...putBack(kept), ...batchDraw(id, deductions, `Production draw for restored batch ${code}`)]);
+    return { ok: true };
+  } catch (err) {
+    if (failedCheck(err)) return { ok: false, error: NOT_DELETED };
+    throw err;
+  }
+}
+
+export async function restoreItems(type: DeletedKind, ids: string[]) {
   await requireAccess(moduleOf(type), "full");
   IdList.parse(ids);
   const db = getDb();
@@ -1719,6 +1734,15 @@ export async function restoreItems(type: "ingredients" | "formulas" | "accords" 
     for (const id of ids) await db.update(accords).set({ deletedAt: null }).where(eq(accords.id, id));
   } else if (type === "inspiredOils") {
     for (const id of ids) await db.update(inspiredOils).set({ deletedAt: null }).where(eq(inspiredOils.id, id));
+  } else if (type === "batches" || type === "bottlings") {
+    try {
+      for (const id of ids) {
+        const res = await (type === "batches" ? putBatchBack(id) : restoreOilRun(id));
+        if (!res.ok) throw new Error(res.error);
+      }
+    } finally {
+      revalidateAll();
+    }
   }
   revalidateAll();
 }

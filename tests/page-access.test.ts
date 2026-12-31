@@ -19,7 +19,7 @@ const OPEN = ["login", "register", "reset", "offline", "invite", "no-access"];
 
 const GUARDS: Record<string, string> = {
   "app/page.tsx": "requireSession()",
-  "app/deleted/page.tsx": 'requireAny(["materials", "view"], ["formulas", "view"], ["accords", "view"], ["oils", "view"])',
+  "app/deleted/page.tsx": 'requireAny(["materials", "view"], ["formulas", "view"], ["accords", "view"], ["oils", "view"], ["production", "view"])',
   "app/settings/page.tsx": "requireSession()",
   "app/ui-playground/page.tsx": "requireOwner()",
   "app/ingredients/page.tsx": 'requireAccess("materials", "view")',

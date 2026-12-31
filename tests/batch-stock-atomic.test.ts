@@ -24,7 +24,7 @@ type Row = Record<string, unknown>;
 type Move = { ingredientId: string; grams: number; takenG?: number; cost?: number; dilution?: number };
 type Statement = { query: string; params: string[] };
 /** Stands in for the database. Stock is by material, and by material:strength for a diluted bottle. */
-let db: { stock: Record<string, number>; batches: Map<string, Row>; inspired_oils: Map<string, Row>; history: { key: string; type: string; ref: string; note: string; moved: number; request: number }[] };
+let db: { stock: Record<string, number>; batches: Map<string, Row>; gone: Map<string, Row>; inspired_oils: Map<string, Row>; history: { key: string; type: string; ref: string; note: string; moved: number; request: number }[] };
 /** The statement that fails, by its text and values. */
 let failAt: RegExp | null;
 /** The formula's lines now, as material, strength and parts. */
@@ -35,7 +35,7 @@ let left = 0;
 let leaving = 0;
 const start = { m: 100, s: 3, eth: 500, "m:10": 8 };
 beforeEach(() => {
-  db = { stock: { ...start }, batches: new Map(), inspired_oils: new Map(), history: [] };
+  db = { stock: { ...start }, batches: new Map(), gone: new Map(), inspired_oils: new Map(), history: [] };
   failAt = null;
   [left, leaving] = [0, 0];
   lines = [["m", 10, 10], ["s", 100, 10]];
@@ -55,6 +55,14 @@ const propOf = (table: PgTable, column: string) => Object.entries(getTableColumn
 function answer({ query, params }: Statement): { rows: unknown[][]; names?: string[] } {
   if (failAt?.test(`${query} ${params.join(" ")}`)) throw new Error("connection lost");
   if (params.some((p) => typeof p === "string" && p.includes("\0"))) throw new Error('invalid byte sequence for encoding "UTF8": 0x00');
+  if (/"deleted_bottles"/.test(query)) {
+    const id = params.find((p) => db.batches.has(p) || db.gone.has(p)) ?? "";
+    if (/^SELECT 1 \//.test(query) && !db.gone.has(id)) throw new Error("division by zero");
+    if (/^\s*INSERT INTO "deleted_bottles"/.test(query)) db.gone.set(id, { ...db.batches.get(id)! });
+    if (/^\s*INSERT INTO "batches"/.test(query)) db.batches.set(id, { ...db.gone.get(id)! });
+    if (/^delete/.test(query)) db.gone.delete(id);
+    return { rows: /^select .*"record"/.test(query) && db.gone.has(id) ? [row(schema.deletedBottles, { id, kind: "batch", record: db.gone.get(id), deletedAt: "2026-12-31 00:00:00+00" })] : [] };
+  }
   if (/^SELECT 1 \/ \(CASE WHEN/.test(query)) {
     // Either nothing may have left the batch, or no more than it now holds.
     left += leaving;
@@ -217,6 +225,19 @@ for (const [step, at] of Object.entries({ ...giving, "the delete": /^delete from
     }
   });
 }
+
+test("a deleted batch is kept in Deleted items, and restored from there or by Undo with its stock", async () => {
+  const id = await recorded();
+  const [was, drawn] = [taken(id), stock()];
+  for (const back of [() => actions.restoreItems("batches", [id]), () => actions.restoreBatch({ ...restored, id, deductions: [...db.gone.get(id)!.deductions as Move[]] })]) {
+    await actions.deleteBatchDirect(id);
+    assert.deepEqual([db.batches.size, [...db.gone.keys()], stock()], [0, [id], start]);
+    await back();
+    assert.deepEqual([[...db.batches.keys()], db.gone.size, taken(id), stock()], [[id], 0, was, drawn]);
+  }
+  await assert.rejects(actions.restoreItems("batches", [id]), /no longer in Deleted items/);
+  assert.deepEqual(stock(), drawn);
+});
 
 const USED = /already recorded as used/;
 test("a batch whose bottles left it cannot be deleted, and its materials stay taken", async () => {

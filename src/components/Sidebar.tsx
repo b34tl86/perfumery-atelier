@@ -73,7 +73,7 @@ const GROUPS: { title: string | null; items: Item[] }[] = [
     items: [
       { href: "/import", label: "Import", icon: "import", needs: (can) => LIBRARY.some((m) => can(m, "edit")) },
       { href: "/feeds", label: "Feeds", icon: "feeds", needs: (can) => can("feeds", "view") },
-      { href: "/deleted", label: "Deleted", icon: "deleted", needs: (can) => LIBRARY.some((m) => can(m, "view")) },
+      { href: "/deleted", label: "Deleted", icon: "deleted", needs: (can) => can("production", "view") || LIBRARY.some((m) => can(m, "view")) },
       { href: "/settings", label: "Settings", icon: "settings" },
     ],
   },

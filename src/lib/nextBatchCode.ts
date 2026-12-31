@@ -1,6 +1,6 @@
 import { sql } from "drizzle-orm";
 import { getDb } from "@/db";
-import { batches, inspiredOilRuns, settings } from "@/db/schema";
+import { batches, deletedBottles, inspiredOilRuns, settings } from "@/db/schema";
 import { batchCode, codeFormat, freeCode, type CodeKind } from "./batchCode";
 
 /**
@@ -15,6 +15,8 @@ export async function nextBatchCode(kind: CodeKind, date: string): Promise<strin
   const taken = await Promise.all([
     db.select({ code: batches.code }).from(batches).where(sql`starts_with(${batches.code}, ${start})`),
     db.select({ code: inspiredOilRuns.code }).from(inspiredOilRuns).where(sql`starts_with(${inspiredOilRuns.code}, ${start})`),
+    // A deleted one can be restored, so its code stays its own.
+    db.select({ code: sql<string>`${deletedBottles.record}->>'code'` }).from(deletedBottles).where(sql`starts_with(${deletedBottles.record}->>'code', ${start})`),
   ]);
   return freeCode(code, taken.flat().map((r) => r.code));
 }

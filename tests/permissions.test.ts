@@ -36,7 +36,7 @@ test("one module shows only what it needs of another", () => {
 });
 
 test("a record's type gives its module, and an unknown type gives none", () => {
-  assert.deepEqual(["formula", "accords", "ingredient", "inspiredOils"].map(moduleOf), ["formulas", "accords", "materials", "oils"]);
+  assert.deepEqual(["formula", "accords", "ingredient", "inspiredOils", "batches", "bottlings"].map(moduleOf), ["formulas", "accords", "materials", "oils", "production", "oils"]);
   for (const bad of ["", "settings", "constructor", "__proto__", "Formula", null, undefined, {}, ["formula"]]) assert.equal(moduleOf(bad), null);
 });
 

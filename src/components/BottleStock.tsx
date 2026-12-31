@@ -125,7 +125,7 @@ export function BottleStock({ lots, orders, otherMoves, today }: { lots: Lot[]; 
       <DeleteConfirmModal
         open={!!deleting}
         title={deleting ? `Delete ${deleting.name}, ${deleting.code}, ${deleting.volumeMl} ml?` : undefined}
-        subtitle={`For bottles recorded by mistake. The ${deleting?.kind === "batch" ? "batch also goes from Production, and the materials" : "oil, alcohol and additives"} it took go back to your stock. For bottles you sold, gave away or broke, use Record bottles instead.`}
+        subtitle={`For bottles recorded by mistake. The ${deleting?.kind === "batch" ? "batch also goes from Production, and the materials" : "oil, alcohol and additives"} it took go back to your stock. You can restore them from Deleted items. For bottles you sold, gave away or broke, use Record bottles instead.`}
         count={1}
         confirmLabel="Delete bottles"
         loading={removal.busy}

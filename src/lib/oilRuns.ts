@@ -3,6 +3,7 @@ import type { BatchItem } from "drizzle-orm/batch";
 import { getDb, uid } from "@/db";
 import { ingredients, inspiredOilRuns, inspiredOils, stockTransactions, type InspiredOilRun } from "@/db/schema";
 import { bottlesMoved, failedCheck, LOT_IN_USE, lotHolds, lotTooSmall, lotUnused, must } from "./bottleGuards";
+import { keepDeleted, NOT_DELETED, putBack, readDeleted } from "./deletedBottles";
 import { canBottle, computeOilBottlingDraw, oilRunProblem, oilSizesProblem, type BottleSize, type OilAdditive } from "./inspiredOilStock";
 import { nextBatchCode } from "./nextBatchCode";
 import { moveStockSql, type Movement } from "./stock";
@@ -141,7 +142,8 @@ export async function recordOilRun(
 /**
  * Undoes a run: gives back what it really took, as one transaction. It locks
  * the run first and every step needs the run to be there still, so a second
- * undo finds nothing to return, and one that fails can be tried again.
+ * undo finds nothing to return, and one that fails can be tried again. The
+ * run goes to Deleted items.
  */
 export async function undoOilRun(runId: string): Promise<{ ok: true } | Refused> {
   const db = getDb();
@@ -156,6 +158,7 @@ export async function undoOilRun(runId: string): Promise<{ ok: true } | Refused>
       ...returnTaken(run, `Reversal on undone bottling run ${run.code}`),
       // Last, so that it sees a bottle that left the run a moment ago.
       lotUnused("oil_run", run.id),
+      keepDeleted("oil_run", run.id),
       db.delete(inspiredOilRuns).where(eq(inspiredOilRuns.id, run.id)).returning({ id: inspiredOilRuns.id }),
     ]);
     const removed = done[done.length - 1] as { id: string }[];
@@ -164,6 +167,26 @@ export async function undoOilRun(runId: string): Promise<{ ok: true } | Refused>
     if (!failedCheck(err)) throw err;
     if (await bottlesMoved("oil_run", run.id)) return refuse(LOT_IN_USE);
     return refuse((await readRun(run.id)) ? CHANGED : gone);
+  }
+}
+
+/** Puts a deleted run back and takes its oil and materials from stock again, as one transaction. */
+export async function restoreOilRun(runId: string): Promise<{ ok: true } | Refused> {
+  const kept = await readDeleted("oil_run", runId);
+  if (!kept) return refuse(NOT_DELETED);
+  const run = kept.record as { code: string; inspired_oil_id: string; oil_used_ml: number; taken_oil_ml: number; deductions: Movement[] };
+  // Recorded without touching stock, a run has nothing to take.
+  const moves = run.taken_oil_ml > 0 || run.deductions.length > 0;
+  try {
+    await getDb().batch([
+      ...putBack(kept),
+      ...(moves ? [takeOilSql(runId, run.inspired_oil_id, run.oil_used_ml)] : []),
+      ...(run.deductions.length ? takeMaterialsSql(runId, run.deductions, `Restored bottling run ${run.code}`) : []),
+    ]);
+    return { ok: true };
+  } catch (err) {
+    if (failedCheck(err)) return refuse(NOT_DELETED);
+    throw err;
   }
 }
 

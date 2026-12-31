@@ -77,6 +77,8 @@ const MODULE_OF = new Map<unknown, ModuleKey>([
   ["ingredients", "materials"],
   ["inspiredOil", "oils"],
   ["inspiredOils", "oils"],
+  ["bottlings", "oils"],
+  ["batches", "production"],
 ]);
 
 /** The module a record's type belongs to, or null for a type the app does not know. */

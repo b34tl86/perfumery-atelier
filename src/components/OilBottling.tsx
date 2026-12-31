@@ -263,7 +263,7 @@ export function OilBottling({
                     size="sm"
                     disabled={busy}
                     aria-label={`Undo ${r.code}, ${n2(r.volumeMl)} ml`}
-                    onClick={() => act(() => deleteOilBottlingRun(r.id), () => `${r.code}, ${r.units} × ${n2(r.volumeMl)} ml undone. What it took is back in stock.`)}
+                    onClick={() => act(() => deleteOilBottlingRun(r.id), () => `${r.code}, ${r.units} × ${n2(r.volumeMl)} ml undone. What it took is back in stock, and it can be restored from Deleted items.`)}
                   >
                     Undo
                   </Button>

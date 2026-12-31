@@ -3,7 +3,7 @@ import test, { beforeEach } from "node:test";
 import { neonConfig } from "@neondatabase/serverless";
 import { getTableColumns } from "drizzle-orm";
 import type { PgTable } from "drizzle-orm/pg-core";
-import { ingredients, inspiredOilRuns, inspiredOils } from "../src/db/schema";
+import { deletedBottles, ingredients, inspiredOilRuns, inspiredOils } from "../src/db/schema";
 
 process.env.DATABASE_URL = "postgresql://u:p@db.test/x";
 
@@ -13,6 +13,8 @@ let oil: Oil;
 let stock: Record<string, number>;
 let runs: Map<string, Record<string, unknown>>;
 let writes: string[];
+/** Deleted runs, kept as they were. */
+let gone: Map<string, Record<string, unknown>>;
 /** A statement matching this is refused, as when the connection drops there. */
 let dropAt: RegExp | null;
 let batchCodes: string[] = [];
@@ -24,6 +26,7 @@ beforeEach(() => {
   oil = { id: "oil1", name: "Elysium", quantity: 100, usedQuantity: 80, concentrateOnly: false, deletedAt: null };
   stock = { fix: 10, eth: 500 };
   runs = new Map();
+  gone = new Map();
   writes = [];
   dropAt = null;
   left = 0;
@@ -46,11 +49,11 @@ type Statement = { query: string; params: string[] };
 /** One request. Several statements sent together are one transaction: a refusal puts everything back. */
 neonConfig.fetchFunction = async (_url: string, init: { body: string }) => {
   const body = JSON.parse(init.body) as Statement & { queries?: Statement[] };
-  const before = structuredClone({ oil, stock, runs });
+  const before = structuredClone({ oil, stock, runs, gone });
   try {
     return new Response(JSON.stringify(body.queries ? { results: body.queries.map(answer) } : answer(body)));
   } catch (e) {
-    ({ oil, stock, runs } = before);
+    ({ oil, stock, runs, gone } = before);
     return new Response(JSON.stringify({ message: (e as Error).message }), { status: 400 });
   }
 };
@@ -60,6 +63,17 @@ function answer({ query, params }: Statement) {
   if (/^SELECT 1 \/ \(CASE WHEN [\s\S]*= 0 THEN/.test(query)) {
     if (left) throw new Error("division by zero");
     return { fields: [], rows: [], command: "SELECT", rowCount: 0 };
+  }
+  if (/"deleted_bottles"/.test(query)) {
+    const id = params.find((p) => runs.has(p) || gone.has(p)) ?? "";
+    if (/^SELECT 1 \//.test(query) && !gone.has(id)) throw new Error("division by zero");
+    if (/^\s*INSERT INTO "deleted_bottles"/.test(query)) gone.set(id, { ...runs.get(id)! });
+    if (/^\s*INSERT INTO "inspired_oil_runs"/.test(query)) runs.set(id, { ...gone.get(id)! });
+    if (/^delete/.test(query)) gone.delete(id);
+    const kept = gone.get(id);
+    const record = kept && Object.fromEntries(Object.entries(getTableColumns(inspiredOilRuns)).map(([k, c]) => [c.name, /units|Ml$/.test(k) ? Number(kept[k]) : k === "deductions" && typeof kept[k] === "string" ? JSON.parse(kept[k]) : kept[k]]));
+    const rows = /^select .*"record"/.test(query) && kept ? [row(deletedBottles, { id, kind: "oil_run", record, deletedAt: "2026-12-31 00:00:00+00" })] : /^select "record"->>'code'/.test(query) ? [...gone.values()].map((g) => [String(g.code)]).filter(([c]) => c.startsWith(params[0])) : [];
+    return { fields: (rows[0] ?? []).map((_, i) => ({ name: `c${i}`, dataTypeID: 25 })), rows, command: "SELECT", rowCount: rows.length };
   }
   // The run is there, as it was read, or with at least the bottles that left it.
   if (/^SELECT 1 \/ \(CASE WHEN EXISTS/.test(query)) {
@@ -172,6 +186,31 @@ test("when the oil runs out between two sizes, each keeps only what it got", asy
   await record({ sizes: [{ units: 1, volumeMl: 50 }, { units: 1, volumeMl: 30 }] });
   assert.deepEqual([...runs.values()].map((r) => Number(r.takenOilMl)), [15, 5]);
   assert.equal(oil.usedQuantity, 100);
+});
+
+test("a deleted run is kept, and restoring it takes its oil and materials again", async () => {
+  const { restoreOilRun, undoOilRun } = await lib();
+  const res = await record({ date: "2026-12-31" });
+  const was = { ...runs.get(res.id)! };
+  await undoOilRun(res.id);
+  assert.deepEqual([runs.size, [...gone.keys()]], [0, [res.id]]);
+  assert.equal((await record({ date: "2026-12-31", skipStock: true })).code, "OIL-20261231-0002", "its code stays its own");
+  const both = await Promise.all([restoreOilRun(res.id), restoreOilRun(res.id)]);
+  assert.deepEqual(both.filter((r) => !r.ok), [{ ok: false, error: "These bottles are no longer in Deleted items." }], "restored once");
+  near(oil.usedQuantity, 95);
+  near(stock.fix, 9);
+  near(stock.eth, 500 - 34 * 0.81);
+  assert.equal(gone.size, 0);
+  const is = runs.get(res.id)!;
+  assert.deepEqual([is.code, is.date, Number(is.units), Number(is.volumeMl), Number(is.takenOilMl)], [was.code, was.date, 1, 50, 15]);
+});
+
+test("a run recorded without stock is restored without stock", async () => {
+  const { restoreOilRun, undoOilRun } = await lib();
+  const res = await record({ skipStock: true });
+  await undoOilRun(res.id);
+  assert.deepEqual(await restoreOilRun(res.id), { ok: true });
+  assert.deepEqual([oil.usedQuantity, stock, runs.size], [80, { fix: 10, eth: 500 }, 1]);
 });
 
 test("a run that empties the oil gives back only what it took", async () => {
@@ -287,7 +326,7 @@ for (const [where, at] of [
   ["the stock history", /insert into "?stock_transactions/i],
 ] as const) {
   test(`a connection lost at ${where} leaves a run all done or not done at all`, async () => {
-    const { editOilRun, recordOilRun, undoOilRun } = await lib();
+    const { editOilRun, recordOilRun, restoreOilRun, undoOilRun } = await lib();
     dropAt = at;
     await assert.rejects(recordOilRun(input()));
     await assert.rejects(recordOilRun(input({ sizes: SIZES })));
@@ -301,11 +340,16 @@ for (const [where, at] of [
     await assert.rejects(undoOilRun(res.id));
     assert.equal(runs.size, 1, "a failed undo keeps the run, so it can be tried again");
     near(oil.usedQuantity, 95);
+    assert.equal(gone.size, 0, "and is not in Deleted items");
     dropAt = null;
     assert.deepEqual(await undoOilRun(res.id), { ok: true });
     near(oil.usedQuantity, 80);
     near(stock.fix, 10);
     near(stock.eth, 500);
+    dropAt = at;
+    await assert.rejects(restoreOilRun(res.id));
+    assert.deepEqual([runs.size, gone.size], [0, 1], "a failed restore leaves it in Deleted items");
+    near(oil.usedQuantity, 80);
   });
 }
 

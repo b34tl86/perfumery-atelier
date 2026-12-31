@@ -69,7 +69,7 @@ stub("../src/lib/auth", { requireAccess: async () => ({}), requireAny: async () 
 stub("../src/db/queries", {
   listInspiredOils: async () => oils, listInspiredOilRuns: empty, listLabelTemplates: empty, listBrandAssets: empty, listPhotoVersions: async () => ({}), listBatches: async () => batches,
   getBenchData: async () => ({ ingredients: [], accords: [], formulas: [formula], settings: { ...days, alcoholPricePerG: 0, defaultTargetVolume: 50 } }),
-  listDeleted: async () => ({ materials: [], formulas: [], accords: [], inspiredOils: oils }), listMaterialUses: async () => ({ formulas: [], accords: [], oils, made: [] }),
+  listDeleted: async () => ({ materials: [], formulas: [], accords: [], inspiredOils: oils, bottles: [] }), listMaterialUses: async () => ({ formulas: [], accords: [], oils, made: [] }),
 });
 for (const c of ["InspiredOilsClient", "LabelsClient", "DeletedClient"]) stub(`../src/components/${c}`, { [c]: () => null });
 /* eslint-disable @typescript-eslint/no-require-imports */

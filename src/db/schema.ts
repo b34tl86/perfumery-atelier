@@ -713,6 +713,14 @@ export const bottleMoves = pgTable(
   (t) => [index("bottle_moves_lot_idx").on(t.lotKind, t.lotId)],
 );
 
+/** A deleted batch or bottling run, whole, until it is restored. Its columns are spelled as in the database. */
+export const deletedBottles = pgTable("deleted_bottles", {
+  id: text("id").primaryKey(),
+  kind: text("kind").$type<"batch" | "oil_run">().notNull(),
+  record: jsonb("record").$type<Record<string, unknown>>().notNull(),
+  deletedAt: timestamp("deleted_at", { withTimezone: true }).notNull().defaultNow(),
+});
+
 /** What a perfume sells for at one size. The id is from priceId(). */
 export const sellingPrices = pgTable("selling_prices", {
   id: text("id").primaryKey(),
@@ -748,6 +756,7 @@ export type Customer = typeof customers.$inferSelect;
 export type Order = typeof orders.$inferSelect;
 export type OrderItem = typeof orderItems.$inferSelect;
 export type BottleMove = typeof bottleMoves.$inferSelect;
+export type DeletedBottles = typeof deletedBottles.$inferSelect;
 export type SellingPrice = typeof sellingPrices.$inferSelect;
 
 /** Saved label designs. Soft-deleted so a template used on an old print can be restored. */
