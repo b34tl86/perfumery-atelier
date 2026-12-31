@@ -11,9 +11,10 @@ export async function nextBatchCode(kind: CodeKind, date: string): Promise<strin
   const db = getDb();
   const [saved] = await db.select({ format: kind === "oil" ? settings.oilCode : settings.productionCode }).from(settings).limit(1);
   const code = batchCode(codeFormat(kind, saved?.format), date);
+  const start = code.split("#")[0];
   const taken = await Promise.all([
-    db.select({ code: batches.code }).from(batches).where(sql`starts_with(${batches.code}, ${code})`),
-    db.select({ code: inspiredOilRuns.code }).from(inspiredOilRuns).where(sql`starts_with(${inspiredOilRuns.code}, ${code})`),
+    db.select({ code: batches.code }).from(batches).where(sql`starts_with(${batches.code}, ${start})`),
+    db.select({ code: inspiredOilRuns.code }).from(inspiredOilRuns).where(sql`starts_with(${inspiredOilRuns.code}, ${start})`),
   ]);
   return freeCode(code, taken.flat().map((r) => r.code));
 }

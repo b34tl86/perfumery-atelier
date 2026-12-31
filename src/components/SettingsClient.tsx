@@ -22,7 +22,7 @@ import type { ListKey, ListRow } from "@/lib/materialLists";
 import type { SupplierRow } from "@/lib/suppliers";
 import { BASE, PLAIN_LOOK, lookText, shownCode, type MoneyLook } from "@/lib/currency";
 import { ValuationPanel, type MoneyExample } from "./ValuationPanel";
-import { batchCode, CODE_FORMATS, codeFormat, type CodeKind } from "@/lib/batchCode";
+import { batchCode, CODE_FORMATS, codeFormat, freeCode, type CodeKind } from "@/lib/batchCode";
 import { localToday } from "./OrderFields";
 import { useCan, useIsOwner } from "@/components/bench-prefs";
 import { setCount, START_ROWS, OWNER_PAGES, TABLE_PAGES, useShowCount, useTableRows, type CountedList, type TablePage } from "@/components/show-count";
@@ -384,7 +384,7 @@ export function SettingsClient({
                     <CodeFormatField kind="production" label="Production" name="productionCode" saved={valueText(settings.productionCode)} />
                     <CodeFormatField kind="oil" label="Inspired oil" name="oilCode" saved={valueText(settings.oilCode)} />
                   </div>
-                  <p className="text-[12px] text-dim">DD is the day, MM the month, YY or YYYY the year. A second batch on the same day gets -2 after its code. Codes you type yourself stay as typed.</p>
+                  <p className="text-[12px] text-dim">DD is the day, MM the month, YY or YYYY the year. ### is the number of that day: 001, 002 and so on. Codes you type yourself stay as typed.</p>
                   <SaveRow pending={isPending} saved={toast && pressed}>Save Batch Codes</SaveRow>
                 </SettingsForm>
               </Panel>
@@ -1143,7 +1143,7 @@ function CodeFormatField({ kind, label, name, saved }: { kind: CodeKind; label: 
         placeholder={CODE_FORMATS[kind]}
         className="w-full bg-ink-950 border border-ink-700 rounded px-3 py-2 text-[11px] text-bright focus:border-jade outline-none font-mono"
       />
-      <span className="mt-1.5 block text-[12px] text-dim" suppressHydrationWarning>Today: <span className="num text-bright" suppressHydrationWarning>{batchCode(codeFormat(kind, format), localToday())}</span></span>
+      <span className="mt-1.5 block text-[12px] text-dim" suppressHydrationWarning>First one today: <span className="num text-bright" suppressHydrationWarning>{freeCode(batchCode(codeFormat(kind, format), localToday()), [])}</span></span>
     </Field>
   );
 }
