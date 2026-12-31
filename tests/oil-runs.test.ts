@@ -28,7 +28,7 @@ beforeEach(() => {
   dropAt = null;
   left = 0;
   batchCodes = [];
-  oilCode = "OIL-YYYYMMDD-###";
+  oilCode = "OIL-YYYYMMDD-####";
 });
 
 /** A row as the driver sends it: values in column order, everything as text. */
@@ -171,8 +171,8 @@ test("a run whose bottles left it cannot be undone, and gives nothing back", asy
 });
 
 test("bottles without a typed code get the form in Settings, once a day each", async () => {
-  assert.equal((await record({ date: "2026-12-31" })).code, "OIL-20261231-001");
-  assert.equal((await record({ date: "2026-12-31" })).code, "OIL-20261231-002");
+  assert.equal((await record({ date: "2026-12-31" })).code, "OIL-20261231-0001");
+  assert.equal((await record({ date: "2026-12-31" })).code, "OIL-20261231-0002");
   assert.equal((await record({ code: " My code " })).code, "My code");
   oilCode = "MR-YYYY";
   batchCodes = ["MR-2026"];

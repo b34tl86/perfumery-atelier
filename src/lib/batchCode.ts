@@ -1,6 +1,6 @@
-/** Automatic batch codes: a form like PRO-YYYYMMDD-###, chosen in Settings, filled in with the batch's date and its number that day. */
+/** Automatic batch codes: a form like PRO-YYYYMMDD-####, chosen in Settings, filled in with the batch's date and its number that day. */
 export type CodeKind = "production" | "oil";
-export const CODE_FORMATS: Record<CodeKind, string> = { production: "PRO-YYYYMMDD-###", oil: "OIL-YYYYMMDD-###" };
+export const CODE_FORMATS: Record<CodeKind, string> = { production: "PRO-YYYYMMDD-####", oil: "OIL-YYYYMMDD-####" };
 
 /** The form as typed, or the usual one when it is empty. */
 export const codeFormat = (kind: CodeKind, typed: unknown) => String(typed ?? "").trim().slice(0, 40) || CODE_FORMATS[kind];
@@ -12,7 +12,7 @@ export function batchCode(format: string, date: string): string {
   return format.replace(/(?<![A-Za-z])(?:DD|MM|YYYY|YY)+(?![A-Za-z])/g, (run) => run.replace(/DD|MM|YYYY|YY/g, (p) => part[p]));
 }
 
-/** The first code that is not taken: ### becomes 001, 002 and so on. Without it, a taken code gets -2, -3 after it. */
+/** The first code that is not taken: #### becomes 0001, 0002 and so on, one digit for each #. Without any #, a taken code gets -2, -3 after it. */
 export function freeCode(code: string, taken: readonly string[]): string {
   const used = new Set(taken);
   const numbered = (n: number) =>

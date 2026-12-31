@@ -384,7 +384,7 @@ export function SettingsClient({
                     <CodeFormatField kind="production" label="Production" name="productionCode" saved={valueText(settings.productionCode)} />
                     <CodeFormatField kind="oil" label="Inspired oil" name="oilCode" saved={valueText(settings.oilCode)} />
                   </div>
-                  <p className="text-[12px] text-dim">DD is the day, MM the month, YY or YYYY the year. ### is the number of that day: 001, 002 and so on. Codes you type yourself stay as typed.</p>
+                  <p className="text-[12px] text-dim">DD is the day, MM the month, YY or YYYY the year. #### is the number of that day: 0001, 0002 and so on. Codes you type yourself stay as typed.</p>
                   <SaveRow pending={isPending} saved={toast && pressed}>Save Batch Codes</SaveRow>
                 </SettingsForm>
               </Panel>

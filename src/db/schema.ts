@@ -424,9 +424,9 @@ export const settings = pgTable("settings", {
   maturationDays: integer("maturation_days").notNull().default(14),
   lotPrefix: text("lot_prefix").notNull().default("LOT-"),
   lotNextNumber: integer("lot_next_number").notNull().default(1000),
-  /** The form of automatic batch codes: DD, MM, YY and YYYY become the date, ### the number of that day. See lib/batchCode.ts. */
-  productionCode: text("production_code").notNull().default("PRO-YYYYMMDD-###"),
-  oilCode: text("oil_code").notNull().default("OIL-YYYYMMDD-###"),
+  /** The form of automatic batch codes: DD, MM, YY and YYYY become the date, #### the number of that day. See lib/batchCode.ts. */
+  productionCode: text("production_code").notNull().default("PRO-YYYYMMDD-####"),
+  oilCode: text("oil_code").notNull().default("OIL-YYYYMMDD-####"),
   /** What batch labels print on: a4-21 | roll-62x29. Read through labelFormat(). */
   labelFormat: text("label_format").notNull().default("a4-21"),
   /** Brand font and logo (brand_assets ids) used on printed tables and labels. */
