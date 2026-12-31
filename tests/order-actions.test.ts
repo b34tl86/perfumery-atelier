@@ -34,6 +34,20 @@ test("the same order sent twice is one order", async () => {
   assert.equal(sent.batches.length, 0);
 });
 
+test("a new order corrected after a lost answer keeps the correction", async () => {
+  saved();
+  assert.deepEqual(await writeOrder(order({ notes: "Ring twice" })), { ok: true, number: 7 });
+  const [batch] = sent.batches;
+  assert.ok(batch.some((s) => /^update "orders"/.test(s.query) && s.params.includes("Ring twice")));
+  assert.equal(batch[1].params[1], "100.5", "over the copy that was saved, not a newer one");
+});
+
+test("an edit that is in already is not refused when it is sent again", async () => {
+  saved(0, { notes: "Ring twice" });
+  assert.deepEqual(await writeOrder(order({ rev: "99", notes: "Ring twice" })), { ok: true, number: 7 });
+  assert.equal(sent.batches.length, 0);
+});
+
 test("a number taken meanwhile is tried again", async () => {
   sent.failures = ['duplicate key value violates unique constraint "orders_number_unique"'];
   sent.answers = [[/^insert into "orders"/, [["9"]]]];
@@ -44,7 +58,7 @@ test("a number taken meanwhile is tried again", async () => {
 test("an older copy cannot replace a newer one", async () => {
   saved();
   sent.failures = ["division by zero"];
-  refused(await writeOrder(order({ rev: "99" })), /changed while you had it open/);
+  refused(await writeOrder(order({ rev: "99", notes: "Mine" })), /changed while you had it open/);
   const [lock, check, ...writes] = sent.batches[0];
   assert.match(lock.query, /for update$/);
   assert.match(check.query, /updated_at.*= \$2/);
@@ -55,7 +69,7 @@ test("an older copy cannot replace a newer one", async () => {
 test("an order that is not open cannot be edited", async () => {
   for (const status of ["delivered", "cancelled"]) {
     saved(0, { status });
-    refused(await writeOrder(order({ rev: "100.5" })), /no longer open/);
+    refused(await writeOrder(order({ rev: "100.5", notes: "Mine" })), /no longer open/);
   }
 });
 

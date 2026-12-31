@@ -5,7 +5,7 @@ import { accords, batches, bottleMoves, customers, formulas, ingredients, inspir
 import { getSettings, formulaListColumns } from "@/db/queries";
 import { failedCheck, lotHolds, lotTable, must } from "./bottleGuards";
 import { lotsOf, perfumesOf, type Lot } from "./bottleLots";
-import { connectedOf, OrderInput, priceId, words, type OrderFull } from "./orders";
+import { connectedOf, groupBy, OrderInput, priceId, words, type OrderFull } from "./orders";
 
 /**
  * Orders and bottles in the database, kept free of the session and of page
@@ -61,8 +61,8 @@ export async function listOrders(only?: { customerId?: string; id?: string }): P
   const items = await db.select().from(orderItems).where(only ? inArray(orderItems.orderId, rows.map((r) => r.order.id)) : undefined).orderBy(asc(orderItems.position));
   const moves = await db.select().from(bottleMoves).where(eq(bottleMoves.reason, "order")).orderBy(asc(bottleMoves.createdAt));
   const who = new Map(people.map((c) => [c.id, c]));
-  const of = Map.groupBy(moves, (m) => m.orderItemId);
-  const lines = Map.groupBy(items.map((i) => ({ ...i, moves: of.get(i.id) ?? [] })), (i) => i.orderId);
+  const of = groupBy(moves, (m) => m.orderItemId);
+  const lines = groupBy(items.map((i) => ({ ...i, moves: of.get(i.id) ?? [] })), (i) => i.orderId);
   return rows.map(({ order, rev }) => ({ ...order, rev, customer: who.get(order.customerId ?? "") ?? null, items: lines.get(order.id) ?? [] }));
 }
 const oneOrder = async (id: string) => (await listOrders({ id }))[0];
@@ -164,6 +164,12 @@ export async function undoMove(id: string): Promise<Done> {
   return still ? refuse(CLOSED) : { ok: true };
 }
 
+/** Whether an order is what was sent, to the last line. */
+const holds = (was: OrderRow, head: Omit<OrderInput, "id" | "rev" | "items">, items: OrderInput["items"]) =>
+  Object.entries(head).every(([k, v]) => was[k as keyof typeof head] === v) &&
+  was.items.length === items.length &&
+  items.every((i, n) => Object.entries(i).every(([k, v]) => was.items[n][k as keyof typeof i] === v));
+
 /** Saves a new order, or an open one again. Bottles that are connected already hold their line. */
 export async function writeOrder(input: unknown): Promise<{ ok: true; number: number } | { ok: false; error: string }> {
   const read = OrderInput.safeParse(input);
@@ -171,8 +177,8 @@ export async function writeOrder(input: unknown): Promise<{ ok: true; number: nu
   const { id, rev, items, ...head } = read.data;
   const db = getDb();
   const was = await oneOrder(id);
-  // A new order sent again after a lost answer is in already.
-  if (was && rev === null) return { ok: true, number: was.number };
+  // Sent again after a lost answer: it is in already. A new one that was corrected meanwhile goes over the copy that got in.
+  if (was && holds(was, head, items)) return { ok: true, number: was.number };
   if (!was && rev !== null) return refuse(GONE);
   if (was && was.status !== "open") return refuse(CLOSED);
 
@@ -197,7 +203,7 @@ export async function writeOrder(input: unknown): Promise<{ ok: true; number: nu
     try {
       await db.batch([
         db.select({ id: orders.id }).from(orders).where(eq(orders.id, id)).for("update"),
-        must(sql`EXISTS (SELECT 1 FROM ${orders} AS o WHERE o.id = ${id} AND o.status = 'open' AND extract(epoch from o.updated_at)::text = ${rev})`),
+        must(sql`EXISTS (SELECT 1 FROM ${orders} AS o WHERE o.id = ${id} AND o.status = 'open' AND extract(epoch from o.updated_at)::text = ${rev ?? was.rev})`),
         db.delete(orderItems).where(and(eq(orderItems.orderId, id), notInArray(orderItems.id, kept))),
         ...lines.map(({ id: key, orderId, ...set }) => db.insert(orderItems).values({ id: key, orderId, ...set }).onConflictDoUpdate({ target: orderItems.id, set, setWhere: eq(orderItems.orderId, id) })),
         db.update(orders).set({ ...head, updatedAt: sql`clock_timestamp()` }).where(eq(orders.id, id)),

@@ -4,7 +4,7 @@ import { useState } from "react";
 import type { BottleMove, Customer } from "@/db/schema";
 import type { Lot, Perfume } from "@/lib/bottleLots";
 import { money } from "@/lib/currency";
-import { CHANNELS, isSale, isUnpaid, monthName, orderedOf, orderNumber, orderTotals } from "@/lib/orders";
+import { CHANNELS, houseToday, isSale, isUnpaid, monthName, orderedOf, orderNumber, orderTotals } from "@/lib/orders";
 import type { OrderRow } from "@/lib/orderStore";
 import { BottleStock, RecordBottles } from "./BottleStock";
 import { CustomersPanel } from "./CustomersPanel";
@@ -37,7 +37,7 @@ export function OrdersClient({ orders, lots, perfumes, customers, otherMoves, pr
   const [openId, setOpenId] = useState<string | null>(startOpen ?? null);
   /** The open tab's own button was pressed. */
   const [adding, setAdding] = useState(false);
-  const today = new Date().toISOString().slice(0, 10);
+  const today = houseToday();
   const open = orders.filter((o) => o.status === "open");
   const order = orders.find((o) => o.id === openId) ?? null;
   const left = lots.reduce((sum, l) => sum + l.left, 0);
