@@ -718,7 +718,7 @@ export function LibraryClient({
                 ) : (
                   <SortTh k="concentration" sort={sort} desc={desc} onSort={toggleSort}>Conc.</SortTh>
                 )}
-                <SortTh k="lines" className="!pr-6" sort={sort} desc={desc} onSort={toggleSort} align="right">Materials</SortTh>
+                <SortTh k="lines" className="!pr-3.5" sort={sort} desc={desc} onSort={toggleSort} align="right">Materials</SortTh>
                 <Th>Volatility</Th>
                 <SortTh k="cost" sort={sort} desc={desc} onSort={toggleSort} align="right">Cost / g</SortTh>
                 <SortTh k="updatedAt" sort={sort} desc={desc} onSort={toggleSort} align="right">Updated</SortTh>
@@ -784,7 +784,7 @@ export function LibraryClient({
                     ) : (
                       <Td mono className="text-[12.5px] text-bright">{r.concentration ? `${n1(r.concentration)}%` : <span className="text-mute">—</span>}</Td>
                     )}
-                    <Td align="right" className="!pr-6 text-[12.5px]"><MaterialCount item={r} /></Td>
+                    <Td align="right" className="!pr-3.5 text-[12.5px]"><MaterialCount item={r} /></Td>
                     <Td className="w-40"><PyramidBar pyramid={r.analysis.pyramid} height={6} /></Td>
                     <Td align="right" mono className="text-[12.5px] text-bright">{costMoney(r.analysis.costPerGCompound, r.analysis.unpriced, { decimals: 2 })}</Td>
                     <Td align="right" mono className="text-[12px] text-mute">
