@@ -13,16 +13,17 @@ const textOf = (node: ReactNode): string =>
 const cellsOf = (node: ReactNode): ReactElement<Props>[] =>
   Children.toArray(node).filter(isElement).flatMap((n) => (n.type === Fragment ? cellsOf(n.props.children) : [n]));
 
-/** The columns of a table that may be switched off. The first with a name says what the row is, and one without a name holds boxes or buttons: they stay. */
-export function headingsOf(table: ReactNode, currency: string): Heading[] {
+/** The columns of a table that may be switched off, and the first with a name. That one says what the row is, and one without a name holds boxes or buttons: they stay. */
+export function columnsOf(table: ReactNode, currency: string): { first?: Props; rest: Heading[] } {
   const head = cellsOf(table).find((n) => n.type === "thead");
   const row = cellsOf(head?.props.children)[0];
-  return cellsOf(row?.props.children)
+  const cells = cellsOf(row?.props.children);
+  const [first, ...rest] = cells
     .map((cell, i) => {
       const label = textOf(cell.props.children).trim();
       // The currency can be changed in Settings, and the choice stays with the column.
       return { at: i + 1, id: cell.props.k ?? label.replace(currency, ""), label, className: cell.props.className ?? "" };
     })
-    .filter(({ label }) => label)
-    .slice(1);
+    .filter(({ label }) => label);
+  return { first: first && cells[first.at - 1].props, rest };
 }

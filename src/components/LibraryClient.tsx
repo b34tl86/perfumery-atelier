@@ -41,6 +41,7 @@ import { PinBar } from "./PinBar";
 import { LIST_VIEWS, useCompactRows, useLastView } from "./compact-rows-store";
 import { usePageSize } from "./paging";
 import { CLASSIFICATIONS, STATUSES, ago, labelize, n1 } from "@/lib/format";
+import { materialCount } from "@/lib/formulaHealth";
 import { familyNames } from "@/lib/materialLists";
 import { costMoney, rateNote, shownAmount, shownCode, toShown } from "@/lib/currency";
 
@@ -68,9 +69,13 @@ interface LibraryItem {
 
 const moduleFor = (type: ItemType) => (type === "accord" ? "accords" : "formulas");
 
-/** Lines whose material is out of stock or no longer exists. */
-const missingOf = (r: LibraryItem) =>
-  r.analysis.lines.filter((l) => l.ingredient.stockG <= 0).length + r.analysis.unresolved.length;
+const missingOf = (r: LibraryItem) => materialCount(r.analysis).missing;
+/** "11/3": eleven materials, three of them missing. */
+function MaterialCount({ item }: { item: LibraryItem }) {
+  const { all, missing } = materialCount(item.analysis);
+  const words = `${all} ${all === 1 ? "material" : "materials"}, ${missing} missing`;
+  return <span role="img" aria-label={words} title={words} className="num whitespace-nowrap"><span className="text-bright">{all}</span><span className="text-mute">/</span><span className={missing ? "text-danger" : "text-mute"}>{missing}</span></span>;
+}
 /** The tightest IFRA limit it meets, as a share of that limit. */
 const ratioOf = (r: LibraryItem) => (r.analysis.ifra.length ? Math.max(...r.analysis.ifra.map((x) => x.ratio)) : null);
 
@@ -215,7 +220,7 @@ export function LibraryClient({
     if (sort === k) setDesc(!desc);
     else {
       setSort(k);
-      setDesc(k === "updatedAt" || k === "cost" || k === "concentration");
+      setDesc(k === "updatedAt" || k === "cost" || k === "concentration" || k === "lines");
     }
   };
 
@@ -652,6 +657,7 @@ export function LibraryClient({
                   </div>
                   <div className="mt-auto flex items-center justify-between gap-2">
                     <span className="num text-[11.5px] text-mute">
+                      <MaterialCount item={r} />{(r.version || r.status) && " · "}
                       {[r.version && `v${r.version}`, r.status && labelize(r.status)].filter(Boolean).join(" · ")}
                       {breaches > 0 && <span className="text-danger"> · {breaches} over IFRA</span>}
                     </span>
@@ -712,6 +718,7 @@ export function LibraryClient({
                 ) : (
                   <SortTh k="concentration" sort={sort} desc={desc} onSort={toggleSort}>Conc.</SortTh>
                 )}
+                <SortTh k="lines" className="!pr-6" sort={sort} desc={desc} onSort={toggleSort} align="right">Materials</SortTh>
                 <Th>Volatility</Th>
                 <SortTh k="cost" sort={sort} desc={desc} onSort={toggleSort} align="right">Cost / g</SortTh>
                 <SortTh k="updatedAt" sort={sort} desc={desc} onSort={toggleSort} align="right">Updated</SortTh>
@@ -753,8 +760,7 @@ export function LibraryClient({
                             {r.name}
                           </Link>
                           <div className="num truncate text-[11.5px] leading-[1.3] text-mute">
-                            {[r.code, r.version && `v${r.version}`, `${r.analysis.lines.length + r.analysis.unresolved.length} lines`, r.status && labelize(r.status)].filter(Boolean).join(" · ")}
-                            {missingOf(r) > 0 && <span className="text-danger"> · {missingOf(r)} missing</span>}
+                            {[r.code, r.version && `v${r.version}`, r.status && labelize(r.status)].filter(Boolean).join(" · ")}
                           </div>
                           {!compact && (r.brief || r.notes) && (
                             <p className="mt-1 line-clamp-2 whitespace-normal text-[11.5px] leading-[1.4] text-dim">{r.brief || r.notes}</p>
@@ -773,11 +779,12 @@ export function LibraryClient({
                     {tab === "accords" ? (
                       <>
                         <Td className="text-[13px] text-dim">{r.family ? labelize(r.family) : "—"}</Td>
-                        <Td className="max-w-[240px] truncate text-[12px] text-mute">{r.analysis.lines.map((l) => l.ingredient.name).join(", ")}</Td>
+                        <Td className="max-w-[150px] truncate text-[12px] text-mute">{r.analysis.lines.map((l) => l.ingredient.name).join(", ")}</Td>
                       </>
                     ) : (
                       <Td mono className="text-[12.5px] text-bright">{r.concentration ? `${n1(r.concentration)}%` : <span className="text-mute">—</span>}</Td>
                     )}
+                    <Td align="right" className="!pr-6 text-[12.5px]"><MaterialCount item={r} /></Td>
                     <Td className="w-40"><PyramidBar pyramid={r.analysis.pyramid} height={6} /></Td>
                     <Td align="right" mono className="text-[12.5px] text-bright">{costMoney(r.analysis.costPerGCompound, r.analysis.unpriced, { decimals: 2 })}</Td>
                     <Td align="right" mono className="text-[12px] text-mute">

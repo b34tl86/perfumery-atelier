@@ -14,6 +14,13 @@ function materials(lines: Line[]) {
   return [...new Map(lines.map((l) => [l.ingredient.id, l.ingredient])).values()];
 }
 
+/** How many materials there are, and how many of them are out of stock or no longer in the library. */
+export function materialCount({ lines, unresolved }: { lines: { ingredient: { id: string; stockG: number } }[]; unresolved: { refId: string }[] }) {
+  const stock = new Map(lines.map((l) => [l.ingredient.id, l.ingredient.stockG]));
+  const gone = new Set(unresolved.map((c) => c.refId)).size;
+  return { all: stock.size + gone, missing: [...stock.values()].filter((g) => g <= 0).length + gone };
+}
+
 export function ifraStatus(
   lines: Line[],
   breaches: number,

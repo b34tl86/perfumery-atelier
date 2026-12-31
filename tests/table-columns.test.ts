@@ -7,7 +7,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { LayoutProvider } from "../src/components/saved-layout";
 import { SortTh, TableWrap, Td, Th, Tr } from "../src/components/ui";
 import { layoutText, readLayout } from "../src/lib/layoutCookie";
-import { headingsOf } from "../src/lib/tableColumns";
+import { columnsOf } from "../src/lib/tableColumns";
 
 const sort = (k: string, label: ReactNode) => h(SortTh, { key: k, k, sort: "name", desc: false, onSort: () => {}, children: label });
 const table = (selecting = false) => [
@@ -22,15 +22,26 @@ const draw = (saved: string | undefined, props: object = { columns: "materials" 
 const hiddenAt = (html: string) => [...(/<style[^>]*>(.*?)<\/style>/.exec(html)?.[1] ?? "").matchAll(/nth-child\((\d+)\)/g)].map((m) => Number(m[1]));
 
 test("the columns offered are the named ones after the first, wherever their name sits", () => {
-  assert.deepEqual(headingsOf(table(), "AED").map(({ at, id, label }) => [at, id, label]), [[2, "maker", "Maker"], [3, "/g", "AED/g"], [4, "Cost", "Cost"]]);
-  assert.deepEqual(headingsOf(table(true), "AED").map(({ at }) => at), [3, 4, 5], "a column of boxes moves the others along");
+  assert.deepEqual(columnsOf(table(), "AED").rest.map(({ at, id, label }) => [at, id, label]), [[2, "maker", "Maker"], [3, "/g", "AED/g"], [4, "Cost", "Cost"]]);
+  assert.deepEqual(columnsOf(table(true), "AED").rest.map(({ at }) => at), [3, 4, 5], "a column of boxes moves the others along");
 });
 
 test("a column that was switched off is left out by the server already", () => {
   assert.deepEqual(hiddenAt(draw(undefined)), []);
   assert.deepEqual(hiddenAt(draw("maker|Cost")), [2, 4]);
   assert.deepEqual(hiddenAt(draw("maker|Cost", undefined, true)), [3, 5]);
-  assert.match(draw("maker|Cost"), /Columns, 2 hidden/);
+  assert.match(draw("maker|Cost"), /aria-label="Choose columns, 2 hidden"/);
+});
+
+test("the choice is an icon in the first heading, with no words and no line of its own", () => {
+  for (const html of [draw(undefined), draw(undefined, undefined, true)]) {
+    const first = html.split("</th>").find((cell) => cell.includes("Material"))!;
+    assert.match(first, /<button[^>]*aria-label="Choose columns"[^>]*><svg/);
+    assert.equal(html.split('aria-label="Choose columns').length, 2, "once");
+    assert.match(html, /^<div/, "nothing stands above the table");
+  }
+  const plain = renderToStaticMarkup(h(TableWrap, { columns: "materials", children: h("thead", null, h("tr", null, h(Th, null, "Source"), h(Th, null, "Kind"))) }));
+  assert.match(plain.split("</th>")[0], /Source.*aria-label="Choose columns"/);
 });
 
 test("the name, the buttons and unknown names stay, and an edited cookie gets nothing onto the page", () => {
@@ -45,7 +56,7 @@ test("with a column less, a table no longer asks for the width of them all", () 
 });
 
 test("only a table with a name has the choice, and a formula or accord sheet always has", () => {
-  assert.doesNotMatch(draw("maker", {}), /Columns|<style/);
+  assert.doesNotMatch(draw("maker", {}), /Choose columns|<style/);
   assert.deepEqual(hiddenAt(draw("maker", { tableClassName: "sheet" })), [2]);
 });
 
