@@ -77,7 +77,7 @@ export function UsersPanel({ users, invites }: { users: UserRow[]; invites: Invi
             <ul className="divide-y divide-ink-800">
               {users.map((u) => (
                 <li key={u.id} data-user={u.id} className="flex flex-wrap items-center gap-x-5 gap-y-1.5 py-3">
-                  <div className="min-w-0 basis-full lg:flex-1 lg:basis-56">
+                  <div className="min-w-0 basis-full lg:flex-1 lg:basis-40">
                     <p className="flex flex-wrap items-center gap-2 text-[13px] font-medium text-bright">
                       <span className="min-w-0 break-words">{u.name || u.email}</span>
                       {u.disabled && <Tag>Switched off</Tag>}
@@ -85,10 +85,10 @@ export function UsersPanel({ users, invites }: { users: UserRow[]; invites: Invi
                     {u.name && <p className="break-words text-[12px] text-dim">{u.email}</p>}
                     {u.role !== "owner" && <p className="text-[12px] text-dim">{accessOf(parsePermissions(u.permissions))}</p>}
                   </div>
-                  <span className="text-[12px] text-dim lg:w-24">{u.role === "owner" ? "Superadmin" : "User"}</span>
-                  <span className="text-[12px] text-dim lg:w-36">Two-step: {u.twoStep ? "On" : u.twoStepRequired ? "Not set up" : "Optional"}</span>
-                  <span className="text-[12px] text-dim lg:w-52">Last sign-in: {u.lastLoginAt ? when(u.lastLoginAt) : "Never"}</span>
-                  <span className="flex flex-wrap gap-2 lg:w-52 lg:justify-end">
+                  <span className="text-[12px] text-dim lg:w-20">{u.role === "owner" ? "Superadmin" : "User"}</span>
+                  <span className="text-[12px] text-dim lg:w-32">Two-step: {u.twoStep ? "On" : u.twoStepRequired ? "Not set up" : "Optional"}</span>
+                  <span className="text-[12px] text-dim lg:w-48">Last sign-in: {u.lastLoginAt ? when(u.lastLoginAt) : "Never"}</span>
+                  <span className="flex flex-wrap gap-2 lg:w-52">
                     {u.role !== "owner" && <Button type="button" aria-label={`Edit permissions of ${u.name || u.email}`} onClick={() => { setDeleted(null); setPermitting(u); }}>Edit permissions</Button>}
                     {u.role !== "owner" && <Button type="button" aria-label={`Manage ${u.name || u.email}`} onClick={() => { setDeleted(null); setManaging(u); }}>Manage</Button>}
                   </span>
