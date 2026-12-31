@@ -4,7 +4,7 @@ import type { Lot } from "./bottleLots";
 import type { Bottle } from "./dilutionBottles";
 import { CURRENCIES } from "./currency";
 import { canBottle, remainingOilMl } from "./inspiredOilStock";
-import { isSale, lineRevenue, orderTotals, perfumeSize, priceId, salesBy, words, type OrderFull, type SalesRow } from "./orders";
+import { groupBy, isSale, lineRevenue, orderTotals, perfumeSize, priceId, salesBy, words, type OrderFull, type SalesRow } from "./orders";
 
 /* What was spent, what came back and what is still on the shelf. Free of database and framework imports, for the screen, the server and the tests. */
 
@@ -44,7 +44,7 @@ export type MonthRow = { month: string; revenue: number; cogs: number; unpriced:
 /** What delivered orders earned after the month's costs, newest first. */
 export function monthlyProfit(expenses: Expense[], orders: OrderFull[]): MonthRow[] {
   const sales = new Map(salesBy(orders, "month").map((r) => [r.key, r]));
-  const costs = Map.groupBy(expenses.filter((e) => RUNNING.has(e.category)), (e) => e.date.slice(0, 7));
+  const costs = groupBy(expenses.filter((e) => RUNNING.has(e.category)), (e) => e.date.slice(0, 7));
   return [...new Set([...sales.keys(), ...costs.keys()])].sort().reverse().map((month) => {
     const { revenue, cost: cogs, unpriced } = sales.get(month) ?? { revenue: 0, cost: 0, unpriced: 0 };
     const gross = revenue - cogs;
@@ -54,13 +54,13 @@ export function monthlyProfit(expenses: Expense[], orders: OrderFull[]): MonthRo
 }
 
 export function byCategory(expenses: Expense[]): { category: Category; total: number }[] {
-  return [...Map.groupBy(expenses, (e) => e.category)].map(([category, all]) => ({ category, total: sum(all.map((e) => e.amountAed)) })).sort((a, b) => b.total - a.total);
+  return [...groupBy(expenses, (e) => e.category)].map(([category, all]) => ({ category, total: sum(all.map((e) => e.amountAed)) })).sort((a, b) => b.total - a.total);
 }
 
 type Shelf = { materials: number; oils: number; finished: number };
 /** What the stock cost. `unpriced` counts what has no price, so that figure is at least what it says. */
 export function shelfValue({ ingredients, bottles, oils, lots }: { ingredients: Ingredient[]; bottles: Bottle[]; oils: InspiredOil[]; lots: Lot[] }): Shelf & { total: number; unpriced: Shelf } {
-  const diluted = Map.groupBy(bottles, (b) => b.ingredientId);
+  const diluted = groupBy(bottles, (b) => b.ingredientId);
   const materials = ingredients.filter((i) => !i.deletedAt).map((i) => ({ grams: i.stockG + sum((diluted.get(i.id) ?? []).map((b) => (b.stockG * b.percent) / 100)), price: i.pricePerG })).filter((m) => m.grams > 0);
   // A Production batch's oil is in its bottles already.
   const held = oils.filter((o) => !o.deletedAt && canBottle(o) && remainingOilMl(o) > 0);
@@ -83,7 +83,7 @@ const roiOf = (sold: number, revenue: number, cost: number) => (sold > 0 && cost
 export type ReturnRow = SalesRow & { source: Lot["perfumeKind"]; made: number; left: number; roi: number | null };
 /** Every perfume and size that was made or sold, best earner first. The return is on all that was made, not only on what sold. */
 export function returnByPerfume(orders: OrderFull[], lots: Lot[]): ReturnRow[] {
-  const made = Map.groupBy(lots, (l) => priceId(l.perfumeKind, l.perfumeId, l.volumeMl));
+  const made = groupBy(lots, (l) => priceId(l.perfumeKind, l.perfumeId, l.volumeMl));
   const sold = new Map(salesBy(orders, "perfume").map((r) => [r.key, r]));
   return [...new Set([...sold.keys(), ...made.keys()])]
     .map((key) => {

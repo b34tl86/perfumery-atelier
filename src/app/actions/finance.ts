@@ -9,6 +9,7 @@ import { failedCheck, must } from "@/lib/bottleGuards";
 import { BASE, convertToAed } from "@/lib/currency";
 import { ExpenseInput } from "@/lib/finance";
 import { getRates } from "@/lib/fx";
+import { houseToday } from "@/lib/orders";
 import type { Done } from "@/lib/orderStore";
 
 /* What the business spends is the owner's alone. */
@@ -47,7 +48,7 @@ export async function logDelivery({ transactionId, shippingAed }: { transactionI
   if (line.delivery.undone) return undone;
   if (!line.delivery.paid) return { ok: false, error: "This delivery has no price." };
   const [material] = await db.select({ name: ingredients.name }).from(ingredients).where(eq(ingredients.id, line.ingredientId));
-  const row = { date: new Date().toISOString().slice(0, 10), vendor: line.delivery.supplier, currency: BASE, refType: "delivery", refId: line.id, notes: material?.name ?? null };
+  const row = { date: houseToday(), vendor: line.delivery.supplier, currency: BASE, refType: "delivery", refId: line.id, notes: material?.name ?? null };
   const rows: (typeof expenses.$inferInsert)[] = [{ ...row, id: `delivery-${line.id}`, category: "materials", amount: line.delivery.paid, amountAed: line.delivery.paid }];
   if (shippingAed) rows.push({ ...row, id: `delivery-${line.id}-shipping`, category: "shipping_customs", amount: shippingAed, amountAed: shippingAed });
   try {
