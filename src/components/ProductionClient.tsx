@@ -647,8 +647,8 @@ function BatchForm({
           </select>
         </div>
         <div>
-          <label>Batch code</label>
-          <input name="code" required placeholder="2026-014" />
+          <label htmlFor="batch-code">Batch code (optional)</label>
+          <input id="batch-code" name="code" placeholder="Automatic" />
         </div>
         <div className="col-span-2">
           <label>Internal name</label>

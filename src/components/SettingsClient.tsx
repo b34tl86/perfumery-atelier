@@ -22,6 +22,8 @@ import type { ListKey, ListRow } from "@/lib/materialLists";
 import type { SupplierRow } from "@/lib/suppliers";
 import { BASE, PLAIN_LOOK, lookText, shownCode, type MoneyLook } from "@/lib/currency";
 import { ValuationPanel, type MoneyExample } from "./ValuationPanel";
+import { batchCode, CODE_FORMATS, codeFormat, type CodeKind } from "@/lib/batchCode";
+import { localToday } from "./OrderFields";
 import { useCan, useIsOwner } from "@/components/bench-prefs";
 import { setCount, START_ROWS, OWNER_PAGES, TABLE_PAGES, useShowCount, useTableRows, type CountedList, type TablePage } from "@/components/show-count";
 import { getPrivacyServerSnapshot, getPrivacySnapshot, setPrivacy, subscribePrivacy } from "@/components/privacy-store";
@@ -376,10 +378,21 @@ export function SettingsClient({
 
               </div>
               <div>
-              <Panel title="Lot & Batch Identification">
+              <Panel title="Batch Codes">
                 <SettingsForm action={handleSave} className="flex flex-col gap-5 p-4">
                   <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                    <Field label="Lot Prefix" help="Prefix prepended to automatically generated compounding batch records.">
+                    <CodeFormatField kind="production" label="Production" name="productionCode" saved={valueText(settings.productionCode)} />
+                    <CodeFormatField kind="oil" label="Inspired oil" name="oilCode" saved={valueText(settings.oilCode)} />
+                  </div>
+                  <p className="text-[12px] text-dim">DD is the day, MM the month, YY or YYYY the year. A second batch on the same day gets -2 after its code. Codes you type yourself stay as typed.</p>
+                  <SaveRow pending={isPending} saved={toast && pressed}>Save Batch Codes</SaveRow>
+                </SettingsForm>
+              </Panel>
+
+              <Panel title="Material Lots & Labels">
+                <SettingsForm action={handleSave} className="flex flex-col gap-5 p-4">
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                    <Field label="Lot Prefix" help="Goes before the number a new material gets when you leave its lot number empty.">
                       <input
                         type="text"
                         name="lotPrefix"
@@ -389,7 +402,7 @@ export function SettingsClient({
                       />
                     </Field>
 
-                    <Field label="Next Lot Sequence Number" help="The sequential integer incremented with every compounded batch.">
+                    <Field label="Next Lot Sequence Number" help="The number the next new material gets.">
                       <input
                         type="number"
                         step="1"
@@ -416,7 +429,7 @@ export function SettingsClient({
                   </div>
 
                   <div className="rounded border border-ink-800 bg-ink-950/60 p-3 flex items-center justify-between text-xs">
-                    <span className="text-mute">Next batch code preview:</span>
+                    <span className="text-mute">Next material lot:</span>
                     <span className="font-mono text-bright font-semibold">
                       {valueText(settings.lotPrefix, "LOT-")}
                       {valueText(settings.lotNextNumber, "1000")}
@@ -1112,5 +1125,25 @@ function ThemePicker({ scheme: savedScheme, accent: savedAccent }: { scheme: Sch
         </div>
       </div>
     </Panel>
+  );
+}
+
+/** The form of an automatic code, with the code it gives today. */
+function CodeFormatField({ kind, label, name, saved }: { kind: CodeKind; label: string; name: string; saved: string }) {
+  const [format, setFormat] = useState(() => codeFormat(kind, saved));
+  return (
+    <Field label={label}>
+      <input
+        type="text"
+        name={name}
+        aria-label={`${label} batch code`}
+        maxLength={40}
+        value={format}
+        onChange={(e) => setFormat(e.target.value)}
+        placeholder={CODE_FORMATS[kind]}
+        className="w-full bg-ink-950 border border-ink-700 rounded px-3 py-2 text-[11px] text-bright focus:border-jade outline-none font-mono"
+      />
+      <span className="mt-1.5 block text-[12px] text-dim" suppressHydrationWarning>Today: <span className="num text-bright" suppressHydrationWarning>{batchCode(codeFormat(kind, format), localToday())}</span></span>
+    </Field>
   );
 }

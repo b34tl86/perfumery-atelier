@@ -1,8 +1,9 @@
-import { eq, like, sql } from "drizzle-orm";
+import { eq, sql } from "drizzle-orm";
 import { getDb, uid } from "@/db";
-import { batches, ingredients, inspiredOilRuns, inspiredOils, stockTransactions, type InspiredOilRun } from "@/db/schema";
+import { ingredients, inspiredOilRuns, inspiredOils, stockTransactions, type InspiredOilRun } from "@/db/schema";
 import { bottlesMoved, failedCheck, LOT_IN_USE, lotHolds, lotTooSmall, lotUnused, must } from "./bottleGuards";
 import { canBottle, computeOilBottlingDraw, oilRunProblem, type OilAdditive } from "./inspiredOilStock";
+import { nextBatchCode } from "./nextBatchCode";
 import { moveStockSql, withTaken, type Movement } from "./stock";
 
 /**
@@ -29,22 +30,6 @@ const liveOil = async (id: string) => {
   const [oil] = await getDb().select().from(inspiredOils).where(eq(inspiredOils.id, id));
   return oil && !oil.deletedAt ? oil : null;
 };
-
-/**
- * The next code of that year, like 2026-11: one after the highest that a
- * production batch or a bottling has. Codes in another form do not count.
- * ponytail: two bottlings saved in the same moment can get the same code; it is only a label and can be edited.
- */
-async function nextCode(date: string): Promise<string> {
-  const db = getDb();
-  const year = date.slice(0, 4);
-  const taken = await Promise.all([
-    db.select({ code: batches.code }).from(batches).where(like(batches.code, `${year}-%`)),
-    db.select({ code: inspiredOilRuns.code }).from(inspiredOilRuns).where(like(inspiredOilRuns.code, `${year}-%`)),
-  ]);
-  const numbers = taken.flat().map(({ code }) => Number(/^\d{4}-(\d{1,4})$/.exec(code.trim())?.[1] ?? 0));
-  return `${year}-${String(Math.max(0, ...numbers) + 1).padStart(2, "0")}`;
-}
 
 /** Takes a run's oil from stock, and keeps on the run what the oil really gave. */
 const takeOilSql = (runId: string, oilId: string, ml: number) =>
@@ -121,7 +106,7 @@ export async function recordOilRun(
 
   const id = uid();
   const date = input.date?.trim() || new Date().toISOString().slice(0, 10);
-  const code = input.code?.trim().slice(0, 60) || (await nextCode(date));
+  const code = input.code?.trim().slice(0, 60) || (await nextBatchCode("oil", date));
   const insertRun = db.insert(inspiredOilRuns).values({
     id,
     inspiredOilId: oil.id,

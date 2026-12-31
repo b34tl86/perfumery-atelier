@@ -16,6 +16,7 @@ let writes: string[];
 /** A statement matching this is refused, as when the connection drops there. */
 let dropAt: RegExp | null;
 let batchCodes: string[] = [];
+let oilCode = "";
 /** Bottles that left the run. */
 let left = 0;
 
@@ -27,6 +28,7 @@ beforeEach(() => {
   dropAt = null;
   left = 0;
   batchCodes = [];
+  oilCode = "OIL-DDMMYY";
 });
 
 /** A row as the driver sends it: values in column order, everything as text. */
@@ -73,7 +75,9 @@ function answer({ query, params }: Statement) {
   if (/^select .* from "inspired_oils"/.test(query)) rows = params[0] === oil.id ? [row(inspiredOils, oil)] : [];
   else if (/^select "code" from "(batches|inspired_oil_runs)"/.test(query)) {
     const codes = /"batches"/.test(query) ? batchCodes : [...runs.values()].map((r) => String(r.code));
-    rows = codes.filter((c) => c.startsWith(params[0].replace("%", ""))).map((c) => [c]);
+    rows = codes.filter((c) => c.startsWith(params[0])).map((c) => [c]);
+  } else if (/^select "oil_code" from "settings"/.test(query)) {
+    rows = [[oilCode]];
   } else if (/^select .* from "bottle_moves"/.test(query)) rows = left ? [[String(left)]] : [];
   else if (/^select .* from "ingredients"/.test(query)) rows = [material("fix", "Fixateur 505", "aroma-chemical"), material("eth", "Ethanol 96°", "solvent")];
   else if (/^select .* from "inspired_oil_runs"/.test(query)) rows = runs.has(params[0]) ? [row(inspiredOilRuns, runs.get(params[0])!)] : [];
@@ -166,12 +170,13 @@ test("a run whose bottles left it cannot be undone, and gives nothing back", asy
   assert.equal(runs.size, 1);
 });
 
-test("bottles without a typed code continue the count that Production uses", async () => {
-  assert.equal((await record({ date: "2027-01-02" })).code, "2027-01", "the first of a year");
-  batchCodes = ["2026-10", "2026-9", "2026-10-31", "2026-summer", "2025-40"];
-  assert.equal((await record({ date: "2026-12-31" })).code, "2026-11");
-  assert.equal((await record({ date: "2026-12-31" })).code, "2026-12", "after another bottling, not only after batches");
+test("bottles without a typed code get the form in Settings, once a day each", async () => {
+  assert.equal((await record({ date: "2026-12-31" })).code, "OIL-311226");
+  assert.equal((await record({ date: "2026-12-31" })).code, "OIL-311226-2");
   assert.equal((await record({ code: " My code " })).code, "My code");
+  oilCode = "MR-YYYY";
+  batchCodes = ["MR-2026"];
+  assert.equal((await record({ date: "2026-12-31" })).code, "MR-2026-2", "a batch has that code already");
 });
 
 const correction = (over = {}) => ({ code: "OIL-1", date: "2026-12-30", units: 1, volumeMl: 50, ...over });

@@ -222,13 +222,8 @@ function WeighSession({
   const [recordSuccess, setRecordSuccess] = useState<{ batchId: string; batchCode: string } | null>(null);
   const [recordError, setRecordError] = useState<string | null>(null);
 
-  const defaultBatchCode = useMemo(() => {
-    const today = new Date().toISOString().slice(0, 10).replace(/-/g, "");
-    return `B-${today}-01`;
-  }, []);
-
   function openRecordDialog() {
-    setBatchCode(defaultBatchCode);
+    setBatchCode("");
     setBatchNotes(`Weighed at scale bench. Target: ${g(batchSize)}, Weighed: ${g(totalWeighed)}`);
     setRecordError(null);
     setRecordSuccess(null);
@@ -245,7 +240,7 @@ function WeighSession({
     try {
       const res = await recordWeighBatch({
         formulaId,
-        batchCode: batchCode.trim() || defaultBatchCode,
+        batchCode: batchCode.trim(),
         targetG: batchSize,
         actualG: totalWeighed,
         skipStock: !deductStock,
@@ -641,14 +636,13 @@ function WeighSession({
               {/* Batch Code Field */}
               <div className="space-y-1.5">
                 <label className="text-xs font-medium text-bright flex items-center justify-between">
-                  <span>Batch code / Lot ID</span>
-                  <span className="text-[11px] text-mute font-mono">Unique reference</span>
+                  <span>Batch code (optional)</span>
                 </label>
                 <input
                   type="text"
                   value={batchCode}
                   onChange={(e) => setBatchCode(e.target.value)}
-                  placeholder={defaultBatchCode}
+                  placeholder="Automatic"
                   className="w-full rounded border border-ink-700 bg-ink-900 px-3 py-1.5 font-mono text-xs text-bright focus:border-jade outline-none"
                 />
               </div>

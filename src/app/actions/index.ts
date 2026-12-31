@@ -166,6 +166,8 @@ import {
   computeBatchDraw,
   realAmounts,
 } from "@/lib/stock";
+import { codeFormat } from "@/lib/batchCode";
+import { nextBatchCode } from "@/lib/nextBatchCode";
 import { accordVersion, batchVersion, formulaVersion, materialVersion } from "@/lib/recordVersion";
 import { analyseFormula, scaleToMass } from "@/lib/calc";
 import type { Dose } from "@/lib/dilutionBottles";
@@ -1046,11 +1048,12 @@ export async function saveBatch(formData: FormData): Promise<{ ok: true } | { ok
     throw err;
   }
 
+  const date = str(formData.get("date")) || new Date().toISOString().slice(0, 10);
   const row = {
     id,
     formulaId,
-    code: str(formData.get("code")),
-    date: str(formData.get("date")) || new Date().toISOString().slice(0, 10),
+    code: str(formData.get("code")) || (await nextBatchCode("production", date)),
+    date,
     volumeMl,
     concentration,
     density,
@@ -1414,10 +1417,7 @@ export async function recordWeighBatch(data: WeighRecordInput) {
 
   const id = uid();
   const todayStr = new Date().toISOString().slice(0, 10);
-  const code =
-    data.batchCode && data.batchCode.trim()
-      ? data.batchCode.trim()
-      : `B-${todayStr.replace(/-/g, "")}-${Math.floor(100 + Math.random() * 900)}`;
+  const code = data.batchCode?.trim() || (await nextBatchCode("production", todayStr));
 
   let deductions: Movement[] = [];
   const appSettings = await getSettings();
@@ -1564,6 +1564,8 @@ export async function saveSettings(formData: FormData) {
     maturationDays: formData.has("maturationDays") ? num(formData.get("maturationDays"), 14) : current.maturationDays,
     lotPrefix: formData.has("lotPrefix") ? formData.get("lotPrefix")?.toString() : current.lotPrefix,
     lotNextNumber: formData.has("lotNextNumber") ? num(formData.get("lotNextNumber"), 1000) : current.lotNextNumber,
+    productionCode: formData.has("productionCode") ? codeFormat("production", formData.get("productionCode")) : current.productionCode,
+    oilCode: formData.has("oilCode") ? codeFormat("oil", formData.get("oilCode")) : current.oilCode,
     labelFormat: formData.has("labelFormat") ? labelFormat(formData.get("labelFormat")) : current.labelFormat,
     printFontId: formData.has("printFontId") ? formData.get("printFontId")?.toString() || null : current.printFontId,
     printLogoId: formData.has("printLogoId") ? formData.get("printLogoId")?.toString() || null : current.printLogoId,

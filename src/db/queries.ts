@@ -39,6 +39,8 @@ export const DEFAULT_SETTINGS: Settings = {
   maturationDays: 14,
   lotPrefix: "LOT-",
   lotNextNumber: 1000,
+  productionCode: "PROD-DDMMYY",
+  oilCode: "OIL-DDMMYY",
   labelFormat: "a4-21",
   printFontId: null,
   printLogoId: null,
