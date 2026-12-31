@@ -61,6 +61,7 @@ const EXPECTED: Record<string, Record<string, string>> = {
     lookupBottles: "materials view | production view",
     adjustStock: "materials edit | shopping edit",
     receiveOrder: "materials edit | shopping edit",
+    undoDelivery: "materials edit | shopping edit",
     eraseMaterials: "owner",
     saveFormula: "formulas edit",
     saveFormulaMeta: "formulas edit",

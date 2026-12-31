@@ -182,7 +182,10 @@ test("a formula's own lines cannot add stock", async () => {
 });
 
 test("receiving an order needs a real amount", async () => {
-  for (const grams of [Number.NaN, Number.POSITIVE_INFINITY, -1, 0]) assert.equal((await actions.receiveOrder("m", grams)).ok, false);
+  for (const grams of [Number.NaN, Number.POSITIVE_INFINITY, -1, 0]) {
+    const res = await actions.receiveOrder({ transactionId: "7b0f0f0e-6c1c-4a52-9d5e-0a4b6f1f2c3d", ingredientId: "m", grams, paid: null, supplier: null, lot: null, expiry: null, updatePrice: false });
+    assert.equal(res.ok, false);
+  }
   assert.deepEqual(writes, []);
 });
 

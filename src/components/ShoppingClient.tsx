@@ -44,9 +44,10 @@ import { MaterialModal } from "./MaterialModal";
 import { PhotoTile } from "./MaterialPhoto";
 import { ShoppingImport } from "./ShoppingImport";
 import type { BuyRow } from "@/lib/importShopping";
-import { receiveOrder, adjustStock } from "@/app/actions";
+import { undoDelivery } from "@/app/actions";
+import { ReceiveWindow, type Arriving, type Received } from "./ReceiveWindow";
 import { useShoppingList } from "@/lib/useShoppingList";
-import { applyChanges, dueOn, NOT_ORDERED, NOT_PLANNED, undoOf, type ShoppingChanges, type ShoppingLine, type ShoppingList } from "@/lib/shoppingList";
+import { afterDelivery, applyChanges, dueOn, NOT_ORDERED, NOT_PLANNED, undoOf, type ShoppingChanges, type ShoppingLine, type ShoppingList } from "@/lib/shoppingList";
 
 interface Need {
   ingredient: Ingredient;
@@ -233,15 +234,6 @@ function OrderListModal({
   );
 }
 
-/** Undoes a delivery. A material that was on the wishlist goes back to it. */
-async function takeBack(id: string, buyG: number, owned: boolean) {
-  const fd = new FormData();
-  fd.set("id", id);
-  fd.set("delta", String(-buyG));
-  if (!owned) fd.set("unown", "1");
-  await adjustStock(fd);
-}
-
 const offerFor = (m: Ingredient, chosen: Record<string, string>) => m.suppliers.find((o) => o.name === chosen[m.id]) ?? preferredOffer(m);
 const day = (iso: string) => new Date(iso).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" });
 
@@ -327,7 +319,7 @@ export function ShoppingClient({
   const [source, setSource] = useState<Source>(focus && !focus.owned ? "wishlist" : "restock");
   const [editingMaterial, setEditingMaterial] = useState<Ingredient | null>(null);
   const [history, setHistory] = useState<Array<{ id: string; label: string; undo: () => void }>>([]);
-  const [lastToast, setLastToast] = useState<{ id: string; message: string; undo: () => void; expiresAt: number } | null>(null);
+  const [lastToast, setLastToast] = useState<{ id: string; message: string; /** Left out when an undo was refused. */ undo?: () => void; expiresAt: number } | null>(null);
   const [undoNow, setUndoNow] = useState(0);
   const [wantedPage, setPage] = useState(1);
 
@@ -337,7 +329,6 @@ export function ShoppingClient({
   const [cascadingSelection, setCascadingSelection] = useState(false);
   const cascadeTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const [deleteModalOpen, setDeleteModalOpen] = useState(false);
-  const [isBulkActing, setIsBulkActing] = useState(false);
 
   const [supplierFilter, setSupplierFilter] = useState<string>("all");
   const [reasonFilter, setReasonFilter] = useState<string>("all");
@@ -352,7 +343,6 @@ export function ShoppingClient({
   const cards = view === "cards";
   const compact = compactRows && !cards;
   const [materialSearch, setMaterialSearch] = useState("");
-  const [receivingIds, setReceivingIds] = useState<Set<string>>(new Set());
 
   useEffect(() => {
     if (focusId) document.getElementById("shopping-focus")?.scrollIntoView({ block: "center" });
@@ -374,7 +364,7 @@ export function ShoppingClient({
     if (cascadeTimer.current) clearTimeout(cascadeTimer.current);
   }, []);
 
-  const showToast = (id: string, message: string, undo: () => void) => {
+  const showToast = (id: string, message: string, undo?: () => void) => {
     setLastToast({
       id,
       message,
@@ -417,35 +407,36 @@ export function ShoppingClient({
   /** What a delivery brings: the grams that were ordered, else what would be bought now. */
   const arrivingG = (n: Need) =>
     list[n.ingredient.id]?.orderedG || calculateMaterialPurchase(n.shortfall, offerFor(n.ingredient, selectedSuppliers)).buyG;
-  /** Once it is here it is no longer on order, nor an amount picked to buy. */
-  const arrived = (id: string): Partial<ShoppingLine> => ({ ...NOT_ORDERED, ...(plan[id]?.type === "material" ? NOT_PLANNED : {}) });
+  /** Materials whose delivery is being entered. */
+  const [arriving, setArriving] = useState<Arriving[] | null>(null);
+  const openReceive = (chosen: Need[]) =>
+    setArriving(chosen.map((n) => {
+      const m = n.ingredient;
+      return { material: m, expectedG: arrivingG(n), supplier: list[m.id]?.orderedFrom ?? offerFor(m, selectedSuppliers)?.name ?? null, keepsRest: true };
+    }));
 
-  // ─── Order Received Handler (Propagates to DB and Stock) ──────────────────
-  const handleReceiveOrder = async ({ id, name, owned }: Ingredient, buyG: number) => {
-    if (receivingIds.has(id) || buyG <= 0) return;
-    setReceivingIds((prev) => new Set(prev).add(id));
-    try {
-      const res = await receiveOrder(id, buyG);
-      if (res.ok) {
-        const changes = { [id]: arrived(id) };
-        const before = undoOf(list, changes);
-        change(changes);
-        did(
-          `Received ${grams(buyG)} of ${name} (Added to stock)`,
-          async () => {
-            await takeBack(id, buyG, owned);
-            change(before);
-          },
-          `Received ${grams(buyG)} of ${name} · Stock updated to ${grams(res.newStock ?? 0)}`,
-        );
-      }
-    } finally {
-      setReceivingIds((prev) => {
-        const next = new Set(prev);
-        next.delete(id);
-        return next;
-      });
-    }
+  /** Takes deliveries that are in stock now off the order, or leaves what is missing on it. */
+  const handleReceived = (done: Received[]) => {
+    const expected = new Map(arriving?.map((a) => [a.material.id, a.expectedG]));
+    const changes = Object.fromEntries(done.map((d) => [d.material.id, afterDelivery(list[d.material.id], { ...d, expectedG: expected.get(d.material.id) ?? 0 })]));
+    change(changes);
+    const [{ material, grams: got, newStock }] = done;
+    const rest = changes[material.id].orderedG;
+    const label = done.length === 1 ? `Received ${grams(got)} of ${material.name}` : `Received ${done.length} materials into stock`;
+    did(
+      label,
+      async () => {
+        let refused = "";
+        for (const { material: m, transactionId } of done) {
+          const res = await undoDelivery(transactionId).catch(() => ({ ok: false as const, error: "No answer from the app. Reload and check the stock." }));
+          if (res.ok) change(undoOf(list, { [m.id]: changes[m.id] }));
+          else refused = `${m.name}: ${res.error}`;
+        }
+        if (refused) showToast(nextActionId(), refused);
+      },
+      done.length > 1 ? label : `${label} · ${rest ? `${grams(rest)} still on order` : `Stock updated to ${grams(newStock)}`}`,
+    );
+    if (selecting) endSelecting();
   };
 
   // ─── Undo management ──────────────────────────────────────────────────────
@@ -459,6 +450,8 @@ export function ShoppingClient({
 
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
+      // In a box these keys take back what was typed, and under an open window nobody would see the list change.
+      if ((e.target as Element | null)?.closest?.("input:not([type=checkbox]), textarea") || document.querySelector("[role=dialog]")) return;
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "z" && !e.shiftKey) {
         if (history.length > 0) {
           e.preventDefault();
@@ -767,30 +760,9 @@ export function ShoppingClient({
     endSelecting();
   };
 
-  const handleBulkReceive = async () => {
+  const handleBulkReceive = () => {
     const chosen = filteredNeeds.filter((n) => selected.has(n.ingredient.id));
-    if (chosen.length === 0) return;
-    setIsBulkActing(true);
-    try {
-      const received: { id: string; buyG: number; owned: boolean }[] = [];
-      for (const n of chosen) {
-        const { id, owned } = n.ingredient;
-        const buyG = arrivingG(n);
-        if (buyG > 0 && (await receiveOrder(id, buyG)).ok) received.push({ id, buyG, owned });
-      }
-      if (received.length > 0) {
-        const changes = Object.fromEntries(received.map(({ id }) => [id, arrived(id)]));
-        const before = undoOf(list, changes);
-        change(changes);
-        did(`Received ${received.length} materials into stock`, async () => {
-          for (const { id, buyG, owned } of received) await takeBack(id, buyG, owned);
-          change(before);
-        });
-      }
-      endSelecting();
-    } finally {
-      setIsBulkActing(false);
-    }
+    if (chosen.length > 0) openReceive(chosen);
   };
 
   const handleConfirmBulkSkip = () => {
@@ -854,7 +826,6 @@ export function ShoppingClient({
     const m = n.ingredient;
     const isSkipped = skippedIds.has(m.id);
     const isOrdered = orderedIds.has(m.id);
-    const isReceiving = receivingIds.has(m.id);
     const explicit = selectedSuppliers[m.id];
     const offer = explicit
       ? m.suppliers.find((o) => o.name === explicit)
@@ -939,13 +910,12 @@ export function ShoppingClient({
           {canReceive && (
             <button
               type="button"
-              disabled={isReceiving}
-              onClick={() => handleReceiveOrder(m, arrivingG(n))}
-              className="tap relative m-btn inline-flex w-[34px] shrink-0 items-center justify-center rounded-full !px-0 m-bevel-raised m-btn-sec text-bright disabled:opacity-50"
-              title={`Received: add ${grams(arrivingG(n))} to stock`}
-              aria-label={`Received ${m.name}: add ${grams(arrivingG(n))} to stock`}
+              onClick={() => openReceive([n])}
+              className="tap relative m-btn inline-flex w-[34px] shrink-0 items-center justify-center rounded-full !px-0 m-bevel-raised m-btn-sec text-bright"
+              title="Received: enter what arrived"
+              aria-label={`Received ${m.name}: enter what arrived`}
             >
-              {isReceiving ? "…" : <Icon name="import" />}
+              <Icon name="import" />
             </button>
           )}
         </>
@@ -978,6 +948,7 @@ export function ShoppingClient({
         />
       )}
 
+      {arriving && <ReceiveWindow items={arriving} onReceived={handleReceived} onClose={() => setArriving(null)} />}
       {importing && <ShoppingImport library={live(ingredients)} onAdd={handleImport} onClose={() => setImporting(false)} />}
       {showOrderModal && bySupplier.length > 0 && (
         <OrderListModal
@@ -1599,13 +1570,13 @@ export function ShoppingClient({
       {lastToast && (
         <UndoToastBottom
           message={lastToast.message}
-          submessage="Order list and stock only; your library is unchanged"
+          submessage={lastToast.undo ? "Undo puts your order list and stock back" : "It was not undone"}
           secondsLeft={Math.max(0, Math.ceil((lastToast.expiresAt - undoNow) / 1000))}
-          onUndo={() => {
-            lastToast.undo();
+          onUndo={lastToast.undo && (() => {
+            lastToast.undo?.();
             setLastToast(null);
             setHistory((h) => h.slice(0, -1));
-          }}
+          })}
           onDismiss={() => setLastToast(null)}
         />
       )}
@@ -1617,13 +1588,12 @@ export function ShoppingClient({
         subtitle="They leave this order list, and picked amounts leave the plan. Nothing is deleted from your library. You can undo for 10 seconds."
         onCancel={() => setDeleteModalOpen(false)}
         onConfirm={handleConfirmBulkDelete}
-        loading={isBulkActing}
       />
 
       {selecting && selected.size > 0 && (
         <SelectionBar count={selected.size} onClear={() => setSelected(new Set())} onDelete={() => setDeleteModalOpen(true)}>
           {canReceive && <Button onClick={handleBulkMarkOrdered}>Mark Ordered</Button>}
-          {canReceive && <Button onClick={handleBulkReceive} disabled={isBulkActing}>{isBulkActing ? "Receiving…" : "Receive"}</Button>}
+          {canReceive && <Button onClick={handleBulkReceive}>Receive</Button>}
           <Button onClick={handleConfirmBulkSkip}>Skip</Button>
         </SelectionBar>
       )}

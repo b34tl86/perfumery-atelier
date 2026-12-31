@@ -4,16 +4,18 @@ import { useEffect, useRef, useState } from "react";
 import type { Ingredient, StockTransaction, SupplierOffer } from "@/db/schema";
 import { sliding, wiping } from "@/lib/motion";
 import type { VisibleUse } from "@/lib/permissions";
-import { deleteIngredient, lookupWhereUsed, saveIngredient, receiveOrder, adjustStock, lookupStockTransactions } from "@/app/actions";
+import { deleteIngredient, lookupWhereUsed, saveIngredient, adjustStock, lookupStockTransactions } from "@/app/actions";
 import { Modal } from "./Modal";
+import { ReceiveWindow } from "./ReceiveWindow";
 import { FamilyTile } from "./icons";
 import { MaterialEditor, useMaterialEditor } from "./MaterialEditor";
 import { type MaterialPhotoState, PhotoView, useMaterialPhoto } from "./MaterialPhoto";
 import { UsedIn } from "./UsedIn";
 import { useCan } from "./bench-prefs";
 import { DilutionBottles } from "./DilutionBottles";
-import { Button, DeleteConfirmModal, NoteTag, Tag, NumberInput } from "./ui";
+import { Button, DeleteConfirmModal, NoteTag, Tag } from "./ui";
 import { grams, labelize } from "@/lib/format";
+import { deliveryWords } from "@/lib/delivery";
 import { auditNote, convertToAed, costMoney } from "@/lib/currency";
 import { type SectionKey, toFormData, trim } from "@/lib/materialDraft";
 import { EU_ALLERGENS, readSpec } from "@/lib/materialSpec";
@@ -80,12 +82,6 @@ function MaterialView({
     rates && o.sourceAmount != null ? convertToAed(o.sourceAmount, o.sourceCurrency || "AED", rates).aed / (o.packSizeG || 1) : o.pricePerG;
   const costPerG = (preferred && perGram(preferred)) || i.pricePerG;
   const [receivingDelivery, setReceivingDelivery] = useState(false);
-  const [deliveryG, setDeliveryG] = useState(
-    preferred?.packSizeG && preferred.packSizeG > 0
-      ? preferred.packSizeG
-      : Math.max(10, i.reorderG > i.stockG ? i.reorderG - i.stockG : 25)
-  );
-  const [submittingDelivery, setSubmittingDelivery] = useState(false);
   /** Stock after a delivery or correction made here, as the server reported it. */
   const [stockNow, setStockNow] = useState<number | null>(null);
   const [deliveryFeedback, setDeliveryFeedback] = useState<string | null>(null);
@@ -249,6 +245,23 @@ function MaterialView({
           </div>
           </div>
 
+      {receivingDelivery && (
+        <ReceiveWindow
+          items={[{
+            material: { ...i, stockG: effectiveStock },
+            expectedG: preferred?.packSizeG || Math.max(10, i.reorderG > effectiveStock ? i.reorderG - effectiveStock : 25),
+            supplier: preferred?.name ?? null,
+            keepsRest: false,
+          }]}
+          onReceived={([d]) => {
+            setStockNow(d.newStock);
+            setDeliveryFeedback(`Received ${grams(d.grams)}. You now have ${grams(d.newStock)}.`);
+            setTimeout(() => setDeliveryFeedback(null), 5000);
+          }}
+          onClose={() => setReceivingDelivery(false)}
+        />
+      )}
+
       {/* Delivery intake feedback notification */}
       {deliveryFeedback && (
         <div className="rounded border border-jade/40 bg-jade/10 px-3 py-2 text-[11px] font-medium text-jade flex items-center justify-between">
@@ -305,57 +318,14 @@ function MaterialView({
                 <Button
                   type="button"
                   className="!py-1 !text-[11px]"
-                  onClick={() => setReceivingDelivery((v) => !v)}
+                  onClick={() => setReceivingDelivery(true)}
                 >
-                  {receivingDelivery ? "Cancel" : "Receive delivery"}
+                  Receive delivery
                 </Button>
               )}
             </div>
           </div>
 
-          {/* Inline delivery intake drawer */}
-          {receivingDelivery && (
-            <div className="pt-2 border-t border-warn/20 flex flex-wrap items-center gap-2">
-              <span className="text-[11px] font-medium text-bright">Grams received:</span>
-              <NumberInput
-                min="0.1"
-                step="any"
-                value={deliveryG}
-                onChange={(e) => setDeliveryG(Number(e.target.value))}
-                className="w-20 rounded border border-ink-600 bg-ink-950 px-2 py-0.5 text-right font-mono text-[11px] text-bright focus:border-jade outline-none"
-                aria-label="Delivery grams received"
-              />
-              <span className="text-[11px] text-mute">g</span>
-              <Button
-                type="button"
-                className="!py-1 !text-[11px]"
-                disabled={submittingDelivery || deliveryG <= 0}
-                onClick={async () => {
-                  setSubmittingDelivery(true);
-                  try {
-                    const res = await receiveOrder(i.id, deliveryG);
-                    if (res.ok) {
-                      setStockNow(res.newStock ?? effectiveStock + deliveryG);
-                      setDeliveryFeedback(`Received ${grams(deliveryG)}. You now have ${grams(res.newStock ?? (effectiveStock + deliveryG))}.`);
-                      setReceivingDelivery(false);
-                      setTimeout(() => setDeliveryFeedback(null), 5000);
-                    }
-                  } finally {
-                    setSubmittingDelivery(false);
-                  }
-                }}
-              >
-                {submittingDelivery ? "Saving…" : "Confirm received"}
-              </Button>
-              <button
-                type="button"
-                onClick={() => setReceivingDelivery(false)}
-                className="text-[11px] text-mute hover:text-bright ml-1"
-              >
-                Cancel
-              </button>
-            </div>
-          )}
         </div>
       )}
 
@@ -676,6 +646,7 @@ function MaterialView({
                       </td>
                       <td className="min-w-[150px] px-3 py-2 text-dim">
                         {t.note || (t.refId ? `${t.refType}: ${t.refId}` : "—")}
+                        {t.delivery && <span className="block text-[11px] text-mute">{deliveryWords(t.delivery)}</span>}
                       </td>
                     </tr>
                   );
