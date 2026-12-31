@@ -11,7 +11,7 @@ type List = { page: RowsPage; start?: "cards"; card: number; /** A picture leads
 type Menu = { title: string; head: Size; body: ReactNode };
 
 /** A flat block, still: nothing moves while waiting. */
-const Bar = ({ className }: { className: string }) => <div className={`rounded-full bg-ink-800 ${className}`} />;
+const Bar = ({ className }: { className: string }) => <div className={`rounded-full bg-ink-700 ${className}`} />;
 
 function Block({ size: [phone, wide], className = "ov-card", children }: { size: Size; className?: string; children?: ReactNode }) {
   return <div className={`${className} h-(--phone) min-[761px]:h-(--wide)`} style={{ "--phone": `${phone}px`, "--wide": `${wide}px` } as React.CSSProperties}>{children}</div>;
@@ -21,7 +21,7 @@ function Card({ height, photo }: { height: number; photo?: boolean }) {
   return (
     <div className="m-lot m-bevel-raised min-w-0" style={{ height }}>
       <div className="flex gap-3.5">
-        {photo && <div className="h-20 w-20 shrink-0 rounded-[14px] bg-ink-800" />}
+        {photo && <div className="h-20 w-20 shrink-0 rounded-[14px] bg-ink-700" />}
         <div className="flex min-w-0 flex-1 flex-col gap-3 pt-1">
           <Bar className="h-4 w-3/5" />
           <Bar className="h-3 w-2/5" />
@@ -55,7 +55,7 @@ function ListShape({ bar, tabs, list }: { bar: Size; tabs?: boolean; list: List 
   const row = list.sort && view === "cards" ? 42 : 0;
   return (
     <div className="ov-card m-section min-w-0">
-      {tabs && <div className="h-[38px] w-[min(100%,346px)] rounded-[12px] bg-ink-800" />}
+      {tabs && <div className="h-[38px] w-[min(100%,346px)] rounded-[12px] bg-ink-700" />}
       <Block size={[bar[0] + row, bar[1] + row]} className="m-toolbar" />
       {view === "cards" ? <Cards height={list.card} photo={list.photo} />
         : list.lots ? <div className="flex flex-col gap-3">{[0, 1, 2].map((k) => <Card key={k} height={132} />)}</div>
