@@ -17,6 +17,8 @@ export type Lot = {
   kind: LotKind;
   id: string;
   code: string;
+  /** When it was made. */
+  date: string;
   perfumeKind: PerfumeKind;
   perfumeId: string;
   /** What the owner calls it: the formula's or the oil's own name. */
@@ -88,7 +90,7 @@ export function lotsOf({ batches, runs, oils, formulas, ingredients, accords, mo
       const { costing, unpriced } = batchCosting(b, formulaOf.get(b.formulaId)?.components, ingredients, accords, settings.alcoholPricePerG);
       const dated = !b.doneOn && !Number.isNaN(Date.parse(b.date));
       return {
-        kind: "batch", id: b.id, code: b.code, perfumeKind: "formula", perfumeId: b.formulaId, name: formulaName(b), volumeMl: b.volumeMl,
+        kind: "batch", id: b.id, code: b.code, date: b.date, perfumeKind: "formula", perfumeId: b.formulaId, name: formulaName(b), volumeMl: b.volumeMl,
         made: b.units, left: left("batch", b.id, b.units), soldBefore: soldBefore("batch", b.id), readyOn: dated ? readyOn(b.date, settings.maturationDays, settings.macerationDays) : null,
         unitCostAed: costing.unitCost, unpriced,
       };
@@ -98,7 +100,7 @@ export function lotsOf({ batches, runs, oils, formulas, ingredients, accords, mo
     if (!oil) return [];
     const batch = oil.id.startsWith(BATCH_OIL) ? batchOf.get(oil.id.slice(BATCH_OIL.length)) : undefined;
     return [{
-      kind: "oil_run", id: r.id, code: r.code,
+      kind: "oil_run", id: r.id, code: r.code, date: r.date,
       ...(batch ? { perfumeKind: "formula", perfumeId: batch.formulaId, name: formulaName(batch) } : { perfumeKind: "oil", perfumeId: oil.id, name: oil.name }),
       volumeMl: r.volumeMl, made: r.units, left: left("oil_run", r.id, r.units), soldBefore: soldBefore("oil_run", r.id), readyOn: null,
       ...oilRunCost(r, oil, settings.alcoholPricePerG, r.deductions.some((d) => alcohols.has(d.ingredientId))),

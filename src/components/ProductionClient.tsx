@@ -103,6 +103,7 @@ export function ProductionClient({
   oils,
   startOpen = false,
   startFormulaId,
+  startEditId,
 }: {
   batches: Batch[];
   formulas: FormulaSummary[];
@@ -122,6 +123,8 @@ export function ProductionClient({
   startOpen?: boolean;
   /** Deep link: ?formula=<id> also preselects that formula. */
   startFormulaId?: string;
+  /** The batch to open for editing, from the bottles in Orders. */
+  startEditId?: string;
 }) {
   const can = useCan();
   const [open, setOpen] = useState(startOpen);
@@ -133,7 +136,7 @@ export function ProductionClient({
   const [sort, setSort] = useState<"date" | "code" | "name" | "progress" | "cost">("date");
   const [desc, setDesc] = useState(true);
   const [deleteTarget, setDeleteTarget] = useState<Batch | null>(null);
-  const [editTarget, setEditTarget] = useState<Batch | null>(null);
+  const [editTarget, setEditTarget] = useState<Batch | null>(() => (can("production", "edit") && batches.find((b) => b.id === startEditId)) || null);
   const [labelTarget, setLabelTarget] = useState<{ batch: Batch; formula: FormulaSummary } | null>(null);
   const [isDeleting, setIsDeleting] = useState(false);
   const [undoToast, setUndoToast] = useState<{ batch: Batch; message: string; expiresAt: number } | null>(null);

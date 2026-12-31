@@ -57,12 +57,19 @@ function answer({ query, params }: Statement) {
     if (left) throw new Error("division by zero");
     return { fields: [], rows: [], command: "SELECT", rowCount: 0 };
   }
+  // The run is there, as it was read, or with at least the bottles that left it.
+  if (/^SELECT 1 \/ \(CASE WHEN EXISTS/.test(query)) {
+    const run = runs.get(params[0]);
+    if (!run || (/l\.units >=/.test(query) ? Number(run.units) < left : Number(run.units) !== Number(params[1]))) throw new Error("division by zero");
+    return { fields: [], rows: [], command: "SELECT", rowCount: 0 };
+  }
   // A statement that depends on the run does nothing once the run is gone.
   if (/EXISTS/.test(query) && !params.some((p) => runs.has(p))) return { fields: [], rows: [], command: "SELECT", rowCount: 0 };
   if (!/^\s*select/i.test(query)) writes.push(query);
   let rows: unknown[][] = [];
   let names: string[] = [];
   if (/^select .* from "inspired_oils"/.test(query)) rows = params[0] === oil.id ? [row(inspiredOils, oil)] : [];
+  else if (/^select .* from "bottle_moves"/.test(query)) rows = left ? [[String(left)]] : [];
   else if (/^select .* from "ingredients"/.test(query)) rows = [material("fix", "Fixateur 505", "aroma-chemical"), material("eth", "Ethanol 96°", "solvent")];
   else if (/^select .* from "inspired_oil_runs"/.test(query)) rows = runs.has(params[0]) ? [row(inspiredOilRuns, runs.get(params[0])!)] : [];
   else if (/^insert into "inspired_oil_runs"/.test(query)) {
@@ -154,6 +161,74 @@ test("a run whose bottles left it cannot be undone, and gives nothing back", asy
   assert.equal(runs.size, 1);
 });
 
+const correction = (over = {}) => ({ code: "OIL-1", date: "2026-12-30", units: 1, volumeMl: 50, ...over });
+
+test("correcting a run moves only the difference, and undo still gives all of it back", async () => {
+  const { editOilRun, undoOilRun } = await lib();
+  const res = await record();
+  assert.deepEqual(await editOilRun(res.id, correction({ volumeMl: 60 })), { ok: true });
+  near(oil.usedQuantity, 98);
+  near(stock.fix, 8.8);
+  near(stock.eth, 500 - 34 * 0.81 * 1.2);
+  const run = runs.get(res.id)!;
+  assert.deepEqual([run.code, run.date, Number(run.volumeMl)], ["OIL-1", "2026-12-30", 60]);
+  near(Number(run.oilUsedMl), 18);
+  await undoOilRun(res.id);
+  near(oil.usedQuantity, 80);
+  near(stock.fix, 10);
+  near(stock.eth, 500);
+});
+
+test("a run that ran the oil dry gives back what it took when it gets smaller", async () => {
+  const { editOilRun } = await lib();
+  const res = await record({ units: 2 });
+  assert.equal(oil.usedQuantity, 100);
+  await editOilRun(res.id, correction({ units: 1 }));
+  near(oil.usedQuantity, 95);
+  near(Number(runs.get(res.id)!.takenOilMl), 15);
+});
+
+test("a new code or date alone, or a run recorded without stock, moves nothing", async () => {
+  const { editOilRun } = await lib();
+  const res = await record();
+  const apart = await record({ skipStock: true });
+  writes = [];
+  assert.deepEqual(await editOilRun(res.id, correction()), { ok: true });
+  assert.deepEqual(await editOilRun(apart.id, correction({ units: 3 })), { ok: true });
+  assert.ok(!writes.some((q) => /UPDATE "(ingredients|inspired_oils)"/.test(q)));
+  near(Number(runs.get(apart.id)!.oilUsedMl), 45);
+});
+
+test("a correction that cannot stand changes nothing", async () => {
+  const { editOilRun, undoOilRun } = await lib();
+  const res = await record({ units: 2, volumeMl: 10 });
+  left = 2;
+  const refused = async (over: object, error: RegExp) => {
+    const r = await editOilRun(res.id, correction({ units: 2, volumeMl: 10, ...over }));
+    assert.ok(!r.ok && error.test(r.error), JSON.stringify(r));
+  };
+  await refused({ units: 1 }, /2 bottles from this batch are already recorded as used/);
+  await refused({ units: 0 }, /whole number/);
+  await refused({ volumeMl: 0 }, /more than 0 ml/);
+  await refused({ code: " " }, /Enter a code/);
+  await refused({ date: "soon" }, /Enter a date/);
+  near(oil.usedQuantity, 86);
+  assert.equal(Number(runs.get(res.id)!.units), 2);
+  left = 0;
+  await undoOilRun(res.id);
+  await refused({}, /no longer exists/);
+});
+
+test("undone while it is being corrected, a run gives back what it took once", async () => {
+  const { editOilRun, undoOilRun } = await lib();
+  const res = await record();
+  await Promise.all([undoOilRun(res.id), editOilRun(res.id, correction({ volumeMl: 60 }))]);
+  if (runs.size) await undoOilRun(res.id);
+  near(oil.usedQuantity, 80);
+  near(stock.fix, 10);
+  near(stock.eth, 500);
+});
+
 test("undoing twice returns stock once", async () => {
   const { undoOilRun } = await lib();
   const res = await record();
@@ -170,7 +245,7 @@ for (const [where, at] of [
   ["the stock history", /insert into "?stock_transactions/i],
 ] as const) {
   test(`a connection lost at ${where} leaves a run all done or not done at all`, async () => {
-    const { recordOilRun, undoOilRun } = await lib();
+    const { editOilRun, recordOilRun, undoOilRun } = await lib();
     dropAt = at;
     await assert.rejects(recordOilRun(input()));
     assert.deepEqual([oil.usedQuantity, stock, runs.size], [80, { fix: 10, eth: 500 }, 0], "a failed run took nothing");
@@ -178,6 +253,8 @@ for (const [where, at] of [
     dropAt = null;
     const res = await record();
     dropAt = at;
+    await assert.rejects(editOilRun(res.id, correction({ volumeMl: 60 })));
+    assert.equal(Number(runs.get(res.id)!.volumeMl), 50, "a failed correction changed nothing");
     await assert.rejects(undoOilRun(res.id));
     assert.equal(runs.size, 1, "a failed undo keeps the run, so it can be tried again");
     near(oil.usedQuantity, 95);

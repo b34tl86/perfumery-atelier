@@ -11,7 +11,7 @@ export const metadata = { title: "Production — Atelier" };
 export default async function ProductionPage({
   searchParams,
 }: {
-  searchParams: Promise<{ new?: string; formula?: string }>;
+  searchParams: Promise<{ new?: string; formula?: string; edit?: string }>;
 }) {
   const user = await requireAccess("production", "view");
   const p = permissionsOf(user);
@@ -29,6 +29,7 @@ export default async function ProductionPage({
     <ProductionClient
       startOpen={allows(p, "production", "edit") && (params.new === "1" || !!params.formula)}
       startFormulaId={params.formula}
+      startEditId={params.edit}
       batches={batches}
       formulas={formulas}
       ingredients={ingredients}
