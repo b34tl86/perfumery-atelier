@@ -42,6 +42,7 @@ test("every table of bench data is in a backup, and sign-in accounts are not", (
   assert.ok(before("formulas", "evaluations") && before("formulas", "batches") && before("accords", "accordEvaluations"));
   assert.ok(before("ingredients", "stockTransactions") && before("feeds", "feedItems"));
   assert.ok(before("inspiredOils", "inspiredOilRuns"), "a run points at its oil");
+  assert.ok(before("customers", "orders") && before("orders", "orderItems") && before("orderItems", "bottleMoves"), "an order points at its customer, and bottles at their line");
 });
 
 test("a backup carries no keys that could unlock anything", () => {

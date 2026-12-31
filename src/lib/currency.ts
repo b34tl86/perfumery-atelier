@@ -191,6 +191,9 @@ export function costMoney(value: number, unpriced: number, opts: { decimals?: nu
   return value > 0 ? `≥ ${money(value, opts)}` : "—";
 }
 
+/** What is left after a cost that may leave materials out: "≤" then, because the true figure can only be lower. */
+export const profitMoney = (value: number, unpriced: number) => `${unpriced > 0 ? "≤ " : ""}${money(value)}`;
+
 /** The change between two amounts as they are written, so a difference that can be seen between them is never shown as none. */
 export function moneyChange(a: number, b: number, opts: { decimals?: number } = {}) {
   const [x, y] = [toShown(a), toShown(b)];

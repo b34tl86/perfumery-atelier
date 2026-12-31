@@ -78,10 +78,12 @@ export default async function RootLayout({ children }: { children: React.ReactNo
   let userName: string | null = null;
   let userNote: string | null = null;
   let p = parsePermissions(null);
+  let owner = false;
   try {
     const user = await currentUser();
     if (user) {
       userName = user.name || user.email;
+      owner = isOwner(user);
       userNote = isOwner(user) ? "Master perfumer" : user.name ? user.email : null;
       p = permissionsOf(user);
       const settings = await getSettings();
@@ -113,7 +115,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
         >
           Skip to content
         </a>
-        <BenchPrefsProvider value={prefs} permissions={p}>
+        <BenchPrefsProvider value={prefs} permissions={p} owner={owner}>
           <ShownCurrency {...currency} />
           <SupplierList saved={suppliers} names={names} />
           <LayoutProvider value={readLayout(jar.get(LAYOUT_COOKIE)?.value)}>

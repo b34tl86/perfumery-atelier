@@ -15,6 +15,8 @@ let runs: Map<string, Record<string, unknown>>;
 let writes: string[];
 /** A statement matching this is refused, as when the connection drops there. */
 let dropAt: RegExp | null;
+/** Bottles that left the run. */
+let left = 0;
 
 beforeEach(() => {
   oil = { id: "oil1", name: "Elysium", quantity: 100, usedQuantity: 80, concentrateOnly: false, deletedAt: null };
@@ -22,6 +24,7 @@ beforeEach(() => {
   runs = new Map();
   writes = [];
   dropAt = null;
+  left = 0;
 });
 
 /** A row as the driver sends it: values in column order, everything as text. */
@@ -50,6 +53,10 @@ neonConfig.fetchFunction = async (_url: string, init: { body: string }) => {
 
 function answer({ query, params }: Statement) {
   if (dropAt?.test(query)) throw new Error("connection lost");
+  if (/^SELECT 1 \/ \(CASE WHEN [\s\S]*= 0 THEN/.test(query)) {
+    if (left) throw new Error("division by zero");
+    return { fields: [], rows: [], command: "SELECT", rowCount: 0 };
+  }
   // A statement that depends on the run does nothing once the run is gone.
   if (/EXISTS/.test(query) && !params.some((p) => runs.has(p))) return { fields: [], rows: [], command: "SELECT", rowCount: 0 };
   if (!/^\s*select/i.test(query)) writes.push(query);
@@ -134,6 +141,17 @@ test("a run that empties the oil gives back only what it took", async () => {
   assert.equal(oil.usedQuantity, 100);
   await undoOilRun(res.id);
   assert.equal(oil.usedQuantity, 80);
+});
+
+test("a run whose bottles left it cannot be undone, and gives nothing back", async () => {
+  const { undoOilRun } = await lib();
+  const res = await record();
+  left = 1;
+  const undone = await undoOilRun(res.id);
+  assert.ok(!undone.ok && /already recorded as used/.test(undone.error));
+  near(oil.usedQuantity, 95);
+  near(stock.fix, 9);
+  assert.equal(runs.size, 1);
 });
 
 test("undoing twice returns stock once", async () => {

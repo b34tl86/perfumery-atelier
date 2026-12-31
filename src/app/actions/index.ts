@@ -3,6 +3,7 @@
 import { planImport } from "@/lib/formulaImport";
 import { formulaMetaPatch } from "@/lib/formulaMeta";
 import { spellMaterial } from "@/lib/materialLists";
+import { bottlesMoved, failedCheck, LOT_IN_USE, lotHolds, lotTooSmall, lotUnused } from "@/lib/bottleGuards";
 import { isOwner, permissionsOf, requireAccess, requireAny, requireOwner } from "@/lib/auth";
 import { openSecret, sealSecret } from "@/lib/totp";
 import { allows, mayName, moduleOf, visibleUse } from "@/lib/permissions";
@@ -140,6 +141,7 @@ import {
   formulas,
   ingredients,
   settings,
+  expenses,
   stockTransactions,
   type Component,
   type SupplierOffer,
@@ -563,6 +565,7 @@ export async function undoDelivery(transactionId: string): Promise<{ ok: true } 
       }),
       db.update(ingredients).set({ ...back, stockG: left, updatedAt: new Date() }).where(eq(ingredients.id, ingredientId)),
       db.update(stockTransactions).set({ delivery: { ...delivery, undone: true } }).where(eq(stockTransactions.id, line.id)),
+      db.delete(expenses).where(and(eq(expenses.refType, "delivery"), eq(expenses.refId, line.id))),
     ]);
   } catch (err) {
     if (/division by zero/.test(`${err} ${(err as Error).cause ?? ""}`)) return already;
@@ -1096,6 +1099,9 @@ export async function updateBatch(formData: FormData): Promise<{ ok: true } | { 
   const [formula] = prior ? await db.select().from(formulas).where(eq(formulas.id, prior.formulaId)) : [];
   if (!prior || !formula) return { ok: false, error: "This batch no longer exists." };
 
+  const moved = await bottlesMoved("batch", id);
+  if (size.units < moved) return { ok: false, error: lotTooSmall(moved) };
+
   const weighed = isWeighed(prior, oilNow);
   if (weighed) size = splitWeighed(prior, size.units);
   if (size.concentration !== prior.concentration && str(formData.get("overLimitOk")) !== "1") {
@@ -1143,11 +1149,15 @@ export async function updateBatch(formData: FormData): Promise<{ ok: true } | { 
       db.execute(sql`SELECT 1 / count(*)::int FROM ${batches} WHERE ${batches.id} = ${id} AND ${batchVersion} = ${str(formData.get("rev"))}`),
       ...(moves ? returnMoves(prior, `Reversal for updated batch ${prior.code}`) : []),
       db.update(batches).set(row).where(eq(batches.id, id)),
+      lotHolds("batch", id),
       db.insert(inspiredOils).values(oilRow.insert).onConflictDoUpdate({ target: inspiredOils.id, set: oilRow.set }),
       ...(moves ? batchDraw(id, deductions, `Production draw for batch ${code}`) : []),
     ]);
   } catch (err) {
-    if (/division by zero/.test(`${err} ${(err as Error).cause ?? ""}`)) return changedMeanwhile("batch");
+    if (failedCheck(err)) {
+      const now = await bottlesMoved("batch", id);
+      return size.units < now ? { ok: false, error: lotTooSmall(now) } : changedMeanwhile("batch");
+    }
     throw err;
   }
   revalidateAll();
@@ -1222,23 +1232,29 @@ const lockBatch = (id: string) => getDb().select({ id: batches.id }).from(batche
 const returnMoves = (batch: { id: string; deductions: Movement[] }, note: string) =>
   stockMoves(batch.deductions, 1, { type: "reversal", refType: "batch", refId: batch.id, note }, sql`EXISTS (SELECT 1 FROM ${batches} AS r WHERE r.id = ${batch.id})`);
 
-/** Deleting a batch returns what it consumed. */
-async function removeBatch(id: string) {
+/** Deleting a batch returns what it consumed. One whose bottles are on orders, or were given away, is kept. */
+async function removeBatch(id: string): Promise<{ ok: true } | { ok: false; error: string }> {
   const db = getDb();
   const [batch] = await db.select().from(batches).where(eq(batches.id, id));
-  if (batch) await db.batch([...returnBatch(batch, `Reversal on deleted batch ${batch.code}`), db.delete(batches).where(eq(batches.id, id))]);
+  try {
+    if (batch) await db.batch([...returnBatch(batch, `Reversal on deleted batch ${batch.code}`), db.delete(batches).where(eq(batches.id, id)), lotUnused("batch", id)]);
+  } catch (err) {
+    if (failedCheck(err)) return { ok: false, error: LOT_IN_USE };
+    throw err;
+  }
   revalidateAll();
+  return { ok: true };
 }
 
 export async function deleteBatch(formData: FormData) {
   await requireAccess("production", "full");
-  await removeBatch(str(formData.get("id")));
+  const res = await removeBatch(str(formData.get("id")));
+  if (!res.ok) throw new Error(res.error);
 }
 
 export async function deleteBatchDirect(id: string) {
   await requireAccess("production", "full");
-  await removeBatch(id);
-  return { ok: true };
+  return removeBatch(id);
 }
 
 export async function restoreBatch(input: unknown) {

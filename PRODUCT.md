@@ -72,7 +72,7 @@ A perfumer's own bench, not a generic inventory or recipe app:
 
 **Terminology:** Bench, Materials, Accords, Formulas, Compare, Evaluations, Production, Shopping, Inspired Oils, Feeds, Deleted. The pyramid is top, heart and base. "Type formula" means an inspired recreation.
 
-**Undecided:** whether sales, customers or orders will ever live in Atelier.
+**Selling:** the owner records made-to-order sales, customers and bottle stock in Orders, and what the business spends and earns in Finance. No online shop, payments or VAT yet.
 
 ## Brand Commitments
 

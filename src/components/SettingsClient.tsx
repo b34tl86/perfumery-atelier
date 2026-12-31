@@ -22,8 +22,8 @@ import type { ListKey, ListRow } from "@/lib/materialLists";
 import type { SupplierRow } from "@/lib/suppliers";
 import { BASE, PLAIN_LOOK, lookText, shownCode, type MoneyLook } from "@/lib/currency";
 import { ValuationPanel, type MoneyExample } from "./ValuationPanel";
-import { useCan } from "@/components/bench-prefs";
-import { setCount, START_ROWS, TABLE_PAGES, useShowCount, useTableRows, type CountedList, type TablePage } from "@/components/show-count";
+import { useCan, useIsOwner } from "@/components/bench-prefs";
+import { setCount, START_ROWS, OWNER_PAGES, TABLE_PAGES, useShowCount, useTableRows, type CountedList, type TablePage } from "@/components/show-count";
 import { getPrivacyServerSnapshot, getPrivacySnapshot, setPrivacy, subscribePrivacy } from "@/components/privacy-store";
 import { BackupPanel } from "@/components/BackupPanel";
 import { TwoStepPanel } from "@/components/TwoStepPanel";
@@ -1050,16 +1050,17 @@ function TableRows({ start, onSaved }: { start: number; onSaved: () => void }) {
   };
   const rows: Record<TablePage, number> = {
     ...shared,
-    evaluations: useTableRows("evaluations", START_ROWS), production: useTableRows("production", START_ROWS),
+    evaluations: useTableRows("evaluations", START_ROWS), production: useTableRows("production", START_ROWS), orders: useTableRows("orders", START_ROWS), expenses: useTableRows("expenses", START_ROWS),
     feeds: useTableRows("feeds", START_ROWS), deleted: useTableRows("deleted", START_ROWS),
   };
+  const owner = useIsOwner();
   return (
     <CountsForm
       title="Rows per page"
       help="How many items each menu shows on one page. Type any number. Cards may show a few more, to fill the last row."
       save="Save rows per page"
       onSaved={onSaved}
-      lists={(Object.keys(TABLE_PAGES) as TablePage[]).map((page) => [`${page}-rows`, TABLE_PAGES[page], rows[page]])}
+      lists={(Object.keys(TABLE_PAGES) as TablePage[]).filter((page) => owner || !OWNER_PAGES.includes(page)).map((page) => [`${page}-rows`, TABLE_PAGES[page], rows[page]])}
     />
   );
 }

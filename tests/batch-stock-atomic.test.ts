@@ -30,10 +30,14 @@ let failAt: RegExp | null;
 /** The formula's lines now, as material, strength and parts. */
 let lines: [string, number, number][];
 let request = 0;
+/** Bottles that left whichever batch is asked about, and how many more leave while a request is on its way. */
+let left = 0;
+let leaving = 0;
 const start = { m: 100, s: 3, eth: 500, "m:10": 8 };
 beforeEach(() => {
   db = { stock: { ...start }, batches: new Map(), inspired_oils: new Map(), history: [] };
   failAt = null;
+  [left, leaving] = [0, 0];
   lines = [["m", 10, 10], ["s", 100, 10]];
 });
 /** What a page was given with the batch, and sends back with its correction. */
@@ -51,7 +55,16 @@ const propOf = (table: PgTable, column: string) => Object.entries(getTableColumn
 function answer({ query, params }: Statement): { rows: unknown[][]; names?: string[] } {
   if (failAt?.test(`${query} ${params.join(" ")}`)) throw new Error("connection lost");
   if (params.some((p) => typeof p === "string" && p.includes("\0"))) throw new Error('invalid byte sequence for encoding "UTF8": 0x00');
+  if (/^SELECT 1 \/ \(CASE WHEN/.test(query)) {
+    // Either nothing may have left the batch, or no more than it now holds.
+    left += leaving;
+    leaving = 0;
+    const holds = /= 0 THEN/.test(query) ? left === 0 : Number(db.batches.get(params[0])?.units) >= left;
+    if (!holds) throw new Error("division by zero");
+    return { rows: [["1"]] };
+  }
   const from = /^select [\s\S]* from "(\w+)"/.exec(query)?.[1];
+  if (from === "bottle_moves") return { rows: left ? [[String(left)]] : [] };
   if (from === "ingredients") return { rows: [material("m", "M", "aroma-chemical"), material("s", "S", "aroma-chemical"), material("eth", "Ethanol 96", "solvent")] };
   if (from === "dilution_bottles") return { rows: [row(schema.dilutionBottles, { id: "m:10", ingredientId: "m", percent: 10, stockG: db.stock["m:10"] })] };
   if (from === "formulas") return { rows: [row(schema.formulas, { id: "f", name: "F", version: 1, concentration: 20, components: lines.map(([refId, dilution, parts]) => ({ kind: "ingredient", refId, parts, dilution })) })] };
@@ -204,6 +217,32 @@ for (const [step, at] of Object.entries({ ...giving, "the delete": /^delete from
     }
   });
 }
+
+const USED = /already recorded as used/;
+test("a batch whose bottles left it cannot be deleted, and its materials stay taken", async () => {
+  const id = await recorded({ units: "3" });
+  const before = structuredClone(db);
+  left = 1;
+  const res = await actions.deleteBatchDirect(id);
+  assert.ok(!res.ok && USED.test(res.error));
+  await assert.rejects(actions.deleteBatch(form({ id })), USED);
+  assert.deepEqual(db, before);
+  left = 0;
+  assert.deepEqual(await actions.deleteBatchDirect(id), { ok: true });
+});
+
+test("a batch cannot be made smaller than what left it, even by a bottle that leaves meanwhile", async () => {
+  const id = await recorded({ units: "3" });
+  left = 2;
+  const before = structuredClone(db);
+  const small = await change(id, { units: "1" });
+  assert.ok(!small.ok && /^2 bottles from this batch are already recorded as used, so it cannot have fewer\.$/.test(small.error));
+  leaving = 1;
+  const late = await change(id, { units: "2" });
+  assert.ok(!late.ok && /^3 bottles/.test(late.error), "found out inside the request");
+  assert.deepEqual(db, before);
+  assert.deepEqual(await change(id, { units: "3", code: "C" }), { ok: true }, "as many as left it is enough");
+});
 
 test("a name the database refuses leaves the batch and stock as they were, however often it is sent", async () => {
   const id = await recorded();

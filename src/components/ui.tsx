@@ -752,9 +752,9 @@ export function SelectionBar({ count, onClear, onDelete, deleteLabel = "Delete",
 }
 
 /** A few choices, one of them on. */
-export function Segmented<K extends string>({ label, options, value, onChange }: { label: string; options: Record<K, ReactNode>; value: K | null; onChange: (k: K) => void }) {
+export function Segmented<K extends string>({ label, options, value, onChange, slides = false }: { /** On a narrow screen it slides sideways instead of taking a second line. */ slides?: boolean; label: string; options: Record<K, ReactNode>; value: K | null; onChange: (k: K) => void }) {
   return (
-    <div ref={sliding} className="m-seg flex-wrap" role="group" aria-label={label}>
+    <div ref={sliding} className={`m-seg ${slides ? "max-w-full self-start overflow-x-auto" : "flex-wrap"}`} role="group" aria-label={label}>
       {(Object.keys(options) as K[]).map((k) => (
         <button key={k} type="button" aria-pressed={k === value} onClick={() => onChange(k)} className={k === value ? "m-bevel-raised font-medium !text-bright" : ""}>
           {options[k]}

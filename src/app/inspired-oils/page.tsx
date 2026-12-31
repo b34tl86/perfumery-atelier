@@ -1,7 +1,8 @@
-import { permissionsOf, requireAccess } from "@/lib/auth";
+import { isOwner, permissionsOf, requireAccess } from "@/lib/auth";
 import { listInspiredOils, listInspiredOilRuns, getBenchData, listLabelTemplates, listBrandAssets, listBatches, listPhotoVersions } from "@/db/queries";
 import { analyseFormula } from "@/lib/calc";
 import { oilBatch, visibleOils } from "@/lib/inspiredOils";
+import { readReturns } from "@/lib/orderStore";
 import { allows } from "@/lib/permissions";
 import { pageSettings, photosOf, visibleData } from "@/lib/visibleData";
 import { InspiredOilsClient } from "@/components/InspiredOilsClient";
@@ -10,9 +11,10 @@ export const dynamic = "force-dynamic";
 export const metadata = { title: "Inspired Oils — Atelier" };
 
 export default async function InspiredOilsPage() {
-  const p = permissionsOf(await requireAccess("oils", "view"));
+  const user = await requireAccess("oils", "view");
+  const p = permissionsOf(user);
   // The Bench's own read: deleted materials and accords still resolve, so a recreation's cost/g matches it there.
-  const [oils, oilRuns, { ingredients, accords, formulas, settings }, templates, assets, batches, photos] = await Promise.all([
+  const [oils, oilRuns, { ingredients, accords, formulas, settings }, templates, assets, batches, photos, returns] = await Promise.all([
     listInspiredOils().then((all) => visibleOils(all, p)),
     listInspiredOilRuns(),
     getBenchData().then((d) => visibleData(d, p, "oils")),
@@ -20,6 +22,7 @@ export default async function InspiredOilsPage() {
     allows(p, "labels", "view") ? listBrandAssets() : [],
     listBatches(),
     listPhotoVersions(),
+    isOwner(user) ? readReturns() : undefined,
   ]);
   // An oil's label takes the dates of the batch that made it, worked out here so they are right for everybody.
   const oilBatches = Object.fromEntries(
@@ -45,6 +48,7 @@ export default async function InspiredOilsPage() {
     <InspiredOilsClient
       oils={oils}
       runs={oilRuns}
+      returns={returns}
       ingredients={ingredients.filter((i) => !i.deletedAt)}
       formulas={recreations}
       settings={pageSettings(settings)}

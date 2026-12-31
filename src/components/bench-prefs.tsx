@@ -11,16 +11,22 @@ import { allows, parsePermissions, type ModuleKey, type Need, type Permissions }
  */
 const BenchPrefsContext = createContext<BenchPrefs>(DEFAULT_BENCH_PREFS);
 const PermissionsContext = createContext<Permissions>(parsePermissions(null));
+const OwnerContext = createContext(false);
 
-export function BenchPrefsProvider({ value, permissions, children }: { value: BenchPrefs; permissions: Permissions; children: React.ReactNode }) {
+export function BenchPrefsProvider({ value, permissions, owner = false, children }: { value: BenchPrefs; permissions: Permissions; owner?: boolean; children: React.ReactNode }) {
   return (
     <BenchPrefsContext.Provider value={value}>
-      <PermissionsContext.Provider value={permissions}>{children}</PermissionsContext.Provider>
+      <OwnerContext.Provider value={owner}>
+        <PermissionsContext.Provider value={permissions}>{children}</PermissionsContext.Provider>
+      </OwnerContext.Provider>
     </BenchPrefsContext.Provider>
   );
 }
 
 export const useBenchPrefs = () => useContext(BenchPrefsContext);
+
+/** Whether this is the owner, for what is nobody else's: orders, customers and money. The server refuses the rest. */
+export const useIsOwner = () => useContext(OwnerContext);
 
 export type Can = (module: ModuleKey, need: Need) => boolean;
 

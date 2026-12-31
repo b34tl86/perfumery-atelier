@@ -1,6 +1,7 @@
 import { eq, sql } from "drizzle-orm";
 import { getDb, uid } from "@/db";
 import { ingredients, inspiredOilRuns, inspiredOils, stockTransactions } from "@/db/schema";
+import { failedCheck, LOT_IN_USE, lotUnused } from "./bottleGuards";
 import { canBottle, computeOilBottlingDraw, oilRunProblem, type OilAdditive } from "./inspiredOilStock";
 import { moveStockSql, withTaken, type Movement } from "./stock";
 
@@ -130,7 +131,9 @@ export async function undoOilRun(runId: string): Promise<{ ok: true } | Refused>
      WHERE id = ${run.inspiredOilId} AND ${stillThere}
   `);
   const remove = db.delete(inspiredOilRuns).where(eq(inspiredOilRuns.id, run.id)).returning({ id: inspiredOilRuns.id });
-  const removed = run.deductions.length
+  // Last, so that it sees a bottle that left the run a moment ago.
+  const unused = lotUnused("oil_run", run.id);
+  const undo = async () => run.deductions.length
     ? (
         await db.batch([
           lock,
@@ -144,10 +147,16 @@ export async function undoOilRun(runId: string): Promise<{ ok: true } | Refused>
             ),
           ),
           remove,
+          unused,
         ])
       )[3]
-    : (await db.batch([lock, returnOil, remove]))[2];
-  return removed.length ? { ok: true } : refuse(gone);
+    : (await db.batch([lock, returnOil, remove, unused]))[2];
+  try {
+    return (await undo()).length ? { ok: true } : refuse(gone);
+  } catch (err) {
+    if (failedCheck(err)) return refuse(LOT_IN_USE);
+    throw err;
+  }
 }
 
 /** Sets what is left of an oil, for one in use before runs were recorded. The bought amount, and so its cost, stays. */
