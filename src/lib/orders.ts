@@ -49,6 +49,20 @@ export const OrderInput = z
   .refine((o) => o.discountAed <= subtotalOf(o.items) + 0.005, "The discount is more than the perfumes cost.");
 export type OrderInput = z.infer<typeof OrderInput>;
 
+/** The day where the house is: the server's clock is four hours behind it. */
+export const houseToday = (now = new Date()) => now.toLocaleDateString("en-CA", { timeZone: "Asia/Dubai" });
+
+/** Map.groupBy, which older phones do not have. */
+export function groupBy<T, K>(all: readonly T[], keyOf: (item: T) => K): Map<K, T[]> {
+  const groups = new Map<K, T[]>();
+  for (const item of all) {
+    const group = groups.get(keyOf(item));
+    if (group) group.push(item);
+    else groups.set(keyOf(item), [item]);
+  }
+  return groups;
+}
+
 const sum = (all: number[]) => all.reduce((a, b) => a + b, 0);
 export const connectedOf = (i: OrderLine) => sum(i.moves.map((m) => m.units));
 
@@ -101,7 +115,7 @@ export function salesBy(orders: OrderFull[], by: "month" | "perfume" | "channel"
 }
 
 /** "30 Dec", with its year once that is not plain. */
-export function dayName(date: string, today = new Date().toISOString().slice(0, 10)) {
+export function dayName(date: string, today = houseToday()) {
   const at = Date.parse(date);
   if (Number.isNaN(at)) return date;
   const far = Math.abs(at - Date.parse(today)) > 300 * 86_400_000;

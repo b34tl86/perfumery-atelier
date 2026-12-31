@@ -2,6 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { requireOwner } from "@/lib/auth";
+import { houseToday } from "@/lib/orders";
 import { cancel, deliver, eraseCustomer, moveBottles, pay, undoMove, writeCustomer, writeOrder, writePrice, type Done } from "@/lib/orderStore";
 
 /* Orders, customers and prices are the owner's alone. What each one does is in lib/orderStore. */
@@ -11,11 +12,10 @@ const shown = <T extends { ok: boolean }>(res: T): T => {
   if (res.ok) revalidatePath("/", "layout");
   return res;
 };
-const today = () => new Date().toISOString().slice(0, 10);
 
 export async function connectBottles(input: { id: string; orderItemId: string; lotKind: "batch" | "oil_run"; lotId: string; units: number }): Promise<Done> {
   await requireOwner();
-  return shown(await moveBottles({ ...input, reason: "order", date: today(), note: null }));
+  return shown(await moveBottles({ ...input, reason: "order", date: houseToday(), note: null }));
 }
 
 export async function recordBottles(input: { id: string; lotKind: "batch" | "oil_run"; lotId: string; reason: "gift" | "tester" | "damaged" | "sold_before"; units: number; date: string; note: string | null }): Promise<Done> {

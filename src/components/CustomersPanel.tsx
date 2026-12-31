@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useState } from "react";
 import { deleteCustomer, saveCustomer } from "@/app/actions/orders";
 import type { Customer } from "@/db/schema";
-import { dayName, type OrderFull } from "@/lib/orders";
+import { dayName, groupBy, type OrderFull } from "@/lib/orders";
 import { Modal } from "./Modal";
 import { Field, Refusal } from "./OrderFields";
 import { Button, DeleteConfirmModal, Empty, menuItem, MoreMenu, SearchInput, TableWrap, Td, Th, ToolField, Tr } from "./ui";
@@ -17,7 +17,7 @@ export function CustomersPanel({ customers, orders, adding, onAdded }: { custome
   const { busy, error, act } = useAct();
   const needle = query.trim().toLowerCase();
   const shown = customers.filter((c) => [c.name, c.phone, c.email].join(" ").toLowerCase().includes(needle));
-  const of = Map.groupBy(orders.filter((o) => o.status !== "cancelled"), (o) => o.customerId);
+  const of = groupBy(orders.filter((o) => o.status !== "cancelled"), (o) => o.customerId);
   return (
     <section className="ov-card m-section min-w-0" aria-label="Customers">
       <div className="m-toolbar">
