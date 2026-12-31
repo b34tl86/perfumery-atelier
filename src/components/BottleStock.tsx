@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { deleteBatchDirect, deleteOilBottlingRun, editOilBottlingRun } from "@/app/actions";
 import { recordBottles, undoBottles } from "@/app/actions/orders";
 import type { BottleMove } from "@/db/schema";
 import type { Lot } from "@/lib/bottleLots";
@@ -8,7 +9,7 @@ import { costMoney } from "@/lib/currency";
 import { dayName, REASONS, type OrderFull } from "@/lib/orders";
 import { Modal } from "./Modal";
 import { Field, localToday, Refusal } from "./OrderFields";
-import { Button, Chip, Empty, NumberInput, Segmented, Stat, TableWrap, Td, Th, Tr } from "./ui";
+import { Button, Chip, DeleteConfirmModal, Empty, LinkButton, menuItem, MoreMenu, NumberInput, Segmented, Stat, TableWrap, Td, Th, Tr } from "./ui";
 import { useAct } from "./useAct";
 
 const keyOf = (l: { kind: Lot["kind"]; id: string }) => `${l.kind}:${l.id}`;
@@ -18,6 +19,9 @@ const heading = "text-[18px] font-medium tracking-[-0.01em] text-bright";
 export function BottleStock({ lots, orders, otherMoves, today }: { lots: Lot[]; orders: OrderFull[]; otherMoves: BottleMove[]; today: string }) {
   const [show, setShow] = useState<"stock" | "all">("stock");
   const { busy, error, act } = useAct();
+  const removal = useAct();
+  const [editing, setEditing] = useState<Lot | null>(null);
+  const [deleting, setDeleting] = useState<Lot | null>(null);
   const count = { sold: new Map<string, number>(), waiting: new Map<string, number>(), other: new Map<string, number>() };
   const add = (to: Map<string, number>, m: BottleMove) => to.set(`${m.lotKind}:${m.lotId}`, (to.get(`${m.lotKind}:${m.lotId}`) ?? 0) + m.units);
   for (const o of orders) for (const i of o.items) for (const m of i.moves) add(o.status === "delivered" ? count.sold : count.waiting, m);
@@ -44,9 +48,10 @@ export function BottleStock({ lots, orders, otherMoves, today }: { lots: Lot[]; 
           <h2 className={heading}>Bottles by batch</h2>
           <Segmented label="Which batches" options={{ stock: "In stock", all: "All" }} value={show} onChange={setShow} />
         </div>
+        <Refusal>{removal.error}</Refusal>
         {shown.length === 0 ? <Empty>{lots.length ? "No bottles left." : "No bottles yet. Record a batch in Production first."}</Empty> : (
           <TableWrap>
-            <thead><tr><Th>Perfume</Th><Th>Batch</Th><Th align="right">Size</Th><Th align="right">Made</Th><Th align="right">Sold</Th><Th align="right">On orders</Th><Th align="right">Other</Th><Th align="right">Left</Th><Th className="!pl-6">Ready</Th><Th align="right">Value</Th></tr></thead>
+            <thead><tr><Th>Perfume</Th><Th>Batch</Th><Th align="right">Size</Th><Th align="right">Made</Th><Th align="right">Sold</Th><Th align="right">On orders</Th><Th align="right">Other</Th><Th align="right">Left</Th><Th className="!pl-6">Ready</Th><Th align="right">Value</Th><Th align="right"><span className="sr-only">Actions</span></Th></tr></thead>
             <tbody>
               {shown.map((l) => (
                 <Tr key={keyOf(l)}>
@@ -60,6 +65,14 @@ export function BottleStock({ lots, orders, otherMoves, today }: { lots: Lot[]; 
                   <Td align="right" mono className="font-medium text-bright">{l.left}</Td>
                   <Td className="!pl-6">{waits(l) ? <Chip dot="bg-warn">{dayName(l.readyOn!, today)}</Chip> : <Chip>Ready</Chip>}</Td>
                   <Td align="right" mono className="text-bright">{costMoney(l.left * l.unitCostAed, l.unpriced)}</Td>
+                  <Td align="right">
+                    <span className="flex justify-end gap-2">
+                      {l.kind === "batch"
+                        ? <LinkButton href={`/production?edit=${l.id}`} aria-label={`Edit ${l.name}, ${l.code}`}>Edit</LinkButton>
+                        : <Button type="button" aria-label={`Edit ${l.name}, ${l.code}`} onClick={() => setEditing(l)}>Edit</Button>}
+                      <MoreMenu about={`More for ${l.name}, ${l.code}`}><button type="button" className={`${menuItem} !text-danger`} onClick={() => setDeleting(l)}>Delete bottles</button></MoreMenu>
+                    </span>
+                  </Td>
                 </Tr>
               ))}
             </tbody>
@@ -91,7 +104,44 @@ export function BottleStock({ lots, orders, otherMoves, today }: { lots: Lot[]; 
           </TableWrap>
         )}
       </section>
+      {editing && <EditRun lot={editing} onClose={() => setEditing(null)} />}
+      <DeleteConfirmModal
+        open={!!deleting}
+        title={deleting ? `Delete ${deleting.name}, ${deleting.code}?` : undefined}
+        subtitle={`For bottles recorded by mistake. The ${deleting?.kind === "batch" ? "batch also goes from Production, and the materials" : "oil, alcohol and additives"} it took go back to your stock. For bottles you sold, gave away or broke, use Record bottles instead.`}
+        count={1}
+        confirmLabel="Delete bottles"
+        loading={removal.busy}
+        onCancel={() => setDeleting(null)}
+        onConfirm={async () => {
+          if (deleting) await removal.act(() => (deleting.kind === "batch" ? deleteBatchDirect(deleting.id) : deleteOilBottlingRun(deleting.id)));
+          setDeleting(null);
+        }}
+      />
     </div>
+  );
+}
+
+function EditRun({ lot, onClose }: { lot: Lot; onClose: () => void }) {
+  const { busy, error, act } = useAct();
+  const [f, setF] = useState({ code: lot.code, date: lot.date, units: lot.made, volumeMl: lot.volumeMl });
+  return (
+    <Modal open width="card" title="Edit bottles" subtitle={lot.name} onClose={onClose} requireExplicitClose>
+      <form onSubmit={async (e) => { e.preventDefault(); if ((await act(() => editOilBottlingRun(lot.id, f))).ok) onClose(); }}>
+        <div className="grid grid-cols-2 gap-2.5 px-4 pb-4 sm:px-6">
+          <Field label="Batch code" htmlFor="run-code"><input id="run-code" required maxLength={60} value={f.code} onChange={(e) => setF({ ...f, code: e.target.value })} /></Field>
+          <Field label="Date" htmlFor="run-date"><input id="run-date" type="date" required value={f.date} onChange={(e) => setF({ ...f, date: e.target.value })} /></Field>
+          <Field label="Bottles made" htmlFor="run-units"><NumberInput id="run-units" required min={Math.max(1, lot.made - lot.left)} max="10000" step="1" value={f.units} onChange={(e) => setF({ ...f, units: Number(e.target.value) })} /></Field>
+          <Field label="Size (ml)" htmlFor="run-size"><NumberInput id="run-size" required min="0" step="any" value={f.volumeMl} onChange={(e) => setF({ ...f, volumeMl: Number(e.target.value) })} /></Field>
+          <p className="col-span-2 text-[12px] text-dim">Another number or size also corrects the oil, alcohol and additives in your stock. If there is too little left, that stock goes to zero.</p>
+          {error && <div className="col-span-2"><Refusal>{error}</Refusal></div>}
+        </div>
+        <div className="flex justify-end gap-2 border-t border-ink-700 px-4 py-3 sm:px-6">
+          <Button type="button" disabled={busy} onClick={onClose}>Cancel</Button>
+          <Button type="submit" variant="primary" size="md" disabled={busy}>{busy ? "Saving…" : "Save"}</Button>
+        </div>
+      </form>
+    </Modal>
   );
 }
 

@@ -11,7 +11,7 @@ import { materialUse } from "@/lib/deletedItems";
 
 
 import { attachments, inspiredOilRuns, inspiredOils } from "@/db/schema";
-import { recordOilRun, setOilLeft, undoOilRun, type OilRunInput } from "@/lib/oilRuns";
+import { editOilRun, recordOilRun, setOilLeft, undoOilRun, type OilRunEdit, type OilRunInput } from "@/lib/oilRuns";
 import { randomUUID as uuid } from "node:crypto";
 import { isDeepStrictEqual } from "node:util";
 import { z } from "zod";
@@ -108,6 +108,14 @@ export async function deleteInspiredOil(id: string) {
 export async function recordOilBottlingRun(input: OilRunInput) {
   await requireAccess("oils", "edit");
   const res = await recordOilRun(input);
+  revalidateAll();
+  return res;
+}
+
+/** Corrects a bottling run's code, date, bottles or size, and stock by the difference. */
+export async function editOilBottlingRun(runId: string, input: OilRunEdit) {
+  await requireAccess("oils", "edit");
+  const res = await editOilRun(runId, input);
   revalidateAll();
   return res;
 }

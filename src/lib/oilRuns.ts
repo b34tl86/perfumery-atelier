@@ -1,7 +1,7 @@
 import { eq, sql } from "drizzle-orm";
 import { getDb, uid } from "@/db";
-import { ingredients, inspiredOilRuns, inspiredOils, stockTransactions } from "@/db/schema";
-import { failedCheck, LOT_IN_USE, lotUnused } from "./bottleGuards";
+import { ingredients, inspiredOilRuns, inspiredOils, stockTransactions, type InspiredOilRun } from "@/db/schema";
+import { bottlesMoved, failedCheck, LOT_IN_USE, lotHolds, lotTooSmall, lotUnused, must } from "./bottleGuards";
 import { canBottle, computeOilBottlingDraw, oilRunProblem, type OilAdditive } from "./inspiredOilStock";
 import { moveStockSql, withTaken, type Movement } from "./stock";
 
@@ -28,6 +28,61 @@ const refuse = (error: string): Refused => ({ ok: false, error });
 const liveOil = async (id: string) => {
   const [oil] = await getDb().select().from(inspiredOils).where(eq(inspiredOils.id, id));
   return oil && !oil.deletedAt ? oil : null;
+};
+
+/** Takes a run's oil from stock, and keeps on the run what the oil really gave. */
+const takeOilSql = (runId: string, oilId: string, ml: number) =>
+  // Used never passes what was bought, and never drops when the bought amount was edited below it.
+  getDb().execute<{ taken: number }>(sql`
+    WITH oil AS (
+      UPDATE ${inspiredOils} AS o
+         SET used_quantity = GREATEST(o.used_quantity, LEAST(o.quantity, o.used_quantity + ${ml}::double precision)),
+             updated_at = now()
+        FROM (SELECT id, used_quantity FROM ${inspiredOils} WHERE id = ${oilId} FOR UPDATE) AS prev
+       WHERE o.id = prev.id
+      RETURNING o.used_quantity - prev.used_quantity AS taken
+    )
+    UPDATE ${inspiredOilRuns} AS r SET taken_oil_ml = oil.taken FROM oil WHERE r.id = ${runId} RETURNING oil.taken
+  `);
+
+/** Takes a run's additives and alcohol from stock, and keeps on the run what each really gave. */
+const takeMaterialsSql = (runId: string, movements: Movement[], note: string) =>
+  [
+    getDb().execute<{ id: string; stock_g: number; moved: number }>(
+      moveStockSql(movements, -1, { type: "bottling_draw", refType: "oil_run", refId: runId, note }),
+    ),
+    // Read back from the history this same transaction wrote (xmin), not that of an earlier draw for the run.
+    getDb().execute(sql`
+      UPDATE ${inspiredOilRuns} AS r
+         SET deductions = (
+           SELECT jsonb_agg(p || jsonb_build_object('takenG', COALESCE(
+                    (SELECT -t.delta_g FROM ${stockTransactions} AS t
+                      WHERE t.ref_id = r.id AND t.type = 'bottling_draw' AND t.xmin = pg_current_xact_id()::xid
+                        AND t.ingredient_id = p->>'ingredientId'), 0)))
+             FROM jsonb_array_elements(${JSON.stringify(movements)}::jsonb) AS p)
+       WHERE r.id = ${runId}
+    `),
+  ] as const;
+
+const lockRun = (id: string) => getDb().select({ id: inspiredOilRuns.id }).from(inspiredOilRuns).where(eq(inspiredOilRuns.id, id)).for("update");
+
+/** The run is still as it was read, or what it gives back would not be what it took. */
+const asRead = (run: InspiredOilRun) =>
+  must(sql`EXISTS (SELECT 1 FROM ${inspiredOilRuns} AS v WHERE v.id = ${run.id} AND v.units = ${run.units} AND v.volume_ml = ${run.volumeMl} AND v.taken_oil_ml = ${run.takenOilMl} AND v.deductions = ${JSON.stringify(run.deductions)}::jsonb)`);
+const CHANGED = "This run was changed a moment ago. Reload and try again.";
+const readRun = async (id: string) => (await getDb().select().from(inspiredOilRuns).where(eq(inspiredOilRuns.id, id)))[0] as InspiredOilRun | undefined;
+
+/** Gives back the oil and the materials a run really took, as long as the run is still there. */
+const returnTaken = (run: InspiredOilRun, note: string) => {
+  const stillThere = sql`EXISTS (SELECT 1 FROM ${inspiredOilRuns} AS r WHERE r.id = ${run.id})`;
+  return [
+    getDb().execute(sql`
+      UPDATE ${inspiredOils}
+         SET used_quantity = GREATEST(0, used_quantity - ${run.takenOilMl}::double precision), updated_at = now()
+       WHERE id = ${run.inspiredOilId} AND ${stillThere}
+    `),
+    ...(run.deductions.length ? [getDb().execute(moveStockSql(run.deductions, 1, { type: "reversal", refType: "oil_run", refId: run.id, note }, stillThere))] : []),
+  ];
 };
 
 /**
@@ -69,39 +124,12 @@ export async function recordOilRun(
     return { ok: true, id, code, takenOilMl: 0, deductions: [] };
   }
 
-  // Used never passes what was bought, and never drops when the bought amount was edited below it.
-  const takeOil = db.execute<{ taken: number }>(sql`
-    WITH oil AS (
-      UPDATE ${inspiredOils} AS o
-         SET used_quantity = GREATEST(o.used_quantity, LEAST(o.quantity, o.used_quantity + ${draw.oilUsedMl}::double precision)),
-             updated_at = now()
-        FROM (SELECT id, used_quantity FROM ${inspiredOils} WHERE id = ${oil.id} FOR UPDATE) AS prev
-       WHERE o.id = prev.id
-      RETURNING o.used_quantity - prev.used_quantity AS taken
-    )
-    UPDATE ${inspiredOilRuns} AS r SET taken_oil_ml = oil.taken FROM oil WHERE r.id = ${id} RETURNING oil.taken
-  `);
+  const takeOil = takeOilSql(id, oil.id, draw.oilUsedMl);
   if (draw.movements.length === 0) {
     const [, oilRes] = await db.batch([insertRun, takeOil]);
     return { ok: true, id, code, takenOilMl: Number(oilRes.rows[0]?.taken ?? 0), deductions: [] };
   }
-  const takeMaterials = db.execute<{ id: string; stock_g: number; moved: number }>(
-    moveStockSql(draw.movements, -1, {
-      type: "bottling_draw",
-      refType: "oil_run",
-      refId: id,
-      note: `Bottling ${units} × ${volumeMl} ml of ${oil.name} (${code})`,
-    }),
-  );
-  // What each material really gave is read back from the history the step above wrote.
-  const keepTaken = db.execute(sql`
-    UPDATE ${inspiredOilRuns} AS r
-       SET deductions = (
-         SELECT jsonb_agg(p || jsonb_build_object('takenG', COALESCE(
-                  (SELECT -t.delta_g FROM ${stockTransactions} AS t WHERE t.ref_id = r.id AND t.ingredient_id = p->>'ingredientId'), 0)))
-           FROM jsonb_array_elements(${JSON.stringify(draw.movements)}::jsonb) AS p)
-     WHERE r.id = ${id}
-  `);
+  const [takeMaterials, keepTaken] = takeMaterialsSql(id, draw.movements, `Bottling ${units} × ${volumeMl} ml of ${oil.name} (${code})`);
   const [, oilRes, moved] = await db.batch([insertRun, takeOil, takeMaterials, keepTaken]);
   return {
     ok: true,
@@ -120,42 +148,65 @@ export async function recordOilRun(
 export async function undoOilRun(runId: string): Promise<{ ok: true } | Refused> {
   const db = getDb();
   const gone = "This run was already undone.";
-  const [run] = await db.select().from(inspiredOilRuns).where(eq(inspiredOilRuns.id, runId));
+  const run = await readRun(runId);
   if (!run) return refuse(gone);
 
-  const stillThere = sql`EXISTS (SELECT 1 FROM ${inspiredOilRuns} AS r WHERE r.id = ${run.id})`;
-  const lock = db.select({ id: inspiredOilRuns.id }).from(inspiredOilRuns).where(eq(inspiredOilRuns.id, run.id)).for("update");
-  const returnOil = db.execute(sql`
-    UPDATE ${inspiredOils}
-       SET used_quantity = GREATEST(0, used_quantity - ${run.takenOilMl}::double precision), updated_at = now()
-     WHERE id = ${run.inspiredOilId} AND ${stillThere}
-  `);
-  const remove = db.delete(inspiredOilRuns).where(eq(inspiredOilRuns.id, run.id)).returning({ id: inspiredOilRuns.id });
-  // Last, so that it sees a bottle that left the run a moment ago.
-  const unused = lotUnused("oil_run", run.id);
-  const undo = async () => run.deductions.length
-    ? (
-        await db.batch([
-          lock,
-          returnOil,
-          db.execute(
-            moveStockSql(
-              run.deductions,
-              1,
-              { type: "reversal", refType: "oil_run", refId: run.id, note: `Reversal on undone bottling run ${run.code}` },
-              stillThere,
-            ),
-          ),
-          remove,
-          unused,
-        ])
-      )[3]
-    : (await db.batch([lock, returnOil, remove, unused]))[2];
   try {
-    return (await undo()).length ? { ok: true } : refuse(gone);
+    const done = await db.batch([
+      lockRun(run.id),
+      asRead(run),
+      ...returnTaken(run, `Reversal on undone bottling run ${run.code}`),
+      // Last, so that it sees a bottle that left the run a moment ago.
+      lotUnused("oil_run", run.id),
+      db.delete(inspiredOilRuns).where(eq(inspiredOilRuns.id, run.id)).returning({ id: inspiredOilRuns.id }),
+    ]);
+    const removed = done[done.length - 1] as { id: string }[];
+    return removed.length ? { ok: true } : refuse(gone);
   } catch (err) {
-    if (failedCheck(err)) return refuse(LOT_IN_USE);
-    throw err;
+    if (!failedCheck(err)) throw err;
+    if (await bottlesMoved("oil_run", run.id)) return refuse(LOT_IN_USE);
+    return refuse((await readRun(run.id)) ? CHANGED : gone);
+  }
+}
+
+export type OilRunEdit = { code: string; date: string; units: number; volumeMl: number };
+
+/**
+ * Corrects a recorded run. Another number or size of bottles makes what it
+ * used larger or smaller: it gives back what it took and takes the new amount,
+ * as one transaction. The strength and the additives stay as they were bottled.
+ */
+export async function editOilRun(runId: string, input: OilRunEdit): Promise<{ ok: true } | Refused> {
+  const { units, volumeMl } = input;
+  const code = input.code.trim().slice(0, 60);
+  if (!code) return refuse("Enter a code.");
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(input.date) || Number.isNaN(Date.parse(input.date))) return refuse("Enter a date.");
+  const db = getDb();
+  const run = await readRun(runId);
+  if (!run) return refuse("This run no longer exists.");
+  const problem = oilRunProblem({ units, volumeMl, concentratePercent: run.concentratePercent, additives: [] });
+  if (problem) return refuse(problem);
+
+  const ratio = (units * volumeMl) / (run.units * run.volumeMl);
+  const oilUsedMl = run.oilUsedMl * ratio;
+  const deductions = run.deductions.map(({ ingredientId, grams, cost }) => ({ ingredientId, grams: grams * ratio, ...(cost === undefined ? {} : { cost: cost * ratio }) }));
+  // Recorded without touching stock, a run has nothing to correct there.
+  const moves = ratio !== 1 && (run.takenOilMl > 0 || run.deductions.length > 0);
+  try {
+    await db.batch([
+      lockRun(run.id),
+      asRead(run),
+      ...(moves ? returnTaken(run, `Reversal for corrected bottling run ${run.code}`) : []),
+      db.update(inspiredOilRuns).set({ code, date: input.date, units, volumeMl, oilUsedMl, alcoholUsedMl: run.alcoholUsedMl * ratio }).where(eq(inspiredOilRuns.id, run.id)),
+      lotHolds("oil_run", run.id),
+      ...(moves ? [takeOilSql(run.id, run.inspiredOilId, oilUsedMl)] : []),
+      ...(moves && deductions.length ? takeMaterialsSql(run.id, deductions, `Bottling ${units} × ${volumeMl} ml (${code})`) : []),
+    ]);
+    return { ok: true };
+  } catch (err) {
+    if (!failedCheck(err)) throw err;
+    const moved = await bottlesMoved("oil_run", run.id);
+    return refuse(units < moved ? lotTooSmall(moved) : CHANGED);
   }
 }
 

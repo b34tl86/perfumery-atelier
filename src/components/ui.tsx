@@ -676,8 +676,10 @@ export function LinkButton({
   href,
   children,
   variant = "default",
+  "aria-label": label,
 }: {
   href: string;
+  "aria-label"?: string;
   children: ReactNode;
   /** A page's one leading action can be primary, like a Button. */
   variant?: "default" | "primary";
@@ -685,6 +687,7 @@ export function LinkButton({
   return (
     <Link
       href={href}
+      aria-label={label}
       className={`tap m-btn inline-flex items-center rounded-full border px-3.5 py-1.5 text-[12px] font-medium press ${
         variant === "primary"
           ? "m-btn-pill-primary border-transparent"

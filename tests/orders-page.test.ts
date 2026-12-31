@@ -13,6 +13,7 @@ const stub = (name: string, exports: object) => {
 };
 stub("next/navigation", { usePathname: () => "/", useRouter: () => ({ push() {}, refresh() {} }), unstable_rethrow() {} });
 stub("../src/app/actions/orders", {});
+stub("../src/app/actions/index", {});
 /* eslint-disable @typescript-eslint/no-require-imports */
 const { OrdersClient } = require("../src/components/OrdersClient") as typeof import("../src/components/OrdersClient");
 const { OrderView } = require("../src/components/OrderWindow") as typeof import("../src/components/OrderWindow");
@@ -36,7 +37,7 @@ const order = (over: Partial<OrderRow> = {}, moves = [] as ReturnType<typeof mov
   items: [{ id: "i1", orderId: "o1", position: 0, perfumeKind: "formula", perfumeId: "f1", label: "Fougère Study", volumeMl: 50, qty: 2, unitPriceAed: 250, moves }],
   ...over,
 });
-const lot = (over: Partial<Lot> = {}): Lot => ({ kind: "batch", id: "b1", code: "LOT-1001", perfumeKind: "formula", perfumeId: "f1", name: "Fougère Study", volumeMl: 50, made: 12, left: 4, soldBefore: 0, readyOn: null, unitCostAed: 60, unpriced: 0, ...over });
+const lot = (over: Partial<Lot> = {}): Lot => ({ kind: "batch", id: "b1", code: "LOT-1001", date: "2026-12-01", perfumeKind: "formula", perfumeId: "f1", name: "Fougère Study", volumeMl: 50, made: 12, left: 4, soldBefore: 0, readyOn: null, unitCostAed: 60, unpriced: 0, ...over });
 const words = (html: string) => html.replace(/<!-- -->/g, "").replace(/<[^>]+>/g, " ").replace(/\s+/g, " ");
 const page = (orders: OrderRow[]) => words(renderToStaticMarkup(h(OrdersClient, { orders, lots: [lot()], perfumes: [], customers: [person], otherMoves: [], prices: {} })));
 const view = (o: OrderRow, lots = [lot()]) => words(renderToStaticMarkup(h(OrderView, { order: o, lots, today: "2026-12-31", onEdit() {}, onClose() {} })));
@@ -122,4 +123,11 @@ test("only the owner is offered Orders", () => {
   const palette = readFileSync("src/components/PaletteProvider.tsx", "utf8");
   assert.match(palette, /label: "Orders"[^}]*owner: true/);
   assert.match(palette, /\(!owner \|\| isOwner\(user\)\)/);
+});
+
+test("every batch and bottling run can be corrected or deleted from the bottles list", () => {
+  const html = renderToStaticMarkup(h(BottleStock, { lots: [lot(), lot({ kind: "oil_run", id: "r1", code: "OIL-1" })], orders: [], otherMoves: [], today: "2026-12-31" }));
+  assert.match(html, /href="\/production\?edit=b1"/);
+  assert.match(html, /<button[^>]*aria-label="Edit Fougère Study, OIL-1"/);
+  assert.equal(html.match(/>Delete bottles</g)?.length, 2);
 });
