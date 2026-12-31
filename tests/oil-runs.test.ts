@@ -83,9 +83,11 @@ function answer({ query, params }: Statement) {
   else if (/^select .* from "inspired_oil_runs"/.test(query)) rows = runs.has(params[0]) ? [row(inspiredOilRuns, runs.get(params[0])!)] : [];
   else if (/^insert into "inspired_oil_runs"/.test(query)) {
     const columns = [...query.match(/\(([^)]*)\) values/)![1].matchAll(/"(\w+)"/g)].map((m) => m[1]);
-    const values = query.match(/values \((.*)\)$/)![1].split(", ");
-    const run = Object.fromEntries(columns.map((c, i) => [byColumn[c], values[i].startsWith("$") ? params[Number(values[i].slice(1)) - 1] : null]));
-    runs.set(String(run.id), { ...run, createdAt: "2026-12-24 00:00:00+00" });
+    for (const each of query.match(/values \((.*)\)$/)![1].split("), (")) {
+      const values = each.split(", ");
+      const run = Object.fromEntries(columns.map((c, i) => [byColumn[c], values[i].startsWith("$") ? params[Number(values[i].slice(1)) - 1] : null]));
+      runs.set(String(run.id), { ...run, createdAt: "2026-12-24 00:00:00+00" });
+    }
   } else if (/^update "inspired_oil_runs"/.test(query)) {
     const run = runs.get(params[params.length - 1])!;
     for (const m of query.matchAll(/"(\w+)" = \$(\d+)/g)) if (byColumn[m[1]] !== "id") run[byColumn[m[1]]] = params[Number(m[2]) - 1];
@@ -121,10 +123,9 @@ function answer({ query, params }: Statement) {
 
 const lib = () => import("../src/lib/oilRuns");
 const near = (a: number, b: number, message?: string) => assert.ok(Math.abs(a - b) < 1e-9, message ?? `${a} is not ${b}`);
-const input = (over = {}) => ({
+const input = ({ units = 1, volumeMl = 50, ...over }: { units?: number; volumeMl?: number; [key: string]: unknown } = {}) => ({
   inspiredOilId: "oil1",
-  units: 1,
-  volumeMl: 50,
+  sizes: [{ units, volumeMl }],
   concentratePercent: 30,
   additives: [{ ingredientId: "fix", percentage: 2 }],
   ...over,
@@ -133,7 +134,7 @@ const input = (over = {}) => ({
 const record = async (over = {}) => {
   const res = await (await lib()).recordOilRun(input(over));
   assert.ok(res.ok, res.ok ? "" : res.error);
-  return res;
+  return { ...res, id: res.ids[0] };
 };
 
 test("a run takes oil, additives and alcohol, and undo gives the same back", async () => {
@@ -148,6 +149,29 @@ test("a run takes oil, additives and alcohol, and undo gives the same back", asy
   near(stock.fix, 10);
   near(stock.eth, 500);
   assert.equal(runs.size, 0);
+});
+
+const SIZES = [{ units: 1, volumeMl: 10 }, { units: 2, volumeMl: 20 }];
+
+test("a production in two sizes is one code and two runs, each with what it took", async () => {
+  const { undoOilRun } = await lib();
+  const res = await record({ sizes: SIZES, date: "2026-12-31" });
+  assert.equal(res.ids.length, 2);
+  assert.deepEqual([...runs.values()].map((r) => [r.code, Number(r.units), Number(r.volumeMl), Number(r.takenOilMl)]), [["OIL-20261231-0001", 1, 10, 3], ["OIL-20261231-0001", 2, 20, 12]]);
+  near(res.takenOilMl, 15);
+  near(oil.usedQuantity, 95);
+  near(stock.fix, 9);
+  near(stock.eth, 500 - 34 * 0.81);
+  assert.equal((await record({ date: "2026-12-31", volumeMl: 1 })).code, "OIL-20261231-0002", "the next production is the next number");
+  await undoOilRun(res.ids[1]);
+  near(oil.usedQuantity, 83.3);
+  assert.ok(runs.has(res.ids[0]), "the other size stays");
+});
+
+test("when the oil runs out between two sizes, each keeps only what it got", async () => {
+  await record({ sizes: [{ units: 1, volumeMl: 50 }, { units: 1, volumeMl: 30 }] });
+  assert.deepEqual([...runs.values()].map((r) => Number(r.takenOilMl)), [15, 5]);
+  assert.equal(oil.usedQuantity, 100);
 });
 
 test("a run that empties the oil gives back only what it took", async () => {
@@ -266,6 +290,7 @@ for (const [where, at] of [
     const { editOilRun, recordOilRun, undoOilRun } = await lib();
     dropAt = at;
     await assert.rejects(recordOilRun(input()));
+    await assert.rejects(recordOilRun(input({ sizes: SIZES })));
     assert.deepEqual([oil.usedQuantity, stock, runs.size], [80, { fix: 10, eth: 500 }, 0], "a failed run took nothing");
 
     dropAt = null;
@@ -294,7 +319,7 @@ test("an oil edited below what was used takes nothing and loses nothing", async 
 
 test("skipping stock records the run and moves nothing", async () => {
   const res = await record({ skipStock: true });
-  assert.deepEqual([res.takenOilMl, res.deductions, runs.size, oil.usedQuantity], [0, [], 1, 80]);
+  assert.deepEqual([res.takenOilMl, runs.size, oil.usedQuantity], [0, 1, 80]);
   assert.ok(!writes.some((q) => /UPDATE "ingredients"/.test(q)));
 });
 
@@ -314,8 +339,9 @@ test("a weighed batch's oil can be bottled", async () => {
 
 test("a refused run writes nothing", async () => {
   const { recordOilRun } = await lib();
-  const refused = async (over: object, error: string) => assert.deepEqual(await recordOilRun(input(over)), { ok: false, error });
+  const refused = async (over: Record<string, unknown>, error: string) => assert.deepEqual(await recordOilRun(input(over)), { ok: false, error });
   await refused({ concentratePercent: 99 }, "Oil and additives come to more than 100%.");
+  await refused({ sizes: [SIZES[0], { units: 0, volumeMl: 50 }] }, "Units must be a whole number from 1 to 10,000.");
   await refused({ inspiredOilId: "nope" }, "Inspired oil not found.");
   oil.deletedAt = "2026-12-01 00:00:00+00";
   await refused({}, "Inspired oil not found.");

@@ -38,6 +38,8 @@ export function BottleStock({ lots, orders, otherMoves, today }: { lots: Lot[]; 
   const sum = (all: Lot[], of: (l: Lot) => number) => all.reduce((s, l) => s + of(l), 0);
   const resting = stocked.filter(waits);
   const ready = stocked.filter((l) => !waits(l));
+  // The sizes of one production share its code.
+  const readyBatches = new Set(ready.map((l) => `${l.code} ${l.perfumeId}`)).size;
   const next = resting.map((l) => l.readyOn!).sort()[0];
   const byKey = new Map(lots.map((l) => [keyOf(l), l]));
   const right = { align: "right" } as const;
@@ -52,7 +54,7 @@ export function BottleStock({ lots, orders, otherMoves, today }: { lots: Lot[]; 
     <div className="space-y-[18px]">
       <div className="m-kpis">
         <Stat label="Bottles left" value={String(sum(stocked, (l) => l.left))} sub={`from ${sum(lots, (l) => l.made)} made`} />
-        <Stat label="Ready to sell" value={String(sum(ready, (l) => l.left))} sub={`in ${ready.length} ${ready.length === 1 ? "batch" : "batches"}`} />
+        <Stat label="Ready to sell" value={String(sum(ready, (l) => l.left))} sub={`in ${readyBatches} ${readyBatches === 1 ? "batch" : "batches"}`} />
         <Stat label="Still macerating" value={String(sum(resting, (l) => l.left))} sub={next ? `first ready ${dayName(next, today)}` : "none waiting"} />
         <Stat label="Value at cost" value={costMoney(sum(stocked, (l) => l.left * l.unitCostAed), Math.max(0, ...stocked.map((l) => l.unpriced)))} sub="what they cost to make" />
       </div>
@@ -81,9 +83,9 @@ export function BottleStock({ lots, orders, otherMoves, today }: { lots: Lot[]; 
                   <Td align="right">
                     <span className="flex justify-end gap-2">
                       {l.kind === "batch"
-                        ? <LinkButton href={`/production?edit=${l.id}`} aria-label={`Edit ${l.name}, ${l.code}`}>Edit</LinkButton>
-                        : <Button type="button" aria-label={`Edit ${l.name}, ${l.code}`} onClick={() => setEditing(l)}>Edit</Button>}
-                      <MoreMenu about={`More for ${l.name}, ${l.code}`}><button type="button" className={`${menuItem} !text-danger`} onClick={() => setDeleting(l)}>Delete bottles</button></MoreMenu>
+                        ? <LinkButton href={`/production?edit=${l.id}`} aria-label={`Edit ${l.name}, ${l.code}, ${l.volumeMl} ml`}>Edit</LinkButton>
+                        : <Button type="button" aria-label={`Edit ${l.name}, ${l.code}, ${l.volumeMl} ml`} onClick={() => setEditing(l)}>Edit</Button>}
+                      <MoreMenu about={`More for ${l.name}, ${l.code}, ${l.volumeMl} ml`}><button type="button" className={`${menuItem} !text-danger`} onClick={() => setDeleting(l)}>Delete bottles</button></MoreMenu>
                     </span>
                   </Td>
                 </Tr>
@@ -122,7 +124,7 @@ export function BottleStock({ lots, orders, otherMoves, today }: { lots: Lot[]; 
       {editing && <EditRun lot={editing} onClose={() => setEditing(null)} />}
       <DeleteConfirmModal
         open={!!deleting}
-        title={deleting ? `Delete ${deleting.name}, ${deleting.code}?` : undefined}
+        title={deleting ? `Delete ${deleting.name}, ${deleting.code}, ${deleting.volumeMl} ml?` : undefined}
         subtitle={`For bottles recorded by mistake. The ${deleting?.kind === "batch" ? "batch also goes from Production, and the materials" : "oil, alcohol and additives"} it took go back to your stock. For bottles you sold, gave away or broke, use Record bottles instead.`}
         count={1}
         confirmLabel="Delete bottles"

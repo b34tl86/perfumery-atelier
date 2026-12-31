@@ -43,6 +43,7 @@ const EXPECTED: Record<string, Record<string, string>> = {
     saveInspiredOil: "oils edit",
     importOils: "oils edit",
     recordOilBottlingRun: "oils edit",
+    lookupNextOilCode: "oils edit",
     editOilBottlingRun: "oils edit",
     saveOilLeft: "oils edit",
     saveOilInternalName: "oils edit",

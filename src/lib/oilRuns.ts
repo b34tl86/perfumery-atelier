@@ -1,10 +1,11 @@
 import { eq, sql } from "drizzle-orm";
+import type { BatchItem } from "drizzle-orm/batch";
 import { getDb, uid } from "@/db";
 import { ingredients, inspiredOilRuns, inspiredOils, stockTransactions, type InspiredOilRun } from "@/db/schema";
 import { bottlesMoved, failedCheck, LOT_IN_USE, lotHolds, lotTooSmall, lotUnused, must } from "./bottleGuards";
-import { canBottle, computeOilBottlingDraw, oilRunProblem, type OilAdditive } from "./inspiredOilStock";
+import { canBottle, computeOilBottlingDraw, oilRunProblem, oilSizesProblem, type BottleSize, type OilAdditive } from "./inspiredOilStock";
 import { nextBatchCode } from "./nextBatchCode";
-import { moveStockSql, withTaken, type Movement } from "./stock";
+import { moveStockSql, type Movement } from "./stock";
 
 /**
  * Bottling runs in the database, kept free of framework imports so they can be
@@ -13,8 +14,8 @@ import { moveStockSql, withTaken, type Movement } from "./stock";
 
 export type OilRunInput = {
   inspiredOilId: string;
-  units: number;
-  volumeMl: number;
+  /** The bottles of one production: each size is its own run, all under one code. */
+  sizes: BottleSize[];
   concentratePercent: number;
   additives: OilAdditive[];
   date?: string;
@@ -87,58 +88,54 @@ const returnTaken = (run: InspiredOilRun, note: string) => {
 };
 
 /**
- * Records a bottling run and takes its oil, additives and alcohol from stock.
- * It all goes as one transaction: if the connection drops, either the run is
- * there with everything it took, or nothing happened.
+ * Records a production, one run for each bottle size, and takes its oil,
+ * additives and alcohol from stock. It all goes as one transaction: if the
+ * connection drops, either every run is there with what it took, or nothing
+ * happened.
  */
 export async function recordOilRun(
   input: OilRunInput,
-): Promise<{ ok: true; id: string; code: string; takenOilMl: number; deductions: Movement[] } | Refused> {
-  const problem = oilRunProblem(input);
+): Promise<{ ok: true; ids: string[]; code: string; takenOilMl: number } | Refused> {
+  const problem = oilSizesProblem(input);
   if (problem) return refuse(problem);
   const oil = await liveOil(input.inspiredOilId);
   if (!oil) return refuse("Inspired oil not found.");
   if (!canBottle(oil)) return refuse("A batch's bottles are recorded in Production.");
 
   const db = getDb();
-  const { units, volumeMl, concentratePercent } = input;
-  const draw = computeOilBottlingDraw({ ...input, oil, ingredients: await db.select().from(ingredients) });
-
-  const id = uid();
+  const materials = await db.select().from(ingredients);
   const date = input.date?.trim() || new Date().toISOString().slice(0, 10);
   const code = input.code?.trim().slice(0, 60) || (await nextBatchCode("oil", date));
-  const insertRun = db.insert(inspiredOilRuns).values({
-    id,
-    inspiredOilId: oil.id,
-    code,
-    date,
-    units,
-    volumeMl,
-    concentratePercent,
-    oilUsedMl: draw.oilUsedMl,
-    alcoholUsedMl: draw.alcoholUsedMl,
-    takenOilMl: 0,
-    deductions: [],
-  });
+  const runs = input.sizes.map(({ units, volumeMl }) => ({ id: uid(), units, volumeMl, draw: computeOilBottlingDraw({ ...input, units, volumeMl, oil, ingredients: materials }) }));
+
+  const insertRuns = db.insert(inspiredOilRuns).values(
+    runs.map(({ id, units, volumeMl, draw }) => ({
+      id,
+      inspiredOilId: oil.id,
+      code,
+      date,
+      units,
+      volumeMl,
+      concentratePercent: input.concentratePercent,
+      oilUsedMl: draw.oilUsedMl,
+      alcoholUsedMl: draw.alcoholUsedMl,
+      takenOilMl: 0,
+      deductions: [],
+    })),
+  );
+  const ids = runs.map((r) => r.id);
   if (input.skipStock) {
-    await insertRun;
-    return { ok: true, id, code, takenOilMl: 0, deductions: [] };
+    await insertRuns;
+    return { ok: true, ids, code, takenOilMl: 0 };
   }
 
-  const takeOil = takeOilSql(id, oil.id, draw.oilUsedMl);
-  if (draw.movements.length === 0) {
-    const [, oilRes] = await db.batch([insertRun, takeOil]);
-    return { ok: true, id, code, takenOilMl: Number(oilRes.rows[0]?.taken ?? 0), deductions: [] };
-  }
-  const [takeMaterials, keepTaken] = takeMaterialsSql(id, draw.movements, `Bottling ${units} × ${volumeMl} ml of ${oil.name} (${code})`);
-  const [, oilRes, moved] = await db.batch([insertRun, takeOil, takeMaterials, keepTaken]);
-  return {
-    ok: true,
-    id,
-    code,
-    takenOilMl: Number(oilRes.rows[0]?.taken ?? 0),
-    deductions: withTaken(draw.movements, moved.rows),
-  };
+  const takeOil = runs.map((r) => takeOilSql(r.id, oil.id, r.draw.oilUsedMl));
+  const takeMaterials = runs.flatMap(({ id, units, volumeMl, draw }): BatchItem<"pg">[] =>
+    draw.movements.length ? [...takeMaterialsSql(id, draw.movements, `Bottling ${units} × ${volumeMl} ml of ${oil.name} (${code})`)] : [],
+  );
+  const [, ...done] = await db.batch([insertRuns, ...takeOil, ...takeMaterials]);
+  const taken = done.slice(0, runs.length) as Awaited<(typeof takeOil)[number]>[];
+  return { ok: true, ids, code, takenOilMl: taken.reduce((sum, r) => sum + Number(r.rows[0]?.taken ?? 0), 0) };
 }
 
 /**

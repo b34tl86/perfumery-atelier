@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
 import test from "node:test";
-import { canBottle, computeOilBottlingDraw, findAlcoholIngredient, oilRunProblem, remainingOilMl } from "../src/lib/inspiredOilStock";
+import { canBottle, computeOilBottlingDraw, findAlcoholIngredient, oilRunProblem, oilSizesProblem, remainingOilMl } from "../src/lib/inspiredOilStock";
 
 const ING = [
   { id: "fix", name: "Fixateur 505", type: "aroma-chemical", owned: true, stockG: 10, pricePerG: 8 },
@@ -85,6 +85,15 @@ test("a run that makes no sense is refused in words", () => {
   assert.equal(oilRunProblem({ ...ok, additives: [{ ingredientId: "fix", percentage: -1 }] }), "An additive cannot be below 0%.");
   assert.equal(oilRunProblem({ ...ok, concentratePercent: 95, additives: [{ ingredientId: "fix", percentage: 6 }] }), "Oil and additives come to more than 100%.");
   assert.ok(oilRunProblem({ ...ok, volumeMl: NaN }));
+});
+
+test("every size of a production has to make sense", () => {
+  const of = (...sizes: { units: number; volumeMl: number }[]) => oilSizesProblem({ sizes, concentratePercent: 30, additives: [] });
+  assert.equal(of({ units: 1, volumeMl: 50 }, { units: 2, volumeMl: 100 }), null);
+  assert.equal(of(), "Add a size first.");
+  assert.equal(of({ units: 1, volumeMl: 50 }, { units: 2, volumeMl: 0 }), "Volume must be more than 0 ml.");
+  assert.equal(of({ units: 1, volumeMl: 50 }, { units: 2, volumeMl: 50 }), "50 ml is there twice. Put those bottles in one row.");
+  assert.equal(of(...Array.from({ length: 21 }, (_, i) => ({ units: 1, volumeMl: i + 1 }))), "Record at most 20 sizes at once.");
 });
 
 test("a Production batch's oil is already bottled, a weighed one is not", () => {

@@ -1,10 +1,10 @@
 "use client";
 
-import { useState } from "react";
-import { deleteOilBottlingRun, recordOilBottlingRun, saveOilLeft } from "@/app/actions";
+import { useEffect, useState } from "react";
+import { deleteOilBottlingRun, lookupNextOilCode, recordOilBottlingRun, saveOilLeft } from "@/app/actions";
 import type { LotReturns } from "@/lib/finance";
 import { n2 } from "@/lib/format";
-import { ALCOHOL_G_PER_ML, computeOilBottlingDraw, oilRunProblem, type OilAdditive, type StockIngredientLike } from "@/lib/inspiredOilStock";
+import { ALCOHOL_G_PER_ML, computeOilBottlingDraw, oilSizesProblem, type OilAdditive, type StockIngredientLike } from "@/lib/inspiredOilStock";
 import { useCan } from "./bench-prefs";
 import { LotBack } from "./LotBack";
 import { Button } from "./ui";
@@ -19,6 +19,10 @@ export type OilRun = {
   takenOilMl: number;
   deductions: { ingredientId: string }[];
 };
+
+/** One row of bottles, as typed. Until a size is typed it follows the one being costed. */
+type SizeRow = { key: number; units: string; ml: string | null };
+const FIRST: SizeRow = { key: 0, units: "1", ml: null };
 
 const FAILED = "No answer from the server. Reload the page and check the bottling runs before trying again.";
 
@@ -44,7 +48,9 @@ export function OilBottling({
 }) {
   const can = useCan();
   const canEdit = can("oils", "edit");
-  const [units, setUnits] = useState("1");
+  const [rows, setRows] = useState([FIRST]);
+  const [open, setOpen] = useState(false);
+  const [nextCode, setNextCode] = useState("");
   const [code, setCode] = useState("");
   const [date, setDate] = useState(() => new Date().toISOString().slice(0, 10));
   const [skipStock, setSkipStock] = useState(false);
@@ -54,12 +60,26 @@ export function OilBottling({
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState<{ text: string; bad: boolean } | null>(null);
 
-  const run = { units: Number(units), volumeMl, concentratePercent, additives, includeAlcohol };
-  const problem = oilRunProblem(run);
-  const draw = computeOilBottlingDraw({ ...run, oil, ingredients });
+  const mlOf = (r: SizeRow) => r.ml ?? String(volumeMl);
+  const editRow = (key: number, change: Partial<SizeRow>) => setRows(rows.map((r) => (r.key === key ? { ...r, ...change } : r)));
+  const sizes = rows.map((r) => ({ units: Number(r.units), volumeMl: Number(mlOf(r)) }));
+  const bottles = sizes.reduce((sum, s) => sum + s.units, 0);
+  const totalMl = sizes.reduce((sum, s) => sum + s.units * s.volumeMl, 0);
+  const run = { sizes, concentratePercent, additives, includeAlcohol };
+  const unfinished = rows.some((r) => !r.units.trim() || !mlOf(r).trim());
+  const problem = unfinished ? "Fill in the bottles and the size in each row." : oilSizesProblem(run);
+  const draw = computeOilBottlingDraw({ ...run, units: 1, volumeMl: totalMl, oil, ingredients });
   // The yes is for these numbers only: change the run, or the stock, and it asks again.
   const runKey = JSON.stringify([run, draw.oilAvailableMl]);
   const needsYes = !skipStock && draw.shortCount > 0 && acceptedFor !== runKey;
+
+  // The code the next production of that day gets, read again once one is recorded or undone.
+  useEffect(() => {
+    if (!open || !canEdit) return;
+    let current = true;
+    lookupNextOilCode(date).then((next) => current && setNextCode(next), () => current && setNextCode(""));
+    return () => { current = false; };
+  }, [open, canEdit, date, runs.length]);
 
   /** One action at a time; a refusal or a lost connection is said, never swallowed. */
   const act = async (work: () => Promise<{ ok: true } | { ok: false; error: string }>, done: () => string) => {
@@ -84,6 +104,7 @@ export function OilBottling({
         if (res.ok) {
           text = skipStock ? `${res.code} recorded. Stock was not touched.` : `${res.code} recorded. ${n2(res.takenOilMl)} ml of oil taken.`;
           setCode("");
+          setRows([FIRST]);
           setAcceptedFor("");
         }
         return res;
@@ -103,7 +124,7 @@ export function OilBottling({
     );
 
   return (
-    <details className="m-fold" role="group" aria-label={canEdit ? "Record bottling" : "Bottling"}>
+    <details className="m-fold" role="group" aria-label={canEdit ? "Record bottling" : "Bottling"} onToggle={(e) => setOpen(e.currentTarget.open)}>
       <summary>
         <span>{canEdit ? "Record bottling" : "Bottling"}</span>
         <span className={`m-fold-note ${draw.oilAvailableMl <= 0 ? "!text-danger" : ""}`}>{n2(draw.oilAvailableMl)} ml left{runs.length > 0 ? `, ${runs.length} ${runs.length === 1 ? "run" : "runs"}` : ""}</span>
@@ -149,28 +170,40 @@ export function OilBottling({
       )}
 
       {canEdit && (
+        <>
         <div className="flex max-w-[560px] flex-wrap items-end gap-2">
-          <div className="w-20">
-            <label htmlFor="run-units">Bottles</label>
-            <input id="run-units" type="number" min="1" step="1" value={units} onChange={(e) => setUnits(e.target.value)} className="num text-right" />
-          </div>
           <div className="w-36">
             <label htmlFor="run-date">Date</label>
             <input id="run-date" type="date" value={date} onChange={(e) => setDate(e.target.value)} />
           </div>
           <div className="min-w-[130px] flex-1">
             <label htmlFor="run-code">Batch code (optional)</label>
-            <input id="run-code" maxLength={60} value={code} onChange={(e) => setCode(e.target.value)} placeholder="Automatic" />
+            <input id="run-code" maxLength={60} value={code} onChange={(e) => setCode(e.target.value)} placeholder={nextCode ? `${nextCode} (automatic)` : "Automatic"} />
           </div>
         </div>
+        <div role="group" aria-label="Bottle sizes" className="max-w-[560px] space-y-2">
+          <div aria-hidden className="grid grid-cols-[80px_96px_minmax(0,1fr)_32px] gap-2 text-[12px] text-mute"><span>Bottles</span><span>Size (ml)</span></div>
+          {rows.map((r, i) => (
+            <div key={r.key} className="grid grid-cols-[80px_96px_minmax(0,1fr)_32px] items-center gap-2">
+              <input aria-label={`Bottles, row ${i + 1}`} type="number" min="1" step="1" value={r.units} onChange={(e) => editRow(r.key, { units: e.target.value })} className="num text-right" />
+              <input aria-label={`Size in ml, row ${i + 1}`} type="number" min="0" step="any" value={mlOf(r)} onChange={(e) => editRow(r.key, { ml: e.target.value })} className="num text-right" />
+              <span className="num text-right text-[12px] text-dim">{sizes[i].units * sizes[i].volumeMl > 0 ? `${n2(sizes[i].units * sizes[i].volumeMl)} ml` : ""}</span>
+              {rows.length > 1 && (
+                <button type="button" aria-label={`Remove row ${i + 1}`} onClick={() => setRows(rows.filter((o) => o.key !== r.key))} className="grid h-8 w-8 place-items-center text-[16px] text-mute hover:text-danger">×</button>
+              )}
+            </div>
+          ))}
+          <Button type="button" size="sm" disabled={rows.length >= 20} onClick={() => setRows([...rows, { key: Math.max(...rows.map((r) => r.key)) + 1, units: "1", ml: "" }])}>+ Add size</Button>
+        </div>
+        </>
       )}
 
       {!canEdit ? null : problem ? (
-        <p role="alert" className="text-[12px] text-danger">{problem}</p>
+        <p role={unfinished ? undefined : "alert"} className={`text-[12px] ${unfinished ? "text-mute" : "text-danger"}`}>{problem}</p>
       ) : (
         <div className="grid max-w-[560px] gap-1 text-[12px]">
           <div className="text-mute">
-            {skipStock ? "Would use" : "Takes"} for {units} × {n2(volumeMl)} ml
+            <span className="text-bright">{bottles} {bottles === 1 ? "bottle" : "bottles"}, {n2(totalMl)} ml in total.</span> {skipStock ? "Would use:" : "Takes:"}
           </div>
           <div className="flex items-center justify-between gap-2">
             <span className={draw.oilShort ? "text-warn" : "text-bright"}>{oil.name}</span>
@@ -229,8 +262,8 @@ export function OilBottling({
                     type="button"
                     size="sm"
                     disabled={busy}
-                    aria-label={`Undo ${r.code}`}
-                    onClick={() => act(() => deleteOilBottlingRun(r.id), () => `${r.code} undone. What it took is back in stock.`)}
+                    aria-label={`Undo ${r.code}, ${n2(r.volumeMl)} ml`}
+                    onClick={() => act(() => deleteOilBottlingRun(r.id), () => `${r.code}, ${r.units} × ${n2(r.volumeMl)} ml undone. What it took is back in stock.`)}
                   >
                     Undo
                   </Button>

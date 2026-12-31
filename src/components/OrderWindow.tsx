@@ -169,7 +169,7 @@ function Line({ item, lots, today, open, closed }: { item: OrderLine; lots: Lot[
           <div className="text-[13.5px] text-bright">{other && `${lot.name}, `}{lot.code}, {lot.volumeMl} ml</div>
           <div className={`text-[12px] ${waits ? "text-warn" : "text-dim"}`}>{asked === key ? `Not ready until ${dayName(lot.readyOn!, today)}. Connect it all the same?` : facts}</div>
         </div>
-        <Button type="button" variant={first && !waits ? "primary" : "default"} size="md" disabled={busy} aria-label={`Connect ${Math.min(missing, lot.left)} from ${lot.code}`} onClick={() => (waits && asked !== key ? setAsked(key) : connect(lot))}>
+        <Button type="button" variant={first && !waits ? "primary" : "default"} size="md" disabled={busy} aria-label={`Connect ${Math.min(missing, lot.left)} from ${lot.code}, ${lot.volumeMl} ml`} onClick={() => (waits && asked !== key ? setAsked(key) : connect(lot))}>
           {asked === key ? "Connect anyway" : `Connect ${Math.min(missing, lot.left)}`}
         </Button>
       </li>

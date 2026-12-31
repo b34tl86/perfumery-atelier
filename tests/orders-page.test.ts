@@ -129,7 +129,7 @@ test("only the owner is offered Orders", () => {
 test("every batch and bottling run can be corrected or deleted from the bottles list", () => {
   const html = renderToStaticMarkup(h(BottleStock, { lots: [lot(), lot({ kind: "oil_run", id: "r1", code: "OIL-1" })], orders: [], otherMoves: [], today: "2026-12-31" }));
   assert.match(html, /href="\/production\?edit=b1"/);
-  assert.match(html, /<button[^>]*aria-label="Edit Fougère Study, OIL-1"/);
+  assert.match(html, /<button[^>]*aria-label="Edit Fougère Study, OIL-1, \d+ ml"/);
   assert.equal(html.match(/>Delete bottles</g)?.length, 2);
 });
 

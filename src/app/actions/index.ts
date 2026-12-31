@@ -104,7 +104,13 @@ export async function deleteInspiredOil(id: string) {
   revalidateAll();
 }
 
-/** Records a bottling run and takes its oil, additives and alcohol from stock. */
+/** The batch code a production of that date gets when none is typed. */
+export async function lookupNextOilCode(date: string) {
+  await requireAccess("oils", "edit");
+  return nextBatchCode("oil", /^\d{4}-\d{2}-\d{2}$/.test(date) ? date : new Date().toISOString().slice(0, 10));
+}
+
+/** Records a production in one or more bottle sizes and takes its oil, additives and alcohol from stock. */
 export async function recordOilBottlingRun(input: OilRunInput) {
   await requireAccess("oils", "edit");
   const res = await recordOilRun(input);
