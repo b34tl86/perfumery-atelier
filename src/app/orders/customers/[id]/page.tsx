@@ -1,5 +1,5 @@
 import { notFound } from "next/navigation";
-import { requireOwner } from "@/lib/auth";
+import { requireAccess } from "@/lib/auth";
 import { CustomerOrders } from "@/components/CustomerOrders";
 import { Info, InfoGrid, LinkButton, PageHeader, Unset } from "@/components/ui";
 import { listCustomers, listOrders } from "@/lib/orderStore";
@@ -9,7 +9,7 @@ export const dynamic = "force-dynamic";
 export const metadata = { title: "Customer — Atelier" };
 
 export default async function CustomerPage({ params }: { params: Promise<{ id: string }> }) {
-  await requireOwner();
+  await requireAccess("orders", "view");
   const { id } = await params;
   const [customers, orders] = await Promise.all([listCustomers(), listOrders({ customerId: id })]);
   const customer = customers.find((c) => c.id === id);

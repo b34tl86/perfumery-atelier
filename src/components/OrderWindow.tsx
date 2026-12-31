@@ -10,7 +10,7 @@ import { openPrintWindow } from "@/lib/export";
 import { CHANNELS, connectedOf, dayName, orderNumber, orderTotals, PAYMENT_METHODS, perfumeSize, priceId, sizesOf, STATUSES, subtotalOf, type OrderInput, type OrderLine } from "@/lib/orders";
 import type { OrderRow } from "@/lib/orderStore";
 import { receiptHtml } from "@/lib/receipt";
-import { useBenchPrefs } from "./bench-prefs";
+import { useBenchPrefs, useCan } from "./bench-prefs";
 import { Modal } from "./Modal";
 import { Field, localToday, PerfumeOptions, Refusal } from "./OrderFields";
 import { Button, Chip, MoneyInput, NumberInput } from "./ui";
@@ -60,6 +60,9 @@ type Step = "deliver" | "pay" | "cancel" | "refund";
 
 export function OrderView({ order, lots, today, onEdit, onClose }: { order: OrderRow; lots: Lot[]; today: string; onEdit: () => void; onClose: () => void }) {
   const prefs = useBenchPrefs();
+  const can = useCan();
+  const canEdit = can("orders", "edit");
+  const canCancel = can("orders", "full");
   const { busy, error, act, setError } = useAct();
   const [step, setStep] = useState<Step | null>(null);
   const t = orderTotals(order);
@@ -97,15 +100,15 @@ export function OrderView({ order, lots, today, onEdit, onClose }: { order: Orde
       <Foot>
         {step === null ? (
           <>
-            {open && <Button type="button" disabled={busy || t.connected < t.bottles} title={t.connected < t.bottles ? "Connect all bottles first" : undefined} onClick={() => setStep("deliver")}>Mark delivered</Button>}
-            {order.status === "delivered" && <Button type="button" disabled={busy} onClick={() => done(() => setDelivered(order.id, null))}>Not delivered yet</Button>}
-            {order.status !== "cancelled" && (paid
+            {canEdit && open && <Button type="button" disabled={busy || t.connected < t.bottles} title={t.connected < t.bottles ? "Connect all bottles first" : undefined} onClick={() => setStep("deliver")}>Mark delivered</Button>}
+            {canEdit && order.status === "delivered" && <Button type="button" disabled={busy} onClick={() => done(() => setDelivered(order.id, null))}>Not delivered yet</Button>}
+            {canEdit && order.status !== "cancelled" && (paid
               ? <Button type="button" disabled={busy} onClick={() => done(() => setPaid(order.id, null))}>Mark unpaid</Button>
               : <Button type="button" disabled={busy} onClick={() => setStep("pay")}>Mark paid</Button>)}
-            {order.status === "cancelled" && paid && !order.refundedOn && <Button type="button" disabled={busy} onClick={() => setStep("refund")}>Record refund</Button>}
+            {canCancel && order.status === "cancelled" && paid && !order.refundedOn && <Button type="button" disabled={busy} onClick={() => setStep("refund")}>Record refund</Button>}
             <Button type="button" onClick={print}>Print receipt</Button>
-            {open && <Button type="button" disabled={busy} onClick={onEdit}>Edit</Button>}
-            {order.status !== "cancelled"
+            {canEdit && open && <Button type="button" disabled={busy} onClick={onEdit}>Edit</Button>}
+            {canCancel && order.status !== "cancelled"
               ? <Button type="button" variant="danger" className="ml-auto" disabled={busy} onClick={() => setStep("cancel")}>Cancel order</Button>
               : <Button type="button" className="ml-auto" onClick={onClose}>Close</Button>}
           </>
@@ -140,6 +143,7 @@ function StepForm({ step, paid, back, busy, onBack, onDone }: { step: Step; paid
 
 function Line({ item, lots, today, open, closed }: { item: OrderLine; lots: Lot[]; today: string; open: boolean; closed: boolean }) {
   const { busy, error, act } = useAct();
+  const canEdit = useCan()("orders", "edit");
   /** The lot that is still macerating and was chosen all the same: asked about once more. */
   const [asked, setAsked] = useState("");
   /** One id for each lot until the app has answered, so that pressing again after a lost answer connects nothing twice. */
@@ -191,14 +195,14 @@ function Line({ item, lots, today, open, closed }: { item: OrderLine; lots: Lot[
               return (
                 <li key={m.id} className="flex items-center justify-between gap-3 border-t border-(--m-line) py-2.5">
                   <div><div className="text-[13.5px] text-bright">{code}</div><div className="text-[12px] text-dim">{bottles(m.units)}, cost {costMoney(m.units * m.unitCostAed, m.unpriced)}</div></div>
-                  {open && <Button type="button" disabled={busy} aria-label={`Take back ${bottles(m.units)} of ${code}`} onClick={() => act(() => undoBottles(m.id))}>Take back</Button>}
+                  {canEdit && open && <Button type="button" disabled={busy} aria-label={`Take back ${bottles(m.units)} of ${code}`} onClick={() => act(() => undoBottles(m.id))}>Take back</Button>}
                 </li>
               );
             })}
           </ul>
         </div>
       )}
-      {open && missing > 0 && (
+      {canEdit && open && missing > 0 && (
         <div>
           <h4 className="pb-1.5 text-[12px] text-mute">Connect {missing} more from</h4>
           {matching.length + same.length > 0

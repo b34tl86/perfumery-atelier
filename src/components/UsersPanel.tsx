@@ -4,7 +4,7 @@ import { useRef, useState, useTransition } from "react";
 import {
   cancelInvitation, inviteUser, makeResetLink, removeUser, requireTwoStep, resetTwoStep, savePermissions, saveUser, signOutUser, switchUser,
 } from "@/app/actions/users";
-import { INVITE_DEFAULT, MODULES, parsePermissions } from "@/lib/permissions";
+import { accessOf, INVITE_DEFAULT, MODULES, parsePermissions } from "@/lib/permissions";
 import type { UserRow } from "@/lib/users";
 import { Modal } from "./Modal";
 import { Choice, PermissionGrid } from "./PermissionGrid";
@@ -47,6 +47,7 @@ export function UsersPanel({ users, invites }: { users: UserRow[]; invites: Invi
   const [link, setLink] = useState<NewLink | null>(null);
   // The row as it was opened, for when the account is deleted in another tab meanwhile.
   const [managing, setManaging] = useState<UserRow | null>(null);
+  const [permitting, setPermitting] = useState<UserRow | null>(null);
   const [deleted, setDeleted] = useState<Result | null>(null);
   const waiting = useRun();
 
@@ -82,21 +83,25 @@ export function UsersPanel({ users, invites }: { users: UserRow[]; invites: Invi
                       {u.disabled && <Tag>Switched off</Tag>}
                     </p>
                     {u.name && <p className="break-words text-[12px] text-dim">{u.email}</p>}
+                    {u.role !== "owner" && <p className="text-[12px] text-dim">{accessOf(parsePermissions(u.permissions))}</p>}
                   </div>
                   <span className="text-[12px] text-dim lg:w-24">{u.role === "owner" ? "Superadmin" : "User"}</span>
                   <span className="text-[12px] text-dim lg:w-36">Two-step: {u.twoStep ? "On" : u.twoStepRequired ? "Not set up" : "Optional"}</span>
                   <span className="text-[12px] text-dim lg:w-52">Last sign-in: {u.lastLoginAt ? when(u.lastLoginAt) : "Never"}</span>
-                  <span className="lg:w-20">
+                  <span className="flex flex-wrap gap-2 lg:w-52 lg:justify-end">
+                    {u.role !== "owner" && <Button type="button" aria-label={`Edit permissions of ${u.name || u.email}`} onClick={() => { setDeleted(null); setPermitting(u); }}>Edit permissions</Button>}
                     {u.role !== "owner" && <Button type="button" aria-label={`Manage ${u.name || u.email}`} onClick={() => { setDeleted(null); setManaging(u); }}>Manage</Button>}
                   </span>
                 </li>
               ))}
             </ul>
+            {users.every((u) => u.role === "owner") && <p className="pt-3 text-[12px] text-dim">Nobody else has an account yet. Once somebody you invited has joined, Edit permissions is here next to their name.</p>}
             <Said result={deleted} />
           </div>
         </Panel>
       </div>
 
+      {permitting && <PermissionsWindow key={permitting.id} user={users.find((u) => u.id === permitting.id) ?? permitting} onClose={() => setPermitting(null)} />}
       {managing && (
         <ManageWindow
           key={managing.id}
@@ -190,6 +195,34 @@ function LinkWindow({ link, onClose }: { link: NewLink; onClose: () => void }) {
 
 type Question = { title: string; text: string; button: string; danger?: boolean; work: () => Promise<Result | null> };
 
+/** What one person may do, module by module. */
+function PermissionsWindow({ user, onClose }: { user: UserRow; onClose: () => void }) {
+  const saved = parsePermissions(user.permissions);
+  const [permissions, setPermissions] = useState(saved);
+  const { busy, result, run } = useRun();
+  const changed = MODULES.some(({ key }) => permissions[key] !== saved[key]);
+  const close = closing(changed && "Your changes are not saved. Close without saving?", onClose);
+  return (
+    <Modal
+      open
+      onClose={close}
+      title={`Permissions of ${user.name || user.email}`}
+      subtitle="View: may look. Edit: may also add and change. Full: may also delete."
+      width="md"
+      steady
+      footer={
+        <>
+          <Said result={result} className="min-w-0 flex-1 basis-40" />
+          <Button type="button" onClick={close}>Close</Button>
+          <Button type="button" variant="primary" disabled={busy || !changed} onClick={() => run(() => savePermissions(user.id, permissions))}>{busy ? "Working…" : "Save"}</Button>
+        </>
+      }
+    >
+      <div className="px-4 pb-5 pt-1"><PermissionGrid value={permissions} onChange={setPermissions} /></div>
+    </Modal>
+  );
+}
+
 function ManageWindow({ user, onClose, onLink, onDeleted }: {
   user: UserRow;
   onClose: () => void;
@@ -198,7 +231,6 @@ function ManageWindow({ user, onClose, onLink, onDeleted }: {
 }) {
   const [name, setName] = useState(user.name);
   const [email, setEmail] = useState(user.email);
-  const [permissions, setPermissions] = useState(() => parsePermissions(user.permissions));
   const [twoStep, setTwoStep] = useState<keyof typeof TWO_STEP>(user.twoStepRequired ? "required" : "optional");
   const [question, setQuestion] = useState<Question | null>(null);
   const { busy, result, run } = useRun();
@@ -206,12 +238,10 @@ function ManageWindow({ user, onClose, onLink, onDeleted }: {
   const said = useRef<HTMLParagraphElement>(null);
 
   const who = user.name || user.email;
-  const saved = parsePermissions(user.permissions);
   const required = twoStep === "required";
   const newDetails = name.trim() !== user.name || email.trim().toLowerCase() !== user.email;
-  const newPermissions = MODULES.some(({ key }) => permissions[key] !== saved[key]);
   const newRule = required !== user.twoStepRequired;
-  const changed = newDetails || newPermissions || newRule;
+  const changed = newDetails || newRule;
   const close = closing(changed && "Your changes are not saved. Close without saving?", onClose);
 
   /** Saves what was changed, and stops at the first thing refused. What was typed stays. */
@@ -219,7 +249,6 @@ function ManageWindow({ user, onClose, onLink, onDeleted }: {
     run(async () => {
       let answer: Result = { ok: true, message: "Saved." };
       if (newDetails) answer = await saveUser(user.id, { name, email });
-      if (answer.ok && newPermissions) answer = await savePermissions(user.id, permissions);
       if (answer.ok && newRule) answer = await requireTwoStep(user.id, required);
       return answer;
     });
@@ -286,7 +315,6 @@ function ManageWindow({ user, onClose, onLink, onDeleted }: {
             <input type="email" value={email} onChange={(e) => setEmail(e.target.value)} maxLength={254} autoComplete="off" autoCapitalize="none" spellCheck={false} className={box} />
           </label>
         </div>
-        <PermissionGrid value={permissions} onChange={setPermissions} />
         <div>
           <Choice label="Two-step sign-in" options={TWO_STEP} value={twoStep} onChange={setTwoStep} />
           {newRule && required && !user.twoStep && (

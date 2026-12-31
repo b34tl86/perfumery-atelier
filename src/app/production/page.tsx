@@ -1,4 +1,4 @@
-import { isOwner, permissionsOf, requireAccess } from "@/lib/auth";
+import { permissionsOf, requireAccess } from "@/lib/auth";
 import { ProductionClient } from "@/components/ProductionClient";
 import { getBenchData, listBatches, listBrandAssets, listDilutionBottles, listInspiredOils, listLabelTemplates } from "@/db/queries";
 import { readReturns } from "@/lib/orderStore";
@@ -22,7 +22,7 @@ export default async function ProductionPage({
     allows(p, "labels", "view") ? listBrandAssets() : [],
     listInspiredOils(true), // deleted too: the title rule skips them itself
     listDilutionBottles(),
-    isOwner(user) ? readReturns() : undefined,
+    allows(p, "finance", "view") ? readReturns() : undefined,
     searchParams,
   ]);
   return (

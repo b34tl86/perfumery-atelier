@@ -1,4 +1,4 @@
-import { isOwner, permissionsOf, requireAccess } from "@/lib/auth";
+import { permissionsOf, requireAccess } from "@/lib/auth";
 import { listInspiredOils, listInspiredOilRuns, getBenchData, listLabelTemplates, listBrandAssets, listBatches, listPhotoVersions } from "@/db/queries";
 import { analyseFormula } from "@/lib/calc";
 import { oilBatch, visibleOils } from "@/lib/inspiredOils";
@@ -22,7 +22,7 @@ export default async function InspiredOilsPage() {
     allows(p, "labels", "view") ? listBrandAssets() : [],
     listBatches(),
     listPhotoVersions(),
-    isOwner(user) ? readReturns() : undefined,
+    allows(p, "finance", "view") ? readReturns() : undefined,
   ]);
   // An oil's label takes the dates of the batch that made it, worked out here so they are right for everybody.
   const oilBatches = Object.fromEntries(

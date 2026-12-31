@@ -8,7 +8,7 @@ import type { Ingredient } from "@/db/schema";
 import { money, shownCode } from "@/lib/currency";
 import { lotAfter } from "@/lib/delivery";
 import { grams } from "@/lib/format";
-import { useCan, useIsOwner } from "./bench-prefs";
+import { useCan } from "./bench-prefs";
 import { Modal } from "./Modal";
 import { Blend, Button, MoneyInput, NumberInput } from "./ui";
 
@@ -41,7 +41,7 @@ export function ReceiveWindow({ items, onReceived, onClose }: { items: Arriving[
   const [saving, setSaving] = useState(false);
   /** Received, but not in Finance. */
   const [unlogged, setUnlogged] = useState<string[]>([]);
-  const owner = useIsOwner();
+  const logs = useCan()("finance", "edit");
   const change = (id: string, c: Partial<Row>) => setRows((all) => all.map((r) => (r.transactionId === id ? { ...r, ...c } : r)));
 
   async function confirm(form: HTMLFormElement) {
@@ -62,7 +62,7 @@ export function ReceiveWindow({ items, onReceived, onClose }: { items: Arriving[
           if (res.ok) {
             done.push({ material, transactionId, grams: gramsIn, keepRest: r.keepsRest && r.keepRest, supplier, newStock: res.newStock });
             // It is in stock whatever becomes of this.
-            if (owner && r.log && r.paid && !(await logDelivery({ transactionId, shippingAed: r.shipping || null }).catch(() => ({ ok: false }))).ok) missed.push(material.name);
+            if (logs && r.log && r.paid && !(await logDelivery({ transactionId, shippingAed: r.shipping || null }).catch(() => ({ ok: false }))).ok) missed.push(material.name);
           } else left.push({ ...r, error: res.error, unsure: false });
         } catch (err) {
           unstable_rethrow(err);
@@ -192,9 +192,9 @@ function Rest({ r, onChange }: BoxProps) {
   );
 }
 
-/** For the owner, once there is a price: the delivery is put in Finance as well. */
+/** For who may add expenses, once there is a price: the delivery is put in Finance as well. */
 export function ExpenseChoice({ id, paid, log, shipping, onChange }: { id: string; paid: number | ""; log: boolean; shipping: number | ""; onChange: (c: { log?: boolean; shipping?: number | "" }) => void }) {
-  if (!useIsOwner() || !paid) return null;
+  if (!useCan()("finance", "edit") || !paid) return null;
   return (
     <div className="space-y-3">
       <label className="flex cursor-pointer items-start gap-2 text-[12.5px] text-bright">

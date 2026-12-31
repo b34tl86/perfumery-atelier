@@ -6,6 +6,7 @@ import type { Lot, Perfume } from "@/lib/bottleLots";
 import { money } from "@/lib/currency";
 import { CHANNELS, houseToday, isSale, isUnpaid, monthName, orderedOf, orderNumber, orderTotals } from "@/lib/orders";
 import type { OrderRow } from "@/lib/orderStore";
+import { useCan } from "./bench-prefs";
 import { BottleStock, RecordBottles } from "./BottleStock";
 import { CustomersPanel } from "./CustomersPanel";
 import { OrderTable, useOrderTable } from "./OrderTable";
@@ -31,6 +32,7 @@ export function OrdersClient({ orders, lots, perfumes, customers, otherMoves, pr
   /** Deep link: /orders?open=<id>. */
   startOpen?: string;
 }) {
+  const canEdit = useCan()("orders", "edit");
   const [tab, setTab] = useState<Tab>("orders");
   /** The order in the window, or "new". */
   const [openId, setOpenId] = useState<string | null>(startOpen ?? null);
@@ -50,7 +52,7 @@ export function OrdersClient({ orders, lots, perfumes, customers, otherMoves, pr
   const action = { orders: "New order", bottles: "Record bottles", customers: "New customer", prices: "Add price", sales: null }[tab];
   return (
     <div className="space-y-[18px]">
-      <PageHeader title="Orders" meta={meta} actions={action && <Button variant="primary" size="md" onClick={() => (tab === "orders" ? setOpenId("new") : setAdding(true))}>{action}</Button>} />
+      <PageHeader title="Orders" meta={meta} actions={canEdit && action && <Button variant="primary" size="md" onClick={() => (tab === "orders" ? setOpenId("new") : setAdding(true))}>{action}</Button>} />
       <Segmented slides label="Part of Orders" options={TABS} value={tab} onChange={(t) => { setTab(t); setAdding(false); }} />
       {tab === "orders" && <OrderList orders={orders} open={open} today={today} onOpen={setOpenId} />}
       {tab === "bottles" && <BottleStock lots={lots} orders={orders} otherMoves={otherMoves} today={today} />}
@@ -59,7 +61,7 @@ export function OrdersClient({ orders, lots, perfumes, customers, otherMoves, pr
       {tab === "sales" && <SalesSummary orders={orders} />}
       {tab === "bottles" && adding && <RecordBottles lots={lots} onClose={() => setAdding(false)} />}
       {/* Kept in one place, so a new order that was just saved goes on in the same window. */}
-      {(order || openId === "new") && (
+      {(order || (canEdit && openId === "new")) && (
         <OrderWindow order={order} customers={customers} perfumes={perfumes} lots={lots} prices={prices} today={today} onSaved={setOpenId} onClose={() => setOpenId(null)} />
       )}
     </div>
@@ -69,6 +71,7 @@ export function OrdersClient({ orders, lots, perfumes, customers, otherMoves, pr
 type Status = "open" | "delivered" | "cancelled" | "all";
 
 function OrderList({ orders, open, today, onOpen }: { orders: OrderRow[]; open: OrderRow[]; today: string; onOpen: (id: string) => void }) {
+  const canEdit = useCan()("orders", "edit");
   const [status, setStatus] = useState<Status>("open");
   const [payment, setPayment] = useState<"all" | "paid" | "unpaid">("all");
   const [channel, setChannel] = useState<"all" | keyof typeof CHANNELS>("all");
@@ -110,7 +113,7 @@ function OrderList({ orders, open, today, onOpen }: { orders: OrderRow[]; open: 
           </ToolField>
         </div>
         <PinBar title="Orders" search={query} onSearch={search} placeholder={SEARCH}>
-          {shown.length === 0 ? <Empty>{orders.length === 0 ? "No orders yet. Press New order to write the first one." : "No matching orders."}</Empty> : <OrderTable table={table} onOpen={onOpen} />}
+          {shown.length === 0 ? <Empty>{orders.length === 0 ? `No orders yet.${canEdit ? " Press New order to write the first one." : ""}` : "No matching orders."}</Empty> : <OrderTable table={table} onOpen={onOpen} />}
         </PinBar>
       </section>
     </>

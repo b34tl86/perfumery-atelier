@@ -6,7 +6,7 @@ import React from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { PermissionGrid } from "../src/components/PermissionGrid";
 import { parseLinkHash } from "../src/lib/linkHash";
-import { ALL_FULL, INVITE_DEFAULT, MODULES, parsePermissions, type Permissions } from "../src/lib/permissions";
+import { ALL_FULL, INVITE_DEFAULT, accessOf, MODULES, parsePermissions, type Permissions } from "../src/lib/permissions";
 
 const read = (...p: string[]) => fs.readFileSync(path.join(__dirname, "..", "src", ...p), "utf8").replace(/\r\n/g, "\n");
 
@@ -17,7 +17,7 @@ const grid = (value: Permissions) => renderToStaticMarkup(React.createElement(Pe
 test("the grid has a radio group for each module, named after it, with the saved level chosen", () => {
   const value = parsePermissions({ materials: "edit", production: "full", feeds: "view" });
   const rows = grid(value).split('role="radiogroup"').slice(1);
-  assert.equal(rows.length, 10);
+  assert.equal(rows.length, 12);
   const level = { none: "No access", view: "View", edit: "Edit", full: "Full" };
   rows.forEach((row, i) => {
     const { key, label } = MODULES[i];
@@ -28,7 +28,7 @@ test("the grid has a radio group for each module, named after it, with the saved
     assert.equal(new Set(options.map((o) => /name="([^"]*)"/.exec(o[1])?.[1])).size, 1, "arrow keys stay in the row");
   });
   const names = [...grid(value).matchAll(/type="radio"[^>]*name="([^"]*)"|name="([^"]*)"[^>]*type="radio"/g)].map((m) => m[1] ?? m[2]);
-  assert.equal(new Set(names).size, 10, "each row has a name of its own");
+  assert.equal(new Set(names).size, 12, "each row has a name of its own");
 });
 
 test("under the grid it says what a level shows of other modules", () => {
@@ -38,7 +38,18 @@ test("under the grid it says what a level shows of other modules", () => {
   assert.ok(says({ settings: "view" }).includes("Settings also shows the names of materials and accords."));
   assert.ok(says({ shopping: "edit" }).includes("Shopping also shows materials, with their costs."));
   assert.ok(!says({ materials: "full", labels: "full", feeds: "full" }).includes("also shows"));
-  assert.equal(grid(ALL_FULL).split("also shows").length - 1, 7);
+  assert.equal(grid(ALL_FULL).split("also shows").length - 1, 9);
+  assert.ok(says({ orders: "view" }).includes("Orders also shows your customers&#x27; contact details, the names of formulas and oils, and what each bottle costs you."));
+  assert.ok(says({ finance: "view" }).includes("Finance also shows your sales and profit"));
+});
+
+test("each person's permissions are said in the list and have a button of their own", () => {
+  assert.equal(accessOf(parsePermissions({ materials: "edit", orders: "view", finance: "view" })), "View: Orders, Finance. Edit: Materials.");
+  assert.equal(accessOf(ALL_FULL), "Full access to everything.");
+  assert.equal(accessOf(parsePermissions({})), "No access yet.");
+  const panel = read("components", "UsersPanel.tsx");
+  assert.match(panel, />Edit permissions<\/Button>/);
+  assert.equal(panel.match(/<PermissionGrid /g)?.length, 2, "in the invitation, and in one window");
 });
 
 /* ---- The actions, called with stand-ins for the request and the database. */
@@ -177,8 +188,8 @@ test("the lists are read for the superadmin only, and carry nothing secret", () 
 
 test("every way of closing a window asks when something would be lost", () => {
   const panel = read("components", "UsersPanel.tsx");
-  assert.equal(panel.match(/onClose=\{close\}/g)?.length, 2);
-  assert.equal(panel.match(/onClick=\{close\}/g)?.length, 2);
+  assert.equal(panel.match(/onClose=\{close\}/g)?.length, 3);
+  assert.equal(panel.match(/onClick=\{close\}/g)?.length, 3);
   assert.doesNotMatch(panel, /onClick=\{onClose\}|requireExplicitClose/);
   assert.match(panel, /closing\(!copied\?\.ok && "[^"]*link[^"]*lost/);
   assert.match(panel, /closing\(changed && "[^"]*not saved/);

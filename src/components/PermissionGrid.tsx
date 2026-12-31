@@ -33,6 +33,8 @@ const NAMES_ONLY: ModuleKey[] = ["evaluations", "settings"];
 
 /** What opening a module also lets somebody see of others, or null when that is nothing. */
 function alsoShows(key: ModuleKey, label: string): string | null {
+  if (key === "orders") return "Orders also shows your customers' contact details, the names of formulas and oils, and what each bottle costs you.";
+  if (key === "finance") return "Finance also shows your sales and profit, the names and costs of formulas and oils, and in Production and Inspired Oils what each batch brought back.";
   const others = SHOWS[key];
   if (!others.length) return null;
   const list = others.length > 1 ? `${others.slice(0, -1).join(", ")} and ${others.at(-1)}` : others[0];
