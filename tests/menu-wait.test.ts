@@ -46,3 +46,10 @@ test("a single formula or any other page keeps the plain waiting screen", () => 
     assert.match(wait(at), /Loading…/, at);
   }
 });
+
+test("where the cards bring a sort row, the filters wait one row taller", () => {
+  for (const [href, page] of [["/ingredients", "materials"], ["/shopping", "shopping"]]) {
+    const bar = (view: string) => wait(href, { [`${page}-view`]: view }).match(/m-toolbar[^>]*--phone:(\d+)px;--wide:(\d+)px/)!.slice(1).map(Number);
+    assert.deepEqual(bar("cards"), bar("list").map((n) => n + 42), href);
+  }
+});

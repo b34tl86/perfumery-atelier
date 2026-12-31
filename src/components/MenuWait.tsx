@@ -7,7 +7,7 @@ import { PageHeader } from "./ui";
 
 /** Height on a phone, and on a wider screen, as the real one has: what follows then stays where it is. */
 type Size = [phone: number, wide: number];
-type List = { page: RowsPage; start?: "cards"; card: number; /** A picture leads the card. */ photo?: true; /** Its list is one card under another. */ lots?: true };
+type List = { page: RowsPage; start?: "cards"; card: number; /** A picture leads the card. */ photo?: true; /** Its list is one card under another. */ lots?: true; /** Its cards bring a sort row, as they have no headings to sort by. */ sort?: true };
 type Menu = { title: string; head: Size; body: ReactNode };
 
 /** A flat block, still: nothing moves while waiting. */
@@ -52,10 +52,11 @@ const Rows = () => (
 /** The filters, then the cards or rows, in one container. */
 function ListShape({ bar, tabs, list }: { bar: Size; tabs?: boolean; list: List }) {
   const [view] = useLastView(list.page, LIST_VIEWS, list.start ?? "list");
+  const row = list.sort && view === "cards" ? 42 : 0;
   return (
     <div className="ov-card m-section min-w-0">
       {tabs && <div className="h-[38px] w-[min(100%,346px)] rounded-[12px] bg-ink-800" />}
-      <Block size={bar} className="m-toolbar" />
+      <Block size={[bar[0] + row, bar[1] + row]} className="m-toolbar" />
       {view === "cards" ? <Cards height={list.card} photo={list.photo} />
         : list.lots ? <div className="flex flex-col gap-3">{[0, 1, 2].map((k) => <Card key={k} height={132} />)}</div>
         : <Rows />}
@@ -72,25 +73,25 @@ const compare = (title: string): Menu => ({
 /** Each menu's own shape, by its address. */
 const MENUS: Record<string, Menu> = {
   "/": {
-    title: "Bench", head: [145, 40],
+    title: "Bench", head: [143, 38],
     body: <><Block size={[1258, 482]} /><div className="bench-split"><Block size={[320, 640]} /><Block size={[320, 640]} /></div></>,
   },
-  "/ingredients": { title: "Materials", head: [184, 40], body: <ListShape bar={[304, 77]} list={{ page: "materials", card: 216, photo: true }} /> },
-  "/shopping": { title: "Shopping", head: [88, 40], body: <>{figures}<Block size={[154, 123]} /><ListShape bar={[304, 77]} tabs list={{ page: "shopping", card: 184, photo: true }} /></> },
+  "/ingredients": { title: "Materials", head: [184, 40], body: <ListShape bar={[304, 77]} list={{ page: "materials", card: 232, photo: true, sort: true }} /> },
+  "/shopping": { title: "Shopping", head: [88, 40], body: <>{figures}<Block size={[154, 123]} /><ListShape bar={[304, 77]} tabs list={{ page: "shopping", card: 252, photo: true, sort: true }} /></> },
   "/inspired-oils": { title: "Inspired oils", head: [136, 40], body: <ListShape bar={[223, 77]} list={{ page: "oils", card: 172 }} /> },
-  "/formulas": { title: "Formulas", head: [136, 40], body: <>{figures}<ListShape bar={[346, 119]} list={{ page: "formulas", card: 200 }} /></> },
+  "/formulas": { title: "Formulas", head: [136, 40], body: <>{figures}<ListShape bar={[346, 119]} list={{ page: "formulas", card: 232 }} /></> },
   "/accords": { title: "Accords", head: [136, 40], body: <ListShape bar={[304, 119]} list={{ page: "accords", start: "cards", card: 196 }} /> },
   "/formulas/compare": compare("Compare"),
   "/accords/compare": compare("Compare accords"),
   "/evaluations": { title: "Evaluations", head: [88, 40], body: <div className="ov-card m-section min-w-0"><Block size={[139, 77]} className="m-toolbar" /><Cards height={170} /></div> },
   "/production": { title: "Production", head: [157, 40], body: <ListShape bar={[181, 77]} list={{ page: "production", card: 300, lots: true }} /> },
   "/labels": {
-    title: "Labels", head: [88, 40],
+    title: "Labels", head: [82, 34],
     body: <><Block size={[133, 54]} /><div className="grid gap-3 lg:grid-cols-[minmax(0,1fr)_300px] xl:grid-cols-[212px_minmax(0,1fr)_300px]"><Block size={[240, 470]} className="ov-card max-xl:hidden" /><Block size={[420, 650]} /><Block size={[320, 650]} /></div></>,
   },
-  "/import": { title: "Import", head: [61, 40], body: <div className="grid gap-6 lg:grid-cols-[minmax(0,1.25fr)_minmax(0,1fr)]"><Block size={[260, 260]} className="rounded-[16px] border border-dashed border-ink-700" /><Block size={[260, 260]} /></div> },
-  "/feeds": { title: "Feeds", head: [88, 40], body: <><Block size={[421, 362]} /><Block size={[200, 145]} /><div className="ov-card m-section min-w-0"><Rows /></div></> },
-  "/deleted": { title: "Deleted items", head: [40, 40], body: <div className="ov-card m-section min-w-0"><Block size={[120, 68]} className="m-toolbar" /><Rows /></div> },
+  "/import": { title: "Import a formula", head: [61, 40], body: <div className="grid gap-6 lg:grid-cols-[minmax(0,1.25fr)_minmax(0,1fr)]"><Block size={[260, 260]} className="rounded-[16px] border border-dashed border-ink-700" /><Block size={[260, 260]} /></div> },
+  "/feeds": { title: "Feeds", head: [82, 34], body: <><Block size={[421, 362]} /><Block size={[200, 145]} /><div className="ov-card m-section min-w-0"><Rows /></div></> },
+  "/deleted": { title: "Deleted items", head: [40, 40], body: <><Block size={[86, 47]} className="pt-1"><Bar className="h-3 w-4/5" /></Block><div className="ov-card m-section min-w-0"><Rows /></div></> },
   "/settings": { title: "Settings", head: [107, 86], body: <div className="m-settings"><div><Block size={[313, 420]} /><Block size={[313, 420]} /></div><div className="max-[1200px]:hidden"><Block size={[313, 300]} /><Block size={[313, 300]} /></div></div> },
 };
 
