@@ -502,7 +502,7 @@ export function IngredientsClient({
           </>
         }
       />
-      <section className={view === "list" ? "ov-card m-section min-w-0" : "min-w-0 space-y-[18px]"} aria-label="Materials">
+      <section className="ov-card m-section min-w-0" aria-label="Materials">
         <div className="m-toolbar">
           <ToolField label="Search" className="min-w-[190px] flex-1">
             <SearchInput
@@ -570,7 +570,7 @@ export function IngredientsClient({
                 <article
                   key={i.id}
                   onClick={(e) => clickMaterial(i, e)}
-                  className="ov-card m-section min-w-0 cursor-pointer !gap-4 transition-transform duration-150 hover:-translate-y-0.5"
+                  className="m-lot m-bevel-raised min-w-0 cursor-pointer transition-transform duration-150 hover:-translate-y-0.5"
                 >
                   <div className="flex gap-3.5">
                     <PhotoTile card id={i.id} version={photos[i.id]} family={i.family} />
