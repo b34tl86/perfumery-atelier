@@ -557,8 +557,7 @@ export function LibraryClient({
 
       {tab === "formulas" && <FormulaFigures items={shownItems} summary={summary} />}
 
-      {/* An accord's filters stand over its cards; a table's are part of its card. */}
-      <div className={viewMode === "list" ? "ov-card m-section min-w-0" : "min-w-0 space-y-[18px]"}>
+      <div className="ov-card m-section min-w-0">
         <div className="m-toolbar">
           <ToolField label="Search" className="min-w-[180px] flex-1">
             <SearchInput
@@ -625,7 +624,7 @@ export function LibraryClient({
                 <article
                   key={r.id}
                   onClick={() => setPreviewItem(r)}
-                  className="ov-card m-section min-w-0 cursor-pointer !gap-4 transition-transform duration-150 hover:-translate-y-0.5"
+                  className="m-lot m-bevel-raised min-w-0 cursor-pointer transition-transform duration-150 hover:-translate-y-0.5"
                 >
                   <div className="flex items-center justify-between gap-3">
                     <div className="flex min-w-0 items-center gap-2.5">

@@ -287,7 +287,7 @@ Fields are wells with a hairline edge, a 10px radius and 12.5px text. Focus lift
 - **Status icons:** in a dense table a state may be an icon alone, if it has a label for screen readers and a guide near the table.
 
 ### Cards and Panels
-`Panel` and `.ov-card` are plates with a 28px radius and an 18px heading, with an optional action on the right. `Stat` holds a mono label, a light figure and one line of context. Tone colours the figure (warn, danger or ok). Rows that are cards (`m-lot`) have a 20px radius.
+`Panel` and `.ov-card` are plates with a 28px radius and an 18px heading, with an optional action on the right. `Stat` holds a mono label, a light figure and one line of context. Tone colours the figure (warn, danger or ok). Rows that are cards (`m-lot`) have a 20px radius. In a cards view, the filters, cards and page buttons share one `.ov-card` container, and each card inside it is a raised `m-lot`.
 
 ### Navigation
 The menu groups are Library, Formulation, Make and System. Items are 40px high with an icon and a right-aligned count. The open page is a raised plate.
