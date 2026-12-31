@@ -99,3 +99,22 @@ export function salesBy(orders: OrderFull[], by: "month" | "perfume" | "channel"
   }
   return [...rows.values()].sort((a, b) => (by === "month" ? b.key.localeCompare(a.key) : b.profit - a.profit));
 }
+
+/** "30 Dec", with its year once that is not plain. */
+export function dayName(date: string, today = new Date().toISOString().slice(0, 10)) {
+  const at = Date.parse(date);
+  if (Number.isNaN(at)) return date;
+  const far = Math.abs(at - Date.parse(today)) > 300 * 86_400_000;
+  return new Date(at).toLocaleDateString("en-GB", { day: "numeric", month: "short", timeZone: "UTC", ...(far && { year: "numeric" }) });
+}
+export const STATUSES = { open: "Open", delivered: "Delivered", cancelled: "Cancelled" } as const satisfies Record<Order["status"], string>;
+export const orderedOf = (o: OrderFull) => o.items.map((i) => `${perfumeSize(i)} × ${i.qty}`).join(", ");
+/** Delivered or still to be, and not paid. */
+export const isUnpaid = (o: OrderFull) => o.status !== "cancelled" && !o.paidOn;
+/** Every size a perfume is known in: priced, or made before. */
+export function sizesOf(kind: PerfumeKind, id: string, prices: Record<string, number>, lots: { perfumeKind: PerfumeKind; perfumeId: string; volumeMl: number }[]): number[] {
+  const start = `${kind}:${id}:`;
+  const priced = Object.keys(prices).filter((k) => k.startsWith(start)).map((k) => Number(k.slice(start.length)));
+  const made = lots.filter((l) => l.perfumeKind === kind && l.perfumeId === id).map((l) => l.volumeMl);
+  return [...new Set([...priced, ...made])].sort((a, b) => a - b);
+}
