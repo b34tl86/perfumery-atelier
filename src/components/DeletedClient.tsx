@@ -169,7 +169,7 @@ export function DeletedClient({ rows, canEraseMaterials }: { rows: DeletedRow[];
         ) : shown.length === 0 ? (
           <Empty>No deleted item matches. Clear the search or choose another kind.</Empty>
         ) : (
-          <TableWrap tableClassName="!min-w-0">
+          <TableWrap columns="deleted" tableClassName="!min-w-0">
             <thead>
               <tr>
                 {selectable.length > 0 && (

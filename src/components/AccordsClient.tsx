@@ -165,7 +165,7 @@ export function AccordsClient({
             formula as a single line.
           </Empty>
         ) : (
-          <TableWrap>
+          <TableWrap columns="accords">
             <thead>
               <tr>
                 {selecting && (

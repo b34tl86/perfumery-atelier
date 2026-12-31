@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import fs from "node:fs";
 import path from "node:path";
-import { costNote, ifraStatus, lineFlags } from "../src/lib/formulaHealth";
+import { costNote, ifraStatus, isAvailable, lineFlags, materialCount } from "../src/lib/formulaHealth";
 import { costMoney } from "../src/lib/currency";
 
 const line = (id: string, over: Partial<{ ifraLimit: number | null; pricePerG: number }> = {}) => ({
@@ -12,6 +12,20 @@ const line = (id: string, over: Partial<{ ifraLimit: number | null; pricePerG: n
 test("IFRA says Clear only when every material has a limit and none is exceeded", () => {
   const all = [line("a", { ifraLimit: 5 }), line("b", { ifraLimit: 2 })];
   assert.deepEqual(ifraStatus(all, 0, 0), { headline: "Clear", tone: "ok", detail: "all 2 materials have a limit" });
+});
+
+test("materials are counted once each, with the ones out of stock or gone from the library", () => {
+  const line = (id: string, stockG: number) => ({ ingredient: { id, stockG } });
+  assert.deepEqual(materialCount({ lines: [line("a", 5), line("b", 0), line("a", 5), line("b", 0)], unresolved: [{ refId: "x" }, { refId: "x" }] }), { all: 3, missing: 2 });
+  assert.deepEqual(materialCount({ lines: [], unresolved: [] }), { all: 0, missing: 0 });
+});
+
+test("the availability filter goes by the same count as the Materials column", () => {
+  const shown = (all: number, missing: number) => ["", "ready", "missing", "partial"].filter((f) => isAvailable({ all, missing }, f));
+  assert.deepEqual(shown(5, 0), ["", "ready"]);
+  assert.deepEqual(shown(5, 2), ["", "missing", "partial"]);
+  assert.deepEqual(shown(5, 5), ["", "missing"], "with nothing in stock it is not partly available");
+  assert.deepEqual(shown(0, 0), [""], "an empty formula is not ready to make");
 });
 
 test("with limits missing, IFRA reports what was checked instead of claiming Clear", () => {

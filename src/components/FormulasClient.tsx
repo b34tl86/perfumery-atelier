@@ -304,7 +304,7 @@ export function FormulasClient({
         {rows.length === 0 ? (
           <Empty>No formulas yet. Create one to open the bench.</Empty>
         ) : (
-          <TableWrap>
+          <TableWrap columns="formulas">
             <thead>
               <tr>
                 {selecting && (

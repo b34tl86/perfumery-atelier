@@ -614,7 +614,7 @@ export function IngredientsClient({
             })}
           </div>
         ) : (
-          <TableWrap fit tableClassName="!min-w-[860px]">
+          <TableWrap columns="materials" fit tableClassName="!min-w-[860px]">
             <thead>
               <tr>
                 {selecting && (

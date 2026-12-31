@@ -1,13 +1,15 @@
 "use client";
 
 import Link from "next/link";
-import React, { useRef, useState, type ReactNode } from "react";
+import React, { useId, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
-import { boxFigure, fromShown } from "@/lib/currency";
+import { boxFigure, fromShown, shownCode } from "@/lib/currency";
 import { shownNumber } from "@/lib/format";
 import { asToast, asWindow, blend, settle, sliding, wiping } from "@/lib/motion";
+import { columnsOf, type Heading } from "@/lib/tableColumns";
 import { usePin } from "@/lib/usePin";
 import { useBenchPrefs } from "./bench-prefs";
+import { setHidden, useHidden } from "./column-store";
 
 /** A link, or the same text without one for somebody who may not open the page. */
 export function MaybeLink({ href, ...rest }: Omit<React.ComponentProps<typeof Link>, "href"> & { href: string | undefined }) {
@@ -820,25 +822,88 @@ export function Empty({ children }: { children: ReactNode }) {
   return <div className="px-3 py-8 text-center text-xs text-mute">{children}</div>;
 }
 
+/** A column a narrow screen has no room for is not offered there either. */
+const roomFor = (className: string) =>
+  className.includes("max-sm:hidden") ? "max-sm:hidden" : className.includes("lg:table-cell") ? "max-lg:hidden" : className.includes("sm:table-cell") ? "max-sm:hidden" : "";
+
+/** The first heading with a name, and the button that goes into it. */
+const FirstHeading = React.createContext<{ k?: string; children?: ReactNode; button: ReactNode } | null>(null);
+
+/** The icon in a table's first heading to choose its columns. The list is a popover, so a table that scrolls sideways does not cut it off. */
+function ColumnButton({ table, headings, hidden }: { table: string; headings: Heading[]; hidden: string[] }) {
+  const id = useId();
+  const button = useRef<HTMLButtonElement>(null);
+  const list = useRef<HTMLDivElement>(null);
+  const [open, setOpen] = useState(false);
+  const off = headings.filter((h) => hidden.includes(h.id)).length;
+  const name = off ? `Choose columns, ${off} hidden` : "Choose columns";
+  const place = () => {
+    const at = button.current!.getBoundingClientRect(), el = list.current!;
+    el.style.left = `${Math.max(8, Math.min(at.left, innerWidth - el.offsetWidth - 8))}px`;
+    el.style.top = `${Math.max(8, Math.min(at.bottom + 6, innerHeight - el.offsetHeight - 8))}px`;
+  };
+  React.useEffect(() => {
+    if (!open) return;
+    place();
+    // It hangs from the heading, so it does not stay behind when the page moves.
+    const away = (e: Event) => {
+      if (!list.current?.contains(e.target as Node)) list.current?.hidePopover();
+    };
+    document.addEventListener("scroll", away, { capture: true, passive: true });
+    window.addEventListener("resize", away);
+    return () => {
+      document.removeEventListener("scroll", away, { capture: true });
+      window.removeEventListener("resize", away);
+    };
+  }, [open]);
+  return (
+    <>
+      <button ref={button} type="button" popoverTarget={id} aria-label={name} title={name} className={`tap relative -my-1 flex h-5 w-5 shrink-0 items-center justify-center rounded transition-colors print:hidden ${off ? "bg-jade !text-ink-950" : "text-mute hover:bg-ink-800 hover:text-bright"}`}>
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2" /><path d="M9 4v16M15 4v16" /></svg>
+      </button>
+      <div ref={list} id={id} popover="auto" role="group" aria-label="Columns to show" onToggle={(e) => setOpen(e.newState === "open")} className="fixed inset-auto m-0 max-h-[60vh] min-w-44 overflow-y-auto rounded-lg border border-ink-700 bg-ink-900 p-1 font-sans normal-case tracking-normal shadow-lg">
+        {headings.map(({ id, label, className }) => (
+          <label key={id} className={`${menuItem} mb-0 flex cursor-pointer items-center gap-2.5 pointer-coarse:min-h-11 ${roomFor(className)}`}>
+            <input type="checkbox" className="!w-4 shrink-0" checked={!hidden.includes(id)} onChange={(e) => setHidden(table, e.target.checked ? hidden.filter((h) => h !== id) : [...hidden, id])} />
+            <span className="flex-1 whitespace-nowrap">{label}</span>
+          </label>
+        ))}
+        {off > 0 && <button type="button" className={`${menuItem} border-t border-ink-700`} onClick={() => setHidden(table, [])}>Show all columns</button>}
+      </div>
+    </>
+  );
+}
+
 /**
  * Table primitives — dense rows, headings that stay in view while the page
  * scrolls, and sideways scroll when a table is wider than its place. A box that
  * scrolls sideways also catches sticky headings, so it is one only when it has
  * to be; the headings are then moved along by globals.css. See PinBar for lists.
+ *
+ * With `columns`, a name of its own, a table lets people choose its columns. Each
+ * row must have a cell for every heading, or one cell with a colSpan.
  */
 export function TableWrap({
   children,
   fit = false,
   className = "",
   tableClassName = "",
+  // Formula and accord sheets are one kind of table, so they share a choice.
+  columns = tableClassName === "sheet" ? "sheet" : undefined,
 }: {
   children: ReactNode;
+  columns?: string;
   fit?: boolean;
   className?: string;
   /** For the table itself; className is for the scrolling box around it. */
   tableClassName?: string;
 }) {
   const outer = useRef<HTMLDivElement>(null);
+  const id = useId();
+  const hidden = useHidden(columns ?? "");
+  const { first, rest: headings } = columns ? columnsOf(children, shownCode()) : { rest: [] };
+  // The least width a table asks for is for all its columns.
+  const off = headings.filter((h) => hidden.includes(h.id));
   React.useEffect(() => settle(outer.current), []);
   usePin(outer, (el, line) => {
     const table = el.querySelector("table")!;
@@ -853,11 +918,14 @@ export function TableWrap({
     el.style.setProperty("--pin-y", `${Math.min(Math.max(0, line - top), Math.max(0, height - head))}px`);
   });
   return (
+    <FirstHeading.Provider value={columns && first && headings.length > 0 ? { ...first, button: <ColumnButton table={columns} headings={headings} hidden={hidden} /> } : null}>
+    {off.length > 0 && <style>{`${off.map(({ at }) => `[data-columns="${id}"]>*>tr>:nth-child(${at}):not([colspan])`).join()}{display:none!important}`}</style>}
     <div ref={outer} data-arriving="" className="pin-table min-w-0 max-w-full">
       <div data-table-box className={`relative max-w-full overflow-x-auto ${className}`}>
-        <table className={`w-full border-collapse text-xs ${fit ? "min-w-0" : "min-w-max"} ${tableClassName}`}>{children}</table>
+        <table data-columns={columns && id} className={`w-full border-collapse text-xs ${fit ? "min-w-0" : "min-w-max"} ${off.length ? tableClassName.replace(/!min-w-\S+/, "") : tableClassName}`}>{children}</table>
       </div>
     </div>
+    </FirstHeading.Provider>
   );
 }
 
@@ -878,6 +946,7 @@ export function Th({
   /** Set on the column a table is sorted by, so the order is announced. */
   ariaSort?: "ascending" | "descending";
 }) {
+  const first = React.useContext(FirstHeading);
   return (
     <th
       aria-sort={ariaSort}
@@ -885,7 +954,7 @@ export function Th({
         dense ? "px-2.5 py-1.5 text-[11px]" : "px-3.5 py-2 text-[11px]"
       } font-medium text-dim ${ALIGN[align]} ${className}`}
     >
-      {children}
+      {first && !first.k && first.children === children ? <span className="flex items-center gap-1.5">{children}{first.button}</span> : children}
     </th>
   );
 }
@@ -987,6 +1056,7 @@ export function SortTh<T extends string>({
   leftAccessory?: React.ReactNode;
   className?: string;
 }) {
+  const first = React.useContext(FirstHeading);
   return (
     <Th align={align} className={className} ariaSort={sort === k ? (desc ? "descending" : "ascending") : undefined}>
       <div className={`flex items-center gap-1.5 ${align === "right" ? "justify-end" : ""}`}>
@@ -995,6 +1065,7 @@ export function SortTh<T extends string>({
           {children}
           <SortArrow on={sort === k} desc={desc} />
         </button>
+        {first?.k === k && first.button}
       </div>
     </Th>
   );

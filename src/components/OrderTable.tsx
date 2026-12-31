@@ -32,7 +32,7 @@ export function OrderTable({ table: { rows: orders, th, pager }, onOpen }: { tab
   return (
     <>
       <div className="max-sm:hidden">
-        <TableWrap>
+        <TableWrap columns="orders">
           <thead><tr>{onOpen ? th("customer", "Customer") : th("number", "Order")}{th("date", "Date")}{th("perfume", "Perfume")}{th("total", "Total", { align: "right" })}{th("bottles", "Bottles", { className: "!pl-6" })}{th("payment", "Payment")}{th("status", "Status")}</tr></thead>
           <tbody>
             {orders.map((o) => (

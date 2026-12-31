@@ -138,7 +138,7 @@ export function FeedsClient({ feeds }: { feeds: Feed[] }) {
         {feeds.length === 0 ? (
           <Empty>No sources yet.</Empty>
         ) : (
-          <TableWrap>
+          <TableWrap columns="feeds">
             <thead>
               <tr>
                 <Th>Source</Th>

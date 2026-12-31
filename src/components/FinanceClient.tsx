@@ -147,7 +147,7 @@ export function FinanceClient({ expenses, orders, lots, shelf }: { expenses: Exp
 
       <Part title="Monthly profit" note="Delivered orders only. Materials, packaging and equipment you buy are not counted as a loss here.">
         {months.length === 0 ? <Empty>No delivered orders or running costs yet.</Empty> : (
-          <TableWrap>
+          <TableWrap columns="finance-month">
             <thead><tr>{byMonth.th("month", "Month")}{byMonth.th("sales", "Sales", right)}{byMonth.th("cost", "Bottle cost", wide)}{byMonth.th("gross", "Before expenses", wide)}{byMonth.th("margin", "Margin", wide)}{byMonth.th("running", "Expenses", wide)}{byMonth.th("net", "Profit", right)}</tr></thead>
             <tbody>
               {byMonth.rows.map((m) => (
@@ -169,7 +169,7 @@ export function FinanceClient({ expenses, orders, lots, shelf }: { expenses: Exp
 
       <Part title="By perfume" note="Return compares what the sold bottles brought in with what all the bottles made cost. A return of 1 means it has paid for itself. Bottles sold before Atelier are left out of it.">
         {perfumes.length === 0 ? <Empty>No bottles made or sold yet.</Empty> : (
-          <TableWrap>
+          <TableWrap columns="finance-perfume">
             <thead><tr>{byPerfume.th("name", "Perfume")}{byPerfume.th("made", "Made", wide)}{byPerfume.th("sold", "Sold", wide)}{byPerfume.th("profit", "Profit", right)}{byPerfume.th("roi", "Return", right)}</tr></thead>
             <tbody>
               {byPerfume.rows.map((p) => (
@@ -188,7 +188,7 @@ export function FinanceClient({ expenses, orders, lots, shelf }: { expenses: Exp
         {channels.length > 0 && (
           <>
             <h2 className="pt-3 text-[18px] font-medium tracking-[-0.01em] text-bright">By channel</h2>
-            <TableWrap>
+            <TableWrap columns="finance-channel">
               <thead><tr>{byChannel.th("name", "Channel")}{byChannel.th("bottles", "Bottles", right)}{byChannel.th("sales", "Sales", wide)}{byChannel.th("profit", "Profit before fees", right)}</tr></thead>
               <tbody>
                 {byChannel.rows.map((c) => (
@@ -273,7 +273,7 @@ function ExpenseList({ expenses, onEdit }: { expenses: Expense[]; onEdit: (e: Ex
             {totals.length > 1 && totals.map((t) => <span key={t.category}>{` · ${CATEGORIES[t.category]} ${money(t.total)}`}</span>)}
           </p>
           <div className="max-sm:hidden">
-            <TableWrap>
+            <TableWrap columns="expenses">
               <thead><tr>{th("name", "Expense")}{th("date", "Date")}{th("category", "Category")}<Th align="right">Paid</Th>{th("aed", `In ${shownCode()}`, { align: "right" })}<Th align="right"><span className="sr-only">Actions</span></Th></tr></thead>
               <tbody>
                 {rows.map((e) => (

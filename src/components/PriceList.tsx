@@ -32,7 +32,7 @@ export function PriceList({ perfumes, lots, prices, adding, onAdded }: { perfume
       </div>
       <PinBar title="Prices" search={query} onSearch={search} placeholder={SEARCH}>
       {shown.length === 0 ? <Empty>{all.length ? "No matching perfumes." : canEdit ? "No sizes yet. Add a price for a perfume, or record a batch first." : "No prices yet."}</Empty> : (
-        <TableWrap fit>
+        <TableWrap columns="prices" fit>
           <thead><tr>{th("name", "Perfume")}{th("size", "Size", { align: "right" })}{th("price", `Price (${shownCode()})`, { align: "right" })}</tr></thead>
           <tbody>{rows.map(({ p, ml, key }) => <PriceRow key={`${key}=${prices[key] ?? ""}`} perfume={p} ml={ml} price={prices[key]} canEdit={canEdit} />)}</tbody>
         </TableWrap>

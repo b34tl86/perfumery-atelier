@@ -1432,7 +1432,7 @@ export function ShoppingClient({
               <li key={s} className="flex items-center gap-2"><StatusIcon status={s} />{s}</li>
             ))}
           </ul>
-          <TableWrap fit tableClassName="!min-w-[960px]">
+          <TableWrap columns="shopping" fit tableClassName="!min-w-[960px]">
             <thead>
               <tr>
                 {selecting && (
