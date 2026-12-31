@@ -3,14 +3,16 @@
 import { planImport } from "@/lib/formulaImport";
 import { formulaMetaPatch } from "@/lib/formulaMeta";
 import { spellMaterial } from "@/lib/materialLists";
+import { bottlesMoved, failedCheck, LOT_IN_USE, lotHolds, lotTooSmall, lotUnused } from "@/lib/bottleGuards";
 import { isOwner, permissionsOf, requireAccess, requireAny, requireOwner } from "@/lib/auth";
 import { openSecret, sealSecret } from "@/lib/totp";
 import { allows, mayName, moduleOf, visibleUse } from "@/lib/permissions";
-import { materialUse } from "@/lib/deletedItems";
+import { materialUse, type DeletedKind } from "@/lib/deletedItems";
 
 
 import { attachments, inspiredOilRuns, inspiredOils } from "@/db/schema";
-import { recordOilRun, setOilLeft, undoOilRun, type OilRunInput } from "@/lib/oilRuns";
+import { forgetDeleted, keepDeleted, NOT_DELETED, putBack, readDeleted } from "@/lib/deletedBottles";
+import { editOilRun, recordOilRun, restoreOilRun, setOilLeft, undoOilRun, type OilRunEdit, type OilRunInput } from "@/lib/oilRuns";
 import { randomUUID as uuid } from "node:crypto";
 import { isDeepStrictEqual } from "node:util";
 import { z } from "zod";
@@ -103,10 +105,24 @@ export async function deleteInspiredOil(id: string) {
   revalidateAll();
 }
 
-/** Records a bottling run and takes its oil, additives and alcohol from stock. */
+/** The batch code a production of that date gets when none is typed. */
+export async function lookupNextOilCode(date: string) {
+  await requireAccess("oils", "edit");
+  return nextBatchCode("oil", /^\d{4}-\d{2}-\d{2}$/.test(date) ? date : new Date().toISOString().slice(0, 10));
+}
+
+/** Records a production in one or more bottle sizes and takes its oil, additives and alcohol from stock. */
 export async function recordOilBottlingRun(input: OilRunInput) {
   await requireAccess("oils", "edit");
   const res = await recordOilRun(input);
+  revalidateAll();
+  return res;
+}
+
+/** Corrects a bottling run's code, date, bottles or size, and stock by the difference. */
+export async function editOilBottlingRun(runId: string, input: OilRunEdit) {
+  await requireAccess("oils", "edit");
+  const res = await editOilRun(runId, input);
   revalidateAll();
   return res;
 }
@@ -140,6 +156,7 @@ import {
   formulas,
   ingredients,
   settings,
+  expenses,
   stockTransactions,
   type Component,
   type SupplierOffer,
@@ -156,6 +173,8 @@ import {
   computeBatchDraw,
   realAmounts,
 } from "@/lib/stock";
+import { codeFormat } from "@/lib/batchCode";
+import { nextBatchCode } from "@/lib/nextBatchCode";
 import { accordVersion, batchVersion, formulaVersion, materialVersion } from "@/lib/recordVersion";
 import { analyseFormula, scaleToMass } from "@/lib/calc";
 import type { Dose } from "@/lib/dilutionBottles";
@@ -563,6 +582,7 @@ export async function undoDelivery(transactionId: string): Promise<{ ok: true } 
       }),
       db.update(ingredients).set({ ...back, stockG: left, updatedAt: new Date() }).where(eq(ingredients.id, ingredientId)),
       db.update(stockTransactions).set({ delivery: { ...delivery, undone: true } }).where(eq(stockTransactions.id, line.id)),
+      db.delete(expenses).where(and(eq(expenses.refType, "delivery"), eq(expenses.refId, line.id))),
     ]);
   } catch (err) {
     if (/division by zero/.test(`${err} ${(err as Error).cause ?? ""}`)) return already;
@@ -1035,11 +1055,12 @@ export async function saveBatch(formData: FormData): Promise<{ ok: true } | { ok
     throw err;
   }
 
+  const date = str(formData.get("date")) || new Date().toISOString().slice(0, 10);
   const row = {
     id,
     formulaId,
-    code: str(formData.get("code")),
-    date: str(formData.get("date")) || new Date().toISOString().slice(0, 10),
+    code: str(formData.get("code")) || (await nextBatchCode("production", date)),
+    date,
     volumeMl,
     concentration,
     density,
@@ -1096,6 +1117,9 @@ export async function updateBatch(formData: FormData): Promise<{ ok: true } | { 
   const [formula] = prior ? await db.select().from(formulas).where(eq(formulas.id, prior.formulaId)) : [];
   if (!prior || !formula) return { ok: false, error: "This batch no longer exists." };
 
+  const moved = await bottlesMoved("batch", id);
+  if (size.units < moved) return { ok: false, error: lotTooSmall(moved) };
+
   const weighed = isWeighed(prior, oilNow);
   if (weighed) size = splitWeighed(prior, size.units);
   if (size.concentration !== prior.concentration && str(formData.get("overLimitOk")) !== "1") {
@@ -1143,11 +1167,15 @@ export async function updateBatch(formData: FormData): Promise<{ ok: true } | { 
       db.execute(sql`SELECT 1 / count(*)::int FROM ${batches} WHERE ${batches.id} = ${id} AND ${batchVersion} = ${str(formData.get("rev"))}`),
       ...(moves ? returnMoves(prior, `Reversal for updated batch ${prior.code}`) : []),
       db.update(batches).set(row).where(eq(batches.id, id)),
+      lotHolds("batch", id),
       db.insert(inspiredOils).values(oilRow.insert).onConflictDoUpdate({ target: inspiredOils.id, set: oilRow.set }),
       ...(moves ? batchDraw(id, deductions, `Production draw for batch ${code}`) : []),
     ]);
   } catch (err) {
-    if (/division by zero/.test(`${err} ${(err as Error).cause ?? ""}`)) return changedMeanwhile("batch");
+    if (failedCheck(err)) {
+      const now = await bottlesMoved("batch", id);
+      return size.units < now ? { ok: false, error: lotTooSmall(now) } : changedMeanwhile("batch");
+    }
     throw err;
   }
   revalidateAll();
@@ -1222,23 +1250,29 @@ const lockBatch = (id: string) => getDb().select({ id: batches.id }).from(batche
 const returnMoves = (batch: { id: string; deductions: Movement[] }, note: string) =>
   stockMoves(batch.deductions, 1, { type: "reversal", refType: "batch", refId: batch.id, note }, sql`EXISTS (SELECT 1 FROM ${batches} AS r WHERE r.id = ${batch.id})`);
 
-/** Deleting a batch returns what it consumed. */
-async function removeBatch(id: string) {
+/** Deleting a batch returns what it consumed and moves it to Deleted items. One whose bottles are on orders, or were given away, is kept. */
+async function removeBatch(id: string): Promise<{ ok: true } | { ok: false; error: string }> {
   const db = getDb();
   const [batch] = await db.select().from(batches).where(eq(batches.id, id));
-  if (batch) await db.batch([...returnBatch(batch, `Reversal on deleted batch ${batch.code}`), db.delete(batches).where(eq(batches.id, id))]);
+  try {
+    if (batch) await db.batch([...returnBatch(batch, `Reversal on deleted batch ${batch.code}`), keepDeleted("batch", id), db.delete(batches).where(eq(batches.id, id)), lotUnused("batch", id)]);
+  } catch (err) {
+    if (failedCheck(err)) return { ok: false, error: LOT_IN_USE };
+    throw err;
+  }
   revalidateAll();
+  return { ok: true };
 }
 
 export async function deleteBatch(formData: FormData) {
   await requireAccess("production", "full");
-  await removeBatch(str(formData.get("id")));
+  const res = await removeBatch(str(formData.get("id")));
+  if (!res.ok) throw new Error(res.error);
 }
 
 export async function deleteBatchDirect(id: string) {
   await requireAccess("production", "full");
-  await removeBatch(id);
-  return { ok: true };
+  return removeBatch(id);
 }
 
 export async function restoreBatch(input: unknown) {
@@ -1260,7 +1294,7 @@ export async function restoreBatch(input: unknown) {
     doneOn: batchData.doneOn ?? null,
     notes: batchData.notes,
   });
-  await db.batch([insert, ...batchDraw(batchData.id, batchData.deductions ?? [], `Production draw for restored batch ${batchData.code}`)]);
+  await db.batch([insert, forgetDeleted(batchData.id), ...batchDraw(batchData.id, batchData.deductions ?? [], `Production draw for restored batch ${batchData.code}`)]);
   revalidateAll();
   return { ok: true };
 }
@@ -1390,10 +1424,7 @@ export async function recordWeighBatch(data: WeighRecordInput) {
 
   const id = uid();
   const todayStr = new Date().toISOString().slice(0, 10);
-  const code =
-    data.batchCode && data.batchCode.trim()
-      ? data.batchCode.trim()
-      : `B-${todayStr.replace(/-/g, "")}-${Math.floor(100 + Math.random() * 900)}`;
+  const code = data.batchCode?.trim() || (await nextBatchCode("production", todayStr));
 
   let deductions: Movement[] = [];
   const appSettings = await getSettings();
@@ -1540,6 +1571,8 @@ export async function saveSettings(formData: FormData) {
     maturationDays: formData.has("maturationDays") ? num(formData.get("maturationDays"), 14) : current.maturationDays,
     lotPrefix: formData.has("lotPrefix") ? formData.get("lotPrefix")?.toString() : current.lotPrefix,
     lotNextNumber: formData.has("lotNextNumber") ? num(formData.get("lotNextNumber"), 1000) : current.lotNextNumber,
+    productionCode: formData.has("productionCode") ? codeFormat("production", formData.get("productionCode")) : current.productionCode,
+    oilCode: formData.has("oilCode") ? codeFormat("oil", formData.get("oilCode")) : current.oilCode,
     labelFormat: formData.has("labelFormat") ? labelFormat(formData.get("labelFormat")) : current.labelFormat,
     printFontId: formData.has("printFontId") ? formData.get("printFontId")?.toString() || null : current.printFontId,
     printLogoId: formData.has("printLogoId") ? formData.get("printLogoId")?.toString() || null : current.printLogoId,
@@ -1675,7 +1708,21 @@ export async function eraseMaterials(ids: string[]): Promise<{ erased: number }>
   return { erased: gone.length };
 }
 
-export async function restoreItems(type: "ingredients" | "formulas" | "accords" | "inspiredOils", ids: string[]) {
+/** Puts a deleted batch back and takes its materials from stock again, as one transaction. */
+async function putBatchBack(id: string): Promise<{ ok: true } | { ok: false; error: string }> {
+  const kept = await readDeleted("batch", id);
+  if (!kept) return { ok: false, error: NOT_DELETED };
+  const { code, deductions } = kept.record as { code: string; deductions: Movement[] };
+  try {
+    await getDb().batch([...putBack(kept), ...batchDraw(id, deductions, `Production draw for restored batch ${code}`)]);
+    return { ok: true };
+  } catch (err) {
+    if (failedCheck(err)) return { ok: false, error: NOT_DELETED };
+    throw err;
+  }
+}
+
+export async function restoreItems(type: DeletedKind, ids: string[]) {
   await requireAccess(moduleOf(type), "full");
   IdList.parse(ids);
   const db = getDb();
@@ -1687,6 +1734,15 @@ export async function restoreItems(type: "ingredients" | "formulas" | "accords" 
     for (const id of ids) await db.update(accords).set({ deletedAt: null }).where(eq(accords.id, id));
   } else if (type === "inspiredOils") {
     for (const id of ids) await db.update(inspiredOils).set({ deletedAt: null }).where(eq(inspiredOils.id, id));
+  } else if (type === "batches" || type === "bottlings") {
+    try {
+      for (const id of ids) {
+        const res = await (type === "batches" ? putBatchBack(id) : restoreOilRun(id));
+        if (!res.ok) throw new Error(res.error);
+      }
+    } finally {
+      revalidateAll();
+    }
   }
   revalidateAll();
 }

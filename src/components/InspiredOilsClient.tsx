@@ -33,6 +33,7 @@ import { OilImport } from "./OilImport";
 import { saveOilPhoto } from "@/app/actions/photo";
 import { downscale, pastedImage } from "./downscale";
 import { PerfumeLookup } from "./PerfumeLookup";
+import type { LotReturns } from "@/lib/finance";
 import { n2 } from "@/lib/format";
 import { isPriced } from "@/lib/material-costing";
 import { calculateTargetSellPrice, marginFromProfit, profitFromMargin } from "@/lib/inspired-oil-costing";
@@ -178,6 +179,7 @@ const short = (v: number) => String(Number(v.toFixed(2)));
 export function InspiredOilsClient({
   oils,
   runs = [],
+  returns,
   ingredients,
   formulas,
   settings,
@@ -190,6 +192,8 @@ export function InspiredOilsClient({
   /** Which oils have a photo, and its version. */
   photos?: Record<string, number>;
   runs?: OilRun[];
+  /** What each run sold and brought back, for the owner. */
+  returns?: LotReturns;
   ingredients: IngredientLike[];
   /** Live formulas, sorted by name, with their cost per gram. */
   formulas: FormulaChoice[];
@@ -807,6 +811,7 @@ export function InspiredOilsClient({
           oil={selectedOil} 
           photoVersion={photos[selectedOil.id ?? ""]}
           runs={runs.filter((r) => r.inspiredOilId === selectedOil.id)}
+          returns={returns}
           ingredients={ingredients}
           formulas={formulas}
           alcoholPrice={alcoholPrice}
@@ -831,6 +836,7 @@ function CostingDashboard({
   oil,
   photoVersion,
   runs,
+  returns,
   ingredients,
   formulas,
   alcoholPrice,
@@ -842,6 +848,7 @@ function CostingDashboard({
   oil: InspiredOil;
   photoVersion?: number;
   runs: OilRun[];
+  returns?: LotReturns;
   formulas: FormulaChoice[];
   onDelete: (id: string) => Promise<void>;
   onPrintLabel: () => void;
@@ -1247,6 +1254,7 @@ function CostingDashboard({
           <OilBottling
             oil={{ id: oil.id, name: oil.name, quantity: oil.quantity, usedQuantity: oil.usedQuantity }}
             runs={runs}
+            returns={returns}
             ingredients={ingredients.map((i) => ({ ...i, stockG: i.stockG ?? 0, pricePerG: i.pricePerG ?? 0 }))}
             volumeMl={targetVolume}
             concentratePercent={concentratePercent}

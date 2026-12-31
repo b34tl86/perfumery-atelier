@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import fs from "node:fs";
 import path from "node:path";
-import { clickRow, materialUse, toDeletedRows } from "../src/lib/deletedItems";
+import { bottleRows, clickRow, materialUse, toDeletedRows } from "../src/lib/deletedItems";
 
 const at = (iso: string) => new Date(iso);
 const input = {
@@ -31,6 +31,24 @@ test("each row says enough to recognise the item", () => {
   assert.equal(by.m2.detail, "Wishlist");
   assert.equal(by.o1.detail, "In-House");
   assert.equal(by.m1.name, "Aldehyde C11");
+});
+
+test("deleted bottles are named after their perfume, with their code and size", () => {
+  const gone = at("2026-12-31T10:00:00Z");
+  const bottles = bottleRows(
+    [
+      { id: "r1", kind: "oil_run", deletedAt: gone, record: { inspired_oil_id: "o1", code: "OIL-1", units: 2, volume_ml: 50 } },
+      { id: "b1", kind: "batch", deletedAt: gone, record: { formula_id: "f1", code: "PRO-1", units: 1, volume_ml: 100 } },
+      { id: "b2", kind: "batch", deletedAt: gone, record: { formula_id: "x", code: "PRO-2", units: 1, volume_ml: 50, made: { name: "Old Fougère" } } },
+    ],
+    { formulas: [{ id: "f1", name: "Chypre Trial" }], oils: [{ id: "o1", name: "Oud Wood type" }] },
+  );
+  const rows = toDeletedRows({ materials: [], formulas: [], accords: [], inspiredOils: [], bottles });
+  assert.deepEqual(rows.map((r) => [r.kind, r.name, r.detail]), [
+    ["bottlings", "Oud Wood type", "OIL-1, 2 × 50 ml"],
+    ["batches", "Chypre Trial", "PRO-1, 1 × 100 ml"],
+    ["batches", "Old Fougère", "PRO-2, 1 × 50 ml"],
+  ]);
 });
 
 test("nothing deleted gives an empty list, and a row without a date sorts last instead of breaking", () => {

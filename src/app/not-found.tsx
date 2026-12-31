@@ -12,7 +12,7 @@ export default async function NotFound() {
       <p className="text-dim">This page or record does not exist, or it was deleted.</p>
       <div className="flex gap-2">
         <LinkButton href="/" variant="primary">Back to the Bench</LinkButton>
-        {p && (["materials", "formulas", "accords", "oils"] as const).some((m) => allows(p, m, "view")) && <LinkButton href="/deleted">Look in Deleted</LinkButton>}
+        {p && (["materials", "formulas", "accords", "oils", "production"] as const).some((m) => allows(p, m, "view")) && <LinkButton href="/deleted">Look in Deleted</LinkButton>}
       </div>
     </div>
   );

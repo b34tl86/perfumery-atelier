@@ -424,6 +424,9 @@ export const settings = pgTable("settings", {
   maturationDays: integer("maturation_days").notNull().default(14),
   lotPrefix: text("lot_prefix").notNull().default("LOT-"),
   lotNextNumber: integer("lot_next_number").notNull().default(1000),
+  /** The form of automatic batch codes: DD, MM, YY and YYYY become the date, #### the number of that day. See lib/batchCode.ts. */
+  productionCode: text("production_code").notNull().default("PRO-YYYYMMDD-####"),
+  oilCode: text("oil_code").notNull().default("OIL-YYYYMMDD-####"),
   /** What batch labels print on: a4-21 | roll-62x29. Read through labelFormat(). */
   labelFormat: text("label_format").notNull().default("a4-21"),
   /** Brand font and logo (brand_assets ids) used on printed tables and labels. */
@@ -628,7 +631,133 @@ export const inspiredOilRuns = pgTable(
   (t) => [index("inspired_oil_runs_oil_idx").on(t.inspiredOilId)],
 );
 
+export type InspiredOil = typeof inspiredOils.$inferSelect;
 export type InspiredOilRun = typeof inspiredOilRuns.$inferSelect;
+
+/** Who ordered. Deleting one leaves their orders without a name. */
+export const customers = pgTable("customers", {
+  id: text("id").primaryKey(),
+  name: text("name").notNull(),
+  phone: text("phone"),
+  email: text("email"),
+  address: text("address"),
+  notes: text("notes"),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+});
+
+/** Made to order: saved first, its bottles connected later. It is a sale from the day it is delivered. Dates are YYYY-MM-DD. */
+export const orders = pgTable(
+  "orders",
+  {
+    id: text("id").primaryKey(),
+    number: integer("number").notNull().unique(),
+    date: text("date").notNull(),
+    customerId: text("customer_id").references(() => customers.id, { onDelete: "set null" }),
+    channel: text("channel").$type<"direct" | "instagram" | "whatsapp" | "market" | "wholesale">().notNull(),
+    status: text("status").$type<"open" | "delivered" | "cancelled">().notNull().default("open"),
+    deliveredOn: text("delivered_on"),
+    paidOn: text("paid_on"),
+    paymentMethod: text("payment_method"),
+    /** The day the money went back, for one that was paid and cancelled. */
+    refundedOn: text("refunded_on"),
+    discountAed: doublePrecision("discount_aed").notNull().default(0),
+    /** What the customer pays for delivery. */
+    shippingAed: doublePrecision("shipping_aed").notNull().default(0),
+    /** Always 0 until the house is registered for VAT. */
+    vatAed: doublePrecision("vat_aed").notNull().default(0),
+    notes: text("notes"),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [index("orders_customer_idx").on(t.customerId)],
+);
+
+export const orderItems = pgTable(
+  "order_items",
+  {
+    id: text("id").primaryKey(),
+    orderId: text("order_id")
+      .notNull()
+      .references(() => orders.id, { onDelete: "cascade" }),
+    position: integer("position").notNull().default(0),
+    perfumeKind: text("perfume_kind").$type<"formula" | "oil">().notNull(),
+    /** No foreign key: an order keeps its line when the formula or oil goes. */
+    perfumeId: text("perfume_id").notNull(),
+    /** The perfume's name on the day, for the receipt. */
+    label: text("label").notNull(),
+    volumeMl: doublePrecision("volume_ml").notNull(),
+    qty: integer("qty").notNull(),
+    unitPriceAed: doublePrecision("unit_price_aed").notNull(),
+  },
+  (t) => [index("order_items_order_idx").on(t.orderId)],
+);
+
+/** Bottles that left a batch or a bottling run. What is left is what was made less these; it is never stored. */
+export const bottleMoves = pgTable(
+  "bottle_moves",
+  {
+    id: text("id").primaryKey(),
+    lotKind: text("lot_kind").$type<"batch" | "oil_run">().notNull(),
+    lotId: text("lot_id").notNull(),
+    reason: text("reason").$type<"order" | "gift" | "tester" | "damaged" | "sold_before">().notNull(),
+    units: integer("units").notNull(),
+    orderItemId: text("order_item_id").references(() => orderItems.id, { onDelete: "cascade" }),
+    /** AED for one bottle on the day it left, so a later price never changes a past profit. */
+    unitCostAed: doublePrecision("unit_cost_aed").notNull(),
+    /** Materials that had no price, so the cost is at least this. */
+    unpriced: integer("unpriced").notNull().default(0),
+    date: text("date").notNull(),
+    note: text("note"),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [index("bottle_moves_lot_idx").on(t.lotKind, t.lotId)],
+);
+
+/** A deleted batch or bottling run, whole, until it is restored. Its columns are spelled as in the database. */
+export const deletedBottles = pgTable("deleted_bottles", {
+  id: text("id").primaryKey(),
+  kind: text("kind").$type<"batch" | "oil_run">().notNull(),
+  record: jsonb("record").$type<Record<string, unknown>>().notNull(),
+  deletedAt: timestamp("deleted_at", { withTimezone: true }).notNull().defaultNow(),
+});
+
+/** What a perfume sells for at one size. The id is from priceId(). */
+export const sellingPrices = pgTable("selling_prices", {
+  id: text("id").primaryKey(),
+  priceAed: doublePrecision("price_aed").notNull(),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+});
+
+/** What the business spent. The AED figure is of the day it was saved, so a later rate never changes it. */
+export const expenses = pgTable(
+  "expenses",
+  {
+    id: text("id").primaryKey(),
+    date: text("date").notNull(),
+    category: text("category").$type<"materials" | "packaging" | "shipping_customs" | "marketing" | "equipment" | "payment_fees" | "other">().notNull(),
+    vendor: text("vendor"),
+    amount: doublePrecision("amount").notNull(),
+    currency: text("currency").notNull().default("AED"),
+    amountAed: doublePrecision("amount_aed").notNull(),
+    /** Always 0 until the house is registered for VAT. */
+    vatAed: doublePrecision("vat_aed").notNull().default(0),
+    /** What it came from: "delivery" and its stock line. */
+    refType: text("ref_type"),
+    refId: text("ref_id"),
+    notes: text("notes"),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [index("expenses_date_idx").on(t.date), index("expenses_ref_idx").on(t.refId)],
+);
+
+export type Expense = typeof expenses.$inferSelect;
+export type Customer = typeof customers.$inferSelect;
+export type Order = typeof orders.$inferSelect;
+export type OrderItem = typeof orderItems.$inferSelect;
+export type BottleMove = typeof bottleMoves.$inferSelect;
+export type DeletedBottles = typeof deletedBottles.$inferSelect;
+export type SellingPrice = typeof sellingPrices.$inferSelect;
 
 /** Saved label designs. Soft-deleted so a template used on an old print can be restored. */
 export const labelTemplates = pgTable("label_templates", {

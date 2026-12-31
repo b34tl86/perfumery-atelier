@@ -19,7 +19,7 @@ const OPEN = ["login", "register", "reset", "offline", "invite", "no-access"];
 
 const GUARDS: Record<string, string> = {
   "app/page.tsx": "requireSession()",
-  "app/deleted/page.tsx": 'requireAny(["materials", "view"], ["formulas", "view"], ["accords", "view"], ["oils", "view"])',
+  "app/deleted/page.tsx": 'requireAny(["materials", "view"], ["formulas", "view"], ["accords", "view"], ["oils", "view"], ["production", "view"])',
   "app/settings/page.tsx": "requireSession()",
   "app/ui-playground/page.tsx": "requireOwner()",
   "app/ingredients/page.tsx": 'requireAccess("materials", "view")',
@@ -33,6 +33,9 @@ const GUARDS: Record<string, string> = {
   "app/accords/compare/page.tsx": 'requireAccess("accords", "view")',
   "app/evaluations/page.tsx": 'requireAccess("evaluations", "view")',
   "app/production/page.tsx": 'requireAccess("production", "view")',
+  "app/orders/page.tsx": "requireOwner()",
+  "app/orders/customers/[id]/page.tsx": "requireOwner()",
+  "app/finance/page.tsx": "requireOwner()",
   "app/labels/page.tsx": 'requireAccess("labels", "view")',
   "app/feeds/page.tsx": 'requireAccess("feeds", "view")',
   "app/import/page.tsx": 'requireAny(["materials", "edit"], ["oils", "edit"], ["formulas", "edit"], ["accords", "edit"])',
@@ -113,6 +116,12 @@ test("every component that calls an action asks what the person may do", () => {
     LabelElementFields: "LabelEditor",
     BackupPanel: "SettingsClient, for the superadmin",
     UsersPanel: "SettingsClient, for the superadmin",
+    BottleStock: "Orders, a page for the owner",
+    CustomersPanel: "Orders, a page for the owner",
+    OrderWindow: "Orders, a page for the owner",
+    PriceList: "Orders, a page for the owner",
+    FinanceClient: "Finance, a page for the owner",
+    ExpenseWindow: "Finance, a page for the owner",
     // Imported by nothing.
     AccordsClient: "nothing",
     FormulasClient: "nothing",

@@ -8,7 +8,7 @@ import {
   useCollapsed,
   toggleCollapsed,
 } from "./nav-store";
-import { useBenchPrefs, useCan, type Can } from "./bench-prefs";
+import { useBenchPrefs, useCan, useIsOwner, type Can } from "./bench-prefs";
 import { THEME_COOKIE } from "@/lib/theme";
 
 export interface NavCounts {
@@ -29,6 +29,8 @@ interface Item {
   count?: keyof NavCounts;
   /** Who can open it: anybody signed in when it says nothing. */
   needs?: (can: Can) => boolean;
+  /** Not a permission that can be given: the owner's alone. */
+  ownerOnly?: true;
 }
 
 const LIBRARY = ["materials", "oils", "formulas", "accords"] as const;
@@ -60,22 +62,29 @@ const GROUPS: { title: string | null; items: Item[] }[] = [
     ],
   },
   {
+    title: "Sell",
+    items: [
+      { href: "/orders", label: "Orders", icon: "orders", ownerOnly: true },
+      { href: "/finance", label: "Finance", icon: "finance", ownerOnly: true },
+    ],
+  },
+  {
     title: "System",
     items: [
       { href: "/import", label: "Import", icon: "import", needs: (can) => LIBRARY.some((m) => can(m, "edit")) },
       { href: "/feeds", label: "Feeds", icon: "feeds", needs: (can) => can("feeds", "view") },
-      { href: "/deleted", label: "Deleted", icon: "deleted", needs: (can) => LIBRARY.some((m) => can(m, "view")) },
+      { href: "/deleted", label: "Deleted", icon: "deleted", needs: (can) => can("production", "view") || LIBRARY.some((m) => can(m, "view")) },
       { href: "/settings", label: "Settings", icon: "settings" },
     ],
   },
 ];
 
 /** The menu this person has. A group with nothing left in it is gone, heading and all. */
-const menuFor = (can: Can) =>
+const menuFor = (can: Can, owner: boolean) =>
   GROUPS.map((g) => ({
     ...g,
     items: g.items
-      .filter((it) => it.needs?.(can) ?? true)
+      .filter((it) => (!it.ownerOnly || owner) && (it.needs?.(can) ?? true))
       // Compare opens on formulas, or on accords for somebody who has only those.
       .map((it) => (it.href === "/formulas/compare" && !can("formulas", "view") ? { ...it, href: "/accords/compare" } : it)),
   })).filter((g) => g.items.length > 0);
@@ -185,7 +194,7 @@ function RailPlace({ pages, pathname }: { pages: Item[]; pathname: string }) {
 
 export function Sidebar({ counts, user, note }: { counts: NavCounts; /** The signed-in name; null when signed out. */ user: string | null; /** Said under the name. */ note: string | null }) {
   const { houseName } = useBenchPrefs();
-  const groups = menuFor(useCan());
+  const groups = menuFor(useCan(), useIsOwner());
   const pathname = usePathname();
   const collapsed = useCollapsed();
   const [drawer, setDrawer] = useState(false);

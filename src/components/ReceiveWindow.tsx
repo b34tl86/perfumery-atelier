@@ -3,11 +3,12 @@
 import { useState } from "react";
 import { unstable_rethrow } from "next/navigation";
 import { receiveOrder } from "@/app/actions";
+import { logDelivery } from "@/app/actions/finance";
 import type { Ingredient } from "@/db/schema";
 import { money, shownCode } from "@/lib/currency";
 import { lotAfter } from "@/lib/delivery";
 import { grams } from "@/lib/format";
-import { useCan } from "./bench-prefs";
+import { useCan, useIsOwner } from "./bench-prefs";
 import { Modal } from "./Modal";
 import { Blend, Button, MoneyInput, NumberInput } from "./ui";
 
@@ -24,6 +25,9 @@ type Row = Arriving & {
   expiry: string;
   updatePrice: boolean;
   keepRest: boolean;
+  /** Put what it cost in Finance too. */
+  log: boolean;
+  shipping: number | "";
   error: string;
   /** Sent without an answer: it may be in, so it can only be sent again as it was. */
   unsure: boolean;
@@ -32,9 +36,12 @@ type Row = Arriving & {
 /** What really arrived: the grams, and when known the price, supplier, lot and expiry. */
 export function ReceiveWindow({ items, onReceived, onClose }: { items: Arriving[]; onReceived: (done: Received[]) => void; onClose: () => void }) {
   const [rows, setRows] = useState<Row[]>(() =>
-    items.map((i) => ({ ...i, transactionId: crypto.randomUUID(), gramsIn: i.expectedG, paid: "", from: i.supplier ?? "", lot: "", expiry: "", updatePrice: false, keepRest: true, error: "", unsure: false })),
+    items.map((i) => ({ ...i, transactionId: crypto.randomUUID(), gramsIn: i.expectedG, paid: "", from: i.supplier ?? "", lot: "", expiry: "", updatePrice: false, keepRest: true, log: true, shipping: "", error: "", unsure: false })),
   );
   const [saving, setSaving] = useState(false);
+  /** Received, but not in Finance. */
+  const [unlogged, setUnlogged] = useState<string[]>([]);
+  const owner = useIsOwner();
   const change = (id: string, c: Partial<Row>) => setRows((all) => all.map((r) => (r.transactionId === id ? { ...r, ...c } : r)));
 
   async function confirm(form: HTMLFormElement) {
@@ -45,14 +52,18 @@ export function ReceiveWindow({ items, onReceived, onClose }: { items: Arriving[
     setSaving(true);
     const done: Received[] = [];
     const left: Row[] = [];
+    const missed: string[] = [];
     try {
       for (const r of rows) {
         const { material, transactionId, gramsIn, lot, expiry } = r;
         const supplier = r.from.trim() || null;
         try {
           const res = await receiveOrder({ transactionId, ingredientId: material.id, grams: gramsIn, paid: r.paid === "" ? null : r.paid, supplier, lot, expiry, updatePrice: r.updatePrice && !!r.paid });
-          if (res.ok) done.push({ material, transactionId, grams: gramsIn, keepRest: r.keepsRest && r.keepRest, supplier, newStock: res.newStock });
-          else left.push({ ...r, error: res.error, unsure: false });
+          if (res.ok) {
+            done.push({ material, transactionId, grams: gramsIn, keepRest: r.keepsRest && r.keepRest, supplier, newStock: res.newStock });
+            // It is in stock whatever becomes of this.
+            if (owner && r.log && r.paid && !(await logDelivery({ transactionId, shippingAed: r.shipping || null }).catch(() => ({ ok: false }))).ok) missed.push(material.name);
+          } else left.push({ ...r, error: res.error, unsure: false });
         } catch (err) {
           unstable_rethrow(err);
           left.push({ ...r, error: "No answer from the app. Press Confirm again: it will not be counted twice. If you close this instead, check the stock first: it may already be in.", unsure: true });
@@ -62,11 +73,19 @@ export function ReceiveWindow({ items, onReceived, onClose }: { items: Arriving[
       setSaving(false);
       if (done.length) onReceived(done);
     }
-    if (left.length) setRows(left);
-    else onClose();
+    setRows(left);
+    setUnlogged((was) => [...was, ...missed]);
+    if (!left.length && !missed.length && !unlogged.length) onClose();
   }
 
   const one = items.length === 1;
+  const lost = unlogged.length > 0 && <p role="alert" className="rounded border border-danger/40 bg-danger/10 px-3 py-2 text-[12px] text-danger">Received, but the expense may not be saved. Check Finance for {unlogged.join(", ")}, and add it if it is missing.</p>;
+  if (!rows.length)
+    return (
+      <Modal open onClose={onClose} width="card" title="Received">
+        <div className="space-y-4 px-4 pb-4 sm:px-6">{lost}<Button type="button" onClick={onClose}>Close</Button></div>
+      </Modal>
+    );
   return (
     <Modal open onClose={() => !saving && onClose()} width="card" title={rows.length === 1 ? `Receive ${rows[0].material.name}` : `Receive ${rows.length} materials`}>
       <form
@@ -77,6 +96,7 @@ export function ReceiveWindow({ items, onReceived, onClose }: { items: Arriving[
           void confirm(e.currentTarget);
         }}
       >
+        {lost && <div className="px-4 pt-1 sm:px-6">{lost}</div>}
         <ul className="divide-y divide-ink-700 px-4 sm:px-6">
           {rows.map((r, n) => (
             <li key={r.transactionId} className="py-3">
@@ -103,6 +123,7 @@ export function ReceiveWindow({ items, onReceived, onClose }: { items: Arriving[
                   </>
                 )}
                 <Choices r={r} onChange={change} />
+                <ExpenseChoice id={idOf(r, "shipping")} paid={r.paid} log={r.log} shipping={r.shipping} onChange={(c) => change(r.transactionId, c)} />
               </fieldset>
               {r.error && <p role="alert" className="mt-3 rounded border border-danger/40 bg-danger/10 px-3 py-2 text-[12px] text-danger">{r.error}</p>}
             </li>
@@ -168,6 +189,25 @@ function Rest({ r, onChange }: BoxProps) {
         <input id={idOf(r, "expiry")} type="date" value={r.expiry} onChange={(e) => set({ expiry: e.target.value })} />
       </div>
     </>
+  );
+}
+
+/** For the owner, once there is a price: the delivery is put in Finance as well. */
+export function ExpenseChoice({ id, paid, log, shipping, onChange }: { id: string; paid: number | ""; log: boolean; shipping: number | ""; onChange: (c: { log?: boolean; shipping?: number | "" }) => void }) {
+  if (!useIsOwner() || !paid) return null;
+  return (
+    <div className="space-y-3">
+      <label className="flex cursor-pointer items-start gap-2 text-[12.5px] text-bright">
+        <input type="checkbox" className="mt-0.5 h-4 w-4 shrink-0" checked={log} onChange={(e) => onChange({ log: e.target.checked })} />
+        <span>Also log as expense</span>
+      </label>
+      {log && (
+        <div className="max-w-[220px]">
+          <label htmlFor={id}>Shipping and customs ({shownCode()})</label>
+          <MoneyInput id={id} min={0} inputMode="decimal" placeholder="If there was any" value={shipping} onValue={(v) => onChange({ shipping: v })} />
+        </div>
+      )}
+    </div>
   );
 }
 

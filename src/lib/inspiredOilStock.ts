@@ -75,6 +75,20 @@ export function oilRunProblem(input: {
   return total > 100 + 1e-9 ? "Oil and additives come to more than 100%." : null;
 }
 
+export type BottleSize = { units: number; volumeMl: number };
+
+/** Why a production in one or more bottle sizes cannot be recorded, or null when it can. */
+export function oilSizesProblem({ sizes, ...mix }: { sizes: readonly BottleSize[]; concentratePercent: number; additives: readonly OilAdditive[] }): string | null {
+  if (sizes.length === 0) return "Add a size first.";
+  if (sizes.length > 20) return "Record at most 20 sizes at once.";
+  for (const size of sizes) {
+    const problem = oilRunProblem({ ...mix, ...size });
+    if (problem) return problem;
+  }
+  const twice = sizes.find((s, i) => sizes.findIndex((o) => o.volumeMl === s.volumeMl) !== i);
+  return twice ? `${twice.volumeMl} ml is there twice. Put those bottles in one row.` : null;
+}
+
 /** Everything a bottling run takes: the oil, each additive, and the alcohol that fills the rest of the bottle. */
 export function computeOilBottlingDraw(input: {
   oil: { quantity: number; usedQuantity?: number | null };

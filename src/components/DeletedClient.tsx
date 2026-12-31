@@ -9,12 +9,14 @@ import { Button, DeleteConfirmModal, Empty, PageHeader, Panel, SearchInput, Sele
 import { PinBar } from "./PinBar";
 import { usePaged } from "./paging";
 
-const ALL_KINDS: DeletedKind[] = ["ingredients", "formulas", "accords", "inspiredOils"];
+const ALL_KINDS: DeletedKind[] = ["ingredients", "formulas", "accords", "inspiredOils", "batches", "bottlings"];
 const PLURAL: Record<DeletedKind, string> = {
   ingredients: "Materials",
   formulas: "Formulas",
   accords: "Accords",
   inspiredOils: "Inspired oils",
+  batches: "Bottles, Production",
+  bottlings: "Bottles, inspired oils",
 };
 
 /** Drawn by hand: the browser's own box is 13px of dark grey on dark, and was missed. */
@@ -57,7 +59,7 @@ export function DeletedClient({ rows, canEraseMaterials }: { rows: DeletedRow[];
 
   const shown = useMemo(() => {
     const needle = q.trim().toLowerCase();
-    return rows.filter((r) => (!kind || r.kind === kind) && (!needle || r.name.toLowerCase().includes(needle)));
+    return rows.filter((r) => (!kind || r.kind === kind) && (!needle || `${r.name} ${r.detail}`.toLowerCase().includes(needle)));
   }, [rows, kind, q]);
 
   const { paged, pager, setPage } = usePaged("deleted", shown);
@@ -283,8 +285,8 @@ export function DeletedClient({ rows, canEraseMaterials }: { rows: DeletedRow[];
       />
 
       <p className="max-w-[72ch] text-[11px] leading-relaxed text-mute">
-        Deleting or restoring a formula does not change stock. Its production batches stay in Production; deleting a
-        batch there returns its materials to the shelf.
+        Deleting or restoring a formula does not change stock. Its production batches stay in Production. Deleting
+        bottles puts what they took back in stock, and restoring them takes it again.
       </p>
     </div>
   );

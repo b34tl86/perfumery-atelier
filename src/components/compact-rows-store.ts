@@ -9,7 +9,7 @@ import { copyLayout, useFromLayout } from "./saved-layout";
  * the desk want different things — so it lives in localStorage, one choice per
  * page. The first render uses the copy the server had, so nothing changes after loading.
  */
-export type RowsPage = "materials" | "formulas" | "accords" | "oils" | "shopping" | "production";
+export type RowsPage = "materials" | "formulas" | "accords" | "oils" | "shopping" | "production" | "orders";
 
 const listeners = new Set<() => void>();
 /** The choice where storage is blocked, as in some private windows: kept until the page is closed. */

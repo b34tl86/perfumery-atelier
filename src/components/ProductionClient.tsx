@@ -1,5 +1,6 @@
 "use client";
 
+import { LotBack } from "./LotBack";
 import { useBenchPrefs, useCan } from "./bench-prefs";
 import { LIST_VIEWS, useCompactRows, useLastView } from "./compact-rows-store";
 import { usePaged } from "./paging";
@@ -51,6 +52,7 @@ import type { AssetInfo } from "./LabelPreview";
 import { LabelPrintDialog, type BuiltInLabel } from "./LabelPrintDialog";
 import { IfraCheck } from "./IfraCheck";
 import { InternalNameField } from "./InternalNameField";
+import type { LotReturns } from "@/lib/finance";
 import { amount, costMoney, exportAmount, fromShown, money, shownCode, toShown } from "@/lib/currency";
 
 /** The formula as it was when the batch was made, at the prices of that day. */
@@ -95,11 +97,13 @@ export function ProductionClient({
   accords,
   settings,
   bottles,
+  returns,
   templates,
   assets,
   oils,
   startOpen = false,
   startFormulaId,
+  startEditId,
 }: {
   batches: Batch[];
   formulas: FormulaSummary[];
@@ -108,6 +112,8 @@ export function ProductionClient({
   settings: PageSettings;
   /** Diluted bottles: a batch uses these before the neat material. */
   bottles: Bottle[];
+  /** What each batch sold and brought back, for the owner. */
+  returns?: LotReturns;
   /** Saved label templates, offered after the built-in labels. */
   templates: LabelTemplate[];
   assets: AssetInfo[];
@@ -117,6 +123,8 @@ export function ProductionClient({
   startOpen?: boolean;
   /** Deep link: ?formula=<id> also preselects that formula. */
   startFormulaId?: string;
+  /** The batch to open for editing, from the bottles in Orders. */
+  startEditId?: string;
 }) {
   const can = useCan();
   const [open, setOpen] = useState(startOpen);
@@ -128,7 +136,7 @@ export function ProductionClient({
   const [sort, setSort] = useState<"date" | "code" | "name" | "progress" | "cost">("date");
   const [desc, setDesc] = useState(true);
   const [deleteTarget, setDeleteTarget] = useState<Batch | null>(null);
-  const [editTarget, setEditTarget] = useState<Batch | null>(null);
+  const [editTarget, setEditTarget] = useState<Batch | null>(() => (can("production", "edit") && batches.find((b) => b.id === startEditId)) || null);
   const [labelTarget, setLabelTarget] = useState<{ batch: Batch; formula: FormulaSummary } | null>(null);
   const [isDeleting, setIsDeleting] = useState(false);
   const [undoToast, setUndoToast] = useState<{ batch: Batch; message: string; expiresAt: number } | null>(null);
@@ -151,7 +159,12 @@ export function ProductionClient({
     const batch = deleteTarget;
     setIsDeleting(true);
     try {
-      await deleteBatchDirect(batch.id);
+      const res = await deleteBatchDirect(batch.id);
+      if (!res.ok) {
+        setDeleteTarget(null);
+        setMarkError({ id: batch.id, text: res.error });
+        return;
+      }
       setUndoToast({
         batch,
         message: `Deleted batch ${batch.code}`,
@@ -310,6 +323,7 @@ export function ProductionClient({
                 ["Alcohol", money(c.alcoholCost, on)],
                 ["Packaging", money(c.packagingCost, on)],
                 ...(b.made ? [] : [["Costs", <span key="estimate" className="text-warn">estimated at today’s prices</span>] as [string, ReactNode]]),
+                ...(returns?.[b.id] ? [["Bottles", <LotBack key="back" back={returns?.[b.id]} />] as [string, ReactNode]] : []),
                 ["Made", b.date],
                 ["Ready", ready],
                 ["Drew", b.deductions.length ? grams(b.deductions.reduce((s, d) => s + d.grams, 0)) : "not taken"],
@@ -633,8 +647,8 @@ function BatchForm({
           </select>
         </div>
         <div>
-          <label>Batch code</label>
-          <input name="code" required placeholder="2026-014" />
+          <label htmlFor="batch-code">Batch code (optional)</label>
+          <input id="batch-code" name="code" placeholder="Automatic" />
         </div>
         <div className="col-span-2">
           <label>Internal name</label>

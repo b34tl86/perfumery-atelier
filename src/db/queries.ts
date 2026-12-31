@@ -21,9 +21,11 @@ import {
   formulas,
   ingredients,
   inspiredOils,
+  deletedBottles,
   inspiredOilRuns,
   brandAssets,
   dilutionBottles,
+  expenses,
   labelTemplates,
   settings,
   shoppingLines,
@@ -38,6 +40,8 @@ export const DEFAULT_SETTINGS: Settings = {
   maturationDays: 14,
   lotPrefix: "LOT-",
   lotNextNumber: 1000,
+  productionCode: "PRO-YYYYMMDD-####",
+  oilCode: "OIL-YYYYMMDD-####",
   labelFormat: "a4-21",
   printFontId: null,
   printLogoId: null,
@@ -403,6 +407,11 @@ export async function listInspiredOilRuns(inspiredOilId?: string) {
   return db.select().from(inspiredOilRuns).orderBy(desc(inspiredOilRuns.createdAt));
 }
 
+/** What was spent, newest first. For the owner only. */
+export async function listExpenses() {
+  return getDb().select().from(expenses).orderBy(desc(expenses.date), desc(expenses.createdAt));
+}
+
 /** Every diluted bottle, for the batch form's stock check. */
 export async function listDilutionBottles() {
   return getDb().select().from(dilutionBottles);
@@ -432,7 +441,7 @@ export async function listStockMoveTimes(since: Date) {
  */
 export async function listDeleted() {
   const db = getDb();
-  const [mats, forms, accs, oils] = await Promise.all([
+  const [mats, forms, accs, oils, bottles] = await Promise.all([
     db
       .select({ id: ingredients.id, name: ingredients.name, deletedAt: ingredients.deletedAt, owned: ingredients.owned, stockG: ingredients.stockG })
       .from(ingredients)
@@ -449,19 +458,26 @@ export async function listDeleted() {
       .select({ id: inspiredOils.id, name: inspiredOils.name, internalName: inspiredOils.internalName, date: inspiredOils.date, deletedAt: inspiredOils.deletedAt, supplier: inspiredOils.supplier })
       .from(inspiredOils)
       .where(isNotNull(inspiredOils.deletedAt)),
+    // Not one that an older backup has put back.
+    db
+      .select()
+      .from(deletedBottles)
+      .where(sql`NOT EXISTS (SELECT 1 FROM ${batches} AS b WHERE b.id = ${deletedBottles.id}) AND NOT EXISTS (SELECT 1 FROM ${inspiredOilRuns} AS r WHERE r.id = ${deletedBottles.id})`),
   ]);
-  return { materials: mats, formulas: forms, accords: accs, inspiredOils: oils };
+  return { materials: mats, formulas: forms, accords: accs, inspiredOils: oils, bottles };
 }
 
 /** Every place a material can be used, for deciding whether a deleted one may be erased. */
 export async function listMaterialUses() {
   const db = getDb();
-  const [forms, accs, oils, made, runs] = await Promise.all([
+  const [forms, accs, oils, made, runs, deleted] = await Promise.all([
     db.select({ id: formulas.id, name: formulas.name, deletedAt: formulas.deletedAt, components: formulas.components }).from(formulas),
     db.select({ id: accords.id, name: accords.name, deletedAt: accords.deletedAt, components: accords.components }).from(accords),
     db.select({ id: inspiredOils.id, name: inspiredOils.name, internalName: inspiredOils.internalName, date: inspiredOils.date, deletedAt: inspiredOils.deletedAt, additives: inspiredOils.additives }).from(inspiredOils),
     db.select({ code: batches.code, deductions: batches.deductions }).from(batches),
     db.select({ code: inspiredOilRuns.code, deductions: inspiredOilRuns.deductions }).from(inspiredOilRuns),
+    db.select({ record: deletedBottles.record }).from(deletedBottles),
   ]);
-  return { formulas: forms, accords: accs, oils, made: [...made, ...runs] };
+  const gone = deleted.map(({ record }) => ({ ...(record as { code: string; deductions: { ingredientId: string }[] }), deleted: true }));
+  return { formulas: forms, accords: accs, oils, made: [...made, ...runs, ...gone] };
 }

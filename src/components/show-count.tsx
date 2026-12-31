@@ -14,9 +14,11 @@ export type BenchList = keyof typeof START;
 /** The menus with a table, by their name in Settings. */
 export const TABLE_PAGES = {
   materials: "Materials", shopping: "Shopping", oils: "Inspired Oils", formulas: "Formulas", accords: "Accords",
-  evaluations: "Evaluations", production: "Production", feeds: "Feeds", deleted: "Deleted",
+  evaluations: "Evaluations", production: "Production", orders: "Orders", expenses: "Finance", feeds: "Feeds", deleted: "Deleted",
 } as const;
 export type TablePage = keyof typeof TABLE_PAGES;
+/** Those only the owner has. */
+export const OWNER_PAGES: readonly TablePage[] = ["orders", "expenses"];
 /** Rows on a page until someone chooses, where the saved settings have no say. */
 export const START_ROWS = 25;
 export type CountedList = BenchList | `${TablePage}-rows`;

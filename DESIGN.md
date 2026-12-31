@@ -289,6 +289,13 @@ Fields are wells with a hairline edge, a 10px radius and 12.5px text. Focus lift
 ### Cards and Panels
 `Panel` and `.ov-card` are plates with a 28px radius and an 18px heading, with an optional action on the right. `Stat` holds a mono label, a light figure and one line of context. Tone colours the figure (warn, danger or ok). Rows that are cards (`m-lot`) have a 20px radius. In a cards view, the filters, cards and page buttons share one `.ov-card` container, and each card inside it is a raised `m-lot`.
 
+### Tables
+Every list is made the same way, and a new one starts from `useListTable` and `NameCell` in `ListTable.tsx`.
+- **Headings** sort, with an arrow on the one in use. Only a column that has no order, such as actions, has a plain heading.
+- **First column:** a 34px plate with an icon, the name at 14.5px, and one small mono line under it for the code, size or type.
+- **Other columns:** figures at 12.5px in Geist Mono to the right, dates at 12px in Mute, categories in an ID tag and states in a chip.
+- **Around it:** one `.ov-card`, with the search bar in `m-toolbar`, a `PinBar` around the table and the page buttons under it. A short summary has no search.
+
 ### Navigation
 The menu groups are Library, Formulation, Make and System. Items are 40px high with an icon and a right-aligned count. The open page is a raised plate.
 - **Icon strip:** a graphite capsule, with a glowing pip beside the open page and names on hover.
