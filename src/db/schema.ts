@@ -717,6 +717,30 @@ export const sellingPrices = pgTable("selling_prices", {
   updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
 });
 
+/** What the business spent. The AED figure is of the day it was saved, so a later rate never changes it. */
+export const expenses = pgTable(
+  "expenses",
+  {
+    id: text("id").primaryKey(),
+    date: text("date").notNull(),
+    category: text("category").$type<"materials" | "packaging" | "shipping_customs" | "marketing" | "equipment" | "payment_fees" | "other">().notNull(),
+    vendor: text("vendor"),
+    amount: doublePrecision("amount").notNull(),
+    currency: text("currency").notNull().default("AED"),
+    amountAed: doublePrecision("amount_aed").notNull(),
+    /** Always 0 until the house is registered for VAT. */
+    vatAed: doublePrecision("vat_aed").notNull().default(0),
+    /** What it came from: "delivery" and its stock line. */
+    refType: text("ref_type"),
+    refId: text("ref_id"),
+    notes: text("notes"),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [index("expenses_date_idx").on(t.date), index("expenses_ref_idx").on(t.refId)],
+);
+
+export type Expense = typeof expenses.$inferSelect;
 export type Customer = typeof customers.$inferSelect;
 export type Order = typeof orders.$inferSelect;
 export type OrderItem = typeof orderItems.$inferSelect;
