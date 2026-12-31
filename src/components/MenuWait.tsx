@@ -86,6 +86,7 @@ const MENUS: Record<string, Menu> = {
   "/evaluations": { title: "Evaluations", head: [88, 40], body: <div className="ov-card m-section min-w-0"><Block size={[139, 77]} className="m-toolbar" /><Cards height={170} /></div> },
   "/production": { title: "Production", head: [157, 40], body: <ListShape bar={[181, 77]} list={{ page: "production", card: 300, lots: true }} /> },
   "/orders": { title: "Orders", head: [88, 40], body: <><div className="h-[38px] w-[min(100%,352px)] rounded-[12px] bg-ink-700" /><div className="max-sm:hidden">{figures}</div><ListShape bar={[139, 77]} tabs list={{ page: "orders", card: 116 }} /></> },
+  "/finance": { title: "Finance", head: [88, 40], body: <><Block size={[230, 230]} />{figures}<Block size={[240, 240]} /><Block size={[320, 320]} /><div className="ov-card m-section min-w-0"><Block size={[139, 77]} className="m-toolbar" /><Rows /></div></> },
   "/labels": {
     title: "Labels", head: [82, 34],
     body: <><Block size={[133, 54]} /><div className="grid gap-3 lg:grid-cols-[minmax(0,1fr)_300px] xl:grid-cols-[212px_minmax(0,1fr)_300px]"><Block size={[240, 470]} className="ov-card max-xl:hidden" /><Block size={[420, 650]} /><Block size={[320, 650]} /></div></>,

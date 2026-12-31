@@ -35,6 +35,7 @@ const GUARDS: Record<string, string> = {
   "app/production/page.tsx": 'requireAccess("production", "view")',
   "app/orders/page.tsx": "requireOwner()",
   "app/orders/customers/[id]/page.tsx": "requireOwner()",
+  "app/finance/page.tsx": "requireOwner()",
   "app/labels/page.tsx": 'requireAccess("labels", "view")',
   "app/feeds/page.tsx": 'requireAccess("feeds", "view")',
   "app/import/page.tsx": 'requireAny(["materials", "edit"], ["oils", "edit"], ["formulas", "edit"], ["accords", "edit"])',
@@ -119,6 +120,8 @@ test("every component that calls an action asks what the person may do", () => {
     CustomersPanel: "Orders, a page for the owner",
     OrderWindow: "Orders, a page for the owner",
     PriceList: "Orders, a page for the owner",
+    FinanceClient: "Finance, a page for the owner",
+    ExpenseWindow: "Finance, a page for the owner",
     // Imported by nothing.
     AccordsClient: "nothing",
     FormulasClient: "nothing",

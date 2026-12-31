@@ -17,6 +17,7 @@ const PAGES: (PaletteItem & { module?: ModuleKey; owner?: true })[] = [
   { id: "p-pro", label: "Production", group: "Pages", module: "production", href: "/production", keywords: "batches bottling costing" },
   { id: "p-lab", label: "Labels", group: "Pages", module: "labels", href: "/labels", keywords: "label designer templates niimbot print" },
   { id: "p-ord", label: "Orders", group: "Pages", href: "/orders", keywords: "sales sell customers bottles prices receipt", owner: true },
+  { id: "p-fin", label: "Finance", group: "Pages", href: "/finance", keywords: "money expenses profit spent return costs", owner: true },
   { id: "p-sho", label: "Shopping", group: "Pages", module: "shopping", href: "/shopping", keywords: "order reorder suppliers buy" },
   { id: "p-set", label: "Settings", group: "Pages", href: "/settings", keywords: "currency alcohol maceration" },
 ];

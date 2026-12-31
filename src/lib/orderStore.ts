@@ -1,7 +1,8 @@
 import { and, asc, desc, eq, inArray, isNull, notInArray, or, sql, type SQL } from "drizzle-orm";
 import { z } from "zod";
 import { getDb } from "@/db";
-import { accords, batches, bottleMoves, customers, formulas, ingredients, inspiredOilRuns, inspiredOils, orderItems, orders, sellingPrices, type BottleMove, type Customer } from "@/db/schema";
+import { shelfValue } from "./finance";
+import { accords, batches, bottleMoves, customers, dilutionBottles, formulas, ingredients, inspiredOilRuns, inspiredOils, orderItems, orders, sellingPrices, type BottleMove, type Customer } from "@/db/schema";
 import { getSettings, formulaListColumns } from "@/db/queries";
 import { failedCheck, lotHolds, lotTable, must } from "./bottleGuards";
 import { lotsOf, perfumesOf, type Lot } from "./bottleLots";
@@ -24,6 +25,13 @@ const refuse = (error: string) => ({ ok: false as const, error });
 const GONE = "This order no longer exists.";
 const CLOSED = "This order is no longer open.";
 const only = (n: number) => `Only ${n} ${n === 1 ? "bottle is" : "bottles are"} left in this batch.`;
+
+/** What the stock cost: materials with their diluted bottles, oils, and the bottles left in `lots`. */
+export async function readShelf(lots: Lot[]) {
+  const db = getDb();
+  const [materials, bottles, oils] = await Promise.all([db.select().from(ingredients), db.select().from(dilutionBottles), db.select().from(inspiredOils)]);
+  return shelfValue({ ingredients: materials, bottles, oils, lots });
+}
 
 export async function readLots(): Promise<Lot[]> {
   const db = getDb();

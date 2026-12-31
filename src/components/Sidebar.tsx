@@ -63,7 +63,10 @@ const GROUPS: { title: string | null; items: Item[] }[] = [
   },
   {
     title: "Sell",
-    items: [{ href: "/orders", label: "Orders", icon: "orders", ownerOnly: true }],
+    items: [
+      { href: "/orders", label: "Orders", icon: "orders", ownerOnly: true },
+      { href: "/finance", label: "Finance", icon: "finance", ownerOnly: true },
+    ],
   },
   {
     title: "System",

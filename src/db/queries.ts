@@ -24,6 +24,7 @@ import {
   inspiredOilRuns,
   brandAssets,
   dilutionBottles,
+  expenses,
   labelTemplates,
   settings,
   shoppingLines,
@@ -401,6 +402,11 @@ export async function listInspiredOilRuns(inspiredOilId?: string) {
       .orderBy(desc(inspiredOilRuns.createdAt));
   }
   return db.select().from(inspiredOilRuns).orderBy(desc(inspiredOilRuns.createdAt));
+}
+
+/** What was spent, newest first. For the owner only. */
+export async function listExpenses() {
+  return getDb().select().from(expenses).orderBy(desc(expenses.date), desc(expenses.createdAt));
 }
 
 /** Every diluted bottle, for the batch form's stock check. */
