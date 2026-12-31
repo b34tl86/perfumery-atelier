@@ -41,7 +41,7 @@ import { PinBar } from "./PinBar";
 import { LIST_VIEWS, useCompactRows, useLastView } from "./compact-rows-store";
 import { usePageSize } from "./paging";
 import { CLASSIFICATIONS, STATUSES, ago, labelize, n1 } from "@/lib/format";
-import { materialCount } from "@/lib/formulaHealth";
+import { isAvailable, materialCount } from "@/lib/formulaHealth";
 import { familyNames } from "@/lib/materialLists";
 import { costMoney, rateNote, shownAmount, shownCode, toShown } from "@/lib/currency";
 
@@ -404,7 +404,7 @@ export function LibraryClient({
     if (classification && item.classification !== classification) return false;
     if (family && item.family !== family) return false;
     if (status && item.status !== status) return false;
-    if (availability && availability !== "all") { if (availability === "missing") return false; /* Mock */ }
+    if (!isAvailable(materialCount(item.analysis), availability)) return false;
 
     return true;
   });

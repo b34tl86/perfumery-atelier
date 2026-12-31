@@ -21,6 +21,14 @@ export function materialCount({ lines, unresolved }: { lines: { ingredient: { id
   return { all: stock.size + gone, missing: [...stock.values()].filter((g) => g <= 0).length + gone };
 }
 
+/** Whether a formula belongs under a choice of the Availability filter; an empty one is only under All. */
+export function isAvailable({ all, missing }: { all: number; missing: number }, filter: string) {
+  if (filter === "ready") return all > 0 && missing === 0;
+  if (filter === "missing") return missing > 0;
+  if (filter === "partial") return missing > 0 && missing < all;
+  return true;
+}
+
 export function ifraStatus(
   lines: Line[],
   breaches: number,
