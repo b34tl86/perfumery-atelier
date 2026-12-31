@@ -9,6 +9,7 @@ import { exportRows, type Column } from "@/lib/export";
 import { byCategory, CATEGORIES, moneyBack, monthlyProfit, returnByPerfume, type Category, type MonthRow, type shelfValue } from "@/lib/finance";
 import { CHANNELS, dayName, isSale, monthName, orderedOf, orderNumber, orderTotals, salesBy, type OrderFull } from "@/lib/orders";
 import { ExpenseWindow } from "./ExpenseWindow";
+import { Return } from "./LotBack";
 import { localToday, Refusal } from "./OrderFields";
 import { usePaged } from "./paging";
 import { Button, DeleteConfirmModal, Empty, menuItem, MoreMenu, PageHeader, SearchInput, Stat, TableWrap, Td, Th, ToolField, Tr } from "./ui";
@@ -213,9 +214,6 @@ const Part = ({ title, note, children }: { title: string; note?: string; childre
 const Figure = ({ name, children }: { name: string; children: ReactNode }) => (
   <div><dt className="text-[12px] text-dim">{name}</dt><dd className="num mt-0.5 text-[15px] text-bright">{children}</dd></div>
 );
-
-/** Times the cost came back. A cost that leaves materials out makes it at most this. */
-export const Return = ({ roi, unpriced }: { roi: number | null; unpriced: number }) => (roi === null ? "—" : <span data-money>{`${unpriced > 0 ? "≤ " : ""}${amount(roi, 2)}×`}</span>);
 
 function ExpenseList({ expenses, onEdit }: { expenses: Expense[]; onEdit: (e: Expense) => void }) {
   const [query, setQuery] = useState("");

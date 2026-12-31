@@ -113,3 +113,8 @@ export function lotReturn(lot: Lot, orders: OrderFull[]): { sold: number; revenu
       }
   return { sold, revenue, roi: roiOf(sold, revenue, lot.made * lot.unitCostAed) };
 }
+
+export type LotReturns = Record<string, Pick<Lot, "made" | "left" | "unpriced"> & { sold: number; roi: number | null }>;
+/** Every batch's and run's own return, by its id. */
+export const lotReturns = (lots: Lot[], orders: OrderFull[]): LotReturns =>
+  Object.fromEntries(lots.map((l) => { const { sold, roi } = lotReturn(l, orders); return [l.id, { made: l.made, left: l.left, unpriced: l.unpriced, sold, roi }]; }));

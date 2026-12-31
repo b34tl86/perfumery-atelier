@@ -1,7 +1,7 @@
 import { and, asc, desc, eq, inArray, isNull, notInArray, or, sql, type SQL } from "drizzle-orm";
 import { z } from "zod";
 import { getDb } from "@/db";
-import { shelfValue } from "./finance";
+import { lotReturns, shelfValue } from "./finance";
 import { accords, batches, bottleMoves, customers, dilutionBottles, formulas, ingredients, inspiredOilRuns, inspiredOils, orderItems, orders, sellingPrices, type BottleMove, type Customer } from "@/db/schema";
 import { getSettings, formulaListColumns } from "@/db/queries";
 import { failedCheck, lotHolds, lotTable, must } from "./bottleGuards";
@@ -177,6 +177,12 @@ const holds = (was: OrderRow, head: Omit<OrderInput, "id" | "rev" | "items">, it
   Object.entries(head).every(([k, v]) => was[k as keyof typeof head] === v) &&
   was.items.length === items.length &&
   items.every((i, n) => Object.entries(i).every(([k, v]) => was.items[n][k as keyof typeof i] === v));
+
+/** What each batch and bottling run sold and brought back. For the owner only. */
+export async function readReturns() {
+  const [lots, all] = await Promise.all([readLots(), listOrders()]);
+  return lotReturns(lots, all);
+}
 
 /** Saves a new order, or an open one again. Bottles that are connected already hold their line. */
 export async function writeOrder(input: unknown): Promise<{ ok: true; number: number } | { ok: false; error: string }> {

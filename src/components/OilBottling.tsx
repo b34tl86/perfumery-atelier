@@ -2,9 +2,11 @@
 
 import { useState } from "react";
 import { deleteOilBottlingRun, recordOilBottlingRun, saveOilLeft } from "@/app/actions";
+import type { LotReturns } from "@/lib/finance";
 import { n2 } from "@/lib/format";
 import { ALCOHOL_G_PER_ML, computeOilBottlingDraw, oilRunProblem, type OilAdditive, type StockIngredientLike } from "@/lib/inspiredOilStock";
 import { useCan } from "./bench-prefs";
+import { LotBack } from "./LotBack";
 import { Button } from "./ui";
 
 export type OilRun = {
@@ -24,6 +26,7 @@ const FAILED = "No answer from the server. Reload the page and check the bottlin
 export function OilBottling({
   oil,
   runs,
+  returns,
   ingredients,
   volumeMl,
   concentratePercent,
@@ -32,6 +35,8 @@ export function OilBottling({
   /** The saved oil: an unsaved edit in the window never changes what is left. */
   oil: { id: string; quantity: number; usedQuantity?: number; name: string };
   runs: OilRun[];
+  /** What each run sold and brought back, for the owner. */
+  returns?: LotReturns;
   ingredients: StockIngredientLike[];
   volumeMl: number;
   concentratePercent: number;
@@ -217,6 +222,7 @@ export function OilBottling({
                     {r.units} × {n2(r.volumeMl)} ml, {n2(r.takenOilMl)} ml of oil taken
                   </span>{" "}
                   <span className="num text-mute">{r.date}</span>
+                  {returns?.[r.id] && <span className="block text-dim"><LotBack back={returns?.[r.id]} /></span>}
                 </span>
                 {can("oils", "full") && (
                   <Button
