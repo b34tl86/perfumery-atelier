@@ -146,7 +146,9 @@ function Line({ item, lots, today, open, closed }: { item: OrderLine; lots: Lot[
   const ids = useRef(new Map<string, string>());
   const connected = connectedOf(item);
   const missing = item.qty - connected;
-  const { matching, others } = lotsFor(item, lots);
+  const waiting = (l: Lot) => l.readyOn !== null && l.readyOn > today;
+  // What is ready comes first.
+  const { matching, others } = lotsFor(item, [...lots].sort((a, b) => Number(waiting(a)) - Number(waiting(b))));
   const same = others.filter((l) => l.perfumeKind === item.perfumeKind && l.perfumeId === item.perfumeId);
   const rest = others.filter((l) => !same.includes(l));
   const connect = async (lot: Lot) => {
@@ -159,7 +161,7 @@ function Line({ item, lots, today, open, closed }: { item: OrderLine; lots: Lot[
   };
   const row = (lot: Lot, first: boolean, other = false) => {
     const key = `${lot.kind}:${lot.id}`;
-    const waits = lot.readyOn !== null && lot.readyOn > today;
+    const waits = waiting(lot);
     const facts = [`${lot.left} left`, !other && lot.volumeMl !== item.volumeMl && "another size", waits ? `ready ${dayName(lot.readyOn!, today)}` : "ready"].filter(Boolean).join(", ");
     return (
       <li key={key} className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2 border-t border-(--m-line) py-2.5">

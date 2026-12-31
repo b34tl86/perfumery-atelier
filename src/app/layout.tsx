@@ -84,7 +84,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
     if (user) {
       userName = user.name || user.email;
       owner = isOwner(user);
-      userNote = owner ? "Master perfumer" : user.name ? user.email : null;
+      userNote = isOwner(user) ? "Master perfumer" : user.name ? user.email : null;
       p = permissionsOf(user);
       const settings = await getSettings();
       prefs = toBenchPrefs(settings);

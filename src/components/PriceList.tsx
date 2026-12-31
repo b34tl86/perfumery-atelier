@@ -38,7 +38,7 @@ function PriceRow({ perfume, ml, price }: { perfume: Perfume; ml: number; price:
       <Td align="right">
         <form className="flex flex-wrap items-center justify-end gap-2" onSubmit={(e) => { e.preventDefault(); void act(() => saveSellingPrice({ kind: perfume.kind, id: perfume.id, volumeMl: ml, priceAed: value === "" ? null : value })); }}>
           {changed && <Button type="submit" disabled={busy}>{busy ? "Saving…" : "Save"}</Button>}
-          <span data-money><MoneyInput aria-label={`Price of ${perfume.title}, ${ml} ml`} min="0" placeholder="Not set" className="!w-28 text-right" value={value} onValue={setValue} /></span>
+          <MoneyInput aria-label={`Price of ${perfume.title}, ${ml} ml`} min="0" placeholder="Not set" className="!w-28 text-right" value={value} onValue={setValue} />
         </form>
       </Td>
     </Tr>

@@ -14,14 +14,14 @@ export function SalesSummary({ orders }: { orders: OrderFull[] }) {
         </div>
         {rows.length === 0 ? <Empty>No delivered orders yet.</Empty> : (
           <TableWrap>
-            <thead><tr><Th>{first}</Th><Th align="right">Bottles</Th><Th align="right">Sales</Th><Th align="right">Bottle cost</Th><Th align="right">Profit</Th></tr></thead>
+            <thead><tr><Th>{first}</Th><Th align="right" className="max-sm:hidden">Bottles</Th><Th align="right">Sales</Th><Th align="right" className="max-sm:hidden">Bottle cost</Th><Th align="right">Profit</Th></tr></thead>
             <tbody>
               {rows.map((r) => (
                 <Tr key={r.key}>
-                  <Td className="max-w-[260px] truncate font-medium text-bright">{r.label}</Td>
-                  <Td align="right" mono>{r.bottles}</Td>
+                  <Td className="max-w-[260px] truncate font-medium max-sm:!whitespace-normal text-bright">{r.label}</Td>
+                  <Td align="right" mono className="max-sm:hidden">{r.bottles}</Td>
                   <Td align="right" mono>{money(r.revenue)}</Td>
-                  <Td align="right" mono>{costMoney(r.cost, r.unpriced)}</Td>
+                  <Td align="right" mono className="max-sm:hidden">{costMoney(r.cost, r.unpriced)}</Td>
                   <Td align="right" mono className="font-medium text-bright">{profitMoney(r.profit, r.unpriced)}</Td>
                 </Tr>
               ))}

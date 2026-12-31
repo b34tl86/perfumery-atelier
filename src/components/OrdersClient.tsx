@@ -52,7 +52,7 @@ export function OrdersClient({ orders, lots, perfumes, customers, otherMoves, pr
   return (
     <div className="space-y-[18px]">
       <PageHeader title="Orders" meta={meta} actions={action && <Button variant="primary" size="md" onClick={() => (tab === "orders" ? setOpenId("new") : setAdding(true))}>{action}</Button>} />
-      <Segmented label="Part of Orders" options={TABS} value={tab} onChange={(t) => { setTab(t); setAdding(false); }} />
+      <Segmented slides label="Part of Orders" options={TABS} value={tab} onChange={(t) => { setTab(t); setAdding(false); }} />
       {tab === "orders" && <OrderList orders={orders} open={open} today={today} onOpen={setOpenId} />}
       {tab === "bottles" && <BottleStock lots={lots} orders={orders} otherMoves={otherMoves} today={today} />}
       {tab === "customers" && <CustomersPanel customers={customers} orders={orders} adding={adding} onAdded={() => setAdding(false)} />}
@@ -93,14 +93,14 @@ function OrderList({ orders, open, today, onOpen }: { orders: OrderRow[]; open: 
   const sum = (all: number[]) => all.reduce((a, b) => a + b, 0);
   return (
     <>
-      <div className="m-kpis max-sm:hidden">
+      <div className="max-sm:hidden"><div className="m-kpis">
         <Stat label="Open orders" value={String(open.length)} sub={`${many(sum(open.map((o) => orderTotals(o).bottles)), "bottle")} in all`} />
         <Stat label="Bottles to connect" value={String(sum(missing))} sub={missing.length ? `for ${many(missing.length, "order")}` : "nothing missing"} />
         <Stat label="Unpaid" value={money(sum(unpaid.map((o) => orderTotals(o).total)))} sub={many(unpaid.length, "order")} />
         <Stat label={`Delivered in ${monthName(month).split(" ")[0]}`} value={money(sum(delivered.map((o) => orderTotals(o).total)))} sub={many(sum(delivered.map((o) => orderTotals(o).bottles)), "bottle")} />
-      </div>
+      </div></div>
       <section className="ov-card m-section min-w-0" aria-label="Orders">
-        <Segmented label="Status" value={status} onChange={pick(setStatus)} options={{ open: tab("Open", open.length), delivered: tab("Delivered", count("delivered")), cancelled: tab("Cancelled", count("cancelled")), all: tab("All", orders.length) }} />
+        <Segmented slides label="Status" value={status} onChange={pick(setStatus)} options={{ open: tab("Open", open.length), delivered: tab("Delivered", count("delivered")), cancelled: tab("Cancelled", count("cancelled")), all: tab("All", orders.length) }} />
         <div className="m-toolbar">
           <ToolField label="Search" className="min-w-[180px] flex-1"><SearchInput showIcon={false} value={query} onChange={(e) => search(e.target.value)} onClear={() => search("")} placeholder={SEARCH} /></ToolField>
           <ToolField label="Payment">

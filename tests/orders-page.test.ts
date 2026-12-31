@@ -69,6 +69,8 @@ test("a lot that is still macerating shows its ready date, and another size says
   assert.match(text, /LOT-1001, 50 ml 4 left, ready/);
   assert.match(text, /LOT-1003, 30 ml 6 left, another size, ready 14 Jan/);
   assert.doesNotMatch(text, /LOT-0,/);
+  const young = lot({ id: "b4", code: "YOUNG", readyOn: "2027-02-10" });
+  assert.match(view(order(), [young, lot()]), /LOT-1001[\s\S]*YOUNG/, "what is ready comes first");
 });
 
 test("a cancelled order offers nothing but its receipt, and a refund when it was paid", () => {

@@ -43,7 +43,7 @@ export function OrderTable({ orders, onOpen }: { orders: OrderFull[]; onOpen?: (
               <span className="num shrink-0 text-bright">{money(orderTotals(o).total)}</span>
             </div>
             <div className="text-[13px] text-dim">{orderedOf(o)} · {dayName(o.date)}</div>
-            <div className="flex flex-wrap gap-2">{connected(o)}{payment(o)}{o.status !== "open" && <Chip>{STATUSES[o.status]}</Chip>}</div>
+            <div className="flex flex-wrap gap-2">{o.status !== "cancelled" && connected(o)}{payment(o)}{o.status !== "open" && <Chip>{STATUSES[o.status]}</Chip>}</div>
           </li>
         ))}
       </ul>

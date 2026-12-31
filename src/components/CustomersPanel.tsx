@@ -26,7 +26,7 @@ export function CustomersPanel({ customers, orders, adding, onAdded }: { custome
       <Refusal>{error}</Refusal>
       {shown.length === 0 ? <Empty>{customers.length ? "No matching customers." : "No customers yet. Add one here, or while you write an order."}</Empty> : (
         <TableWrap>
-          <thead><tr><Th>Name</Th><Th>Contact</Th><Th align="right">Orders</Th><Th className="!pl-6">Last order</Th><Th align="right"><span className="sr-only">Actions</span></Th></tr></thead>
+          <thead><tr><Th>Name</Th><Th className="max-sm:hidden">Contact</Th><Th align="right">Orders</Th><Th className="!pl-6 max-sm:hidden">Last order</Th><Th align="right"><span className="sr-only">Actions</span></Th></tr></thead>
           <tbody>
             {shown.map((c) => {
               const theirs = of.get(c.id) ?? [];
@@ -34,9 +34,9 @@ export function CustomersPanel({ customers, orders, adding, onAdded }: { custome
               return (
                 <Tr key={c.id}>
                   <Td className="max-w-[240px] truncate"><Link href={`/orders/customers/${c.id}`} className="font-medium text-bright hover:text-jade">{c.name}</Link></Td>
-                  <Td className="max-w-[240px] truncate">{c.phone ?? c.email ?? "—"}</Td>
+                  <Td className="max-w-[240px] truncate max-sm:hidden">{c.phone ?? c.email ?? "—"}</Td>
                   <Td align="right" mono>{theirs.length}</Td>
-                  <Td className="!pl-6">{last ? dayName(last) : "—"}</Td>
+                  <Td className="!pl-6 max-sm:hidden">{last ? dayName(last) : "—"}</Td>
                   <Td align="right">
                     <span className="flex justify-end gap-2">
                       <Button type="button" aria-label={`Edit ${c.name}`} onClick={() => setEditing(c)}>Edit</Button>
