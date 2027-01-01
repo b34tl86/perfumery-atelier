@@ -331,6 +331,8 @@ export const shoppingLines = pgTable("shopping_lines", {
   supplier: text("supplier"),
   skipped: boolean("skipped").notNull().default(false),
   removed: boolean("removed").notNull().default(false),
+  /** The named batch it is bought in. One at a time, so nothing is bought twice. */
+  batch: text("batch"),
   updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
 });
 

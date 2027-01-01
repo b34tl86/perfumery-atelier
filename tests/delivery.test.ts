@@ -62,7 +62,7 @@ test("a price paid reads the same in the material editor", () => {
   }
 });
 
-const line = (over: Partial<ShoppingLine>): ShoppingLine => ({ planType: null, planG: null, ordered: true, orderedOn: "2026-12-01", orderedG: 100, orderedFrom: "X", supplier: null, skipped: false, removed: false, ...over });
+const line = (over: Partial<ShoppingLine>): ShoppingLine => ({ planType: null, planG: null, ordered: true, orderedOn: "2026-12-01", orderedG: 100, orderedFrom: "X", supplier: null, skipped: false, removed: false, batch: null, ...over });
 
 test("a part delivery leaves the rest on order", () => {
   const got = (grams: number, over: Partial<ShoppingLine> = {}, keepRest = true, expectedG = 100) => afterDelivery(line(over), { expectedG, grams, keepRest, supplier: "Y" });

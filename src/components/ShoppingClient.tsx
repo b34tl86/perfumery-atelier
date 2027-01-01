@@ -29,7 +29,7 @@ import { Blend,
 } from "./ui";
 import { Icon, type IconName } from "./icons";
 import { PinBar } from "./PinBar";
-import { grams, labelize } from "@/lib/format";
+import { grams } from "@/lib/format";
 import { ExportMenu } from "./ExportMenu";
 import { amount, costMoney, exportAmount, money, rateNote, shownCode } from "@/lib/currency";
 import { calculateMaterialPurchase, calculatePlannedShortfall, compareCas, compareCost, preferredOffer } from "@/lib/material-costing";
@@ -43,11 +43,13 @@ import { toCsv, type Column } from "@/lib/export";
 import { MaterialModal } from "./MaterialModal";
 import { PhotoTile } from "./MaterialPhoto";
 import { ShoppingImport } from "./ShoppingImport";
+import { Modal } from "./Modal";
+import { Field } from "./OrderFields";
 import type { BuyRow } from "@/lib/importShopping";
 import { undoDelivery } from "@/app/actions";
 import { ReceiveWindow, type Arriving, type Received } from "./ReceiveWindow";
 import { useShoppingList } from "@/lib/useShoppingList";
-import { afterDelivery, applyChanges, dueOn, NOT_ORDERED, NOT_PLANNED, undoOf, type ShoppingChanges, type ShoppingLine, type ShoppingList } from "@/lib/shoppingList";
+import { afterDelivery, applyChanges, batchNames, dueOn, toBatch, NOT_ORDERED, NOT_PLANNED, undoOf, type ShoppingChanges, type ShoppingLine, type ShoppingList } from "@/lib/shoppingList";
 
 interface Need {
   ingredient: Ingredient;
@@ -60,7 +62,7 @@ interface Need {
 
 type SupplierFilter = "all" | "with" | "without" | "ordered" | "skipped";
 /** What the list holds besides the plan. It opens on what the sidebar and the Bench call "to buy". */
-type Source = "restock" | "wishlist" | "both" | "plan";
+type Source = "restock" | "wishlist" | "both" | "batch" | "plan";
 type ExportFormat = "text" | "csv" | "markdown";
 
 /**
@@ -73,9 +75,48 @@ const SOURCE_LABEL: Record<Source, string> = {
   restock: "Restock",
   wishlist: "Wishlist",
   both: "Restock and wishlist",
+  batch: "Batch",
   plan: "Plan only",
 };
 const nextActionId = () => `action-${++actionSeq}`;
+
+// ─── Batch name window ─────────────────────────────────────────────────────────
+function BatchWindow({ count, names, start, already, onAdd, onClose }: {
+  count: number;
+  names: string[];
+  start: string;
+  /** Selected materials that are in a batch already, and stay in it. */
+  already: string[];
+  onAdd: (name: string) => void;
+  onClose: () => void;
+}) {
+  const [name, setName] = useState(start);
+  return (
+    <Modal open width="card" title="Add to batch" onClose={onClose}>
+      <form onSubmit={(e) => { e.preventDefault(); if (name.trim()) onAdd(name); }}>
+        <div className="space-y-3 px-4 pb-4 sm:px-6">
+          <Field label="Batch name" htmlFor="batch-name">
+            <input id="batch-name" data-autofocus required maxLength={60} autoComplete="off" placeholder="January order" value={name} onChange={(e) => setName(e.target.value)} />
+          </Field>
+          {names.length > 0 && (
+            <div className="flex flex-wrap gap-2" role="group" aria-label="Batches you have">
+              {names.map((n) => <Button key={n} type="button" aria-pressed={n === name} onClick={() => setName(n)}>{n}</Button>)}
+            </div>
+          )}
+          {already.length > 0 && (
+            <p className="text-[12px] text-dim">
+              Already in a batch, so not added again: {already.slice(0, 5).join(", ")}{already.length > 5 && ` and ${already.length - 5} more`}.
+            </p>
+          )}
+        </div>
+        <div className="flex justify-end gap-2 border-t border-ink-700 px-4 py-3 sm:px-6">
+          <Button type="button" onClick={onClose}>Cancel</Button>
+          <Button type="submit" variant="primary" size="md" disabled={!name.trim()}>Add {count}</Button>
+        </div>
+      </form>
+    </Modal>
+  );
+}
 
 // ─── Order list popup ──────────────────────────────────────────────────────────
 type OrderLine = Need & { packs: number; buyG: number; cost: number; supplier: string };
@@ -300,13 +341,14 @@ export function ShoppingClient({
       : saved,
     canReceive,
   );
-  const { plan, selectedSuppliers, skippedIds, removedIds, orderedIds } = useMemo(() => {
+  const { plan, batchOf, selectedSuppliers, skippedIds, removedIds, orderedIds } = useMemo(() => {
     // A deleted formula or material leaves the plan, and is back in it once restored.
     const there = new Map([...live(formulas), ...live(accords), ...live(ingredients)].map((r) => [r.id, r]));
     const lines = Object.entries(list).filter(([id]) => there.has(id));
     const ids = (field: "ordered" | "skipped" | "removed") => new Set(lines.filter(([, l]) => l[field]).map(([id]) => id));
     return {
       plan: Object.fromEntries(lines.flatMap(([id, l]) => (l.planType ? [[id, { mass: l.planG ?? 0, type: l.planType }]] : []))) as Record<string, { mass: number; type: NonNullable<ShoppingLine["planType"]> }>,
+      batchOf: new Map(lines.flatMap(([id, l]) => (l.batch ? [[id, l.batch] as const] : []))),
       // A supplier since taken off the material is no longer a choice.
       selectedSuppliers: Object.fromEntries(
         ingredients.flatMap((i) => { const name = list[i.id]?.supplier; return name && i.suppliers.some((o) => o.name === name) ? [[i.id, name]] : []; }),
@@ -332,7 +374,8 @@ export function ShoppingClient({
 
   const [supplierFilter, setSupplierFilter] = useState<string>("all");
   const [reasonFilter, setReasonFilter] = useState<string>("all");
-  const [familyFilter, setFamilyFilter] = useState<string>("all");
+  /** "all", "any" batch, or "batch:" and its name. */
+  const [batchChoice, setBatchChoice] = useState<string>("all");
   const [sortField, setSortField] = useState<"name" | "cas" | "status" | "shortfall" | "order" | "cost" | "supplier">("shortfall");
   const [sortDir, setSortDir] = useState<"asc" | "desc">("desc");
   const [showOrderModal, setShowOrderModal] = useState(false);
@@ -484,7 +527,7 @@ export function ShoppingClient({
   const handleSupplierChange = (id: string, name: string, supplier: string) => act(`Supplier for ${name}`, { [id]: { supplier } }, null);
 
   // ─── Needs computation ───────────────────────────────────────────────────
-  const needs = useMemo(() => {
+  const allNeeds = useMemo(() => {
     const acc = new Map<string, Need>();
     const touch = (ing: Ingredient) =>
       acc.get(ing.id) ??
@@ -492,9 +535,10 @@ export function ShoppingClient({
 
     // A deleted material stays loaded so a formula can still resolve it, but
     // it is not something to restock or to buy for the first time.
-    if (source === "restock" || source === "both")
+    const all = source === "both" || source === "batch"; // the batch shows the same grams as All
+    if (source === "restock" || all)
       for (const i of toBuyList(ingredients, lowStockFloorG)) touch(i).reasons.push("Low stock");
-    if (source === "wishlist" || source === "both")
+    if (source === "wishlist" || all)
       for (const i of live(ingredients)) if (!i.owned) touch(i).reasons.push("Wishlist");
 
     for (const [id, { mass, type }] of Object.entries(plan)) {
@@ -546,6 +590,8 @@ export function ShoppingClient({
         if (ing && list[id].orderedG && !acc.has(id)) touch(ing).reasons.push("Ordered");
       }
 
+    if (source === "batch") for (const i of ingredients) if (batchOf.has(i.id)) touch(i);
+
     for (const n of acc.values()) {
       const onlyOrdered = n.reasons[0] === "Ordered";
       n.shortfall = onlyOrdered ? list[n.ingredient.id].orderedG! : calculatePlannedShortfall({
@@ -557,10 +603,23 @@ export function ShoppingClient({
         reorderG: levelOf(n.ingredient, lowStockFloorG),
         owned: n.ingredient.owned,
       });
+      // Last: a batch says when it is bought, not why, so it adds no grams.
+      const batch = batchOf.get(n.ingredient.id);
+      if (batch) n.reasons.push(`Batch: ${batch}`);
     }
 
-    return [...acc.values()].filter((n) => n.shortfall > 0 && (n.ingredient.id === focusId || !removedIds.has(n.ingredient.id)));
-  }, [plan, source, focusId, formulas, accords, ingredients, alcoholPricePerG, lowStockFloorG, removedIds, orderedIds, list]);
+    return [...acc.values()].filter((n) => (source === "batch" ? batchOf.has(n.ingredient.id) : n.shortfall > 0) && (n.ingredient.id === focusId || !removedIds.has(n.ingredient.id)));
+  }, [plan, source, focusId, formulas, accords, ingredients, alcoholPricePerG, lowStockFloorG, batchOf, removedIds, orderedIds, list]);
+
+  const batches = batchNames(Object.fromEntries([...batchOf.keys()].map((id) => [id, list[id]])));
+  /** The batch chosen. One that is now empty is no longer a filter. */
+  const batchFilter = batches.find((b) => batchChoice === `batch:${b}`) ?? null;
+  const anyBatch = batchChoice === "any";
+  /** One batch is a shopping list of its own: its totals, order list and export hold nothing else. */
+  const needs = useMemo(
+    () => (batchFilter || anyBatch ? allNeeds.filter((n) => { const b = batchOf.get(n.ingredient.id); return batchFilter ? b === batchFilter : !!b; }) : allNeeds),
+    [allNeeds, batchFilter, anyBatch, batchOf],
+  );
 
   const bySupplier = useMemo(() => {
     const groups = new Map<
@@ -595,19 +654,12 @@ export function ShoppingClient({
   // Filtered + sorted needs for the materials list
   const allReasons = useMemo(() => {
     const r = new Set<string>();
-    for (const n of needs) {
-      for (const reason of n.reasons) r.add(reason);
+    for (const n of allNeeds) {
+      const own = `Batch: ${batchOf.get(n.ingredient.id)}`; // has its own filter
+      for (const reason of n.reasons) if (reason !== own) r.add(reason);
     }
     return Array.from(r).sort();
-  }, [needs]);
-
-  const allFamilies = useMemo(() => {
-    const f = new Set<string>();
-    for (const n of needs) {
-      if (n.ingredient.family) f.add(n.ingredient.family);
-    }
-    return Array.from(f).sort();
-  }, [needs]);
+  }, [allNeeds, batchOf]);
 
   const filteredNeeds = useMemo(() => {
     let list = [...needs];
@@ -615,11 +667,6 @@ export function ShoppingClient({
     // Reason filter
     if (reasonFilter !== "all") {
       list = list.filter((n) => n.reasons.includes(reasonFilter));
-    }
-
-    // Family filter
-    if (familyFilter !== "all") {
-      list = list.filter((n) => n.ingredient.family === familyFilter);
     }
 
     // Supplier filter (status or specific name)
@@ -690,7 +737,7 @@ export function ShoppingClient({
     });
 
     return list;
-  }, [needs, supplierFilter, materialSearch, reasonFilter, familyFilter, sortField, sortDir, selectedSuppliers, skippedIds, orderedIds, focusId]);
+  }, [needs, supplierFilter, materialSearch, reasonFilter, sortField, sortDir, selectedSuppliers, skippedIds, orderedIds, focusId]);
 
   const { size: PAGE_SIZE, grid: cardGrid } = usePageSize("shopping", tableRowsPerPage, cards);
   const totalPages = Math.ceil(filteredNeeds.length / PAGE_SIZE);
@@ -760,6 +807,20 @@ export function ShoppingClient({
     endSelecting();
   };
 
+  const [namingBatch, setNamingBatch] = useState(false);
+  const chosenInBatch = [...selected].filter((id) => batchOf.has(id));
+  const handleAddToBatch = (typed: string) => {
+    const { name, changes } = toBatch(list, [...selected], typed);
+    const count = Object.keys(changes).length;
+    act(`Added ${count} material${count === 1 ? "" : "s"} to ${name}`, changes);
+    setNamingBatch(false);
+    endSelecting();
+  };
+  const handleLeaveBatch = () => {
+    act(`Took ${chosenInBatch.length} material${chosenInBatch.length === 1 ? "" : "s"} out of the batch`, each(chosenInBatch, { batch: null }));
+    endSelecting();
+  };
+
   const handleBulkReceive = () => {
     const chosen = filteredNeeds.filter((n) => selected.has(n.ingredient.id));
     if (chosen.length > 0) openReceive(chosen);
@@ -774,7 +835,7 @@ export function ShoppingClient({
   const handleConfirmBulkDelete = () => {
     act(
       `Deleted ${selected.size} materials`,
-      Object.fromEntries([...selected].map((id) => [id, { removed: true, ...(plan[id]?.type === "material" ? NOT_PLANNED : {}) }])),
+      Object.fromEntries([...selected].map((id) => [id, { removed: true, batch: null, ...(plan[id]?.type === "material" ? NOT_PLANNED : {}) }])),
       `Deleted ${selected.size} material${selected.size === 1 ? "" : "s"} from the list`,
     );
     endSelecting();
@@ -949,6 +1010,16 @@ export function ShoppingClient({
       )}
 
       {arriving && <ReceiveWindow items={arriving} onReceived={handleReceived} onClose={() => setArriving(null)} />}
+      {namingBatch && (
+        <BatchWindow
+          count={selected.size - chosenInBatch.length}
+          names={batches}
+          start={batchFilter ?? ""}
+          already={chosenInBatch.map((id) => `${ingredients.find((i) => i.id === id)?.name} (${batchOf.get(id)})`)}
+          onAdd={handleAddToBatch}
+          onClose={() => setNamingBatch(false)}
+        />
+      )}
       {importing && <ShoppingImport library={live(ingredients)} onAdd={handleImport} onClose={() => setImporting(false)} />}
       {showOrderModal && bySupplier.length > 0 && (
         <OrderListModal
@@ -1251,7 +1322,7 @@ export function ShoppingClient({
       {/* ── Materials order list ── */}
       <section className="ov-card m-section min-w-0" aria-label="Materials to buy">
         <div ref={sliding} className="m-seg max-w-full self-start overflow-x-auto" role="group" aria-label="What to list besides the plan">
-          {([["restock", "Restock", restockCount], ["wishlist", "Wishlist", wishlistCount], ["both", "All", restockCount + wishlistCount], ["plan", "Plan only", null]] as const).map(([k, label, count]) => (
+          {([["restock", "Restock", restockCount], ["wishlist", "Wishlist", wishlistCount], ["both", "All", restockCount + wishlistCount], ["batch", "Batch", batchOf.size], ["plan", "Plan only", null]] as const).map(([k, label, count]) => (
             <button
               key={k}
               type="button"
@@ -1307,10 +1378,11 @@ export function ShoppingClient({
               {allReasons.map((r) => <option key={r} value={r}>{r}</option>)}
             </select>
           </ToolField>
-          <ToolField label="Family">
-            <select value={familyFilter} onChange={(e) => { setFamilyFilter(e.target.value); setPage(1); }}>
+          <ToolField label="Batch">
+            <select value={batchFilter ? batchChoice : anyBatch ? "any" : "all"} onChange={(e) => { setBatchChoice(e.target.value); setPage(1); }}>
               <option value="all">All</option>
-              {allFamilies.map((f) => <option key={f} value={f}>{labelize(f)}</option>)}
+              <option value="any">Any batch ({batchOf.size})</option>
+              {batches.map((b) => <option key={b} value={`batch:${b}`}>{b} ({[...batchOf.values()].filter((x) => x === b).length})</option>)}
             </select>
           </ToolField>
           {/* The list sorts and selects by its headings; cards have none. */}
@@ -1366,7 +1438,9 @@ export function ShoppingClient({
         <PinBar title="Shopping" search={materialSearch} onSearch={(v) => { setMaterialSearch(v); setPage(1); }} placeholder="Filter material…">
         {filteredNeeds.length === 0 ? (
           <Empty>
-            {needs.length === 0
+            {source === "batch" && batchOf.size === 0
+              ? "No batches yet. Select materials in another list, then press Add to batch."
+              : allNeeds.length === 0
               ? "Nothing to order. Add items to the batch plan above."
               : "No materials match the current filter."}
           </Empty>
@@ -1594,6 +1668,8 @@ export function ShoppingClient({
         <SelectionBar count={selected.size} onClear={() => setSelected(new Set())} onDelete={() => setDeleteModalOpen(true)}>
           {canReceive && <Button onClick={handleBulkMarkOrdered}>Mark Ordered</Button>}
           {canReceive && <Button onClick={handleBulkReceive}>Receive</Button>}
+          {canReceive && chosenInBatch.length < selected.size && <Button onClick={() => setNamingBatch(true)}>Add to batch</Button>}
+          {canReceive && chosenInBatch.length > 0 && <Button onClick={handleLeaveBatch}>Remove from batch</Button>}
           <Button onClick={handleConfirmBulkSkip}>Skip</Button>
         </SelectionBar>
       )}

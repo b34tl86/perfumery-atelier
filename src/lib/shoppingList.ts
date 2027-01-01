@@ -16,16 +16,29 @@ export interface ShoppingLine {
   skipped: boolean;
   /** Deleted from the order list. */
   removed: boolean;
+  /** The named batch it is bought in. One at a time, so nothing is bought twice. */
+  batch: string | null;
 }
 export type ShoppingList = Record<string, ShoppingLine>;
 /** Only the fields that change, so two devices do not undo each other's work. */
 export type ShoppingChanges = Record<string, Partial<ShoppingLine>>;
 
 const NOTHING: ShoppingLine = {
-  planType: null, planG: null, ordered: false, orderedOn: null, orderedG: null, orderedFrom: null, supplier: null, skipped: false, removed: false,
+  planType: null, planG: null, ordered: false, orderedOn: null, orderedG: null, orderedFrom: null, supplier: null, skipped: false, removed: false, batch: null,
 };
 export const NOT_ORDERED = { ordered: false, orderedOn: null, orderedG: null, orderedFrom: null } satisfies Partial<ShoppingLine>;
 export const NOT_PLANNED = { planType: null, planG: null } satisfies Partial<ShoppingLine>;
+
+export const batchNames = (list: ShoppingList) =>
+  [...new Set(Object.values(list).flatMap((l) => l.batch ?? []))].sort((a, b) => a.localeCompare(b, "en", { numeric: true }));
+
+/** Puts materials in a named batch. One already in a batch stays there until it is received or taken out. */
+export function toBatch(list: ShoppingList, ids: string[], typed: string): { name: string; changes: ShoppingChanges; already: string[] } {
+  const clean = typed.trim().replace(/\s+/g, " ");
+  const name = batchNames(list).find((n) => n.toLowerCase() === clean.toLowerCase()) ?? clean;
+  const already = ids.filter((id) => list[id]?.batch);
+  return { name, already, changes: Object.fromEntries(ids.filter((id) => !list[id]?.batch).map((id) => [id, { batch: name }])) };
+}
 
 export const applyChanges = (list: ShoppingList, changes: ShoppingChanges): ShoppingList => ({
   ...list,
@@ -51,7 +64,7 @@ export const joinChanges = (first: ShoppingChanges, later: ShoppingChanges): Sho
 export function afterDelivery(line: ShoppingLine | undefined, d: { expectedG: number; grams: number; keepRest: boolean; supplier: string | null }): Partial<ShoppingLine> {
   const { planType, orderedOn, orderedFrom } = line ?? NOTHING;
   const rest = Number((d.expectedG - d.grams).toFixed(3));
-  if (!d.keepRest || rest < 0.005) return { ...NOT_ORDERED, ...(planType === "material" ? NOT_PLANNED : {}) };
+  if (!d.keepRest || rest < 0.005) return { ...NOT_ORDERED, ...(planType === "material" ? NOT_PLANNED : {}), ...(line?.batch ? { batch: null } : {}) };
   return { ordered: true, orderedG: rest, orderedOn, orderedFrom: orderedFrom ?? d.supplier, ...(planType === "material" ? { planG: rest } : {}) };
 }
 
