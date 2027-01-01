@@ -36,6 +36,7 @@ test("the shortfall table fits its narrow box", () => {
   const table = read("ShortfallPanel.tsx");
   assert.ok(table.includes("shortGrams(s.ingredient.stockG)") && table.includes("shortGrams(buyG)"), "no empty decimals");
   assert.ok(/whitespace-normal">\s*neat \(/.test(table), "the neat note wraps");
+  assert.ok(!/\bpk\b|packSizeG/.test(table), "the order says grams only, not packs");
 });
 
 test("the shortfall box switches between what to order and what is there but runs short", () => {
