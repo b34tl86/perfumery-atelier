@@ -66,11 +66,10 @@ export function ShortfallPanel({ needs, batchSize, library, linesOf, onNewMateri
           {rows.map(({ need: s, mark }) => {
             const { label, icon, colour } = MARK[mark];
             const lines = linesOf(s.ingredient.id);
-            const offer = preferredOffer(s.ingredient);
             const reorderG = s.ingredient.reorderG ?? 0;
             const { buyG, packs } = calculateMaterialPurchase(
               calculateMaterialShortfall({ requiredG: s.needed, stockG: s.ingredient.stockG, reorderG, owned: s.ingredient.owned }),
-              offer,
+              preferredOffer(s.ingredient),
               s.ingredient.pricePerG,
             );
             return (
@@ -100,11 +99,9 @@ export function ShortfallPanel({ needs, batchSize, library, linesOf, onNewMateri
                   ) : (
                     <>
                       <div className="font-semibold">{shortGrams(buyG)}</div>
-                      {packs > 0 ? (
-                        <div className="text-[11px] font-sans text-mute">{packs} pk ({offer?.packSizeG}g)</div>
-                      ) : reorderG > 0 && buyG < reorderG ? (
+                      {packs === 0 && reorderG > 0 && buyG < reorderG && (
                         <div className="text-[11px] font-sans text-mute">min {shortGrams(reorderG)}</div>
-                      ) : null}
+                      )}
                     </>
                   )}
                 </Td>
