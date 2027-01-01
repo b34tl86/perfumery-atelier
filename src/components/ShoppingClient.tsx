@@ -29,7 +29,7 @@ import { Blend,
 } from "./ui";
 import { Icon, type IconName } from "./icons";
 import { PinBar } from "./PinBar";
-import { grams, labelize } from "@/lib/format";
+import { grams } from "@/lib/format";
 import { ExportMenu } from "./ExportMenu";
 import { amount, costMoney, exportAmount, money, rateNote, shownCode } from "@/lib/currency";
 import { calculateMaterialPurchase, calculatePlannedShortfall, compareCas, compareCost, preferredOffer } from "@/lib/material-costing";
@@ -374,7 +374,8 @@ export function ShoppingClient({
 
   const [supplierFilter, setSupplierFilter] = useState<string>("all");
   const [reasonFilter, setReasonFilter] = useState<string>("all");
-  const [familyFilter, setFamilyFilter] = useState<string>("all");
+  /** "all", "any" batch, or "batch:" and its name. */
+  const [batchChoice, setBatchChoice] = useState<string>("all");
   const [sortField, setSortField] = useState<"name" | "cas" | "status" | "shortfall" | "order" | "cost" | "supplier">("shortfall");
   const [sortDir, setSortDir] = useState<"asc" | "desc">("desc");
   const [showOrderModal, setShowOrderModal] = useState(false);
@@ -611,13 +612,13 @@ export function ShoppingClient({
   }, [plan, source, focusId, formulas, accords, ingredients, alcoholPricePerG, lowStockFloorG, batchOf, removedIds, orderedIds, list]);
 
   const batches = batchNames(Object.fromEntries([...batchOf.keys()].map((id) => [id, list[id]])));
-  /** "batch:" is any batch, "batch:January" that one. A batch that is now empty is no longer a filter. */
-  const reason = reasonFilter.startsWith("batch:") && reasonFilter !== "batch:" && !batches.includes(reasonFilter.slice(6)) ? "all" : reasonFilter;
-  const batchFilter = reason.startsWith("batch:") ? reason.slice(6) : null;
+  /** The batch chosen. One that is now empty is no longer a filter. */
+  const batchFilter = batches.find((b) => batchChoice === `batch:${b}`) ?? null;
+  const anyBatch = batchChoice === "any";
   /** One batch is a shopping list of its own: its totals, order list and export hold nothing else. */
   const needs = useMemo(
-    () => (batchFilter === null ? allNeeds : allNeeds.filter((n) => { const b = batchOf.get(n.ingredient.id); return batchFilter ? b === batchFilter : !!b; })),
-    [allNeeds, batchFilter, batchOf],
+    () => (batchFilter || anyBatch ? allNeeds.filter((n) => { const b = batchOf.get(n.ingredient.id); return batchFilter ? b === batchFilter : !!b; }) : allNeeds),
+    [allNeeds, batchFilter, anyBatch, batchOf],
   );
 
   const bySupplier = useMemo(() => {
@@ -654,31 +655,18 @@ export function ShoppingClient({
   const allReasons = useMemo(() => {
     const r = new Set<string>();
     for (const n of allNeeds) {
-      const own = `Batch: ${batchOf.get(n.ingredient.id)}`; // listed by itself, under Batch
+      const own = `Batch: ${batchOf.get(n.ingredient.id)}`; // has its own filter
       for (const reason of n.reasons) if (reason !== own) r.add(reason);
     }
     return Array.from(r).sort();
   }, [allNeeds, batchOf]);
 
-  const allFamilies = useMemo(() => {
-    const f = new Set<string>();
-    for (const n of needs) {
-      if (n.ingredient.family) f.add(n.ingredient.family);
-    }
-    return Array.from(f).sort();
-  }, [needs]);
-
   const filteredNeeds = useMemo(() => {
     let list = [...needs];
 
     // Reason filter
-    if (reason !== "all" && batchFilter === null) {
-      list = list.filter((n) => n.reasons.includes(reason));
-    }
-
-    // Family filter
-    if (familyFilter !== "all") {
-      list = list.filter((n) => n.ingredient.family === familyFilter);
+    if (reasonFilter !== "all") {
+      list = list.filter((n) => n.reasons.includes(reasonFilter));
     }
 
     // Supplier filter (status or specific name)
@@ -749,7 +737,7 @@ export function ShoppingClient({
     });
 
     return list;
-  }, [needs, supplierFilter, materialSearch, reason, batchFilter, familyFilter, sortField, sortDir, selectedSuppliers, skippedIds, orderedIds, focusId]);
+  }, [needs, supplierFilter, materialSearch, reasonFilter, sortField, sortDir, selectedSuppliers, skippedIds, orderedIds, focusId]);
 
   const { size: PAGE_SIZE, grid: cardGrid } = usePageSize("shopping", tableRowsPerPage, cards);
   const totalPages = Math.ceil(filteredNeeds.length / PAGE_SIZE);
@@ -1385,19 +1373,16 @@ export function ShoppingClient({
             </select>
           </ToolField>
           <ToolField label="Reason">
-            <select value={reason} onChange={(e) => { setReasonFilter(e.target.value); setPage(1); }}>
+            <select value={reasonFilter} onChange={(e) => { setReasonFilter(e.target.value); setPage(1); }}>
               <option value="all">All</option>
               {allReasons.map((r) => <option key={r} value={r}>{r}</option>)}
-              <optgroup label="Batch">
-                <option value="batch:">Any batch ({batchOf.size})</option>
-                {batches.map((b) => <option key={b} value={`batch:${b}`}>{b} ({[...batchOf.values()].filter((x) => x === b).length})</option>)}
-              </optgroup>
             </select>
           </ToolField>
-          <ToolField label="Family">
-            <select value={familyFilter} onChange={(e) => { setFamilyFilter(e.target.value); setPage(1); }}>
+          <ToolField label="Batch">
+            <select value={batchFilter ? batchChoice : anyBatch ? "any" : "all"} onChange={(e) => { setBatchChoice(e.target.value); setPage(1); }}>
               <option value="all">All</option>
-              {allFamilies.map((f) => <option key={f} value={f}>{labelize(f)}</option>)}
+              <option value="any">Any batch ({batchOf.size})</option>
+              {batches.map((b) => <option key={b} value={`batch:${b}`}>{b} ({[...batchOf.values()].filter((x) => x === b).length})</option>)}
             </select>
           </ToolField>
           {/* The list sorts and selects by its headings; cards have none. */}
