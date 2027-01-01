@@ -1103,6 +1103,8 @@ body.privacy-mode [data-amount] {
 .m-window .ov-card > header { padding: 12px 14px 8px; }
 .m-window .ov-card > header h2 { font-size: 13.5px; }
 .m-window table :is(th, td) { padding-inline: 5px; background: transparent; }
+/* It scrolls beside a long sheet, without a bar down the edge of its boxes. */
+.bench-side { scrollbar-width: none; }
 .bench-side table :is(th, td) { padding-inline: 4px; background: transparent; }
 .bench-side table :is(th, td):first-child { padding-left: 16px; }
 .bench-side table :is(th, td):last-child { padding-right: 16px; }
