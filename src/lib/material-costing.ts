@@ -74,16 +74,14 @@ type Need = { needed: number; ingredient: { stockG: number; owned: boolean } };
 /** Less on the shelf than the batch takes, to the milligram the page shows. */
 export const isShort = (n: Need) => Number(n.needed.toFixed(3)) > Number(n.ingredient.stockG.toFixed(3));
 
-export type ShortfallMark = "available" | "short" | "wishlist" | "order";
+export type ShortfallMark = "short" | "wishlist" | "order";
 
 /**
- * The shortfall box: "order" lists only what is missing, by whether it was ever
- * bought; "have" lists every material, what is there first.
+ * The shortfall box: "order" lists all that is missing, by whether it was ever
+ * bought; "have" lists what is on the shelf but not enough of.
  */
 export function shortfallRows<T extends Need>(needs: T[], view: "have" | "order"): { need: T; mark: ShortfallMark }[] {
-  if (view === "order") return needs.filter(isShort).map((need) => ({ need, mark: need.ingredient.owned ? "order" : "wishlist" }));
-  return [
-    ...needs.filter((n) => !isShort(n)).map((need) => ({ need, mark: "available" as const })),
-    ...needs.filter(isShort).map((need) => ({ need, mark: "short" as const })),
-  ];
+  const short = needs.filter(isShort);
+  if (view === "order") return short.map((need) => ({ need, mark: need.ingredient.owned ? "order" : "wishlist" }));
+  return short.filter((n) => Number(n.ingredient.stockG.toFixed(3)) > 0).map((need) => ({ need, mark: "short" }));
 }

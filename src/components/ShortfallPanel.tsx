@@ -6,20 +6,19 @@ import { grams, n1, shortGrams } from "@/lib/format";
 import { calculateMaterialPurchase, calculateMaterialShortfall, preferredOffer, shortfallRows, type ShortfallMark } from "@/lib/material-costing";
 import { FamilyTile, Icon, type IconName } from "./icons";
 import { MaterialHover } from "./MaterialHover";
-import { Button, Panel, Segmented, TableWrap, Td, Th, Tr } from "./ui";
+import { Button, Empty, Panel, Segmented, TableWrap, Td, Th, Tr } from "./ui";
 
 export type MaterialNeed = { ingredient: Ingredient; needed: number; solutionG: number; hasDilution: boolean };
 
 /** The same icons the shopping list uses for the same things. */
 const MARK: Record<ShortfallMark, { label: string; icon: IconName; colour: string }> = {
-  available: { label: "available", icon: "check", colour: "text-jade" },
   short: { label: "short", icon: "low", colour: "text-warn" },
   wishlist: { label: "wishlist", icon: "wish", colour: "text-dim" },
   order: { label: "to order", icon: "shopping", colour: "text-warn" },
 };
-const VIEWS = { order: ["wishlist", "order"], have: ["available", "short"] } as const;
+const VIEWS = { order: ["wishlist", "order"], have: ["short"] } as const;
 
-/** What a batch takes against the shelf: what to order, or what is there. Shared by the formula and accord pages. */
+/** What a batch takes against the shelf: what to order, or what is there but not enough of. Shared by the formula and accord pages. */
 export function ShortfallPanel({ needs, batchSize, library, linesOf, onNewMaterial, below }: {
   needs: MaterialNeed[];
   batchSize: number;
@@ -27,7 +26,7 @@ export function ShortfallPanel({ needs, batchSize, library, linesOf, onNewMateri
   /** How many lines of the sheet dose a material itself. */
   linesOf: (id: string) => number;
   onNewMaterial?: () => void;
-  /** Under a missing material's name. */
+  /** Under a material's name. */
   below?: (need: MaterialNeed) => ReactNode;
 }) {
   const [view, setView] = useState<"order" | "have">("order");
@@ -51,6 +50,9 @@ export function ShortfallPanel({ needs, batchSize, library, linesOf, onNewMateri
           </span>
         ))}
       </p>
+      {rows.length === 0 ? (
+        <Empty>You have none of the missing materials yet.</Empty>
+      ) : (
       <TableWrap fit>
         <thead>
           <tr>
@@ -79,9 +81,9 @@ export function ShortfallPanel({ needs, batchSize, library, linesOf, onNewMateri
                     <MaterialHover material={s.ingredient} library={library}>{s.ingredient.name}</MaterialHover>
                   </div>
                   {lines > 1 && <div className="text-[11px] text-mute">dosed in {lines} lines</div>}
-                  {mark !== "available" && below?.(s)}
+                  {below?.(s)}
                 </Td>
-                <Td dense align="right" mono className={`whitespace-nowrap ${mark === "available" ? "text-mute" : "text-warn"} ${top}`}>
+                <Td dense align="right" mono className={`whitespace-nowrap text-warn ${top}`}>
                   <div>{grams(s.needed)}</div>
                   {s.hasDilution && (
                     <div className="text-[11px] font-sans text-mute whitespace-normal">
@@ -90,7 +92,12 @@ export function ShortfallPanel({ needs, batchSize, library, linesOf, onNewMateri
                   )}
                 </Td>
                 <Td dense align="right" mono className={`font-medium whitespace-nowrap text-jade ${top}`}>
-                  {view === "have" ? shortGrams(s.ingredient.stockG) : (
+                  {view === "have" ? (
+                    <>
+                      <div>{shortGrams(s.ingredient.stockG)}</div>
+                      <div className="text-[11px] font-sans text-mute">{shortGrams(s.needed - s.ingredient.stockG)} more</div>
+                    </>
+                  ) : (
                     <>
                       <div className="font-semibold">{shortGrams(buyG)}</div>
                       {packs > 0 ? (
@@ -111,6 +118,7 @@ export function ShortfallPanel({ needs, batchSize, library, linesOf, onNewMateri
           })}
         </tbody>
       </TableWrap>
+      )}
     </Panel>
   );
 }
