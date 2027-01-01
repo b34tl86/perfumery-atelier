@@ -1115,7 +1115,10 @@ body.privacy-mode [data-amount] {
 .bench-side tbody:last-child > tr:last-child > td { border-bottom: 0; }
 .bench-side .ov-card > header h2 { font-size: 14.5px; }
 .bench-side .ov-card { border-radius: 24px; }
-[data-scheme="atlas"] :is(.m-box, .m-window, .m-window .ov-card, .bench-side .ov-card, .m-select) { border-radius: 2px; }
+/* A table that ends its box keeps to the box's corners, so a highlighted last row does not square them. */
+.bench-side .ov-card > .pin-table:last-child > [data-table-box] { border-radius: 0 0 23px 23px; }
+.bench-side .ov-card > .pin-table[data-fits]:last-child > [data-table-box] { overflow: clip; }
+[data-scheme="atlas"] :is(.m-box, .m-window, .m-window .ov-card, .bench-side .ov-card, .bench-side .ov-card > .pin-table:last-child > [data-table-box], .m-select) { border-radius: 2px; }
 /* A sheet line: the family's mark, then the name with its note, then its facts. */
 .sheet-line { display: flex; align-items: center; gap: 9px; }
 @media (width >= 40rem) {
