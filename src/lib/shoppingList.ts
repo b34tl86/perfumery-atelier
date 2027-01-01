@@ -32,6 +32,10 @@ export const NOT_PLANNED = { planType: null, planG: null } satisfies Partial<Sho
 export const batchNames = (list: ShoppingList) =>
   [...new Set(Object.values(list).flatMap((l) => l.batch ?? []))].sort((a, b) => a.localeCompare(b, "en", { numeric: true }));
 
+/** Restock and Wishlist are what is still to sort out: a material in a batch has left them. */
+export const listedBesideBatch = (source: string, batch: string | null | undefined) =>
+  !batch || (source !== "restock" && source !== "wishlist");
+
 /** Puts materials in a named batch. One already in a batch stays there until it is received or taken out. */
 export function toBatch(list: ShoppingList, ids: string[], typed: string): { name: string; changes: ShoppingChanges; already: string[] } {
   const clean = typed.trim().replace(/\s+/g, " ");

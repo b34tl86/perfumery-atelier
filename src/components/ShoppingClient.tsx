@@ -49,7 +49,7 @@ import type { BuyRow } from "@/lib/importShopping";
 import { undoDelivery } from "@/app/actions";
 import { ReceiveWindow, type Arriving, type Received } from "./ReceiveWindow";
 import { useShoppingList } from "@/lib/useShoppingList";
-import { afterDelivery, applyChanges, batchNames, dueOn, toBatch, NOT_ORDERED, NOT_PLANNED, undoOf, type ShoppingChanges, type ShoppingLine, type ShoppingList } from "@/lib/shoppingList";
+import { afterDelivery, applyChanges, batchNames, dueOn, listedBesideBatch, toBatch, NOT_ORDERED, NOT_PLANNED, undoOf, type ShoppingChanges, type ShoppingLine, type ShoppingList } from "@/lib/shoppingList";
 
 interface Need {
   ingredient: Ingredient;
@@ -358,7 +358,7 @@ export function ShoppingClient({
       orderedIds: ids("ordered"),
     };
   }, [list, formulas, accords, ingredients]);
-  const [source, setSource] = useState<Source>(focus && !focus.owned ? "wishlist" : "restock");
+  const [source, setSource] = useState<Source>(focus && batchOf.has(focus.id) ? "batch" : focus && !focus.owned ? "wishlist" : "restock");
   const [editingMaterial, setEditingMaterial] = useState<Ingredient | null>(null);
   const [history, setHistory] = useState<Array<{ id: string; label: string; undo: () => void }>>([]);
   const [lastToast, setLastToast] = useState<{ id: string; message: string; /** Left out when an undo was refused. */ undo?: () => void; expiresAt: number } | null>(null);
@@ -608,7 +608,7 @@ export function ShoppingClient({
       if (batch) n.reasons.push(`Batch: ${batch}`);
     }
 
-    return [...acc.values()].filter((n) => (source === "batch" ? batchOf.has(n.ingredient.id) : n.shortfall > 0) && (n.ingredient.id === focusId || !removedIds.has(n.ingredient.id)));
+    return [...acc.values()].filter((n) => listedBesideBatch(source, batchOf.get(n.ingredient.id)) && (source === "batch" ? batchOf.has(n.ingredient.id) : n.shortfall > 0) && (n.ingredient.id === focusId || !removedIds.has(n.ingredient.id)));
   }, [plan, source, focusId, formulas, accords, ingredients, alcoholPricePerG, lowStockFloorG, batchOf, removedIds, orderedIds, list]);
 
   const batches = batchNames(Object.fromEntries([...batchOf.keys()].map((id) => [id, list[id]])));
@@ -640,8 +640,9 @@ export function ShoppingClient({
 
   const total = bySupplier.reduce((s, g) => s + g.lines.reduce((t, l) => t + l.cost, 0), 0);
   const unpriced = bySupplier.reduce((s, g) => s + g.lines.filter((l) => l.cost <= 0).length, 0);
-  const restockCount = toBuyList(ingredients, lowStockFloorG).length;
-  const wishlistCount = live(ingredients).filter((i) => !i.owned).length;
+  const toRestock = toBuyList(ingredients, lowStockFloorG);
+  const wished = live(ingredients).filter((i) => !i.owned);
+  const unbatched = (of: Ingredient[]) => of.filter((i) => !batchOf.has(i.id)).length;
 
   // Supplier filter counts
   const unskippedNeeds = needs.filter((n) => !skippedIds.has(n.ingredient.id));
@@ -1323,13 +1324,14 @@ export function ShoppingClient({
       <section className="ov-card m-section min-w-0" aria-label="Materials to buy">
         <div className="flex flex-wrap items-center justify-between gap-x-5 gap-y-3">
         <div ref={sliding} className="m-seg max-w-full overflow-x-auto" role="group" aria-label="What to list besides the plan">
-          {([["restock", "Restock", restockCount], ["wishlist", "Wishlist", wishlistCount], ["both", "All", restockCount + wishlistCount], ["batch", "Batch", batchOf.size], ["plan", "Plan only", null]] as const).map(([k, label, count]) => (
+          {([["restock", "Restock", unbatched(toRestock)], ["wishlist", "Wishlist", unbatched(wished)], ["both", "All", toRestock.length + wished.length], ["batch", "Batch", batchOf.size], ["plan", "Plan only", null]] as const).map(([k, label, count]) => (
             <button
               key={k}
               type="button"
               aria-pressed={source === k}
               onClick={() => {
                 setSource(k);
+                if (!listedBesideBatch(k, "any")) setBatchChoice("all"); // these two hold nothing that is in a batch
                 setReasonFilter("all"); // the reasons offered change with the list
                 setPage(1);
               }}
@@ -1388,7 +1390,11 @@ export function ShoppingClient({
             </select>
           </ToolField>
           <ToolField label="Batch">
-            <select value={batchFilter ? batchChoice : anyBatch ? "any" : "all"} onChange={(e) => { setBatchChoice(e.target.value); setPage(1); }}>
+            <select value={batchFilter ? batchChoice : anyBatch ? "any" : "all"} onChange={(e) => {
+              setBatchChoice(e.target.value);
+              if (e.target.value !== "all" && !listedBesideBatch(source, "any")) { setSource("batch"); setReasonFilter("all"); }
+              setPage(1);
+            }}>
               <option value="all">All</option>
               <option value="any">Any batch ({batchOf.size})</option>
               {batches.map((b) => <option key={b} value={`batch:${b}`}>{b} ({[...batchOf.values()].filter((x) => x === b).length})</option>)}

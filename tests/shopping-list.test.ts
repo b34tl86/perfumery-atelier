@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { afterDelivery, batchNames, toBatch, applyChanges, dueOn, joinChanges, NOT_ORDERED, undoOf } from "../src/lib/shoppingList";
+import { afterDelivery, batchNames, listedBesideBatch, toBatch, applyChanges, dueOn, joinChanges, NOT_ORDERED, undoOf } from "../src/lib/shoppingList";
 
 const order = { ordered: true, orderedOn: "2026-12-28", orderedG: 50, orderedFrom: "Shop" };
 
@@ -34,6 +34,12 @@ test("a material joins a named batch once: one already in a batch stays where it
   assert.deepEqual([changes, already], [{ b: { batch: "February order" }, c: { batch: "February order" } }, ["a"]]);
   assert.deepEqual(batchNames(applyChanges(list, changes)), ["February order", "January"]);
   assert.deepEqual(applyChanges(applyChanges(list, changes), undoOf(list, changes)).c, list.c);
+});
+
+test("a material in a batch is off Restock and Wishlist, and on every other list", () => {
+  const on = (batch: string | null) => ["restock", "wishlist", "both", "batch", "plan"].filter((s) => listedBesideBatch(s, batch));
+  assert.deepEqual(on("January"), ["both", "batch", "plan"]);
+  assert.deepEqual(on(null), ["restock", "wishlist", "both", "batch", "plan"]);
 });
 
 test("a name typed in other letters joins the batch that is there", () => {
