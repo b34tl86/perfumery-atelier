@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { afterDelivery, IN_BATCH, inBatch, toBatch, applyChanges, dueOn, joinChanges, NOT_ORDERED, undoOf } from "../src/lib/shoppingList";
+import { afterDelivery, batchNames, toBatch, applyChanges, dueOn, joinChanges, NOT_ORDERED, undoOf } from "../src/lib/shoppingList";
 
 const order = { ordered: true, orderedOn: "2026-12-28", orderedG: 50, orderedFrom: "Shop" };
 
@@ -27,20 +27,25 @@ test("the expected day is the order day plus the lead time of the supplier it wa
   assert.equal(dueOn(order, [{ name: "Shop", pricePerG: 1 }]), null);
 });
 
-test("a tag puts a material in the batch without typing grams, and Undo takes it out", () => {
-  const list = applyChanges({}, { typed: { planType: "material", planG: 20 }, f: { planType: "formula", planG: 50 } });
-  const tag = toBatch(list, ["typed", "low"]);
-  assert.deepEqual(tag, { low: IN_BATCH }, "one picked with its own grams keeps them");
-  const tagged = applyChanges(list, tag);
-  assert.deepEqual(Object.keys(tagged).filter((id) => inBatch(tagged[id])), ["typed", "low"], "a formula in the plan is not a material in the batch");
-  assert.equal(inBatch(undefined), false);
-  assert.equal(inBatch(applyChanges(tagged, undoOf(list, tag)).low), false);
+test("a material joins a named batch once: one already in a batch stays where it is", () => {
+  const list = applyChanges({}, { a: { batch: "January" }, c: { planType: "material", planG: 20 } });
+  const { name, changes, already } = toBatch(list, ["a", "b", "c"], "  February   order ");
+  assert.equal(name, "February order");
+  assert.deepEqual([changes, already], [{ b: { batch: "February order" }, c: { batch: "February order" } }, ["a"]]);
+  assert.deepEqual(batchNames(applyChanges(list, changes)), ["February order", "January"]);
+  assert.deepEqual(applyChanges(applyChanges(list, changes), undoOf(list, changes)).c, list.c);
 });
 
-test("a tagged material that arrives short stays tagged, with no grams added to its need", () => {
-  const line = applyChanges({}, { a: { ...IN_BATCH, ordered: true, orderedG: 100 } }).a;
-  const left = applyChanges({ a: line }, { a: afterDelivery(line, { expectedG: 100, grams: 40, keepRest: true, supplier: null }) }).a;
-  assert.deepEqual([left.orderedG, left.planG, inBatch(left)], [60, null, true]);
-  const all = applyChanges({ a: line }, { a: afterDelivery(line, { expectedG: 100, grams: 100, keepRest: true, supplier: null }) }).a;
-  assert.equal(inBatch(all), false, "bought, so out of the batch");
+test("a name typed in other letters joins the batch that is there", () => {
+  const list = applyChanges({}, { a: { batch: "January" } });
+  assert.deepEqual(toBatch(list, ["b"], "january"), { name: "January", changes: { b: { batch: "January" } }, already: [] });
+});
+
+test("a material leaves its batch once received, and can be added again; short, it stays", () => {
+  const line = applyChanges({}, { a: { ...order, orderedG: 100, batch: "January" } });
+  const got = (grams: number, keepRest = true) => applyChanges(line, { a: afterDelivery(line.a, { expectedG: 100, grams, keepRest, supplier: null }) });
+  assert.equal(got(40).a.batch, "January");
+  assert.equal(got(40, false).a.batch, null);
+  assert.equal(got(100).a.batch, null);
+  assert.deepEqual(toBatch(got(100), ["a"], "February").already, []);
 });

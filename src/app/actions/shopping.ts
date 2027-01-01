@@ -20,6 +20,7 @@ const Changes = z.record(
     supplier: z.string().max(200).nullable(),
     skipped: z.boolean(),
     removed: z.boolean(),
+    batch: z.string().trim().min(1).max(60).nullable(),
   }).partial(),
 );
 
