@@ -1321,7 +1321,8 @@ export function ShoppingClient({
 
       {/* ── Materials order list ── */}
       <section className="ov-card m-section min-w-0" aria-label="Materials to buy">
-        <div ref={sliding} className="m-seg max-w-full self-start overflow-x-auto" role="group" aria-label="What to list besides the plan">
+        <div className="flex flex-wrap items-center justify-between gap-x-5 gap-y-3">
+        <div ref={sliding} className="m-seg max-w-full overflow-x-auto" role="group" aria-label="What to list besides the plan">
           {([["restock", "Restock", restockCount], ["wishlist", "Wishlist", wishlistCount], ["both", "All", restockCount + wishlistCount], ["batch", "Batch", batchOf.size], ["plan", "Plan only", null]] as const).map(([k, label, count]) => (
             <button
               key={k}
@@ -1337,6 +1338,14 @@ export function ShoppingClient({
               {label}{count !== null && <span className="num ml-1.5 text-[11px] text-mute">{count}</span>}
             </button>
           ))}
+        </div>
+        {!cards && (
+          <ul aria-label="What the status icons mean" className="flex flex-wrap gap-x-5 gap-y-2 text-[12.5px] text-dim">
+            {(Object.keys(STATUS) as Status[]).map((s) => (
+              <li key={s} className="flex items-center gap-2"><StatusIcon status={s} />{s}</li>
+            ))}
+          </ul>
+        )}
         </div>
         <div className="m-toolbar">
           <ToolField label="Search" className="min-w-[170px] flex-1">
@@ -1500,12 +1509,6 @@ export function ShoppingClient({
             ))}
           </ul>
         ) : (
-          <>
-          <ul aria-label="What the status icons mean" className="mb-2 flex flex-wrap gap-x-5 gap-y-2 text-[12.5px] text-dim">
-            {(Object.keys(STATUS) as Status[]).map((s) => (
-              <li key={s} className="flex items-center gap-2"><StatusIcon status={s} />{s}</li>
-            ))}
-          </ul>
           <TableWrap columns="shopping" fit tableClassName="!min-w-[960px]">
             <thead>
               <tr>
@@ -1599,7 +1602,6 @@ export function ShoppingClient({
               ))}
             </tbody>
           </TableWrap>
-          </>
         )}
         </PinBar>
 
