@@ -1108,6 +1108,8 @@ body.privacy-mode [data-amount] {
 .bench-side table :is(th, td) { padding-inline: 4px; background: transparent; }
 .bench-side table :is(th, td):first-child { padding-left: 16px; }
 .bench-side table :is(th, td):last-child { padding-right: 16px; }
+/* The box ends here, so its last row needs no line under it. */
+.bench-side tbody:last-child > tr:last-child > td { border-bottom: 0; }
 .bench-side .ov-card > header h2 { font-size: 14.5px; }
 .bench-side .ov-card { border-radius: 24px; }
 [data-scheme="atlas"] :is(.m-box, .m-window, .m-window .ov-card, .bench-side .ov-card, .m-select) { border-radius: 2px; }
