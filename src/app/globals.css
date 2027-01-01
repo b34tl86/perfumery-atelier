@@ -816,6 +816,9 @@ body.privacy-mode [data-amount] {
   .sheet .sheet-share {
     display: none;
   }
+  .sheet .sheet-abs {
+    display: none;
+  }
 
   /* A comment takes a row of its own, so only a line that has one shows it. */
   .sheet .sheet-comment {

@@ -967,6 +967,9 @@ export function AccordBench({
                         </button>
                       </div>
                     </Th>
+                    <Th dense className="sheet-abs hidden sm:table-cell whitespace-nowrap" align="right">
+                      <span title="Absolute % of neat aromatic material in the total accord (after dilution)">% Abs</span>
+                    </Th>
                     <Th dense className="sheet-share">Share</Th>
                     <Th dense align="right" className="sheet-weigh whitespace-nowrap">
                       <div className="flex items-center justify-end gap-1.5">
@@ -1028,6 +1031,11 @@ export function AccordBench({
                     const share = matchedParts > 0 ? (c.parts || 0) / matchedParts : 0;
                     const batchFactor = totalParts > 0 ? batchSize / totalParts : 0;
                     const cost = matched.reduce((sum, l) => sum + l.cost, 0) * share * batchFactor;
+                    const neatParts =
+                      c.kind === "accord"
+                        ? matched.reduce((sum, l) => sum + l.parts * share * (l.dilution / 100), 0)
+                        : (c.parts || 0) * ((c.dilution ?? ing?.dilution ?? 100) / 100);
+                    const absPct = totalParts > 0 ? (neatParts / totalParts) * 100 : 0;
                     return (
                       <Fragment key={`frag-${c.refId}-${idx}`}>
                         <Tr key={`${c.refId}-${idx}`} className={selecting ? "select-none" : undefined}>
@@ -1119,6 +1127,9 @@ export function AccordBench({
                             )}
                           </Td>
                           <Td dense className="sheet-pct" align="right" mono>{n2(pct)}</Td>
+                          <Td dense className="sheet-abs hidden sm:table-cell whitespace-nowrap text-dim" align="right" mono>
+                            <span title="Neat aromatic % of total accord">{n2(absPct)}</span>
+                          </Td>
                           <Td dense className="sheet-share w-24">
                             <Meter value={pct} max={maxPct} fill={ing && `var(--color-fam-${ing.family}, var(--color-dim))`} />
                           </Td>
@@ -1188,6 +1199,7 @@ export function AccordBench({
                                   <Td dense align="right" mono className="sheet-parts text-mute">{n2(subLine.parts * share)}</Td>
                                   <Td dense align="right" mono className="sheet-dil text-mute">{subLine.dilution === 100 ? "Neat" : `${subLine.dilution}%`}</Td>
                                   <Td dense align="right" mono className="sheet-pct text-mute">{n2(subLine.pct * share)}</Td>
+                                  <Td dense align="right" mono className="sheet-abs hidden sm:table-cell whitespace-nowrap text-mute">{n2(totalParts > 0 ? ((subLine.parts * share * (subLine.dilution / 100)) / totalParts) * 100 : 0)}</Td>
                                   <Td dense className="sheet-share" />
                                   <Td dense align="right" mono className="sheet-weigh whitespace-nowrap text-mute">{grams(subG)}</Td>
                                   <Td dense align="right" mono className="sheet-cost whitespace-nowrap text-mute">{costMoney(subLine.cost * share * batchFactor, unpricedCount([subLine]))}</Td>
@@ -1198,7 +1210,7 @@ export function AccordBench({
                             })
                           ) : (
                             <Tr className="sheet-sub bg-ink-900/30">
-                              <td colSpan={selecting ? 10 : 9} className="sheet-note px-3 py-2 pl-10 text-[11px] text-mute italic">
+                              <td colSpan={selecting ? 11 : 10} className="sheet-note px-3 py-2 pl-10 text-[11px] text-mute italic">
                                 No ingredients found in this accord.
                               </td>
                             </Tr>
@@ -1213,6 +1225,9 @@ export function AccordBench({
                     <Td dense className="sheet-parts" align="right" mono>{n2(totalParts)}</Td>
                     <Td dense className="sheet-dil" />
                     <Td dense className="sheet-pct" align="right" mono>100.00</Td>
+                    <Td dense className="sheet-abs hidden sm:table-cell whitespace-nowrap text-dim" align="right" mono>
+                      {n2(analysis.totalParts > 0 ? (analysis.totalNeatParts / analysis.totalParts) * 100 : 0)}
+                    </Td>
                     <Td dense className="sheet-share" />
                     <Td dense align="right" mono className="sheet-weigh whitespace-nowrap font-medium text-bright">{grams(batchSize)}</Td>
                     <Td dense className="sheet-cost whitespace-nowrap" align="right" mono>

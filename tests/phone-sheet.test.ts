@@ -7,7 +7,7 @@ const read = (...p: string[]) => fs.readFileSync(path.join(__dirname, "..", "src
 const css = read("app", "globals.css");
 const phone = css.slice(css.indexOf("/* ── Stacked sheet"));
 
-const CELLS = ["sheet-name", "sheet-parts", "sheet-dil", "sheet-pct", "sheet-share", "sheet-weigh", "sheet-cost", "sheet-comment", "sheet-actions"];
+const CELLS = ["sheet-name", "sheet-parts", "sheet-dil", "sheet-pct", "sheet-abs", "sheet-share", "sheet-weigh", "sheet-cost", "sheet-comment", "sheet-actions"];
 
 for (const file of ["FormulaBench.tsx", "AccordBench.tsx"]) {
   test(`${file}: the composition sheet stacks on a phone`, () => {
