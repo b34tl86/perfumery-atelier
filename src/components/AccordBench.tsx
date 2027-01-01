@@ -13,10 +13,11 @@ import { costNote, ifraStatus, unpricedCount } from "@/lib/formulaHealth";
 import { useBenchPrefs, useCan } from "./bench-prefs";
 import { BrandPrintHead } from "./BrandPrintHead";
 import { MaterialHover } from "./MaterialHover";
+import { ShortfallPanel } from "./ShortfallPanel";
 import { FamilyTile } from "./icons";
 import { MaterialModal } from "./MaterialModal";
 import { AttachmentPanel } from "./AttachmentPanel";
-import { calculateMaterialPurchase, calculateMaterialShortfall } from "@/lib/material-costing";
+import { isShort } from "@/lib/material-costing";
 import { ComponentPicker } from "./ComponentPicker";
 import { useOpenedVersion } from "./useOpenedVersion";
 import { SheetControls } from "./SheetControls";
@@ -47,7 +48,7 @@ import {
   NumberInput,
 } from "./ui";
 import { PinBar } from "./PinBar";
-import { STATUSES, grams, shortGrams, labelize, n1, n2 } from "@/lib/format";
+import { STATUSES, grams, labelize, n1, n2 } from "@/lib/format";
 import { costMoney } from "@/lib/currency";
 
 /**
@@ -530,9 +531,8 @@ export function AccordBench({
       });
     }
   }
-  const shortages = Array.from(neededByIng.values()).filter(
-    (s) => s.needed > s.ingredient.stockG,
-  );
+  const needs = Array.from(neededByIng.values());
+  const shortages = needs.filter(isShort);
 
   /** What the sheet says to weigh, in sheet order, at the current batch size. */
   const weighLines: WeighLine[] = components.map((c, idx) => {
@@ -1397,100 +1397,33 @@ export function AccordBench({
           />
 
           {shortages.length > 0 && (
-            <Panel
-              title={`Stock shortfall for a ${n1(batchSize)} g batch`}
-              right={
-                canEditMaterials && (
-                  <Button type="button" onClick={() => setCreateMaterialOpen(true)}>
-                    + New Material
-                  </Button>
-                )
-              }
-            >
-              <TableWrap fit>
-                <thead>
-                  <tr>
-                    <Th dense>Material</Th>
-                    <Th dense align="right">Need</Th>
-                    <Th dense align="right">Have</Th>
-                    <Th dense align="right">Order</Th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {shortages.map((s) => {
-                    const isDirect = components.some(c => c.kind === "ingredient" && c.refId === s.ingredient.id);
-                    const directDoseCount = components.filter(c => c.kind === "ingredient" && c.refId === s.ingredient.id).length;
-                    const isIndirect = analysis.lines.some(l => l.ingredient.id === s.ingredient.id && l.via.length > 0);
-                    const shortfallG = calculateMaterialShortfall({
-                      requiredG: s.needed,
-                      stockG: s.ingredient.stockG,
-                      reorderG: s.ingredient.reorderG ?? 0,
-                      owned: s.ingredient.owned,
-                    });
-                    const offer = s.ingredient.suppliers.find((o) => o.preferred) ?? s.ingredient.suppliers[0];
-                    const { buyG, packs } = calculateMaterialPurchase(shortfallG, offer, s.ingredient.pricePerG);
-                    return (
-                      <Tr key={s.ingredient.id}>
-                        <Td dense className="text-bright">
-                          <div>
-                            <MaterialHover material={s.ingredient} library={ingredients}>
-                              {s.ingredient.name}
-                            </MaterialHover>
-                          </div>
-                          {directDoseCount > 1 && (
-                            <div className="text-[11px] text-mute">
-                              dosed in {directDoseCount} lines
-                            </div>
-                          )}
-                          {/* The accord keeps its alternatives, under the material they would replace. */}
-                          <div className="mt-1 whitespace-normal">
-                            <Substitutes
-                              target={s.ingredient}
-                              library={ingredients}
-                              neededG={s.needed}
-                              onSwap={
-                                isDirect && canEdit
-                                  ? (replacementId) =>
-                                      swapMaterial(s.ingredient.id, replacementId)
-                                  : undefined
-                              }
-                            />
-                            {isIndirect && (
-                              <p className="mt-1 text-[11px] text-mute">
-                                dosed through accords — swap it in the accord
-                              </p>
-                            )}
-                          </div>
-                        </Td>
-                        <Td dense align="right" mono className="text-warn whitespace-nowrap align-top">
-                          <div>{grams(s.needed)}</div>
-                          {s.hasDilution && (
-                            <div className="text-[11px] font-sans text-mute whitespace-normal">
-                              neat ({shortGrams(s.solutionG)} sol.)
-                            </div>
-                          )}
-                        </Td>
-                        <Td dense align="right" mono className="text-mute whitespace-nowrap align-top">
-                          {shortGrams(s.ingredient.stockG)}
-                        </Td>
-                        <Td dense align="right" mono className="text-jade font-medium whitespace-nowrap align-top">
-                          <div className="font-semibold">{shortGrams(buyG)}</div>
-                          {packs > 0 ? (
-                            <div className="text-[11px] font-sans text-mute">
-                              {packs} pk ({offer?.packSizeG}g)
-                            </div>
-                          ) : s.ingredient.reorderG > 0 && buyG < s.ingredient.reorderG ? (
-                            <div className="text-[11px] font-sans text-mute">
-                              min {shortGrams(s.ingredient.reorderG)}
-                            </div>
-                          ) : null}
-                        </Td>
-                      </Tr>
-                    );
-                  })}
-                </tbody>
-              </TableWrap>
-            </Panel>
+            <ShortfallPanel
+              needs={needs}
+              batchSize={batchSize}
+              library={ingredients}
+              linesOf={(id) => components.filter((c) => c.kind === "ingredient" && c.refId === id).length}
+              onNewMaterial={canEditMaterials ? () => setCreateMaterialOpen(true) : undefined}
+              below={({ ingredient, needed }) => (
+                /* The accord keeps its alternatives, under the material they would replace. */
+                <div className="mt-1 whitespace-normal">
+                  <Substitutes
+                    target={ingredient}
+                    library={ingredients}
+                    neededG={needed}
+                    onSwap={
+                      canEdit && components.some((c) => c.kind === "ingredient" && c.refId === ingredient.id)
+                        ? (replacementId) => swapMaterial(ingredient.id, replacementId)
+                        : undefined
+                    }
+                  />
+                  {analysis.lines.some((l) => l.ingredient.id === ingredient.id && l.via.length > 0) && (
+                    <p className="mt-1 text-[11px] text-mute">
+                      dosed through accords — swap it in the accord
+                    </p>
+                  )}
+                </div>
+              )}
+            />
           )}
 
           {analysis.unresolved.length > 0 && (

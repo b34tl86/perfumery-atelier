@@ -43,7 +43,8 @@ export type IconName =
   | "low"
   | "waiting"
   | "wish"
-  | "skipped";
+  | "skipped"
+  | "check";
 
 export function Icon({ name, ...rest }: { name: IconName } & SVGProps<SVGSVGElement>) {
   const p = { ...base, ...rest };
@@ -206,6 +207,12 @@ export function Icon({ name, ...rest }: { name: IconName } & SVGProps<SVGSVGElem
       return (
         <svg {...p}>
           <path d="M12 5v14M6 13l6 6 6-6" />
+        </svg>
+      );
+    case "check":
+      return (
+        <svg {...p}>
+          <path d="m5 12.5 4.5 4.5L19 7.5" />
         </svg>
       );
     case "ordered":

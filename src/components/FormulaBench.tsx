@@ -7,11 +7,12 @@ import { analyseFormula, scaleToMass } from "@/lib/calc";
 import { addMaterialDilution, branchFormula, saveFormula, createQuickIngredient, convertFormulaToAccord } from "@/app/actions";
 import { AutoFillReview } from "./AutoFillReview";
 import { FormulaVisuals, OdourProfile } from "./FormulaVisuals";
-import { calculateMaterialPurchase, calculateMaterialShortfall } from "@/lib/material-costing";
+import { isShort } from "@/lib/material-costing";
 import { WeighMode, type WeighLine } from "./WeighMode";
 import { useBenchPrefs, useCan } from "./bench-prefs";
 import { BrandPrintHead } from "./BrandPrintHead";
 import { MaterialHover } from "./MaterialHover";
+import { ShortfallPanel } from "./ShortfallPanel";
 import { FamilyTile } from "./icons";
 import { MaterialModal } from "./MaterialModal";
 import { PutBackButton } from "./PutBackButton";
@@ -56,7 +57,7 @@ import {
   NumberInput,
 } from "./ui";
 import { PinBar } from "./PinBar";
-import { STATUSES, grams, shortGrams, labelize, n1, n2 } from "@/lib/format";
+import { STATUSES, grams, labelize, n1, n2 } from "@/lib/format";
 import { costMoney, money } from "@/lib/currency";
 
 /**
@@ -666,9 +667,8 @@ export function FormulaBench({
       });
     }
   }
-  const shortages = Array.from(neededByIng.values()).filter(
-    (s) => Number(s.needed.toFixed(3)) > Number(s.ingredient.stockG.toFixed(3)),
-  );
+  const needs = Array.from(neededByIng.values());
+  const shortages = needs.filter(isShort);
 
   /** What the sheet says to weigh, in sheet order, at the current batch size. */
   const weighLines: WeighLine[] = components.map((c, idx) => {
@@ -1908,81 +1908,13 @@ export function FormulaBench({
           />
 
           {shortages.length > 0 && (
-            <Panel
-              title={`Stock shortfall for a ${n1(batchSize)} g batch`}
-              right={
-                canEditMaterials && (
-                  <Button type="button" onClick={() => setCreateMaterialOpen(true)}>
-                    + New Material
-                  </Button>
-                )
-              }
-            >
-              <TableWrap fit>
-                <thead>
-                  <tr>
-                    <Th dense>Material</Th>
-                    <Th dense align="right">Need</Th>
-                    <Th dense align="right">Have</Th>
-                    <Th dense align="right">Order</Th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {shortages.map((s) => {
-                    const isDirect = components.some(c => c.kind === "ingredient" && c.refId === s.ingredient.id);
-                    const directDoseCount = components.filter(c => c.kind === "ingredient" && c.refId === s.ingredient.id).length;
-                    const shortfallG = calculateMaterialShortfall({
-                      requiredG: s.needed,
-                      stockG: s.ingredient.stockG,
-                      reorderG: s.ingredient.reorderG ?? 0,
-                      owned: s.ingredient.owned,
-                    });
-                    const offer = s.ingredient.suppliers.find((o) => o.preferred) ?? s.ingredient.suppliers[0];
-                    const { buyG, packs } = calculateMaterialPurchase(shortfallG, offer, s.ingredient.pricePerG);
-                    return (
-                      <Tr key={s.ingredient.id}>
-                        <Td dense className="text-bright">
-                          <div className="flex items-center gap-2">
-                            <FamilyTile family={s.ingredient.family} size="sm" />
-                            <MaterialHover material={s.ingredient} library={ingredients}>
-                              {s.ingredient.name}
-                            </MaterialHover>
-                          </div>
-                          {directDoseCount > 1 && (
-                            <div className="text-[11px] text-mute">
-                              dosed in {directDoseCount} lines
-                            </div>
-                          )}
-                        </Td>
-                        <Td dense align="right" mono className="text-warn whitespace-nowrap">
-                          <div>{grams(s.needed)}</div>
-                          {s.hasDilution && (
-                            <div className="text-[11px] font-sans text-mute whitespace-normal">
-                              neat ({shortGrams(s.solutionG)} sol.)
-                            </div>
-                          )}
-                        </Td>
-                        <Td dense align="right" mono className="text-mute whitespace-nowrap">
-                          {shortGrams(s.ingredient.stockG)}
-                        </Td>
-                        <Td dense align="right" mono className="text-jade font-medium whitespace-nowrap">
-                          <div className="font-semibold">{shortGrams(buyG)}</div>
-                          {packs > 0 ? (
-                            <div className="text-[11px] font-sans text-mute">
-                              {packs} pk ({offer?.packSizeG}g)
-                            </div>
-                          ) : s.ingredient.reorderG > 0 && buyG < s.ingredient.reorderG ? (
-                            <div className="text-[11px] font-sans text-mute">
-                              min {shortGrams(s.ingredient.reorderG)}
-                            </div>
-                          ) : null}
-                        </Td>
-                      </Tr>
-                    );
-                  })}
-                </tbody>
-              </TableWrap>
-            </Panel>
+            <ShortfallPanel
+              needs={needs}
+              batchSize={batchSize}
+              library={ingredients}
+              linesOf={(id) => components.filter((c) => c.kind === "ingredient" && c.refId === id).length}
+              onNewMaterial={canEditMaterials ? () => setCreateMaterialOpen(true) : undefined}
+            />
           )}
 
           {analysis.unresolved.length > 0 && (
