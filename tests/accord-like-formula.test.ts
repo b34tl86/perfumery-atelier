@@ -1,3 +1,4 @@
+import { shortGrams } from "../src/lib/format";
 import assert from "node:assert/strict";
 import test from "node:test";
 import fs from "node:fs";
@@ -26,8 +27,17 @@ test("the right-hand column holds the same panels in the same order", () => {
     assert.ok(at.every((i) => i > 0) && at.every((i, k) => k === 0 || at[k - 1] < i), `${name}: IFRA, evaluations, documents, shortfall`);
   }
   assert.ok(accord.includes('<AttachmentPanel parentType="accord" parentId={accord.id} asPanel compact />'));
-  assert.ok(accord.includes('<Th dense align="right">Order Qty</Th>') && accord.includes("+ New Material"), "the same shortfall table");
+  assert.ok(accord.includes('<Th dense align="right">Order</Th>') && accord.includes("+ New Material"), "the same shortfall table");
   assert.ok(accord.includes("<Substitutes"), "and the accord keeps its alternatives");
+});
+
+test("the shortfall table fits its narrow box", () => {
+  assert.deepEqual([50, 0, 12.345, 0.1 + 0.2, 1000, NaN].map(shortGrams), ["50 g", "0 g", "12.345 g", "0.3 g", "1000 g", "—"]);
+  for (const [name, src] of [["formula", formula], ["accord", accord]] as const) {
+    const table = src.slice(src.indexOf("Stock shortfall for a"), src.indexOf("</TableWrap>", src.indexOf("Stock shortfall for a")));
+    assert.ok(table.includes("{shortGrams(s.ingredient.stockG)}") && table.includes("{shortGrams(buyG)}"), `${name}: no empty decimals`);
+    assert.ok(/whitespace-normal">\s*neat \(/.test(table), `${name}: the neat note wraps`);
+  }
 });
 
 test("the accord's details scroll inside their card instead of being cut off", () => {

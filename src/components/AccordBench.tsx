@@ -47,7 +47,7 @@ import {
   NumberInput,
 } from "./ui";
 import { PinBar } from "./PinBar";
-import { STATUSES, grams, labelize, n1, n2 } from "@/lib/format";
+import { STATUSES, grams, shortGrams, labelize, n1, n2 } from "@/lib/format";
 import { costMoney } from "@/lib/currency";
 
 /**
@@ -1413,7 +1413,7 @@ export function AccordBench({
                     <Th dense>Material</Th>
                     <Th dense align="right">Need</Th>
                     <Th dense align="right">Have</Th>
-                    <Th dense align="right">Order Qty</Th>
+                    <Th dense align="right">Order</Th>
                   </tr>
                 </thead>
                 <tbody>
@@ -1465,23 +1465,23 @@ export function AccordBench({
                         <Td dense align="right" mono className="text-warn whitespace-nowrap align-top">
                           <div>{grams(s.needed)}</div>
                           {s.hasDilution && (
-                            <div className="text-[11px] font-sans text-mute">
-                              neat ({grams(s.solutionG)} sol.)
+                            <div className="text-[11px] font-sans text-mute whitespace-normal">
+                              neat ({shortGrams(s.solutionG)} sol.)
                             </div>
                           )}
                         </Td>
                         <Td dense align="right" mono className="text-mute whitespace-nowrap align-top">
-                          {grams(s.ingredient.stockG)}
+                          {shortGrams(s.ingredient.stockG)}
                         </Td>
                         <Td dense align="right" mono className="text-jade font-medium whitespace-nowrap align-top">
-                          <div className="font-semibold">{grams(buyG)}</div>
+                          <div className="font-semibold">{shortGrams(buyG)}</div>
                           {packs > 0 ? (
                             <div className="text-[11px] font-sans text-mute">
                               {packs} pk ({offer?.packSizeG}g)
                             </div>
                           ) : s.ingredient.reorderG > 0 && buyG < s.ingredient.reorderG ? (
                             <div className="text-[11px] font-sans text-mute">
-                              min {grams(s.ingredient.reorderG)}
+                              min {shortGrams(s.ingredient.reorderG)}
                             </div>
                           ) : null}
                         </Td>

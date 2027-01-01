@@ -45,6 +45,9 @@ export const grams = (v: number, decimals = 3) => {
   return `${v.toFixed(decimals)} g`;
 };
 
+/** As grams, without decimals that say nothing: "50 g", "12.345 g". For narrow tables. */
+export const shortGrams = (v: number) => (Number.isFinite(v) ? `${Number(v.toFixed(3))} g` : "—");
+
 export const labelize = (s: string) =>
   s.replace(/-/g, " ").replace(/\b\w/g, (c) => c.toUpperCase());
 
