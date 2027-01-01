@@ -30,5 +30,5 @@ test("retyping a dilution still holds the neat amount", () => {
 
 test("a planned item stays while its amount is retyped; only its × takes it out", () => {
   const src = fs.readFileSync(path.join(dir, "ShoppingClient.tsx"), "utf8");
-  assert.match(src, /const plannedIds = new Set\(Object\.keys\(plan\)\);/);
+  assert.match(src, /const plannedIds = new Set\(Object\.keys\(plan\)\.filter\(\(id\) => list\[id\]\.planG !== null\)\);/, "an emptied box is 0 and stays; only a tag has no grams");
 });

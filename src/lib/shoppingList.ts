@@ -26,6 +26,12 @@ const NOTHING: ShoppingLine = {
 };
 export const NOT_ORDERED = { ordered: false, orderedOn: null, orderedG: null, orderedFrom: null } satisfies Partial<ShoppingLine>;
 export const NOT_PLANNED = { planType: null, planG: null } satisfies Partial<ShoppingLine>;
+/** Tagged to buy in this batch: in the plan with no grams typed, so what the list already says is bought. */
+export const IN_BATCH = { planType: "material", planG: null } satisfies Partial<ShoppingLine>;
+export const inBatch = (line: ShoppingLine | undefined) => line?.planType === "material";
+/** Tags these materials. One already in the batch keeps the grams typed for it. */
+export const toBatch = (list: ShoppingList, ids: string[]): ShoppingChanges =>
+  Object.fromEntries(ids.filter((id) => !inBatch(list[id])).map((id) => [id, IN_BATCH]));
 
 export const applyChanges = (list: ShoppingList, changes: ShoppingChanges): ShoppingList => ({
   ...list,
@@ -49,10 +55,10 @@ export const joinChanges = (first: ShoppingChanges, later: ShoppingChanges): Sho
 
 /** The line once a delivery is in: off the order when all of it came, else on order for what is missing. */
 export function afterDelivery(line: ShoppingLine | undefined, d: { expectedG: number; grams: number; keepRest: boolean; supplier: string | null }): Partial<ShoppingLine> {
-  const { planType, orderedOn, orderedFrom } = line ?? NOTHING;
+  const { planType, planG, orderedOn, orderedFrom } = line ?? NOTHING;
   const rest = Number((d.expectedG - d.grams).toFixed(3));
   if (!d.keepRest || rest < 0.005) return { ...NOT_ORDERED, ...(planType === "material" ? NOT_PLANNED : {}) };
-  return { ordered: true, orderedG: rest, orderedOn, orderedFrom: orderedFrom ?? d.supplier, ...(planType === "material" ? { planG: rest } : {}) };
+  return { ordered: true, orderedG: rest, orderedOn, orderedFrom: orderedFrom ?? d.supplier, ...(planType === "material" && planG !== null ? { planG: rest } : {}) };
 }
 
 /** The day an order should arrive, or null when its day or the supplier's lead time is not known. */
