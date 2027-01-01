@@ -31,6 +31,12 @@ test("the right-hand column holds the same panels in the same order", () => {
   assert.ok(accord.includes("<Substitutes"), "and the accord keeps its alternatives");
 });
 
+test("a row's absolute share uses the dilution the total uses", () => {
+  for (const [name, src] of [["formula", formula], ["accord", accord]] as const) {
+    assert.ok(src.includes(": (c.parts || 0) * ((c.dilution ?? ing?.dilution ?? 100) / 100);"), `${name}: a line without its own dilution has its material's`);
+  }
+});
+
 test("the shortfall table fits its narrow box", () => {
   assert.deepEqual([50, 0, 12.345, 0.1 + 0.2, 1000, NaN].map(shortGrams), ["50 g", "0 g", "12.345 g", "0.3 g", "1000 g", "—"]);
   const table = read("ShortfallPanel.tsx");

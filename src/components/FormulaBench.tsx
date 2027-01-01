@@ -1253,6 +1253,9 @@ export function FormulaBench({
                         </button>
                       </div>
                     </Th>
+                    <Th align="right" dense className="sheet-abs hidden sm:table-cell w-14 sm:w-16 shrink-0 whitespace-nowrap">
+                      <span title="Absolute % of neat aromatic material in the total formula (after dilution)">% Abs</span>
+                    </Th>
                     <Th dense className="sheet-share hidden lg:table-cell w-16 xl:w-20 2xl:w-24 shrink-0">Share</Th>
                     <Th align="right" dense className="sheet-weigh w-16 sm:w-20 shrink-0 whitespace-nowrap">
                       <div className="flex items-center justify-end gap-1.5">
@@ -1326,6 +1329,11 @@ export function FormulaBench({
                     const share = matchedParts > 0 ? (c.parts || 0) / matchedParts : 0;
                     const batchFactor = totalParts > 0 ? batchSize / totalParts : 0;
                     const cost = matched.reduce((sum, l) => sum + l.cost, 0) * share * batchFactor;
+                    const neatParts =
+                      c.kind === "accord"
+                        ? matched.reduce((sum, l) => sum + l.parts * share * (l.dilution / 100), 0)
+                        : (c.parts || 0) * ((c.dilution ?? ing?.dilution ?? 100) / 100);
+                    const absPct = totalParts > 0 ? (neatParts / totalParts) * 100 : 0;
                     const diff = diffMode ? componentDiffMap.get(`${c.kind}-${c.refId}`) : undefined;
 
                     return (
@@ -1511,6 +1519,9 @@ export function FormulaBench({
                               </div>
                             )}
                           </Td>
+                          <Td align="right" mono dense className="sheet-abs hidden sm:table-cell w-14 sm:w-16 shrink-0 whitespace-nowrap text-dim">
+                            <span title="Neat aromatic % of total formula">{n2(absPct)}</span>
+                          </Td>
                           <Td dense className="sheet-share hidden lg:table-cell w-16 xl:w-20 2xl:w-24 shrink-0">
                             <Meter value={pct} max={maxPct} fill={ing && `var(--color-fam-${ing.family}, var(--color-dim))`} />
                           </Td>
@@ -1593,6 +1604,7 @@ export function FormulaBench({
                                   <Td align="right" mono dense className="sheet-parts text-mute w-16 sm:w-20 shrink-0">{n2(subLine.parts * share)}</Td>
                                   <Td align="right" mono dense className="sheet-dil text-mute w-16 sm:w-20 shrink-0">{subLine.dilution === 100 ? "Neat" : `${subLine.dilution}%`}</Td>
                                   <Td align="right" mono dense className="sheet-pct hidden sm:table-cell text-mute whitespace-nowrap w-14 sm:w-16 shrink-0">{n2(subLine.pct * share)}</Td>
+                                  <Td align="right" mono dense className="sheet-abs hidden sm:table-cell text-mute whitespace-nowrap w-14 sm:w-16 shrink-0">{n2(totalParts > 0 ? ((subLine.parts * share * (subLine.dilution / 100)) / totalParts) * 100 : 0)}</Td>
                                   <Td dense className="sheet-share hidden lg:table-cell w-16 xl:w-20 2xl:w-24 shrink-0" />
                                   <Td align="right" mono dense className="sheet-weigh text-mute whitespace-nowrap w-16 sm:w-20 shrink-0">{grams(subG)}</Td>
                                   <Td align="right" mono dense className="sheet-cost text-mute whitespace-nowrap w-16 sm:w-20 shrink-0">{costMoney(subLine.cost * share * batchFactor, unpricedCount([subLine]))}</Td>
@@ -1603,7 +1615,7 @@ export function FormulaBench({
                             })
                           ) : (
                             <Tr className="sheet-sub bg-ink-900/30">
-                              <td colSpan={selecting ? 10 : 9} className="sheet-note px-3 py-2 pl-8 sm:pl-10 text-[11px] text-mute italic">
+                              <td colSpan={selecting ? 11 : 10} className="sheet-note px-3 py-2 pl-8 sm:pl-10 text-[11px] text-mute italic">
                                 No ingredients found in this accord.
                               </td>
                             </Tr>
@@ -1618,6 +1630,9 @@ export function FormulaBench({
                     <Td align="right" mono dense className="sheet-parts w-16 sm:w-20 shrink-0">{n2(totalParts)}</Td>
                     <Td dense className="sheet-dil w-16 sm:w-20 shrink-0" />
                     <Td align="right" mono dense className="sheet-pct hidden sm:table-cell whitespace-nowrap w-14 sm:w-16 shrink-0">100.00</Td>
+                    <Td align="right" mono dense className="sheet-abs hidden sm:table-cell whitespace-nowrap w-14 sm:w-16 shrink-0 text-dim">
+                      {n2(analysis.totalParts > 0 ? (analysis.totalNeatParts / analysis.totalParts) * 100 : 0)}
+                    </Td>
                     <Td dense className="sheet-share hidden lg:table-cell w-16 xl:w-20 2xl:w-24 shrink-0" />
                     <Td align="right" mono dense className="sheet-weigh font-medium text-bright whitespace-nowrap w-16 sm:w-20 shrink-0">{grams(batchSize)}</Td>
                     <Td align="right" mono dense className="sheet-cost whitespace-nowrap w-16 sm:w-20 shrink-0">
