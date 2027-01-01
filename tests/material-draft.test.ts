@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import type { Ingredient } from "../src/db/schema";
 import { dirtyFields, parseNum, toDraft, toFormData, validate } from "../src/lib/materialDraft";
+import { readMaterials } from "../src/lib/importMaterials";
 import { EU_ALLERGENS, allergenForCas, readSpec, userTags, writeTags } from "../src/lib/materialSpec";
 
 const issuesFor = (patch: Partial<ReturnType<typeof toDraft>>) =>
@@ -55,6 +56,12 @@ test("numbers parse strictly: blank is unrecorded, text is not a number", () => 
   assert.equal(parseNum(".5"), 0.5);
   assert.ok(Number.isNaN(parseNum("1.2.3")));
   assert.ok(Number.isNaN(parseNum("12g")));
+});
+
+test("a material is neat until somebody says otherwise: new, from a table, or from a list", () => {
+  assert.equal(toDraft(null).dilution, "100");
+  assert.deepEqual(readMaterials("name,dilution\nIso E Super,\nCivet,10", []).rows.map((r) => r.dilution), [100, 10]);
+  assert.deepEqual(readMaterials("Iso E Super\nHedione", []).rows.map((r) => r.dilution), [100, 100]);
 });
 
 test("a new material is valid once it has a name", () => {

@@ -170,7 +170,7 @@ export function toDraft(i: Ingredient | null): MaterialDraft {
     ri: text(spec.ri),
     flashC: text(spec.flashC),
     solubility: i?.solubility ?? "",
-    dilution: text(i?.dilution ?? 10),
+    dilution: text(i?.dilution ?? 100),
     dilutions: i?.dilutions ?? [],
     solvent: i?.solvent ?? "",
     owned: i?.owned ?? true,

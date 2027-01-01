@@ -336,7 +336,7 @@ export async function saveIngredient(formData: FormData) {
     note: str(formData.get("note")) || "heart",
     impact: num(formData.get("impact"), 5),
     tenacity: num(formData.get("tenacity"), 24),
-    dilution: num(formData.get("dilution"), 10),
+    dilution: num(formData.get("dilution"), 100),
     solvent: nullable(formData.get("solvent")),
     description: nullable(formData.get("description")),
     supplier: preferred?.name ?? nullable(formData.get("supplier")),
