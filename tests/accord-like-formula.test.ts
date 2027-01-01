@@ -1,3 +1,4 @@
+import { shortfallRows } from "../src/lib/material-costing";
 import { shortGrams } from "../src/lib/format";
 import assert from "node:assert/strict";
 import test from "node:test";
@@ -21,23 +22,29 @@ test("the accord page is laid out like the formula page", () => {
 });
 
 test("the right-hand column holds the same panels in the same order", () => {
-  const order = (src: string) => ["IFRA — against finished product", "{aside}", "<AttachmentPanel", "Stock shortfall for a"].map((m) => src.indexOf(m));
+  const order = (src: string) => ["IFRA — against finished product", "{aside}", "<AttachmentPanel", "<ShortfallPanel"].map((m) => src.indexOf(m));
   for (const [name, src] of [["formula", formula], ["accord", accord]] as const) {
     const at = order(src);
     assert.ok(at.every((i) => i > 0) && at.every((i, k) => k === 0 || at[k - 1] < i), `${name}: IFRA, evaluations, documents, shortfall`);
   }
   assert.ok(accord.includes('<AttachmentPanel parentType="accord" parentId={accord.id} asPanel compact />'));
-  assert.ok(accord.includes('<Th dense align="right">Order</Th>') && accord.includes("+ New Material"), "the same shortfall table");
   assert.ok(accord.includes("<Substitutes"), "and the accord keeps its alternatives");
 });
 
 test("the shortfall table fits its narrow box", () => {
   assert.deepEqual([50, 0, 12.345, 0.1 + 0.2, 1000, NaN].map(shortGrams), ["50 g", "0 g", "12.345 g", "0.3 g", "1000 g", "—"]);
-  for (const [name, src] of [["formula", formula], ["accord", accord]] as const) {
-    const table = src.slice(src.indexOf("Stock shortfall for a"), src.indexOf("</TableWrap>", src.indexOf("Stock shortfall for a")));
-    assert.ok(table.includes("{shortGrams(s.ingredient.stockG)}") && table.includes("{shortGrams(buyG)}"), `${name}: no empty decimals`);
-    assert.ok(/whitespace-normal">\s*neat \(/.test(table), `${name}: the neat note wraps`);
-  }
+  const table = read("ShortfallPanel.tsx");
+  assert.ok(table.includes("shortGrams(s.ingredient.stockG)") && table.includes("shortGrams(buyG)"), "no empty decimals");
+  assert.ok(/whitespace-normal">\s*neat \(/.test(table), "the neat note wraps");
+});
+
+test("the shortfall box switches between what to order and what is there but runs short", () => {
+  const need = (id: string, needed: number, stockG: number, owned = true) => ({ needed, ingredient: { id, stockG, owned } });
+  const all = [need("short", 5, 2), need("enough", 5, 5), need("wish", 1, 0, false), need("dust", 0.1 + 0.2, 0.3), need("gone", 2, 0)];
+  const shown = (view: "have" | "order") => shortfallRows(all, view).map((r) => [r.need.ingredient.id, r.mark]);
+  assert.deepEqual(shown("order"), [["short", "order"], ["wish", "wishlist"], ["gone", "order"]], "all that is missing");
+  assert.deepEqual(shown("have"), [["short", "short"]], "only what is on the shelf and needs more");
+  for (const src of [formula, accord]) assert.ok(src.includes("needs.filter(isShort)"), "the page counts what the box lists");
 });
 
 test("the accord's details scroll inside their card instead of being cut off", () => {

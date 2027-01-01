@@ -68,3 +68,20 @@ export function calculateMaterialPurchase(
 
   return { packs, buyG, cost: buyG * pricePerG };
 }
+
+type Need = { needed: number; ingredient: { stockG: number; owned: boolean } };
+
+/** Less on the shelf than the batch takes, to the milligram the page shows. */
+export const isShort = (n: Need) => Number(n.needed.toFixed(3)) > Number(n.ingredient.stockG.toFixed(3));
+
+export type ShortfallMark = "short" | "wishlist" | "order";
+
+/**
+ * The shortfall box: "order" lists all that is missing, by whether it was ever
+ * bought; "have" lists what is on the shelf but not enough of.
+ */
+export function shortfallRows<T extends Need>(needs: T[], view: "have" | "order"): { need: T; mark: ShortfallMark }[] {
+  const short = needs.filter(isShort);
+  if (view === "order") return short.map((need) => ({ need, mark: need.ingredient.owned ? "order" : "wishlist" }));
+  return short.filter((n) => Number(n.ingredient.stockG.toFixed(3)) > 0).map((need) => ({ need, mark: "short" }));
+}
